@@ -30,6 +30,23 @@ RESERVED = {
 BEGIN, END = "<!-- codes:begin -->", "<!-- codes:end -->"
 
 
+def _publish_excluded():
+    """Paths scripts/publish-fresh.sh leaves out of the public tree: skipped here, so the table is the same in both trees."""
+    try:
+        lines = open(os.path.join(ROOT, "scripts", "publish-exclude.txt"), encoding="utf-8").read().split("\n")
+    except FileNotFoundError:
+        return ()
+    return tuple(l.strip() for l in lines if l.strip() and not l.lstrip().startswith("#"))
+
+
+EXCLUDED = _publish_excluded()
+
+
+def excluded(rel):
+    rel = rel.replace(os.sep, "/")
+    return any(rel == e or (e.endswith("/") and rel.startswith(e)) for e in EXCLUDED)
+
+
 def rust_tokens(src):
     """Yield (kind, text, pos) for comments, strings, braces and identifiers."""
     i, n = 0, len(src)
@@ -118,7 +135,7 @@ def collect():
         files = [os.path.relpath(os.path.join(d, n), ROOT) for d, ds, ns in os.walk(ROOT) for n in ns
                  if not {"target", "node_modules", ".git"} & set(d.split(os.sep))]
     for f in sorted(files):
-        if not f or "node_modules" in f or "fixtures/" in f or f.endswith("check-error-codes.py"):
+        if not f or "node_modules" in f or "fixtures/" in f or f.endswith("check-error-codes.py") or excluded(f):
             continue
         p = os.path.join(ROOT, f)
         if f.startswith("crates/") and f.endswith(".rs") and "/src/" in f and not f.endswith("_tests.rs") and not f.endswith("/tests.rs"):
@@ -137,7 +154,7 @@ def collect():
 def doc_mentions():
     out = {}
     for f in glob.glob(os.path.join(ROOT, "docs", "**", "*.md"), recursive=True) + [os.path.join(ROOT, "README.md")]:
-        if f == DOC:
+        if f == DOC or excluded(os.path.relpath(f, ROOT)):
             continue
         for c in CODE.findall(open(f).read()):
             out.setdefault(c, os.path.relpath(f, ROOT))

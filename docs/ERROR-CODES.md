@@ -518,7 +518,6 @@ time and name the field or file involved.
 | `E_RENDER_TRUST` | `crates/mosio/src/project/check_outputs.rs` |  |
 | `E_RENDER_UNSUPPORTED` | `crates/mosio/src/hub_render.rs` | MOSIO_HUB_RENDER_EXECUTOR is empty |
 | `E_RENDER_VIEW` | `crates/mosio/src/project/check_outputs.rs` |  |
-| `E_RENDER_WORKER_LOST` | `deploy/cloudrun/hub-executor.py` |  |
 | `E_REPLAY_UNSUPPORTED` | `crates/mosio/src/project/check_outputs.rs` |  |
 | `E_REQUIRES_UNKNOWN` | `crates/mosio/src/project/check_outputs.rs` |  |
 | `E_REQUIRES_UNSATISFIED` | `crates/mosio/src/project/check_outputs.rs` |  |

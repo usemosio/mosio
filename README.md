@@ -27,7 +27,7 @@
   <a href="https://app.mosio.me">Mosio Cloud</a>
 </p>
 
-https://github.com/user-attachments/assets/34f1131b-c300-48a1-90b4-68c987a4987c
+https://github.com/user-attachments/assets/ff52deaf-bc49-4738-8338-4d36501fad1f
 
 <p align="center"><sub>Mosio's launch film, made with Mosio. Sound on.</sub></p>
 
