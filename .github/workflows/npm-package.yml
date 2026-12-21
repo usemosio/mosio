@@ -133,10 +133,11 @@ jobs:
 
   pack-macos:
     name: build and npm pack (${{ matrix.platform }})
-    # Depot macOS (depot-macos-latest: Apple M4, 8 cores) for every trusted event; fork and Dependabot pull requests get GitHub's macos-latest,
-    # so a stranger never spends Depot minutes. x64 is cross-built for x86_64-apple-darwin and proven under Rosetta 2.
-    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]') && 'macos-latest' || 'depot-macos-latest' }}
-    timeout-minutes: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]') && 120 || 40 }}
+    # GitHub's macos-latest, or Depot macOS (depot-macos-latest: Apple M4, 8 cores) once the repository variable
+    # USE_DEPOT_MACOS is 'true' (always in the private mirror, which has no hosted runners); fork and Dependabot pull
+    # requests never get Depot, so a stranger never spends its minutes. x64 is cross-built and proven under Rosetta 2.
+    runs-on: ${{ (vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && !github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && 'depot-macos-latest' || 'macos-latest' }}
+    timeout-minutes: ${{ (vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && !github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && 40 || 120 }}
     strategy:
       fail-fast: false
       matrix:
@@ -196,10 +197,11 @@ jobs:
   clean-install-macos:
     name: clean install proof (${{ matrix.platform }})
     needs: pack-macos
-    # Depot macOS (depot-macos-latest: Apple M4, 8 cores) for every trusted event; fork and Dependabot pull requests get GitHub's macos-latest,
-    # so a stranger never spends Depot minutes. x64 is cross-built for x86_64-apple-darwin and proven under Rosetta 2.
-    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]') && 'macos-latest' || 'depot-macos-latest' }}
-    timeout-minutes: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]') && 60 || 30 }}
+    # GitHub's macos-latest, or Depot macOS (depot-macos-latest: Apple M4, 8 cores) once the repository variable
+    # USE_DEPOT_MACOS is 'true' (always in the private mirror, which has no hosted runners); fork and Dependabot pull
+    # requests never get Depot, so a stranger never spends its minutes. x64 is cross-built and proven under Rosetta 2.
+    runs-on: ${{ (vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && !github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && 'depot-macos-latest' || 'macos-latest' }}
+    timeout-minutes: ${{ (vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && !github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && 30 || 60 }}
     strategy:
       fail-fast: false
       matrix:
