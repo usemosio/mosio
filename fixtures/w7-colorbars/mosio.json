@@ -1,0 +1,3 @@
+{ "mosio": 0, "name": "w7-colorbars", "description": "W7 colour: 75% bars with known sRGB values; decoded BT.709 limited-range output must round-trip within tolerance.",
+  "width": 1280, "height": 720, "fps": 30, "seed": 0, "background": "#000000", "libraries": [], "shared": [], "assets": [],
+  "scenes": [ { "id": "bars", "src": "scenes/bars.html", "frames": 30 } ], "transitions": [], "audio": [] }

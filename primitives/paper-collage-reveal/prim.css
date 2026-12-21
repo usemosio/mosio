@@ -1,0 +1,78 @@
+/* paper-collage-reveal: converted, see primitive.json source */
+.mp-c-paper-collage-reveal { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-paper-collage-reveal .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-paper-collage-reveal .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-paper-collage-reveal *,
+.mp-c-paper-collage-reveal *::before,
+.mp-c-paper-collage-reveal *::after {
+            box-sizing: border-box;
+          }
+.mp-c-paper-collage-reveal .mp-cr {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            container-type: size;
+            isolation: isolate;
+            color: var(--fg, var(--bg));
+            font-family: var(--font-display, "Inter", system-ui, sans-serif);
+          }
+.mp-c-paper-collage-reveal .pcr-clip {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            background: var(--bg, transparent);
+          }
+.mp-c-paper-collage-reveal .pcr-content {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+          }
+.mp-c-paper-collage-reveal .pcr-content > img,
+.mp-c-paper-collage-reveal .pcr-content > video {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+          }
+.mp-c-paper-collage-reveal .pcr-content-default {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            background: var(--bg, var(--bg));
+          }
+.mp-c-paper-collage-reveal .pcr-content-default-mark {
+            font-size: 4.5cqmin;
+            font-weight: 700;
+            letter-spacing: 0.28em;
+            text-transform: uppercase;
+            color: var(--surface, var(--text));
+          }
+.mp-c-paper-collage-reveal .pcr-scraps {
+            position: absolute;
+            inset: 0;
+          }
+.mp-c-paper-collage-reveal .pcr-panel {
+            --lift: 0;
+            position: absolute;
+            filter: drop-shadow(
+              0 calc(0.3cqmin + var(--lift) * 2.4cqmin) calc(0.4cqmin + var(--lift) * 2.8cqmin)
+                rgba(20, 14, 6, calc(0.42 - var(--lift) * 0.14))
+            );
+          }
+.mp-c-paper-collage-reveal .pcr-panel-arc,
+.mp-c-paper-collage-reveal .pcr-panel-fill,
+.mp-c-paper-collage-reveal .pcr-panel-grain {
+            position: absolute;
+            inset: 0;
+          }
+.mp-c-paper-collage-reveal .pcr-panel-arc {
+            filter: url(#pcr-deckle-filter);
+          }
+.mp-c-paper-collage-reveal .pcr-panel-fill {
+            background: var(--pcr-panel-color, var(--text));
+          }
+.mp-c-paper-collage-reveal .pcr-panel-grain {
+            filter: url(#pcr-grain-filter);
+            mix-blend-mode: multiply;
+          }

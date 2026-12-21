@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Tinjau video</title>
+<style>
+:root {
+  --bg: #f5f4f0;
+  --surface: #ffffff;
+  --ink: #1e1e1c;
+  --muted: #5d5c57;
+  --line: #d6d3ca;
+  --accent: #1d5c88;
+  --accent-ink: #ffffff;
+  --danger: #a1271e;
+  --radius: 6px;
+  --gap: 1rem;
+  --measure: 52rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1b19;
+    --surface: #242422;
+    --ink: #ecebe6;
+    --muted: #a9a79f;
+    --line: #3b3b37;
+    --accent: #7fb6dc;
+    --accent-ink: #11202b;
+    --danger: #f08a80;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: var(--measure); margin: 0 auto; padding: var(--gap); }
+h1 { font-size: 1.35rem; margin: 0 0 var(--gap); }
+h2 { font-size: 1.05rem; margin: 0 0 0.5rem; }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--gap); margin-top: var(--gap); }
+video { display: block; width: 100%; max-height: 70vh; background: #000; border-radius: var(--radius); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.5rem; }
+#tc { font-variant-numeric: tabular-nums; color: var(--muted); }
+label { display: block; margin-bottom: 0.75rem; font-weight: 600; }
+input, textarea {
+  display: block; width: 100%; margin-top: 0.25rem; padding: 0.5rem 0.6rem;
+  font: inherit; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: var(--radius);
+}
+textarea { resize: vertical; min-height: 6rem; }
+button {
+  font: inherit; padding: 0.4rem 0.8rem; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer;
+}
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button:disabled { opacity: 0.6; cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.hint { color: var(--muted); margin: 0 0 0.75rem; }
+.row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+#msg { margin: 0.5rem 0 0; min-height: 1.5rem; }
+#msg.err { color: var(--danger); }
+ol { list-style: none; margin: 0; padding: 0; }
+li { border-top: 1px solid var(--line); padding: 0.6rem 0; }
+li:first-child { border-top: 0; }
+li .who { font-weight: 600; margin-right: 0.5rem; }
+li .jump { padding: 0.1rem 0.5rem; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+footer { margin-top: var(--gap); text-align: center; font-size: 0.9rem; }
+footer a { color: var(--muted); }
+li p { margin: 0.35rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main id="app" data-share="@@SHARE@@" data-fps="@@FPS@@" data-frames="@@FRAMES@@">
+<h1>Tinjau video</h1>
+<video id="v" controls preload="metadata" playsinline src="/v/@@SHARE@@.mp4"></video>
+<div class="bar">
+  <output id="tc" for="v">0:00.00 · frame 0</output>
+  <span class="row">
+    <button type="button" id="prev">Mundur 1 frame</button>
+    <button type="button" id="next">Maju 1 frame</button>
+  </span>
+</div>
+<section aria-labelledby="h-new">
+  <h2 id="h-new">Tulis komentar</h2>
+  <form id="f" autocomplete="off">
+    <label for="name">Nama Anda
+      <input id="name" name="name" maxlength="60" required autocomplete="name">
+    </label>
+    <label for="text">Komentar
+      <textarea id="text" name="text" maxlength="2000" required></textarea>
+    </label>
+    <p class="hint" id="pin"></p>
+    <div class="row">
+      <button type="submit" id="send" class="primary">Kirim komentar</button>
+      <button type="button" id="repin">Sematkan ke frame ini</button>
+    </div>
+    <p id="msg" role="status"></p>
+  </form>
+</section>
+<section aria-labelledby="h-list">
+  <h2 id="h-list">Komentar <span id="count"></span></h2>
+  <p id="empty" class="hint">Belum ada komentar.</p>
+  <ol id="list"></ol>
+</section>
+<footer><a href="https://mosio.me" rel="noopener noreferrer">Dibuat dengan Mosio</a></footer>
+</main>
+<script>
+(function () {
+  "use strict";
+  var app = document.getElementById("app");
+  var share = app.dataset.share;
+  var fps = parseFloat(app.dataset.fps) || 30;
+  var total = parseInt(app.dataset.frames, 10) || 0;
+  var $ = function (id) { return document.getElementById(id); };
+  var v = $("v"), tc = $("tc"), nameEl = $("name"), textEl = $("text"), pin = $("pin");
+  var msg = $("msg"), list = $("list"), count = $("count"), empty = $("empty"), send = $("send");
+  var pinned = null;
+
+  function frameOf(t) {
+    var f = Math.floor(t * fps + 0.01);
+    return Math.max(0, Math.min(Math.max(total - 1, 0), f));
+  }
+  function stamp(f) {
+    var s = f / fps, m = Math.floor(s / 60), r = s - m * 60;
+    return m + ":" + (r < 10 ? "0" : "") + r.toFixed(2);
+  }
+  function cur() { return frameOf(v.currentTime); }
+  function show() {
+    var f = cur();
+    tc.textContent = stamp(f) + " · frame " + f + " dari " + total;
+    var p = pinned === null ? f : pinned;
+    pin.textContent = (pinned === null ? "Komentar Anda akan disematkan ke frame " : "Disematkan ke frame ") + p + " (" + stamp(p) + ").";
+  }
+  function seek(f) {
+    f = Math.max(0, Math.min(Math.max(total - 1, 0), f));
+    v.pause();
+    v.currentTime = (f + 0.5) / fps;
+    show();
+  }
+  function say(text, bad) {
+    msg.textContent = text;
+    msg.className = bad ? "err" : "";
+  }
+  function tick() {
+    show();
+    if (!v.paused && !v.ended) { requestAnimationFrame(tick); }
+  }
+
+  ["timeupdate", "seeked", "seeking", "pause", "loadedmetadata"].forEach(function (e) { v.addEventListener(e, show); });
+  v.addEventListener("play", tick);
+  $("prev").addEventListener("click", function () { seek(cur() - 1); });
+  $("next").addEventListener("click", function () { seek(cur() + 1); });
+  $("repin").addEventListener("click", function () { v.pause(); pinned = cur(); show(); });
+  textEl.addEventListener("focus", function () {
+    if (pinned === null) { v.pause(); pinned = cur(); show(); }
+  });
+  textEl.addEventListener("input", function () {
+    if (textEl.value === "") { pinned = null; show(); }
+  });
+
+  try { nameEl.value = localStorage.getItem("mosio-review-name") || ""; } catch (e) { /* no storage: fine */ }
+
+  function draw(items) {
+    list.textContent = "";
+    items.forEach(function (c) {
+      var li = document.createElement("li");
+      var who = document.createElement("span");
+      who.className = "who";
+      who.textContent = c.name;
+      var jump = document.createElement("button");
+      jump.type = "button";
+      jump.className = "jump";
+      jump.textContent = stamp(c.frame) + " · frame " + c.frame;
+      jump.addEventListener("click", function () { seek(c.frame); });
+      var body = document.createElement("p");
+      body.textContent = c.text;
+      li.appendChild(who);
+      li.appendChild(jump);
+      li.appendChild(body);
+      list.appendChild(li);
+    });
+    count.textContent = items.length ? "(" + items.length + ")" : "";
+    empty.hidden = items.length > 0;
+  }
+  function load() {
+    return fetch("/review/" + share + "/comments", { headers: { Accept: "application/json" }, cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j && j.ok && Array.isArray(j.comments)) { draw(j.comments); } })
+      .catch(function () { /* keep what is shown */ });
+  }
+
+  $("f").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var frame = pinned === null ? cur() : pinned;
+    var body = JSON.stringify({ name: nameEl.value, text: textEl.value, frame: frame });
+    send.disabled = true;
+    say("Mengirim…", false);
+    fetch("/review/" + share + "/comments", { method: "POST", headers: { "Content-Type": "application/json" }, body: body })
+      .then(function (r) {
+        return r.json().then(function (j) { return { r: r, j: j }; });
+      })
+      .then(function (x) {
+        if (x.r.ok && x.j.ok) {
+          try { localStorage.setItem("mosio-review-name", nameEl.value); } catch (e) { /* ignore */ }
+          textEl.value = "";
+          pinned = null;
+          show();
+          say("Komentar terkirim.", false);
+          return load();
+        }
+        var wait = x.r.headers.get("Retry-After");
+        var why = (x.j && x.j.error ? String(x.j.error).replace(/^E_[A-Z_]+: /, "") : "Komentar tidak bisa diterima.");
+        say(x.r.status === 429 && wait ? why + " (coba lagi dalam " + wait + " detik)" : why, true);
+      })
+      .catch(function () { say("Hub tidak bisa dihubungi. Teks Anda masih ada; coba lagi.", true); })
+      .then(function () { send.disabled = false; });
+  });
+
+  show();
+  load();
+  setInterval(function () { if (!document.hidden) { load(); } }, 30000);
+})();
+</script>
+</body>
+</html>

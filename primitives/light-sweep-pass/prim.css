@@ -1,0 +1,158 @@
+/* light-sweep-pass: converted, see primitive.json source */
+.mp-c-light-sweep-pass { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-light-sweep-pass .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-light-sweep-pass .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-light-sweep-pass *,
+.mp-c-light-sweep-pass *::before,
+.mp-c-light-sweep-pass *::after {
+            box-sizing: border-box;
+          }
+.mp-c-light-sweep-pass .mp-cr {
+            --light-x: -35;
+            --lsp-angle: 115;
+            --lsp-strength: 1;
+            position: absolute;
+            inset: 0;
+            container-type: size;
+            isolation: isolate;
+            overflow: hidden;
+            background: var(--bg, var(--bg));
+            color: var(--fg, var(--text));
+            font-family: var(--font-body, Inter, system-ui, sans-serif);
+          }
+.mp-c-light-sweep-pass .lsp-clip,
+.mp-c-light-sweep-pass .lsp-stage,
+.mp-c-light-sweep-pass .lsp-scene,
+.mp-c-light-sweep-pass .lsp-ambient,
+.mp-c-light-sweep-pass .lsp-band {
+            position: absolute;
+            inset: 0;
+          }
+.mp-c-light-sweep-pass .lsp-clip {
+            overflow: hidden;
+          }
+.mp-c-light-sweep-pass .lsp-stage {
+            opacity: 0;
+          }
+.mp-c-light-sweep-pass .lsp-scene {
+            overflow: hidden;
+          }
+.mp-c-light-sweep-pass [data-lit] {
+            --lsp-d: calc(var(--light-x) - var(--lsp-x, 50));
+            --lsp-abs: max(var(--lsp-d), calc(-1 * var(--lsp-d)));
+            --lsp-glow: clamp(0, calc(1 - var(--lsp-abs) / 26), 1);
+            position: relative;
+            box-shadow: calc(clamp(-30, var(--lsp-d), 30) * -0.05cqw)
+              calc(0.8cqh + var(--lsp-glow) * 0.7cqh) calc(2.2cqh + var(--lsp-glow) * 2.4cqh)
+              color-mix(in srgb, var(--bg) 26%, transparent);
+          }
+.mp-c-light-sweep-pass [data-lit]::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            pointer-events: none;
+            background: linear-gradient(
+              calc(var(--lsp-angle) * 1deg),
+              color-mix(in srgb, var(--text) 86%, var(--lsp-accent, var(--main))) 0%,
+              transparent 62%
+            );
+            opacity: calc(var(--lsp-glow) * 0.32 * var(--lsp-strength));
+          }
+.mp-c-light-sweep-pass .lsp-ambient {
+            pointer-events: none;
+            background: var(--bg);
+            opacity: calc(clamp(0, (26 - var(--light-x)) / 130, 0.16) * var(--lsp-strength));
+          }
+.mp-c-light-sweep-pass .lsp-band {
+            inset: -55%;
+            pointer-events: none;
+            mix-blend-mode: screen;
+            background: linear-gradient(
+              calc(var(--lsp-angle) * 1deg),
+              transparent 36%,
+              color-mix(in srgb, var(--text) 24%, transparent) 46%,
+              color-mix(in srgb, var(--text) 78%, var(--lsp-accent, var(--main))) 50%,
+              color-mix(in srgb, var(--text) 24%, transparent) 54%,
+              transparent 64%
+            );
+            opacity: 0;
+            transform: translateX(calc((var(--light-x) - 50) * 1.4cqw));
+            will-change: transform, opacity;
+          }
+.mp-c-light-sweep-pass .mp-cr[data-strength="subtle"] {
+            --lsp-strength: 0.55;
+          }
+.mp-c-light-sweep-pass .lsp-default {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            grid-template-rows: auto auto;
+            align-content: center;
+            justify-items: center;
+            row-gap: var(--space-3, 5cqh);
+            padding: var(--space-3, 6cqh) 10cqw;
+            background: linear-gradient(
+              calc(var(--lsp-angle) * 1deg),
+              color-mix(in srgb, var(--fg, var(--text)) 3%, var(--bg, var(--bg))) 0%,
+              var(--bg, var(--bg)) 55%,
+              color-mix(in srgb, var(--bg) 6%, var(--bg, var(--bg))) 100%
+            );
+          }
+.mp-c-light-sweep-pass .lsp-hero {
+            display: grid;
+            align-content: center;
+            row-gap: var(--space-2, 2.4cqh);
+            width: 58cqw;
+            height: 30cqh;
+            padding: var(--space-3, 4cqh) var(--space-3, 3cqw);
+            border: 0.16cqw solid var(--border, var(--surface));
+            border-radius: var(--radius, 2.4cqmin);
+            background: var(--surface, var(--bg));
+          }
+.mp-c-light-sweep-pass .lsp-hero-bar {
+            width: 46%;
+            height: 4.6cqh;
+            border-radius: 1.4cqh;
+            background: color-mix(in srgb, var(--fg, var(--text)) 82%, var(--surface, var(--bg)));
+          }
+.mp-c-light-sweep-pass .lsp-hero-line {
+            height: 2.2cqh;
+            border-radius: 1.1cqh;
+            background: var(--muted, var(--text-dim));
+            opacity: 0.55;
+          }
+.mp-c-light-sweep-pass .lsp-hero-line:nth-of-type(3) {
+            width: 72%;
+          }
+.mp-c-light-sweep-pass .lsp-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            column-gap: var(--space-2, 2cqw);
+            width: 58cqw;
+          }
+.mp-c-light-sweep-pass .lsp-card {
+            display: grid;
+            align-content: start;
+            row-gap: var(--space-1, 1.6cqh);
+            height: 24cqh;
+            padding: var(--space-2, 2.6cqh) var(--space-2, 1.6cqw);
+            border: 0.16cqw solid var(--border, var(--surface));
+            border-radius: var(--radius, 2.4cqmin);
+            background: var(--surface, var(--bg));
+          }
+.mp-c-light-sweep-pass .lsp-dot {
+            width: 3.4cqh;
+            height: 3.4cqh;
+            border-radius: 50%;
+            background: color-mix(in srgb, var(--lsp-accent, var(--main)) 72%, var(--surface, var(--bg)));
+          }
+.mp-c-light-sweep-pass .lsp-line {
+            height: 1.9cqh;
+            border-radius: 1cqh;
+            background: var(--muted, var(--text-dim));
+            opacity: 0.5;
+          }
+.mp-c-light-sweep-pass .lsp-line:nth-of-type(3) {
+            width: 64%;
+          }

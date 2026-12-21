@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+<style>@font-face{font-family:"Inter";font-weight:800;src:url("/assets/fonts/Inter-ExtraBold.otf") format("opentype")}@font-face{font-family:"Inter";font-weight:500;src:url("/assets/fonts/Inter-Medium.otf") format("opentype")}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#000}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;background:linear-gradient(160deg,#1e3a8a 0%,#7c3aed 100%);font-family:"Inter",sans-serif}
+.title{position:absolute;left:0;top:800px;width:1080px;text-align:center;font-weight:800;font-size:120px;line-height:1.2;color:#fff;opacity:0}
+#shape{position:absolute;left:0;top:1300px;width:200px;height:200px;border-radius:40px;background:#f59e0b}
+</style>
+</head>
+<body>
+<div id="root">
+<div class="title" id="t1">Render Bench</div>
+<div class="title" id="t2">Same Project</div>
+<div class="title" id="t3">Every Engine</div>
+<div id="shape"></div>
+</div>
+<script>
+
+const tl = gsap.timeline({ paused: true });
+[["#t1", 0.3], ["#t2", 3.3], ["#t3", 6.6]].forEach(([sel, at]) => {
+  tl.fromTo(sel, { opacity: 0, y: 120 }, { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, at);
+  tl.to(sel, { opacity: 0, y: -120, duration: 0.5, ease: "power2.in" }, at + 2.5);
+});
+tl.fromTo("#shape", { x: 80, rotation: 0 }, { x: 800, rotation: 360, duration: 10, ease: "sine.inOut" }, 0);
+__mosio.timeline(tl);
+</script>
+</body>
+</html>

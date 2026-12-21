@@ -1,0 +1,120 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "hud-viewfinder",
+  "title": "HUD viewfinder",
+  "kind": "structure",
+  "version": "0.1.0",
+  "summary": "A camera viewfinder overlay: corner brackets draw in, a REC dot blinks, a timecode runs on the frame clock, and an autofocus box hunts and locks on a point.",
+  "api": "MosioPrims.hudViewfinder(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds its own markup.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "timecode": {
+      "type": "string",
+      "default": "00:00:00:00",
+      "description": "Start timecode HH:MM:SS:FF; runs on the frame clock.",
+      "maxLength": 11
+    },
+    "mode_label": {
+      "type": "string",
+      "default": "4K 30",
+      "description": "Label in the top-right corner.",
+      "maxLength": 12
+    },
+    "readout": {
+      "type": "string",
+      "default": "ISO 400   1/60   f/2.8",
+      "description": "Camera readout bottom-left; \"\" hides it.",
+      "maxLength": 32
+    },
+    "af_label": {
+      "type": "string",
+      "default": "AF",
+      "description": "Label under the focus box; \"\" hides it.",
+      "maxLength": 6
+    },
+    "focus_x": {
+      "type": "integer",
+      "default": 62,
+      "description": "Where the focus box locks, percent from the left of the box.",
+      "min": 5,
+      "max": 95
+    },
+    "focus_y": {
+      "type": "integer",
+      "default": 44,
+      "description": "Where the focus box locks, percent from the top of the box.",
+      "min": 5,
+      "max": 95
+    }
+  },
+  "timing": {
+    "natural_s": 3.2,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "accent",
+    "surface",
+    "text-on-accent",
+    "font-display"
+  ],
+  "use_when": [
+    "behind-the-scenes or making-of beats",
+    "a camera or shooting feel over footage"
+  ],
+  "avoid_when": [
+    "scenes where the overlay would cover the product",
+    "long holds (the timecode keeps running)"
+  ],
+  "pairs_with": [
+    "focus-box",
+    "glitch-cut",
+    "fade"
+  ],
+  "usage": "MosioPrims.hudViewfinder(tl, '[data-mosio-id=\"shop/root\"]', { at: 0.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 141,
+    "frames": [
+      28,
+      57,
+      96
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

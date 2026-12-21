@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "types": ["node", "vite/client"] },
+  "include": ["src", "e2e", "e2e-agent", "test", "../../packages/ui/test", "vite.config.ts", "../../vitest.studio.config.ts", "../../playwright.studio.config.ts", "../../playwright.studio-agent.config.ts"]
+}

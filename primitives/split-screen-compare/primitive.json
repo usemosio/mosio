@@ -1,0 +1,122 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "split-screen-compare",
+  "title": "Split screen compare",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "An us-versus-them checklist: two columns, ticks on ours and crossed-out lines on theirs, one row landing at a time.",
+  "api": "MosioPrims.splitScreenCompare(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds its own markup.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "title": {
+      "type": "string",
+      "default": "Kenapa pilih kami?",
+      "description": "Title; \"\" hides it.",
+      "maxLength": 40
+    },
+    "ours_label": {
+      "type": "string",
+      "default": "Kami",
+      "description": "Heading of the first column.",
+      "maxLength": 16
+    },
+    "theirs_label": {
+      "type": "string",
+      "default": "Biasanya",
+      "description": "Heading of the second column.",
+      "maxLength": 16
+    },
+    "rows": {
+      "type": "object[]",
+      "default": [
+        {
+          "ours": "Bahan segar tiap hari",
+          "theirs": "Stok seminggu sekali"
+        },
+        {
+          "ours": "Tanpa pengawet buatan",
+          "theirs": "Memakai pengawet"
+        },
+        {
+          "ours": "Dikemas saat dipesan",
+          "theirs": "Dikemas sehari sebelumnya"
+        },
+        {
+          "ours": "Garansi uang kembali",
+          "theirs": "Tanpa garansi"
+        }
+      ],
+      "description": "2 to 6 rows, each { ours (up to 36 chars), theirs (up to 36 chars) }."
+    }
+  },
+  "timing": {
+    "natural_s": 4.0,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "accent",
+    "surface",
+    "text-on-accent",
+    "font-display"
+  ],
+  "use_when": [
+    "reasons to choose you over the usual alternative",
+    "a checklist comparison"
+  ],
+  "avoid_when": [
+    "naming a real competitor",
+    "two images (use before-after-wipe)"
+  ],
+  "pairs_with": [
+    "before-after-wipe",
+    "rating-summary",
+    "pop"
+  ],
+  "usage": "MosioPrims.splitScreenCompare(tl, '[data-mosio-id=\"shop/root\"]', { at: 0.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 156,
+    "frames": [
+      36,
+      72,
+      120
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

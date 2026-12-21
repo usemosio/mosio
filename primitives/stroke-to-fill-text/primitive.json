@@ -1,0 +1,214 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "stroke-to-fill-text",
+  "title": "Stroke to Fill Text",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "Draws type as an outline, then floods each letter solid with a soft edge, in the direction you choose.",
+  "api": "MosioPrims.strokeToFillText(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "font_size": {
+      "description": "Text size in pixels.",
+      "type": "number",
+      "default": 120,
+      "min": 24,
+      "max": 260
+    },
+    "color": {
+      "description": "Text color.",
+      "type": "string",
+      "default": "var(--text)"
+    },
+    "font_weight": {
+      "description": "Weight of the text.",
+      "type": "number",
+      "default": 800,
+      "min": 100,
+      "max": 900
+    },
+    "font": {
+      "description": "Typeface.",
+      "type": "string",
+      "default": "poppins",
+      "enum": [
+        "geist",
+        "poppins",
+        "playfair",
+        "grotesk"
+      ]
+    },
+    "mode": {
+      "description": "What one animated unit is.",
+      "type": "string",
+      "default": "chars",
+      "enum": [
+        "chars",
+        "words",
+        "lines"
+      ]
+    },
+    "order": {
+      "description": "Order the units arrive in.",
+      "type": "string",
+      "default": "start",
+      "enum": [
+        "start",
+        "end",
+        "center",
+        "edges",
+        "random"
+      ]
+    },
+    "stagger_frames": {
+      "description": "Frames (30 per second) between one unit and the next.",
+      "type": "number",
+      "default": 3,
+      "min": 0,
+      "max": 20
+    },
+    "duration_frames": {
+      "description": "Frames one unit takes to arrive.",
+      "type": "number",
+      "default": 24,
+      "min": 1,
+      "max": 90
+    },
+    "delay_frames": {
+      "description": "Frames before the first unit starts.",
+      "type": "number",
+      "default": 6,
+      "min": 0,
+      "max": 120
+    },
+    "item_exit": {
+      "description": "Play an exit at the end of the clip.",
+      "type": "boolean",
+      "default": false
+    },
+    "stroke_color": {
+      "description": "Colour of the outline.",
+      "type": "string",
+      "default": "var(--text)"
+    },
+    "stroke_width": {
+      "description": "Outline thickness in pixels.",
+      "type": "number",
+      "default": 3,
+      "min": 0.5,
+      "max": 16
+    },
+    "direction": {
+      "description": "Which way the fill floods each letter.",
+      "type": "string",
+      "default": "up",
+      "enum": [
+        "up",
+        "down",
+        "left",
+        "right"
+      ]
+    },
+    "edge_softness": {
+      "description": "Softness of the fill edge as a share of one letter.",
+      "type": "number",
+      "default": 0.12,
+      "min": 0,
+      "max": 1
+    },
+    "stroke_retain": {
+      "description": "How much of the outline stays once a letter is full (0 to 1).",
+      "type": "number",
+      "default": 0.35,
+      "min": 0,
+      "max": 1
+    },
+    "outline_frames": {
+      "description": "Frames the outline takes to appear.",
+      "type": "number",
+      "default": 16,
+      "min": 1,
+      "max": 90
+    },
+    "text": {
+      "description": "The text. A line break starts a new line.",
+      "type": "string",
+      "default": "Fill it in."
+    }
+  },
+  "timing": {
+    "natural_s": 4,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "bg",
+    "text"
+  ],
+  "use_when": [
+    "A bold word should first read as a blueprint outline, then solidify: an editorial, confident reveal.",
+    "Large display type where the stroke shows clearly."
+  ],
+  "avoid_when": [
+    "The text is small: the outline will not read, use split-text-chars.",
+    "You want a hand-drawn stroke: use handwriting-text."
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "letter-cascade",
+    "fade"
+  ],
+  "usage": "MosioPrims.strokeToFillText(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 135,
+    "frames": [
+      20,
+      68,
+      115
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/riaz37/remotion-ui",
+    "path": "apps/web/registry/bases/default/primitives/stroke-to-fill-text.tsx",
+    "licence": "MIT",
+    "commit": "0aecaca2b61a167992e1205d10e4da16d8a71331",
+    "author": "RemotionUI",
+    "catalogue_item": "blocks/components/stroke-to-fill-text",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

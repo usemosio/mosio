@@ -1,0 +1,20 @@
+{
+  "mosio": 0,
+  "name": "inspect-card",
+  "description": "Text-in-card fixture (9:16): a glass card with a three-line title that hangs out below it must be reported as E_TEXT_OUTSIDE_CARD; a title that fits and a card that clips its text (covered by E_TEXT_CLIPPED instead) must not.",
+  "width": 720,
+  "height": 1280,
+  "fps": 30,
+  "seed": 5,
+  "background": "#0b1020",
+  "libraries": [],
+  "shared": [],
+  "assets": [],
+  "scenes": [
+    { "id": "hangs", "src": "scenes/hangs.html", "frames": 30 },
+    { "id": "fits", "src": "scenes/fits.html", "frames": 30 },
+    { "id": "clips", "src": "scenes/clips.html", "frames": 30 }
+  ],
+  "transitions": [],
+  "audio": []
+}

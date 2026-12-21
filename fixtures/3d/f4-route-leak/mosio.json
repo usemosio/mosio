@@ -1,0 +1,6 @@
+{
+  "mosio": 0, "name": "f4-route-leak",
+  "description": "Adversarial: an opaque scene requests planted symlinks and Mosio state through the asset origin (/.mosio/..., symlinked asset). Nothing may be served.",
+  "width": 64, "height": 64, "fps": 30, "seed": 1, "libraries": [],
+  "scenes": [{ "id": "s", "src": "scenes/s.html", "frames": 1 }]
+}

@@ -1,0 +1,30 @@
+{
+  "mosio": 0,
+  "name": "t3-clip-tweak",
+  "width": 640,
+  "height": 360,
+  "fps": 30,
+  "seed": 5,
+  "background": "#0b0d12",
+  "libraries": [
+    "three@0.187.0",
+    "mosio-three@0.1.0"
+  ],
+  "assets": [],
+  "scenes": [
+    {
+      "id": "tweak",
+      "src": "scenes/tweak.html",
+      "frames": 45
+    }
+  ],
+  "output": {
+    "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+    }
+  }
+}

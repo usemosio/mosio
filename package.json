@@ -1,0 +1,56 @@
+{
+  "name": "mosio-workspace",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Mosio TypeScript workspace. Private workspace root: the packages and apps under it are not published (the CLI is packaged from packaging/npm).",
+  "license": "MIT OR Apache-2.0",
+  "repository": { "type": "git", "url": "git+https://github.com/usemosio/mosio.git" },
+  "homepage": "https://mosio.me",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "schema": "node --experimental-strip-types packages/protocol/scripts/emit-schema.ts",
+    "playground": "npm run dev -w @mosio/player-playground",
+    "build:playground": "npm run build -w @mosio/player-playground",
+    "play": "npm run dev -w @mosio/playground",
+    "build:play": "npm run build -w @mosio/playground",
+    "test:playground-browser": "playwright test -c playwright.playground.config.ts",
+    "test:browser": "playwright test",
+    "bench": "playwright test -c playwright.bench.config.ts",
+    "build:libs": "npm run build -w @mosio/protocol && npm run build -w @mosio/runtime && npm run build -w @mosio/sdk && npm run build -w @mosio/player && npm run build -w @mosio/ui && npm run build -w @mosio/player-react",
+    "check:ssr": "node tests/ssr/ssr-import.mjs",
+    "typecheck:agent": "tsc -p tsconfig.agent.json --noEmit",
+    "test:agent": "vitest run -c vitest.agent.config.ts",
+    "agent:playground": "npm run dev -w @mosio/agent-playground",
+    "agent:showcase": "npm run dev -w @mosio/agent-showcase",
+    "build:agent": "npm run build -w @mosio/agent-playground && npm run build -w @mosio/agent-showcase",
+    "test:agent-browser": "playwright test -c playwright.agent.config.ts",
+    "schema:check": "node --experimental-strip-types packages/protocol/scripts/emit-schema.ts --check",
+    "build:3d": "npm run build -w @mosio/3d-playground",
+    "ui:tokens": "npm run tokens -w @mosio/ui",
+    "ui:tokens:check": "npm run tokens:check -w @mosio/ui",
+    "check:ui-duplicates": "bash packages/ui/scripts/check-duplicates.sh",
+    "typecheck:studio": "tsc -p apps/studio/tsconfig.json --noEmit",
+    "test:studio": "vitest run -c vitest.studio.config.ts",
+    "build:studio": "npm run build -w @mosio/studio",
+    "test:studio-browser": "playwright test -c playwright.studio.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "26.6.6",
+    "@types/ws": "8.18.2",
+    "jsdom": "31.0.1",
+    "typescript": "7.0.2",
+    "vitest": "5.1.0",
+    "ws": "8.22.2"
+  }
+}

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="shape-wipe/scene">
+    <div class="mp-layer" style="background:var(--main)" data-mosio-id="shape-wipe/a"><div class="mp-center" style="color:var(--text-on-accent)"><h1 class="mp-display">Scene A</h1><p class="mp-body">Circle</p></div></div><div class="mp-layer" style="background:var(--accent)" data-mosio-id="shape-wipe/b"><div class="mp-center" style="color:var(--text-on-accent)"><h1 class="mp-display">Scene B</h1><p class="mp-body">Diagonal</p></div></div><div class="mp-layer" style="background:var(--surface)" data-mosio-id="shape-wipe/c"><div class="mp-center" style="color:var(--text)"><h1 class="mp-display">Scene C</h1><p class="mp-body">Done</p></div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.shapeWipe(tl, null, { from: '[data-mosio-id="shape-wipe/a"]', to: '[data-mosio-id="shape-wipe/b"]', shape: 'circle', cx: 30, cy: 50, at: 0.4 });
+    MosioPrims.shapeWipe(tl, null, { from: '[data-mosio-id="shape-wipe/b"]', to: '[data-mosio-id="shape-wipe/c"]', shape: 'diagonal', dir: 'right', at: 2 });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

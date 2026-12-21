@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="focus-box/scene">
+    <div class="mp-center" style="flex-direction:row;align-items:center;gap:calc(var(--fs-body) * 0.8)">
+      <div class="mp-card mp-body" data-mosio-id="focus-box/a">Draft</div><div class="mp-card mp-body" data-mosio-id="focus-box/b">Review</div><div class="mp-card mp-body" data-mosio-id="focus-box/c">Publish</div>
+    </div>
+    <div class="mp-focus-layer" data-mosio-id="focus-box/layer"><div class="mp-focus-box" data-mp="box" data-mosio-id="focus-box/box"></div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('[data-mosio-id="focus-box/b"]', { y: 0 }, { y: -12, duration: 0.8, ease: "sine.inOut" }, 1.4);
+    MosioPrims.focusBox(tl, '[data-mosio-id="focus-box/layer"]', { at: 0.3, duration: 2.4, exit: true, on: '[data-mosio-id="focus-box/b"]' });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

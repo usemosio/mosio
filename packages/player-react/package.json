@@ -1,0 +1,36 @@
+{
+  "name": "@mosio/player-react",
+  "version": "1.0.0",
+  "private": true,
+  "description": "React bindings + Studio Player UI over @mosio/player; primitives and tokens from @mosio/ui",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "sideEffects": [
+    "./src/styles.css"
+  ],
+  "files": [
+    "dist",
+    "src"
+  ],
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./styles.css": "./src/styles.css"
+  },
+  "scripts": {
+    "prebuild": "tsc -p ../ui/tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "dependencies": {
+    "@mosio/player": "1.0.0",
+    "@mosio/protocol": "1.0.0",
+    "@mosio/ui": "1.0.0"
+  }
+}

@@ -1,0 +1,147 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "ring-progress",
+  "title": "Ring progress",
+  "kind": "data",
+  "version": "0.1.0",
+  "summary": "A ring or open gauge fills to a value while the number in its centre counts up.",
+  "api": "MosioPrims.ringProgress(tl, target, vars)",
+  "target": "The .mp-ring element; the primitive adds the SVG ring behind the number.",
+  "parts": [
+    {
+      "name": "value",
+      "required": true,
+      "description": "the final number, written in the HTML"
+    },
+    {
+      "name": "figure",
+      "required": false,
+      "description": "wrapper of the value and a static unit such as %"
+    },
+    {
+      "name": "label",
+      "required": false,
+      "description": "caption under the number"
+    }
+  ],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "value": {
+      "type": "number|null",
+      "default": null,
+      "description": "The value to fill to. null = the number written in [data-mp=value], read with '.' as the decimal point (a comma is never a decimal: \"72,5\" reads as 725 and is refused above max)."
+    },
+    "max": {
+      "type": "number",
+      "default": 100,
+      "min": 0,
+      "description": "The value of a full ring."
+    },
+    "from": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start value."
+    },
+    "decimals": {
+      "type": "number|null",
+      "default": null,
+      "description": "Decimals shown while counting. null = as many as the written number has."
+    },
+    "separator": {
+      "type": "string",
+      "default": "",
+      "description": "Thousands separator (\",\", \".\" or \"\"), locale-free."
+    },
+    "sweep": {
+      "type": "number",
+      "default": 360,
+      "min": 90,
+      "max": 360,
+      "description": "Degrees the ring spans. Less than 360 makes a gauge with its gap at the bottom."
+    },
+    "thickness": {
+      "type": "number",
+      "default": 0.09,
+      "min": 0.02,
+      "max": 0.3,
+      "description": "Ring thickness as a share of its diameter."
+    },
+    "tone": {
+      "type": "string",
+      "default": "accent",
+      "enum": [
+        "accent",
+        "main"
+      ],
+      "description": "Theme colour of the arc."
+    }
+  },
+  "timing": {
+    "natural_s": 1.6,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out",
+  "tokens": [
+    "accent",
+    "main",
+    "text",
+    "text-dim",
+    "bg"
+  ],
+  "use_when": [
+    "one share or score: completion, uptime, satisfaction",
+    "a single KPI that reads as part of a whole"
+  ],
+  "avoid_when": [
+    "values without a natural maximum (use stat-counter)",
+    "several rings side by side that must be compared exactly (use bar-chart-reveal)"
+  ],
+  "pairs_with": [
+    "stat-counter",
+    "count-up",
+    "pop"
+  ],
+  "usage": "MosioPrims.ringProgress(tl, '.mp-ring', { at: 0.4, duration: 3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      15,
+      35,
+      80
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

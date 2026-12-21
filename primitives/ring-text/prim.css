@@ -1,0 +1,14 @@
+/* ring-text: converted, see primitive.json source */
+.mp-c-ring-text { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-ring-text .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-ring-text .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-ring-text .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          pointer-events: none;
+        }
+.mp-c-ring-text .rt-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; font-family: Inter, system-ui, sans-serif; }
+.mp-c-ring-text .rt-ring { position: relative; width: 0; height: 0; transform-style: preserve-3d; }
+.mp-c-ring-text .rt-panel { position: absolute; display: flex; align-items: center; justify-content: center; line-height: 1; white-space: pre; font-weight: 800; font-variation-settings: "wght" 800; backface-visibility: visible; }

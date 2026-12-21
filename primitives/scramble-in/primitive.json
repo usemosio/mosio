@@ -1,0 +1,161 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "scramble-in",
+  "title": "Scramble In",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "Text types itself in left to right with a short run of random glyphs ahead of the cursor that resolve into the real letters; several lines can start in a quick cascade.",
+  "api": "MosioPrims.scrambleIn(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "font_size": {
+      "description": "Maximum text size in pixels. Long lines shrink to fit the frame.",
+      "type": "number",
+      "default": 34,
+      "min": 12,
+      "max": 120
+    },
+    "font_weight": {
+      "description": "Weight of the text.",
+      "type": "string",
+      "default": "400",
+      "enum": [
+        "300",
+        "400",
+        "500",
+        "600"
+      ]
+    },
+    "color": {
+      "description": "Color of the letters that have resolved.",
+      "type": "string",
+      "default": "var(--bg)"
+    },
+    "scrambled_color": {
+      "description": "Color of the random glyphs ahead of the cursor.",
+      "type": "string",
+      "default": "var(--text-dim)"
+    },
+    "line_height": {
+      "description": "Line height as a multiple of the font size.",
+      "type": "number",
+      "default": 1.6,
+      "min": 1,
+      "max": 3
+    },
+    "scramble_speed": {
+      "description": "Milliseconds per step: each step reveals one more letter.",
+      "type": "number",
+      "default": 25,
+      "min": 10,
+      "max": 200
+    },
+    "scrambled_letters": {
+      "description": "How many random glyphs run ahead of the cursor.",
+      "type": "number",
+      "default": 5,
+      "min": 0,
+      "max": 16
+    },
+    "line_delay": {
+      "description": "Seconds between the start of one line and the next.",
+      "type": "number",
+      "default": 0.05,
+      "min": 0,
+      "max": 1
+    },
+    "start": {
+      "description": "Seconds before the first line starts.",
+      "type": "number",
+      "default": 0.2,
+      "min": 0,
+      "max": 3
+    },
+    "text": {
+      "description": "Lines of text, separated by a line break.",
+      "type": "string",
+      "default": "1. Opening Titles - 2:14\n2. Slow Motion - 3:27\n3. Night Drive - 4:58\n4. Paper Planes - 3:45\n5. Interlude - 1:44\n6. Golden Hour - 3:57\n7. Open Road - 3:22\n8. Something About Us - 3:51\n9. Last Light - 5:44\n10. Short Circuit - 3:26"
+    },
+    "characters": {
+      "description": "Pool the random glyphs come from.",
+      "type": "string",
+      "default": "abcdefghijklmnopqrstuvwxyz!@#$%^&*()_+"
+    }
+  },
+  "timing": {
+    "natural_s": 4,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "bg",
+    "text",
+    "text-dim"
+  ],
+  "use_when": [
+    "A list, tracklist or block of text should decode onto the screen line by line with a hacker-style run of random glyphs.",
+    "You want a fixed-width layout that never reflows while the text appears."
+  ],
+  "avoid_when": [
+    "Each word should scramble and lock in on its own: use scramble-reveal or caption-scramble.",
+    "The text should type with a caret: use typewriter."
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "letter-cascade",
+    "fade"
+  ],
+  "usage": "MosioPrims.scrambleIn(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 135,
+    "frames": [
+      20,
+      68,
+      115
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/danielpetho/fancy",
+    "path": "src/fancy/components/text/scramble-in.tsx",
+    "licence": "MIT",
+    "commit": "f9f62c61207b2dd3210476dd98af3c9a5be24094",
+    "author": "Daniel Petho",
+    "catalogue_item": "blocks/components/scramble-in",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

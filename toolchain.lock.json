@@ -1,0 +1,432 @@
+{
+  "schema": 1,
+  "pinned_at": "2026-11-24",
+  "note": "External, version-pinned executables. Nothing here is bundled in Git. `scripts/bootstrap.sh` installs exactly these and `mosio doctor` verifies them.",
+  "os": {
+    "base_image": "debian:trixie-slim",
+    "release": "Debian 13 (trixie)",
+    "arch": "x86_64",
+    "apt_snapshot_fallback": "https://snapshot.debian.org/archive/debian/20261124T000000Z/"
+  },
+  "rust": {
+    "toolchain": "1.100.0"
+  },
+  "chrome_headless_shell": {
+    "version": "158.0.8127.88",
+    "channel_when_pinned": "Stable",
+    "platform": "linux64",
+    "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.88/linux64/chrome-headless-shell-linux64.zip",
+    "mirrors": ["https://github.com/usemosio/toolchain/releases/download/chrome-headless-shell-158.0.8127.88/chrome-headless-shell-linux64.zip"],
+    "zip_sha256": "63401333cc587645bfaeea7f0c90958b327d249251e23954a47f30112ca23d5b",
+    "binary_relpath": "chrome-headless-shell-linux64/chrome-headless-shell",
+    "binary_sha256": "ff725c1ed878243206416340acd981e9f60bb8265557f927967c782cfa480db4",
+    "modified": false,
+    "license_note": "Chrome for Testing build of Chromium (BSD-3-Clause + third-party notices in LICENSE.headless_shell). Downloaded on demand, never committed. Redistribution and the CfT trusted-content limitation are open items in docs/DEPENDENCIES.md.",
+    "platforms": {
+      "mac-arm64": {
+        "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.88/mac-arm64/chrome-headless-shell-mac-arm64.zip",
+        "mirrors": ["https://github.com/usemosio/toolchain/releases/download/chrome-headless-shell-158.0.8127.88/chrome-headless-shell-mac-arm64.zip"],
+        "zip_sha256": "69320f6869c4defbbdac8b8fa83aef65dc63975e83bbd06899b75dbea5c464b3",
+        "zip_bytes": 105060087,
+        "binary_relpath": "chrome-headless-shell-mac-arm64/chrome-headless-shell",
+        "binary_sha256": "94aa2ddc006b462298814c4f4ed86f13bd834223c28e3f3d60218773a8960ccc"
+      },
+      "mac-x64": {
+        "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.88/mac-x64/chrome-headless-shell-mac-x64.zip",
+        "mirrors": ["https://github.com/usemosio/toolchain/releases/download/chrome-headless-shell-158.0.8127.88/chrome-headless-shell-mac-x64.zip"],
+        "zip_sha256": "dc1ac31965cb2ec7794aed8c66127aceea304ae15353cd56fc4b8bde44091548",
+        "zip_bytes": 112314759,
+        "binary_relpath": "chrome-headless-shell-mac-x64/chrome-headless-shell",
+        "binary_sha256": "408f411de4c6d9757e047c1be0812c622b360620497e271fce173db07ff4cf27"
+      },
+      "win64": {
+        "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.88/win64/chrome-headless-shell-win64.zip",
+        "mirrors": ["https://github.com/usemosio/toolchain/releases/download/chrome-headless-shell-158.0.8127.88/chrome-headless-shell-win64.zip"],
+        "zip_sha256": "e935ea2d4633495b5e9ab7bc66bcd982806329c0ee9ecbafc1ac9596a3b34cdb",
+        "zip_bytes": 127879225,
+        "binary_relpath": "chrome-headless-shell-win64/chrome-headless-shell.exe",
+        "binary_sha256": "d91b470cb8433104e63b6678793d481f8385a52bf32c3f0e6a60cb583b9d6c06"
+      }
+    },
+    "platforms_note": "The top-level url/zip_sha256/binary_* are linux64. Other platforms use the entry for their Chrome for Testing platform name (same version); see docs/design/macos.md."
+  },
+  "ffmpeg": {
+    "source": "debian package",
+    "packages": {
+      "ffmpeg": "7:7.1.5-0+deb13u1",
+      "libx264-164": "2:0.164.3108+git31e19f9-2+b1"
+    },
+    "version_line": "ffmpeg version 7.1.5-0+deb13u1",
+    "buildconf_sha256": "651ad1c83c9fdaab9c7ebf3ea0d320a663d2ee5fa436f572d6d42f3beafe67ab",
+    "license": "GPL-2.0-or-later as built (--enable-gpl, --enable-libx264). Review obligations before distribution; see docs/DEPENDENCIES.md.",
+    "integration": "separate process (stdin/stdout pipes, explicit argv)",
+    "required_encoders": [
+      "libx264",
+      "aac",
+      "ffv1",
+      "prores_ks",
+      "libvpx-vp9",
+      "png",
+      "rawvideo",
+      "pcm_s16le"
+    ],
+    "static": {
+      "note": "Used by the npm install instead of the Debian packages: `mosio setup` downloads these two files into $MOSIO_HOME/ffmpeg/bin and checks every SHA-256. Never bundled in the npm tarball (GPL). `mosio doctor` accepts either this build or the Debian package above.",
+      "platform": "linux-x64",
+      "source": "John Van Sickle static build ffmpeg-7.0.2-amd64-static (https://johnvansickle.com/ffmpeg/), repackaged as one gzip per binary by eugeneware/ffmpeg-static release b6.1.1",
+      "version": "7.0.2",
+      "version_line": "ffmpeg version 7.0.2-static",
+      "ffmpeg": {
+        "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-linux-x64.gz",
+        "gz_sha256": "bfe8a8fc511530457b528c48d77b5737527b504a3797a9bc4866aeca69c2dffa",
+        "gz_bytes": 29354986,
+        "binary_sha256": "e7e7fb30477f717e6f55f9180a70386c62677ef8a4d4d1a5d948f4098aa3eb99",
+        "binary_bytes": 79826272
+      },
+      "ffprobe": {
+        "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffprobe-linux-x64.gz",
+        "gz_sha256": "25d9b6ccb05e3d9de9e04e31e2506d8dd7f9f0418981965ac6df12e8d3afd067",
+        "gz_bytes": 29276839,
+        "binary_sha256": "4f231a1960d83e403d08f7971e271707bec278a9ae18e21b8b5b03186668450d"
+      },
+      "buildconf_sha256": "21d2e68f5570991799783f558f85a6278ad282435c8f52e7e0f24b0bda47bd76",
+      "license": "GPL-3.0-or-later as built (--enable-gpl --enable-version3, libx264, libx265 and others). Downloaded on the user's machine, not redistributed by Mosio; see docs/DEPENDENCIES.md.",
+      "license_file": {
+        "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/linux-x64.LICENSE",
+        "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+      },
+      "platforms": {
+        "darwin-arm64": {
+          "source": "FFmpeg 7.0.2 static release build for macOS arm64 by Martin Riedl (https://ffmpeg.martin-riedl.de/), one zip per binary",
+          "version": "7.0.2",
+          "version_line": "ffmpeg version 7.0.2-https://www.martin-riedl.de",
+          "archive": "zip",
+          "ffmpeg": {
+            "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1726073313_7.0.2/ffmpeg.zip",
+            "zip_sha256": "cb0c071e58945231ae9596ce21c46b94810142d0a664ed1dcc2e9c6f1b2525c4",
+            "zip_bytes": 25955867,
+            "binary_sha256": "b6a6c09a3d7654fdf4a1867e022e14ad361c86d04cc9e00d043d4b74b45f5ecb",
+            "binary_bytes": 61969584
+          },
+          "ffprobe": {
+            "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1726073313_7.0.2/ffprobe.zip",
+            "zip_sha256": "77a8678ea1e47a8495ddebf6561a142abfd8105c1286bfda080dba5f5b064ee2",
+            "zip_bytes": 25885338,
+            "binary_sha256": "51e209b846c2b68ca2268995ccc02c8c34fb489e96ce97ae4d36f561ad807574",
+            "binary_bytes": 61895104
+          },
+          "buildconf_sha256": "7b2aa936e8aa986eb567816bf1f828779f8ca3d9bc8dabce04b2d8ea434697d8",
+          "license_file": {
+            "url": "https://raw.githubusercontent.com/FFmpeg/FFmpeg/n7.0.2/COPYING.GPLv3",
+            "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+          }
+        },
+        "darwin-x64": {
+          "source": "FFmpeg 7.0.2 static release build for macOS amd64 by Martin Riedl (https://ffmpeg.martin-riedl.de/), one zip per binary",
+          "version": "7.0.2",
+          "version_line": "ffmpeg version 7.0.2-https://www.martin-riedl.de",
+          "archive": "zip",
+          "ffmpeg": {
+            "url": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1726075833_7.0.2/ffmpeg.zip",
+            "zip_sha256": "2b11f1ad35a67b9bbe0bf726a3eb0171d4eeabf95081bb34af1b371ecaa1c607",
+            "zip_bytes": 31130037,
+            "binary_sha256": "375a0588d99874013b5b4cb6009490fce9bb470fe6bb6e45e29a3ce3caaa3fc7",
+            "binary_bytes": 89877040
+          },
+          "ffprobe": {
+            "url": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1726075833_7.0.2/ffprobe.zip",
+            "zip_sha256": "efb9b2153dd7748dc8e09027bddb13f4a1472ae4381966f3d2e6646e4350df37",
+            "zip_bytes": 31071671,
+            "binary_sha256": "3f6e5b66ec284e1547b1cc857046f743496b8e0fd4de96659ced1efc25df49c3",
+            "binary_bytes": 89802528
+          },
+          "buildconf_sha256": "524f138f03c4f444892d974acff454ab94cb4973d3398fe4aa432b3ce6c97fd8",
+          "license_file": {
+            "url": "https://raw.githubusercontent.com/FFmpeg/FFmpeg/n7.0.2/COPYING.GPLv3",
+            "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+          }
+        },
+        "win32-x64": {
+          "source": "FFmpeg 7.0.2 release essentials build for Windows x64 by gyan.dev (https://www.gyan.dev/ffmpeg/builds/), from its GitHub release mirror; one zip holding ffmpeg.exe and ffprobe.exe",
+          "version": "7.0.2",
+          "version_line": "ffmpeg version 7.0.2-essentials_build-www.gyan.dev",
+          "archive": "zip",
+          "ffmpeg": {
+            "url": "https://github.com/GyanD/codexffmpeg/releases/download/7.0.2/ffmpeg-7.0.2-essentials_build.zip",
+            "zip_sha256": "d5308d30872b2739cf53169df61faba8639d39a19b20b91e611c177ef676f64c",
+            "zip_bytes": 91406388,
+            "member": "ffmpeg-7.0.2-essentials_build/bin/ffmpeg.exe",
+            "binary_sha256": "33cf0d2a42486a59f74f3b3741d8ff71bed82169db7125e91804cf264b365a4a",
+            "binary_bytes": 86541824
+          },
+          "ffprobe": {
+            "url": "https://github.com/GyanD/codexffmpeg/releases/download/7.0.2/ffmpeg-7.0.2-essentials_build.zip",
+            "zip_sha256": "d5308d30872b2739cf53169df61faba8639d39a19b20b91e611c177ef676f64c",
+            "zip_bytes": 91406388,
+            "member": "ffmpeg-7.0.2-essentials_build/bin/ffprobe.exe",
+            "binary_sha256": "af3c38d4a25acf3bf0f16c3e36b7f0700bbf8fc1159057186a6f3f1fe7cd1611",
+            "binary_bytes": 86380544
+          },
+          "buildconf_sha256": null,
+          "license_file": {
+            "url": "https://raw.githubusercontent.com/FFmpeg/FFmpeg/n7.0.2/COPYING.GPLv3",
+            "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+          },
+          "license": "GPL-3.0-or-later as built (--enable-gpl --enable-version3, libx264, libvpx and others). Downloaded on the user's machine, not redistributed by Mosio; see docs/DEPENDENCIES.md."
+        }
+      },
+      "platforms_note": "The top-level url/sha fields are linux-x64. darwin-* use the entry for `${process.platform}-${process.arch}` (same FFmpeg release, 7.0.2); buildconf_sha256 null = not measured yet, doctor reports it as unverified."
+    }
+  },
+  "fonts": {
+    "packages": {
+      "fonts-inter": "4.1+ds-1",
+      "fonts-dejavu-core": "2.37-8",
+      "fonts-noto-color-emoji": "2.051-0+deb13u1"
+    },
+    "note": "Fixtures never rely on system fonts: gen-assets copies the needed font files into each project's assets/ and pins their hashes. Emoji are the exception: no project ships an emoji font, so the toolchain pins one (Noto Color Emoji) and the browser falls back to it for every emoji character.",
+    "download": {
+      "note": "Used by the npm install instead of fonts-inter: `mosio setup` downloads this file into $MOSIO_HOME/fonts and writes $MOSIO_HOME/fontconfig/fonts.conf so the browser sees it. Same bytes as the font in the Debian package's upstream release.",
+      "family": "Inter",
+      "version": "4.1",
+      "file": "InterVariable.ttf",
+      "url": "https://raw.githubusercontent.com/rsms/inter/v4.1/docs/font-files/InterVariable.ttf",
+      "file_sha256": "4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf",
+      "file_bytes": 879708,
+      "license": "SIL OFL 1.1",
+      "license_file": {
+        "url": "https://raw.githubusercontent.com/rsms/inter/v4.1/LICENSE.txt",
+        "sha256": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a"
+      }
+    },
+    "emoji": {
+      "note": "Linux only. `mosio setup` (npm install) and scripts/bootstrap.sh's static fallback download this file next to Inter in $MOSIO_HOME/fonts; Debian hosts get it from the fonts-noto-color-emoji package above (Debian builds its own TTF, so the bytes differ from this upstream file). Windows and macOS use the system emoji font (Segoe UI Emoji, Apple Color Emoji).",
+      "family": "Noto Color Emoji",
+      "version": "2.051",
+      "platforms": [
+        "linux"
+      ],
+      "file": "NotoColorEmoji.ttf",
+      "url": "https://raw.githubusercontent.com/googlefonts/noto-emoji/v2.051/fonts/NotoColorEmoji.ttf",
+      "file_sha256": "72a635cb3d2f3524c51620cdde406b217204e8a6a06c6a096ff8ed4b5fd6e27b",
+      "file_bytes": 10673480,
+      "license": "SIL OFL 1.1",
+      "license_file": {
+        "url": "https://raw.githubusercontent.com/googlefonts/noto-emoji/v2.051/fonts/LICENSE",
+        "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2"
+      }
+    }
+  },
+  "libraries": {
+    "gsap": {
+      "optional": true,
+      "version": "3.15.1",
+      "tarball": "https://registry.npmjs.org/gsap/-/gsap-3.15.1.tgz",
+      "tarball_sha256": "c70a3bcf656015f32b4f6456e686034564c90d64280db535cfbd84de4497d988",
+      "file_in_tarball": "package/dist/gsap.min.js",
+      "file_sha256": "3d1bea374ab1b703cc5c4105358eec63c4465efdc573931dc116e34a0a190c1b",
+      "served_at": "/_lib/gsap@3.15.1/gsap.min.js",
+      "license_note": "GSAP Standard 'no charge' license (Webflow). Optional adapter only; licence review before any distribution."
+    },
+    "three": {
+      "optional": true,
+      "version": "0.187.0",
+      "tarball": "https://registry.npmjs.org/three/-/three-0.187.0.tgz",
+      "tarball_sha256": "ff540832ded0cfe919764d24a3d88f3e2a05f23303f876423e4f893841e90728",
+      "file_in_tarball": "package/build/three.module.js",
+      "file_at": "build/three.module.js",
+      "file_sha256": "104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341",
+      "extract_dirs": [
+        "package/build",
+        "package/examples/jsm",
+        "package/LICENSE"
+      ],
+      "served_at": "/_lib/three@0.187.0/build/three.module.js (+ /_lib/three@0.187.0/examples/jsm/...)",
+      "license_note": "MIT (three.js authors). Optional 3D adapter library; served only to projects that declare it."
+    },
+    "lottie-web": {
+      "optional": true,
+      "version": "5.13.0",
+      "tarball": "https://registry.npmjs.org/lottie-web/-/lottie-web-5.13.0.tgz",
+      "tarball_sha256": "00f306a9b5669abf9622c418b549681d1b858e0b7fa7ea6adc0772ca57c3fd4f",
+      "file_in_tarball": "package/build/player/lottie.min.js",
+      "file_at": "build/player/lottie.min.js",
+      "file_sha256": "2eb762973aec914d981f426123040bfac9d26217239605e225ddc7cee17618ac",
+      "extract_dirs": [
+        "package/build/player/lottie.min.js"
+      ],
+      "served_at": "/_lib/lottie-web@5.13.0/build/player/lottie.min.js",
+      "license_note": "MIT (Airbnb / Bodymovin authors). Optional: Lottie JSON animations; served only to projects that declare it."
+    },
+    "d3": {
+      "optional": true,
+      "version": "7.9.0",
+      "tarball": "https://registry.npmjs.org/d3/-/d3-7.9.0.tgz",
+      "tarball_sha256": "7e36605710a2ba54846797c8c6d888911341b215ae53257dc32a49a0b824355e",
+      "file_in_tarball": "package/dist/d3.min.js",
+      "file_sha256": "f2094bbf6141b359722c4fe454eb6c4b0f0e42cc10cc7af921fc158fceb86539",
+      "served_at": "/_lib/d3@7.9.0/d3.min.js",
+      "license_note": "ISC (Mike Bostock). Optional: charts and data-driven SVG; served only to projects that declare it."
+    }
+  },
+  "blender": {
+    "optional": true,
+    "version": "5.2.5",
+    "url": "https://download.blender.org/release/Blender5.2/blender-5.2.5-linux-x64.tar.xz",
+    "tarball_sha256": "6a93f1316ea794dec3027129fbc05f48b368184be25a8f993dd0301a6020a204",
+    "binary_relpath": "blender-5.2.5-linux-x64/blender",
+    "integration": "separate process (blender -b --factory-startup, autoexec disabled), Mosio driver script, JSON events on stdout",
+    "headless_packages": [
+      "xvfb",
+      "xauth",
+      "libegl1",
+      "libgl1-mesa-dri",
+      "libglx-mesa0",
+      "mesa-vulkan-drivers",
+      "libvulkan1",
+      "bubblewrap",
+      "libxi6",
+      "libxxf86vm1",
+      "libxfixes3",
+      "libxrender1",
+      "libsm6",
+      "libxkbcommon0",
+      "libx11-6",
+      "libxext6",
+      "libice6",
+      "libwayland-client0",
+      "libdecor-0-0"
+    ],
+    "license_note": "GPL-2.0-or-later (Blender). Run unmodified as an external executable; not linked or bundled. Distribution review item."
+  },
+  "cutout": {
+    "note": "Optional person/subject cutout (`mosio media cutout`). Installed by `scripts/bootstrap.sh --cutout` or on first use / `mosio media cutout --fetch` into $MOSIO_HOME/cutout; verified by sha256 on every use and by `mosio doctor`. Nothing here is committed to Git.",
+    "runtime": {
+      "name": "onnxruntime",
+      "version": "1.32.0",
+      "licence": "MIT",
+      "source": "Microsoft.ML.OnnxRuntime 1.32.0 (official build, CPU, linux-x64) from nuget.org",
+      "url": "https://github.com/usemosio/mosio-packs/releases/download/onnxruntime-1.32.0-a9150bc2/microsoft.ml.onnxruntime.1.32.0.nupkg",
+      "archive_sha256": "a9150bc2992cbbb6722070da9910e1ffa989a8bfc67bdd5bb8e745ca755641db",
+      "member": "runtimes/linux-x64/native/libonnxruntime.so",
+      "file_sha256": "4213d6d8c42ac4754865849cb139d31fc39127db6a326babf90bbc81a6eb52fc",
+      "size_bytes": 34824680
+    },
+    "models": [
+      {
+        "id": "modnet",
+        "roles": [
+          "portrait"
+        ],
+        "default": true,
+        "optional": false,
+        "description": "MODNet photographic portrait matting (people, soft hair)",
+        "licence": "Apache-2.0",
+        "source": "Xenova/modnet ONNX export of the official MODNet photographic portrait matting weights, revision fa2fa54",
+        "url": "https://github.com/usemosio/mosio-packs/releases/download/modnet-07c308cf/modnet.onnx",
+        "file": "modnet.onnx",
+        "sha256": "07c308cf0fc7e6e8b2065a12ed7fc07e1de8febb7dc7839d7b7f15dd66584df9",
+        "size_bytes": 25888640,
+        "kind": "prob",
+        "input": "short-side:512",
+        "mean": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "std": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "output_index": -1,
+        "still_only": false,
+        "min_ram_gib": 1,
+        "low_memory": false
+      },
+      {
+        "id": "birefnet-lite",
+        "roles": [
+          "subject"
+        ],
+        "default": false,
+        "optional": true,
+        "description": "BiRefNet_lite dichotomous segmentation (objects, products; stills only)",
+        "licence": "MIT",
+        "source": "onnx-community/BiRefNet_lite-ONNX fp32, revision de15b22",
+        "url": "https://github.com/usemosio/mosio-packs/releases/download/birefnet-lite-56000243/birefnet-lite.onnx",
+        "file": "birefnet-lite.onnx",
+        "sha256": "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333",
+        "size_bytes": 224005088,
+        "kind": "logit",
+        "input": "fixed:1024x1024",
+        "mean": [
+          0.485,
+          0.456,
+          0.406
+        ],
+        "std": [
+          0.229,
+          0.224,
+          0.225
+        ],
+        "output_index": -1,
+        "still_only": true,
+        "min_ram_gib": 7,
+        "low_memory": true
+      }
+    ]
+  },
+  "registry": {
+    "note": "Optional download (mosio registry fetch), never in Git. Built by scripts/registry-pack.py from the platform repo at platform_commit; licences and sources: THIRD_PARTY_NOTICES.md and each item's catalogue entry.",
+    "platform_commit": "e40df0db205cb3433b518dd051914aa45214b326",
+    "url": "https://github.com/usemosio/mosio-packs/releases/download/registry-45354fc7/registry-pack-e40df0db.tar.gz",
+    "sha256": "45354fc7f9f4c8dc15ee39ba014f4ac741351547ae898649de4739f51bcc62bf",
+    "bytes": 3545062,
+    "items": 1041,
+    "categories": {
+      "ai": 3,
+      "backgrounds": 2,
+      "camera": 8,
+      "captions": 35,
+      "commerce": 26,
+      "compositions": 3,
+      "data": 2,
+      "data-viz": 6,
+      "effects": 8,
+      "filters": 10,
+      "graphic-looks": 9,
+      "icons": 496,
+      "layout": 4,
+      "logo-stings": 9,
+      "motion-graphics": 37,
+      "paper": 3,
+      "shaders": 80,
+      "shapes": 6,
+      "social": 6,
+      "templates": 5,
+      "transitions": 46,
+      "typography": 171,
+      "ui": 40,
+      "ui-blocks": 26
+    },
+    "gsap_plugins": [
+      "CustomEase",
+      "DrawSVGPlugin",
+      "MotionPathPlugin",
+      "Physics2DPlugin",
+      "MorphSVGPlugin"
+    ],
+    "catalogue_sha256": "bcdebbc90905e621eaaba081d1ee894d8295373101af7b9ed71b1cef822553f3"
+  },
+  "sfx": {
+    "note": "Optional curated sound-effects pack (`mosio media sfx fetch`). Installed into $MOSIO_HOME/sfx and verified by sha256 on every use and by `mosio doctor`. Assembled by scripts/sfx-pack.py from the platform sound bank at platform_commit. The zip is not in Git.",
+    "name": "mosio-sfx-1",
+    "licence": "MIT (earshot) and CC0-1.0 (Kenney)",
+    "platform_commit": "e40df0db205cb3433b518dd051914aa45214b326",
+    "url": "https://github.com/usemosio/mosio-packs/releases/download/sfx-c084a3de/mosio-sfx-1.zip",
+    "archive_sha256": "c084a3deed05ad4a292a7f5fe07a6e539355c389f2fd86023b7645a1170aa15f",
+    "size_bytes": 6350523,
+    "catalogue_sha256": "99fbecd8341f152fb3bc83b28ab961e159c553c6798fbd0cee6dd2e886a5b7ed"
+  }
+}

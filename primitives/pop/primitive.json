@@ -1,0 +1,89 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "pop",
+  "title": "Pop",
+  "kind": "motion",
+  "version": "0.1.0",
+  "summary": "Scale 0.7 to 1 with a small overshoot. The only entrance that overshoots.",
+  "api": "MosioPrims.pop(tl, target, vars)",
+  "target": "One or more elements (selector, element or list).",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "from_scale": {
+      "type": "number",
+      "default": 0.7,
+      "min": 0.3,
+      "max": 0.95,
+      "description": "Scale at the first frame."
+    },
+    "stagger": {
+      "type": "number",
+      "default": 0.09,
+      "min": 0,
+      "max": 0.25,
+      "description": "Seconds between items when the target matches several elements (60-120 ms reads as a sequence)."
+    }
+  },
+  "timing": {
+    "natural_s": 0.5,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out",
+  "tokens": [],
+  "use_when": [
+    "badges, buttons, icons, price tags and stickers",
+    "one small accent per scene"
+  ],
+  "avoid_when": [
+    "long text (the overshoot makes it wobble)",
+    "more than one pop per second, which looks like a toy"
+  ],
+  "pairs_with": [
+    "cta-lockup",
+    "stat-counter",
+    "fade"
+  ],
+  "usage": "MosioPrims.pop(tl, '.badge', { at: 0.8 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      12,
+      45,
+      73
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/brand.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <style>
+    h2 { position: absolute; left: 140px; top: 110px; font-size: 88px; }
+    .feat { position: absolute; left: 140px; width: 820px; height: 190px; display: flex; align-items: center; gap: 36px;
+            background: rgba(255,255,255,.06); border: 2px solid rgba(255,255,255,.08); border-radius: 24px; padding: 0 40px; }
+    .feat b { font-size: 76px; color: var(--accent-2); width: 90px; }
+    .feat span { font-size: 42px; font-weight: 700; }
+    .shot { position: absolute; width: 760px; height: 430px; border-radius: 26px; object-fit: cover; box-shadow: 0 40px 90px rgba(0,0,0,.5); }
+  </style>
+</head>
+<body>
+  <div class="scene">
+    <h2 data-mosio-id="features/title">Why teams switch</h2>
+    <div class="feat" style="top:310px" data-mosio-id="features/f1"><b>01</b><span data-mosio-id="features/f1-text">Edit one word, re-render one scene</span></div>
+    <div class="feat" style="top:530px" data-mosio-id="features/f2"><b>02</b><span data-mosio-id="features/f2-text">Every frame checked against a clean render</span></div>
+    <div class="feat" style="top:750px" data-mosio-id="features/f3"><b>03</b><span data-mosio-id="features/f3-text">Roll back any change instantly</span></div>
+    <img class="shot" style="left:1040px; top:250px" src="/assets/img/feature-1.png" alt="" data-mosio-id="features/shot1">
+    <img class="shot" style="left:1100px; top:560px" src="/assets/img/feature-2.png" alt="" data-mosio-id="features/shot2">
+  </div>
+  <script>
+    // GSAP is an optional adapter: this scene declares it, the others do not need it.
+    const tl = gsap.timeline({ paused: true, defaults: { ease: "power3.out" } });
+    tl.from('[data-mosio-id="features/title"]', { opacity: 0, y: 40, duration: 0.7 }, 0.2)
+      .from(".feat", { opacity: 0, x: -120, duration: 0.8, stagger: 0.35 }, 0.6)
+      .from('[data-mosio-id="features/shot1"]', { opacity: 0, rotation: 6, scale: 0.8, duration: 1.0 }, 1.2)
+      .from('[data-mosio-id="features/shot2"]', { opacity: 0, rotation: -6, scale: 0.8, duration: 1.0 }, 1.6)
+      .to('[data-mosio-id="features/shot1"]', { y: -30, duration: 6, ease: "sine.inOut" }, 2.6)
+      .to('[data-mosio-id="features/shot2"]', { y: 30, duration: 6, ease: "sine.inOut" }, 2.6);
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

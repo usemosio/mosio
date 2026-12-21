@@ -1,0 +1,3 @@
+{ "mosio": 0, "name": "fault-f9-camera-unknown-target", "description": "The scene's camera aims at an id no element has.",
+  "width": 640, "height": 360, "fps": 30, "seed": 0, "background": "#000000", "libraries": [], "shared": [], "assets": [],
+  "scenes": [ { "id": "s", "src": "scenes/s.html", "frames": 30 } ], "transitions": [], "audio": [] }

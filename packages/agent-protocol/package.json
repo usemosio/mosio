@@ -1,0 +1,9 @@
+{
+  "name": "@mosio/agent-protocol",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mosio Agent Host protocol: event schema mosio.agent.event/1, thread reducer, host client (HTTP + WebSocket replay), deterministic in-browser host",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" }
+}

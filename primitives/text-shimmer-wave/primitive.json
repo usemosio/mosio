@@ -1,0 +1,171 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "text-shimmer-wave",
+  "title": "Text Shimmer Wave",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "A wave of light runs through muted text: each letter in turn lifts toward the viewer, tilts, grows slightly and brightens, then settles back, and the wave repeats.",
+  "api": "MosioPrims.textShimmerWave(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "item_duration": {
+      "description": "Seconds each letter takes for its lift.",
+      "type": "number",
+      "default": 1,
+      "min": 0.3,
+      "max": 3
+    },
+    "spread": {
+      "description": "Higher values let the wave travel faster across the line.",
+      "type": "number",
+      "default": 1,
+      "min": 0.3,
+      "max": 3
+    },
+    "z_distance": {
+      "description": "Lift toward the viewer, in pixels.",
+      "type": "number",
+      "default": 10,
+      "min": 0,
+      "max": 60
+    },
+    "x_distance": {
+      "description": "Sideways drift, in pixels.",
+      "type": "number",
+      "default": 2,
+      "min": -30,
+      "max": 30
+    },
+    "y_distance": {
+      "description": "Vertical drift, in pixels (negative is up).",
+      "type": "number",
+      "default": -2,
+      "min": -30,
+      "max": 30
+    },
+    "scale_distance": {
+      "description": "Peak scale of a letter.",
+      "type": "number",
+      "default": 1.1,
+      "min": 1,
+      "max": 1.6
+    },
+    "rotate_y_distance": {
+      "description": "Peak tilt around the vertical axis.",
+      "type": "number",
+      "default": 10,
+      "min": 0,
+      "max": 60
+    },
+    "font_size": {
+      "description": "Text size in pixels.",
+      "type": "number",
+      "default": 80,
+      "min": 12,
+      "max": 240
+    },
+    "color": {
+      "description": "Resting color of the letters.",
+      "type": "string",
+      "default": "var(--text-dim)"
+    },
+    "highlight_color": {
+      "description": "Color of a letter at the peak of the wave.",
+      "type": "string",
+      "default": "var(--bg)"
+    },
+    "font_weight": {
+      "description": "Weight of the text.",
+      "type": "string",
+      "default": "600",
+      "enum": [
+        "400",
+        "500",
+        "600",
+        "700",
+        "800"
+      ]
+    },
+    "text": {
+      "description": "The line of text.",
+      "type": "string",
+      "default": "Generating your story"
+    }
+  },
+  "timing": {
+    "natural_s": 4,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "bg",
+    "text",
+    "text-dim"
+  ],
+  "use_when": [
+    "A status line (loading, thinking, generating) needs life without changing its words.",
+    "A quiet highlight that travels along one line of text."
+  ],
+  "avoid_when": [
+    "A single clean specular sweep that returns to normal: use text-shimmer.",
+    "The text must stay perfectly still and flat."
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "letter-cascade",
+    "fade"
+  ],
+  "usage": "MosioPrims.textShimmerWave(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 135,
+    "frames": [
+      20,
+      68,
+      115
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/ibelick/motion-primitives",
+    "path": "components/core/text-shimmer-wave.tsx",
+    "licence": "MIT",
+    "commit": "120f64f6ca60348e251f929e9c81f11ccbe45eda",
+    "author": "ibelick",
+    "catalogue_item": "blocks/components/text-shimmer-wave",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

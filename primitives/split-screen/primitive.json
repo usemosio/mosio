@@ -1,0 +1,108 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "split-screen",
+  "title": "Split screen",
+  "kind": "transition",
+  "version": "0.1.0",
+  "summary": "The frame splits along the middle: the outgoing layer opens like doors, or the next one widens from a line.",
+  "api": "MosioPrims.splitScreen(tl, target, vars)",
+  "target": "Not used: pass null. Layers are `from` and `to` in vars.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "from": {
+      "type": "selector|null",
+      "default": null,
+      "description": "Outgoing layer (a full-frame element). Needed for modes between and out."
+    },
+    "to": {
+      "type": "selector|null",
+      "default": null,
+      "description": "Incoming layer. Needed for modes between and in."
+    },
+    "mode": {
+      "type": "string",
+      "default": "between",
+      "enum": [
+        "between",
+        "out",
+        "in"
+      ],
+      "description": "between = swap two layers in one scene; out = leave a scene (ends hidden/covered); in = start a scene (from hidden/covered). Out then in cover a hard cut between two scenes."
+    },
+    "axis": {
+      "type": "string",
+      "default": "vertical",
+      "enum": [
+        "vertical",
+        "horizontal"
+      ],
+      "description": "vertical = the split line is vertical (halves left and right); horizontal = halves top and bottom."
+    },
+    "style": {
+      "type": "string",
+      "default": "doors",
+      "enum": [
+        "doors",
+        "slit"
+      ],
+      "description": "doors = the outgoing layer opens from the middle to the edges; slit = the incoming layer opens from a line through the middle."
+    }
+  },
+  "timing": {
+    "natural_s": 0.8,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a slot shorter than the motion shrinks it. A transition has no hold or exit."
+  },
+  "eases": "move power2.inOut",
+  "tokens": [],
+  "use_when": [
+    "before / after, or two sides of a story",
+    "a symmetric, formal change of scene"
+  ],
+  "avoid_when": [
+    "fast montage cuts",
+    "back-to-back with another clip-path transition"
+  ],
+  "pairs_with": [
+    "shape-wipe",
+    "title-card",
+    "dip-to-color"
+  ],
+  "usage": "MosioPrims.splitScreen(tl, null, { from: '#a', to: '#b', axis: 'vertical', style: 'doors', at: 2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 120,
+    "frames": [
+      27,
+      72,
+      100
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

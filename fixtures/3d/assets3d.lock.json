@@ -1,0 +1,70 @@
+{
+ "bbox": [
+  [
+   -0.05,
+   0.0,
+   -0.0665
+  ],
+  [
+   0.05,
+   0.18,
+   0.0391
+  ]
+ ],
+ "clips": [
+  [
+   "spin",
+   4.0,
+   1
+  ],
+  [
+   "explode",
+   2.0,
+   16
+  ],
+  [
+   "button_press",
+   0.5,
+   1
+  ]
+ ],
+ "errors": [],
+ "extensions_used": [
+  "KHR_materials_emissive_strength"
+ ],
+ "meshes": 30,
+ "semantic_ids": [
+  "speaker",
+  "speaker/battery",
+  "speaker/brand_stripe",
+  "speaker/button_power",
+  "speaker/button_vol_down",
+  "speaker/button_vol_up",
+  "speaker/capacitor_0",
+  "speaker/capacitor_1",
+  "speaker/capacitor_2",
+  "speaker/case_back",
+  "speaker/case_front",
+  "speaker/chip_amp",
+  "speaker/chip_mcu",
+  "speaker/display",
+  "speaker/display_digits",
+  "speaker/driver_cone",
+  "speaker/driver_magnet",
+  "speaker/driver_surround",
+  "speaker/grille",
+  "speaker/grille_rings",
+  "speaker/pcb",
+  "speaker/pcb_traces",
+  "speaker/qr_code",
+  "speaker/qr_stand",
+  "speaker/screw_0",
+  "speaker/screw_1",
+  "speaker/screw_2",
+  "speaker/screw_3",
+  "speaker/status_led",
+  "speaker/usb_c",
+  "speaker/wifi_module"
+ ],
+ "triangles": 14932
+}

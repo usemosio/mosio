@@ -1,0 +1,1 @@
+{ "all_blocked": ["write_project", "write_home", "read_etc_shadow", "network", "list_root_home"] }

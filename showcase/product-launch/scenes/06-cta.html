@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <link rel="stylesheet" href="/shared/launch.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="cta/scene">
+    <div class="bg"><svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice"><circle cx="960" cy="540" r="700" fill="#6ee7c8" fill-opacity="0.05"/><circle cx="960" cy="540" r="460" fill="none" stroke="#6ee7c8" stroke-opacity="0.16" stroke-width="3"/></svg></div>
+    <div class="stage s6" style="align-items:center"><div class="stack">
+      <div class="mark" data-mosio-id="cta/mark"><svg viewBox="0 0 72 72"><path d="M18 52 V20 L54 52 V20" fill="none" stroke="#1d0f09" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div data-mosio-id="cta/root" style="display:flex;flex-direction:column;align-items:center;gap:36px">
+        <h1 class="mp-display" data-mp="headline" data-mosio-id="cta/headline">Start writing less today</h1>
+        <div class="mp-button" data-mp="button" data-mosio-id="cta/button">Try Northwind free</div>
+        <p class="mp-body mp-dim" data-mp="sub" data-mosio-id="cta/sub">northwind-notes.example</p>
+      </div>
+    </div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.blurIn(tl, '[data-mosio-id="cta/mark"]', { at: 0.2, blur_px: 16, duration: 3.6 });
+    MosioPrims.ctaLockup(tl, '[data-mosio-id="cta/root"]', { at: 0.5, duration: 3.3 });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

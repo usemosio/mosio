@@ -1,0 +1,90 @@
+/* torn-paper-rip: converted, see primitive.json source */
+.mp-c-torn-paper-rip { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-torn-paper-rip .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-torn-paper-rip .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-torn-paper-rip *,
+.mp-c-torn-paper-rip *::before,
+.mp-c-torn-paper-rip *::after {
+            box-sizing: border-box;
+          }
+.mp-c-torn-paper-rip .mp-cr {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            container-type: size;
+            isolation: isolate;
+            color: var(--fg, var(--bg));
+            font-family: var(--font-display, "Inter", system-ui, sans-serif);
+          }
+.mp-c-torn-paper-rip .tpr-clip {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            background: var(--bg, transparent);
+          }
+.mp-c-torn-paper-rip .tpr-stage {
+            position: absolute;
+            inset: 0;
+          }
+.mp-c-torn-paper-rip .tpr-layer {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+          }
+.mp-c-torn-paper-rip .tpr-layer > img,
+.mp-c-torn-paper-rip .tpr-layer > video {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+          }
+.mp-c-torn-paper-rip .tpr-from-clip {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+          }
+.mp-c-torn-paper-rip .tpr-from-clip > img,
+.mp-c-torn-paper-rip .tpr-from-clip > video {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+          }
+.mp-c-torn-paper-rip .tpr-rim {
+            position: absolute;
+            inset: 0;
+            filter: blur(0.12cqmin);
+          }
+.mp-c-torn-paper-rip .tpr-rim-shape {
+            position: absolute;
+            inset: 0;
+            background: var(--tpr-rim-color, var(--text));
+          }
+.mp-c-torn-paper-rip .tpr-rim-grain {
+            position: absolute;
+            inset: 0;
+            filter: url(#tpr-grain-filter);
+            opacity: 0.5;
+            mix-blend-mode: multiply;
+          }
+.mp-c-torn-paper-rip .tpr-default {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+          }
+.mp-c-torn-paper-rip .tpr-default-mark {
+            font-size: 5cqmin;
+            font-weight: 700;
+            letter-spacing: 0.3em;
+            text-transform: uppercase;
+            opacity: 0.5;
+          }
+.mp-c-torn-paper-rip .tpr-from .tpr-default {
+            background: var(--text);
+            color: var(--bg);
+          }
+.mp-c-torn-paper-rip .tpr-to .tpr-default {
+            background: var(--bg);
+            color: var(--text);
+          }

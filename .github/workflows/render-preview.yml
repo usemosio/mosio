@@ -1,0 +1,55 @@
+name: render-preview
+
+# Dogfood of actions/render: a pull request that touches a showcase project (or the action itself) gets a rendered
+# preview of showcase/product-launch and one comment that later pushes update. It runs on a plain, non-root Ubuntu runner,
+# the way a user's repository would, with mosio built from this checkout (the npm package is the default for users).
+on:
+  pull_request:
+    paths:
+      - "showcase/**"
+      - "actions/render/**"
+      - ".github/workflows/render-preview.yml"
+
+concurrency:
+  group: render-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  preview:
+    # fork and Dependabot PRs get a read-only token, so the preview comment could not be posted
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'depot-ubuntu-24.04-8' }}
+    timeout-minutes: 30
+    env:
+      MOSIO_HOME: ${{ github.workspace }}/.mosio-home
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false   # the build runs dependency code: no token on disk for it
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+            .mosio-home/browsers
+            .mosio-home/ffmpeg
+            .mosio-home/fonts
+          key: render-preview-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'toolchain.lock.json') }}
+          restore-keys: render-preview-
+      - name: "Build and install mosio (Ubuntu: the pinned static FFmpeg and Inter instead of the Debian packages)"
+        run: set -o pipefail; STATIC_FALLBACK=1 scripts/install.sh --yes --no-mcp --no-studio --apparmor yes 2>&1 | tail -20
+      - name: Fonts the showcase loads (not stored in the repository, as in scripts/showcase-launch.sh)
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends fonts-inter > /dev/null
+          src=$(dirname "$(fc-list | grep -m1 -o '/[^:]*Inter-Regular.otf')")
+          mkdir -p showcase/product-launch/assets/fonts
+          for f in Inter-Regular Inter-Bold Inter-ExtraBold; do cp "$src/$f.otf" showcase/product-launch/assets/fonts/; done
+      - uses: ./actions/render
+        with:
+          project: showcase/product-launch
+          mosio-path: ${{ github.workspace }}/target/release/mosio
+          retention-days: "3"

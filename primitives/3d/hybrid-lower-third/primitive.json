@@ -1,0 +1,74 @@
+{
+  "schema": "mosio.primitive3d/1",
+  "id": "hybrid-lower-third",
+  "title": "HTML lower third over 3D",
+  "kind": "3d",
+  "version": "0.1.0",
+  "summary": "Daylight-lit clay product floats in and settles; a 2D lower-third primitive and a callout that tracks a 3D part sit on top.",
+  "api": "createKit(THREE) from /shared/mosio-kit-3d.js",
+  "helpers": [
+    "lights.daylight",
+    "floatSettle",
+    "camera.dolly",
+    "materials (clay)"
+  ],
+  "requires": [
+    "webgl2"
+  ],
+  "libraries": [
+    "three@0.187.0",
+    "mosio-three@0.1.0",
+    "gsap@3.15.1"
+  ],
+  "shared": [
+    "shared/tokens.css",
+    "shared/prim.css",
+    "shared/mosio-kit-3d.js",
+    "shared/demo-product.js",
+    "shared/mosio-prims.js"
+  ],
+  "assets": [
+    "assets/fonts/Inter-Regular.otf",
+    "assets/fonts/Inter-Bold.otf",
+    "assets/fonts/Inter-ExtraBold.otf",
+    "assets/fonts/inter-extrabold.typeface.json"
+  ],
+  "tokens": [
+    "bg",
+    "main",
+    "accent",
+    "text",
+    "surface",
+    "text-dim"
+  ],
+  "use_when": [
+    "naming a product or speaker over a 3D shot",
+    "callouts that must follow a moving 3D part"
+  ],
+  "avoid_when": [
+    "scenes where HTML text must be crisp at 3D depth (use text3d instead)"
+  ],
+  "pairs_with": [
+    "product-turntable",
+    "flythrough-title"
+  ],
+  "usage": "MosioPrims.lowerThird(tl, '[data-mosio-id=\"lt/root\"]', { at: 0.8, duration: 4, exit: true });\nctx.label(document.getElementById('callout'), 'product/led_ring', { anchor: 'left', offset: [0.5,0,0] });\nK.floatSettle(product, { start: 0, settleAt: 3.2, drop: 0.5 });",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 165,
+    "frames": [
+      25,
+      80,
+      140
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.5,
+      "outlier_share": 0.01
+    }
+  },
+  "licence": "Own work; three.js (MIT) and GSAP are pinned project libraries; Inter is SIL OFL 1.1."
+}

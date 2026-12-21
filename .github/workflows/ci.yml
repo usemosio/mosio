@@ -1,0 +1,261 @@
+name: ci
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  push:
+    branches: [main]
+  workflow_dispatch:   # runs the full tier on any runner
+
+# Adding any label other than ci:full starts a run that does nothing; it gets its own group so it cancels nothing.
+concurrency:
+  group: ci-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'ci:full' && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  # the acceptance suites assert the lossless png path (cache reuse, frame hashes, byte-identical reruns); the default
+  # quality (master) is checked by scripts/publish-matrix.sh
+  MOSIO_QUALITY: lossless
+
+defaults:
+  run:
+    shell: bash
+
+# Every shard runs in the Debian 13 image the sandbox template is provisioned from (scripts/e2b/template/provision.sh),
+# as root with an unprivileged `mosio` user, at /work/mosio. --privileged lets bubblewrap create user namespaces.
+# Shards run in parallel (Depot runners in usemosio/mosio-private, GitHub-hosted elsewhere); each one restores the cargo/npm caches, so the wall clock is the slowest shard.
+jobs:
+  # A pull request whose changed files are all "light" skips the build shards and runs the light check below instead
+  # (about 1 min instead of about 12). Light files are: anything under skills/ (Markdown read by agents), and
+  # documentation nobody compiles or tests: Markdown under docs/, top-level *.md (README, CHANGELOG, CONTRIBUTING,
+  # THIRD_PARTY_NOTICES ...) and LICENSE* files. docs/CLI.md and docs/TROUBLESHOOTING.md are NOT light: the Rust crate
+  # include_str!s them and unit tests assert on their content. Docs images (docs/agent/screens/*.png) are not light
+  # either (the agent CI job copies them). Any other file, an empty diff, and every push to main run the build shards.
+  #
+  # Tiers (.github/ci-shards.json): a pull request runs the "pr" shards (on Depot: 8-core runners) (lint, unit tests, the core
+  # render acceptance, agent, studio unit). The "full" shards (3D, NM, studio e2e, SDK, supply chain, agent sandbox) run on
+  # every push to main on Depot (see the tier step for GitHub-hosted runners), and on a pull request labelled ci:full. This keeps a PR push at about a quarter of the runner
+  # minutes of the whole matrix.
+  changes:
+    if: github.event.action != 'labeled' || github.event.label.name == 'ci:full'
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'depot-ubuntu-24.04' }}
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+      full: ${{ steps.tier.outputs.full }}
+      shards: ${{ steps.tier.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          files="$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")"
+          echo "$files"
+          code=false
+          [ -n "$files" ] || code=true
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            case "$f" in
+              docs/CLI.md|docs/TROUBLESHOOTING.md) code=true ;;   # compiled into the binary (include_str!)
+              skills/*) ;;
+              docs/*.md) ;;
+              */*) code=true ;;
+              *.md|LICENSE|LICENSE-*|LICENSE.*) ;;
+              *) code=true ;;
+            esac
+          done <<< "$files"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+      - id: tier
+        env:
+          # Depot (usemosio/mosio-private): every push to main runs the full tier. GitHub-hosted runners (the public
+          # repository, forks): a push runs the "pr" tier; the full tier runs by hand (workflow_dispatch) or with ci:full.
+          FULL: ${{ (github.event_name == 'push' && github.repository == 'usemosio/mosio-private') || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+          PR: ${{ github.event_name == 'pull_request' }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          full = os.environ['FULL'] == 'true'
+          shards = [s for s in json.load(open('.github/ci-shards.json')) if full or s['tier'] == 'pr']
+          if os.environ['PR'] == 'true':
+              for s in shards:
+                  if s['tier'] == 'pr':
+                      s['runner'] = 'depot-ubuntu-24.04-8'
+          print('full=' + ('true' if full else 'false'))
+          print('shards=' + json.dumps(shards, separators=(',', ':')))
+          PY
+
+  # Job id kept as skills-only so an existing required-check name still resolves; it now covers docs-only PRs too.
+  skills-only:
+    needs: changes
+    if: needs.changes.outputs.code == 'false'
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'depot-ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Error-code registry and skill frontmatter (cheap doc checks)
+        run: |
+          python3 scripts/check-error-codes.py
+          python3 - <<'PY'
+          import glob, re, sys
+          bad = []
+          for p in sorted(glob.glob('skills/*/SKILL.md')):
+              name = p.split('/')[1]
+              head = open(p, encoding='utf-8').read().split('\n---', 1)[0]
+              m = re.search(r'^name:\s*(\S+)', head, re.M)
+              if not head.startswith('---') or not m or m.group(1).strip('"\'') != name or not re.search(r'^description:\s*\S', head, re.M):
+                  bad.append(p)
+          print('skills checked:', len(glob.glob('skills/*/SKILL.md')), 'bad:', bad)
+          sys.exit(1 if bad else 0)
+          PY
+
+  # Emulates an agent sandbox (Claude.ai code execution, Codex, plain Docker): the mosio binary built here runs as root in a
+  # fresh container with an empty MOSIO_HOME and storage.googleapis.com blocked. `mosio setup` has to take Chromium from the
+  # GitHub mirror, and the render has to fall back to --no-sandbox, say so (W_NO_SANDBOX) and leave a readable MP4.
+  agent-sandbox:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.full == 'true'
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'depot-ubuntu-24.04-16' }}
+    timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 25 || 90 }}   # GitHub-hosted runners have fewer cores
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cache-agent-sandbox-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: cache-agent-sandbox-
+      - name: Build mosio
+        run: cargo build --release --locked -p mosio
+      - name: Run as root with Google blocked
+        run: |
+          mkdir -p "$RUNNER_TEMP/agent-out"
+          # Claude.ai's sandbox blocks Google and mosio.me; /etc/hosts has no wildcards, so every mosio.me host is listed
+          hosts=""
+          for h in storage.googleapis.com mosio.me www.mosio.me app.mosio.me mcp.mosio.me api.mosio.me; do
+            hosts="$hosts --add-host $h=0.0.0.0 --add-host $h=::1"
+          done
+          docker run --rm $hosts \
+            -v "$PWD/target/release/mosio:/usr/local/bin/mosio:ro" \
+            -v "$PWD/toolchain.lock.json:/usr/local/bin/toolchain.lock.json:ro" \
+            -v "$PWD/scripts/ci-agent-sandbox.sh:/ci.sh:ro" \
+            -v "$RUNNER_TEMP/agent-out:/out" \
+            debian:trixie bash /ci.sh
+      - name: Assert the MP4 and the sandbox fallback
+        run: |
+          out="$RUNNER_TEMP/agent-out"
+          cat "$out/probe.json"
+          jq -e '.streams[0] as $s | $s.nb_read_frames != null and ($s.nb_read_frames | tonumber) > 0 and $s.width > 0 and $s.height > 0' "$out/probe.json"
+          jq -e '.execution.browser.sandbox == "off (root)"' "$out/render.json"
+          jq -e '[.warnings[]? | select(.code == "W_NO_SANDBOX")] | length == 1' "$out/render.json"
+          grep -q W_NO_SANDBOX "$out/render.err"
+          # the setup took Chromium from the mirror, the probe result is cached, doctor reports root and the sources
+          jq -e '.sandbox == "off"' "$out/sandbox.json"
+          jq -e '[.checks[] | select(.name == "chrome.sandbox_root")] | length == 1' "$out/doctor.json"
+          jq -e '[.checks[] | select(.name | startswith("sources."))] | length == 3' "$out/doctor.json"
+          [ "$(cat "$out/mp4-mode")" = 644 ] || [ "$(cat "$out/mp4-mode")" = 664 ] || { echo "MP4 mode $(cat "$out/mp4-mode")"; exit 1; }
+
+  shard:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    name: ${{ matrix.name }}
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || matrix.runner }}
+    timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 40 || 120 }}   # GitHub-hosted runners have fewer cores
+    container:
+      image: debian:trixie
+      options: --init --shm-size=4g --privileged --security-opt seccomp=unconfined
+    strategy:
+      fail-fast: false
+      # The shard list lives in .github/ci-shards.json; the changes job picks the tier (see its comment above).
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.shards) }}
+    steps:
+      - name: Base packages
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates curl rsync python3 >/dev/null
+      - uses: actions/checkout@v4
+      - name: Provision toolchain
+        run: scripts/e2b/template/provision.sh "$GITHUB_WORKSPACE" 2>&1 | tail -30
+      # the pinned Blender tarball (about 100 s to fetch from a mirror on every 3D shard): bootstrap-3d.sh still checks its
+      # SHA-256 against toolchain.lock.json before it extracts it, so a cached copy is used only when it is the pinned one
+      - name: Blender tarball cache
+        if: matrix.blender
+        uses: actions/cache@v4
+        with:
+          path: /opt/mosio/downloads
+          key: blender-tarball-${{ hashFiles('toolchain.lock.json') }}
+          restore-keys: blender-tarball-
+      - name: Blender
+        if: matrix.blender
+        # download.blender.org answers 403 to some cloud IP ranges: pre-fetch the pinned tarball (bootstrap-3d.sh
+        # verifies its SHA-256 and skips its own download), trying mirrors in turn
+        run: |
+          . /etc/profile.d/mosio-ci.sh
+          apt-get update -qq && apt-get install -y -qq --no-install-recommends jq >/dev/null
+          url=$(jq -r .blender.url toolchain.lock.json); f=$(basename "$url"); sha=$(jq -r .blender.tarball_sha256 toolchain.lock.json)
+          mkdir -p "$MOSIO_HOME/downloads"
+          if [ -f "$MOSIO_HOME/downloads/$f" ] && echo "$sha  $MOSIO_HOME/downloads/$f" | sha256sum -c --quiet -; then echo "cached $f"; else
+          for u in "$url" "https://mirror.clarkson.edu/blender/release/Blender5.2/$f" "https://ftp.nluug.nl/pub/graphics/blender/release/Blender5.2/$f" "https://mirrors.dotsrc.org/blender/blender-release/Blender5.2/$f"; do
+            echo "trying $u"
+            curl -fsSL --retry 2 -A "Mozilla/5.0" -o "$MOSIO_HOME/downloads/$f" "$u" && echo "$sha  $MOSIO_HOME/downloads/$f" | sha256sum -c --quiet - && break
+          done
+          fi
+          # only the pinned tarball goes into the cache
+          find "$MOSIO_HOME/downloads" -maxdepth 1 -type f ! -name "$f" -delete
+          scripts/bootstrap-3d.sh 2>&1 | tail -10
+      - name: Stage source at /work/mosio
+        run: mkdir -p /work && rsync -a "$GITHUB_WORKSPACE"/ /work/mosio/
+      - uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/cargo/registry
+            /work/mosio/target
+            /root/.npm
+          key: cache-${{ matrix.profile }}-${{ hashFiles('Cargo.lock', 'package-lock.json', 'rust-toolchain.toml') }}-${{ matrix.name }}
+          restore-keys: |
+            cache-${{ matrix.profile }}-${{ hashFiles('Cargo.lock', 'package-lock.json', 'rust-toolchain.toml') }}-
+            cache-${{ matrix.profile }}-
+      - name: Unprivileged user namespaces
+        run: sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Run
+        working-directory: /work/mosio
+        env:
+          STUDIO_COMMIT: ${{ github.sha }}
+          MOSIO_COMMIT: ${{ github.sha }}
+          # a test that lacks ffmpeg, the lock or the network fails here instead of skipping
+          MOSIO_REQUIRE_PREREQS: "1"
+        run: |
+          . /etc/profile.d/mosio-ci.sh
+          # watchdog: if a shard is still running after 7 minutes, show what it is doing
+          ( sleep 420; echo "::group::watchdog"; ps -eo pid,ppid,stat,etime,pcpu,rss,args --sort=-pcpu | cut -c1-220 | head -40; free -m; df -h /dev/shm /tmp; echo "::endgroup::" ) &
+          ${{ matrix.cmd }}
+      - name: Stage report and failed logs
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import csv, glob, os
+          for tsv in glob.glob('/work/mosio/out/**/*.tsv', recursive=True):
+              d = os.path.dirname(tsv)
+              print('::group::' + tsv); print(open(tsv).read()); print('::endgroup::')
+              for row in csv.reader(open(tsv), delimiter='\t'):
+                  if len(row) < 2 or row[1] in ('0', 'rc', 'PASS'): continue
+                  for log in (f'{d}/{row[0]}.log', f'{d}/logs/{row[0]}.log'):
+                      if os.path.exists(log):
+                          print('::group::FAILED ' + log); print(''.join(open(log, errors='replace').readlines()[-80:])); print('::endgroup::')
+          PY
+          for f in /work/mosio/out/3d/acceptance.log /work/mosio/out/3d/caps.json /home/mosio/acc-frames/w1-kinetic-main.seq.log /home/mosio/acc-export/*.log; do [ -f "$f" ] && { echo "::group::$f"; tail -60 "$f"; echo "::endgroup::"; }; done; true
+      # Only failed shards keep their out/ dir, for a few days: uploading every shard of every run filled the
+      # account's artifact storage quota, which then failed unrelated jobs.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        continue-on-error: true
+        with:
+          name: logs-${{ matrix.name }}
+          path: /work/mosio/out
+          if-no-files-found: ignore
+          retention-days: 3

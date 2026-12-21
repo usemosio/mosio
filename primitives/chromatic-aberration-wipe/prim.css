@@ -1,0 +1,72 @@
+/* chromatic-aberration-wipe: converted, see primitive.json source */
+.mp-c-chromatic-aberration-wipe { --mpc-u: calc(var(--w) / 1920);  }
+.mp-c-chromatic-aberration-wipe {
+    --mpc-accent: var(--main);
+    --mpc-ink: var(--bg);
+    --mpc-muted: var(--bg);
+    --mpc-surface: var(--text);
+    color: var(--mpc-ink);
+    font-family: Inter, system-ui, sans-serif;
+  }
+.mp-c-chromatic-aberration-wipe {
+    position: relative;
+    width: calc(760 * var(--mpc-u));
+    height: calc(428 * var(--mpc-u));
+    overflow: hidden;
+    border-radius: calc(30 * var(--mpc-u));
+    background: var(--bg);
+    box-shadow: 0 calc(28 * var(--mpc-u)) calc(80 * var(--mpc-u)) rgba(15, 23, 42, 0.2);
+  }
+.mp-c-chromatic-aberration-wipe .scene {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-weight: 900;
+    font-size: calc(58 * var(--mpc-u));
+    letter-spacing: -0.05em;
+    color: var(--bg);
+  }
+.mp-c-chromatic-aberration-wipe .from {
+    background: linear-gradient(135deg, var(--bg), var(--bg));
+    transform: translate(
+        calc(var(--mpc-from-x, 0px) * var(--mpc-wipe-ax, 1)),
+        calc(var(--mpc-from-y, 0px) + var(--mpc-from-x, 0px) * var(--mpc-wipe-ay, 0))
+      )
+      scale(var(--mpc-from-scale, 1));
+    filter: blur(var(--mpc-from-blur, 0px));
+  }
+.mp-c-chromatic-aberration-wipe .to {
+    background: linear-gradient(135deg, var(--mpc-scene-a, var(--main)), var(--mpc-scene-b, var(--main)));
+    transform: translate(
+        calc(var(--mpc-to-x, 0px) * var(--mpc-wipe-ax, 1)),
+        calc(var(--mpc-to-y, 0px) + var(--mpc-to-x, 0px) * var(--mpc-wipe-ay, 0))
+      )
+      scale(var(--mpc-to-scale, 1));
+    clip-path: inset(
+      calc(var(--mpc-clip-top, 0%) + var(--mpc-clip-right, 100%) * var(--mpc-wipe-t, 0))
+        calc(var(--mpc-clip-right, 100%) * var(--mpc-wipe-r, 1))
+        calc(var(--mpc-clip-bottom, 0%) + var(--mpc-clip-right, 100%) * var(--mpc-wipe-b, 0))
+        calc(var(--mpc-clip-left, 0%) + var(--mpc-clip-right, 100%) * var(--mpc-wipe-l, 0))
+    );
+  }
+.mp-c-chromatic-aberration-wipe .fx {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+    mix-blend-mode: screen;
+    transform: translateX(var(--mpc-fx-x, -110%));
+  }
+.mp-c-chromatic-aberration-wipe .rgb {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: calc(var(--mpc-rgb-opacity, 0) * var(--mpc-rgb-strength, 1));
+    background: linear-gradient(
+      90deg,
+      rgba(239, 68, 68, 0.35),
+      transparent,
+      rgba(34, 211, 238, 0.35)
+    );
+    transform: translateX(calc(var(--mpc-rgb-x, 0px) * var(--mpc-rgb-strength, 1)));
+  }

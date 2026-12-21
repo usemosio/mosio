@@ -1,0 +1,23 @@
+/* text-state-swap: converted, see primitive.json source */
+.mp-c-text-state-swap { --mpc-u: calc(var(--w) / 1920);  }
+.mp-c-text-state-swap {
+    position: relative;
+    width: calc(250 * var(--mpc-u));
+    height: calc(36 * var(--mpc-u));
+    color: var(--mpc-text-color, var(--text));
+    font:
+      900 calc(28 * var(--mpc-u))/1 Inter,
+      system-ui,
+      sans-serif;
+  }
+.mp-c-text-state-swap span {
+    position: absolute;
+    left: 0;
+    top: 0;
+    filter: blur(var(--mpc-text-blur, 0px));
+    transform: translateY(calc(var(--mpc-text-y, 0px) * var(--mpc-text-reach, 1)));
+    will-change: transform, filter, opacity;
+  }
+.mp-c-text-state-swap .to {
+    opacity: 0;
+  }

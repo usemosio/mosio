@@ -1,0 +1,35 @@
+{
+  "kind": "inspection",
+  "expect_findings": [
+    {
+      "scene": "craft",
+      "code": "W_BLANK_FIRST_FRAME"
+    },
+    {
+      "scene": "craft",
+      "code": "W_TEXT_HOLD_SHORT",
+      "id": "craft/flash"
+    },
+    {
+      "scene": "craft",
+      "code": "W_DEAD_SPAN"
+    },
+    {
+      "code": "W_NO_AUDIO"
+    }
+  ],
+  "expect_clean": [
+    {
+      "code": "W_TEXT_HOLD_SHORT",
+      "id": "craft/ok"
+    },
+    {
+      "code": "W_TEXT_HOLD_SHORT",
+      "id": "calm/steady"
+    },
+    {
+      "code": "W_DEAD_SPAN",
+      "scene": "calm"
+    }
+  ]
+}

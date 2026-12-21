@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 360px; height: 640px; background: #101828; overflow: hidden; font-family: sans-serif; }
+  .box { position: absolute; box-sizing: border-box; padding: 8px; color: #fff; font-size: 13px; line-height: 16px; border-radius: 8px; }
+  .step { width: 150px; min-height: 90px; }
+  .lbl { white-space: nowrap; background: #2a9d8f; }
+</style>
+</head>
+<body>
+<div class="box step" style="left:105px;top:130px;background:#e63946" data-mosio-id="step-1">1. Collect</div>
+<div class="box step" style="left:105px;top:360px;background:#2a9d8f" data-mosio-id="step-2">2. Check it</div>
+<script type="application/mosio-camera">
+{ "feel": "calm",
+  "shots": [ { "shot": "tour", "targets": ["#step-1", "#step-2"], "move": 1.6, "fit": 0.5, "hold": "auto" } ] }
+</script>
+</body>
+</html>

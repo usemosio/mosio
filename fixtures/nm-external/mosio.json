@@ -1,0 +1,16 @@
+{
+  "mosio": 0,
+  "name": "nm-external",
+  "description": "NM benchmark 6: an external-renderer RGBA frame sequence (24 fps, straight alpha, mosio.render-artifact/1) over footage in a 30 fps portrait project.",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "background": "#000000",
+  "assets": ["assets/phone.mp4", "assets/cube/artifact.json"],
+  "scenes": [],
+  "tracks": [
+    { "id": "footage", "kind": "video", "z": -1, "clips": [ { "id": "phone", "src": "assets/phone.mp4", "start": 0, "frames": 120, "fit": "cover", "audio": false } ] },
+    { "id": "render3d", "kind": "video", "z": 1, "clips": [ { "id": "cube", "src": "assets/cube/artifact.json", "start": 0, "frames": 120, "fit": "none", "speed": "1", "transform": { "x": 0, "y": -420, "scale": 1.4 } } ] }
+  ],
+  "output": { "default": { "codec": "h264", "crf": 18, "preset": "medium", "pix_fmt": "yuv420p", "gop_frames": 60 } }
+}

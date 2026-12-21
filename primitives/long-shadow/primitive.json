@@ -1,0 +1,138 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "long-shadow",
+  "title": "Long Shadow",
+  "kind": "motion",
+  "version": "0.1.0",
+  "summary": "A flat icon pops in and casts a long shadow to the frame edge, then the light swings and the shadow sweeps around on a spring. A built-in check badge stands in for the mark; a host replaces the contents of the .ls-mark layers with its own flat icon.",
+  "api": "MosioPrims.longShadow(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "angle_from": {
+      "description": "Shadow direction in degrees at the start (0 is right, 90 is down).",
+      "type": "number",
+      "default": 45,
+      "min": 0,
+      "max": 360
+    },
+    "angle_to": {
+      "description": "Shadow direction after the light swings.",
+      "type": "number",
+      "default": 135,
+      "min": 0,
+      "max": 360
+    },
+    "fade": {
+      "description": "Fade the shadow toward its far end, 0 to 1.",
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 1
+    },
+    "shadow_color": {
+      "description": "Shadow color.",
+      "type": "string",
+      "default": "var(--text)"
+    },
+    "background": {
+      "description": "Background color.",
+      "type": "string",
+      "default": "var(--text)"
+    },
+    "icon_color": {
+      "description": "Color of the built-in badge.",
+      "type": "string",
+      "default": "var(--accent)"
+    },
+    "check_color": {
+      "description": "Color of the check mark on the built-in badge.",
+      "type": "string",
+      "default": "var(--text)"
+    },
+    "speed": {
+      "description": "Playback speed.",
+      "type": "number",
+      "default": 1,
+      "min": 0.1,
+      "max": 4
+    }
+  },
+  "timing": {
+    "natural_s": 2.34,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "bg",
+    "text",
+    "accent"
+  ],
+  "use_when": [
+    "A flat icon, badge or logo mark should get the classic flat-design long shadow, with a little motion in it.",
+    "A success, feature or app icon beat needs a calm, clean accent that fills the frame without extra elements.",
+    "You want depth on a flat mark without lighting it in 3D."
+  ],
+  "avoid_when": [
+    "The subject is a word that should rise out of the plane on a solid 3D body: use extrude-pop.",
+    "A line of text should be uncovered and wiped by moving shadows: use shadow-sweep-text.",
+    "The mark should land with a heavy impact rather than a soft pop: use impact-shake."
+  ],
+  "pairs_with": [
+    "fade",
+    "ken-burns",
+    "pop"
+  ],
+  "usage": "MosioPrims.longShadow(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 86,
+    "frames": [
+      13,
+      43,
+      73
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/Remocn/remocn",
+    "path": "registry/remocn/long-shadow/index.tsx",
+    "licence": "MIT",
+    "commit": "126221ae00ba86eb40b65731b125ff398687d3b7",
+    "author": "Remocn",
+    "catalogue_item": "blocks/components/long-shadow",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

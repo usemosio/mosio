@@ -1,0 +1,29 @@
+{
+  "mosio": 0,
+  "name": "inspect-craft",
+  "description": "Craft-check fixture: a film that opens on an empty frame and stays empty past the 0.5 s grace period, shows a seven-word line for about half a second, then stands still for more than 3 s, runs 20 s and has no sound. The second scene is the clean control: its line holds long enough and something moves on every frame.",
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "seed": 7,
+  "background": "#0b1020",
+  "libraries": [
+    "gsap@3.15.1"
+  ],
+  "shared": [],
+  "assets": [],
+  "scenes": [
+    {
+      "id": "craft",
+      "src": "scenes/craft.html",
+      "frames": 300
+    },
+    {
+      "id": "calm",
+      "src": "scenes/calm.html",
+      "frames": 300
+    }
+  ],
+  "transitions": [],
+  "audio": []
+}

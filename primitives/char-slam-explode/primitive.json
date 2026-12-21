@@ -1,0 +1,110 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "char-slam-explode",
+  "title": "Char Slam Explode",
+  "kind": "motion",
+  "version": "0.1.0",
+  "summary": "Headline glyphs hold in a deterministic scatter, then reassemble with an overshooting slam and a three-frame landing shake.",
+  "api": "MosioPrims.charSlamExplode(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "accent": {
+      "description": "Headline and glow color.",
+      "type": "string",
+      "default": "green",
+      "enum": [
+        "green",
+        "blue",
+        "violet"
+      ]
+    },
+    "spread": {
+      "description": "Distance and rotation of the scattered glyphs.",
+      "type": "string",
+      "default": "tight",
+      "enum": [
+        "tight",
+        "wild"
+      ]
+    },
+    "text": {
+      "description": "Text split into glyphs for the scatter and slam.",
+      "type": "string",
+      "default": "Impact"
+    }
+  },
+  "timing": {
+    "natural_s": 3.5,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "bg",
+    "text",
+    "accent",
+    "main"
+  ],
+  "use_when": [
+    "a ready-made look for this effect inside a scene"
+  ],
+  "avoid_when": [
+    "when a plain fade or rise does the job"
+  ],
+  "pairs_with": [
+    "fade",
+    "ken-burns",
+    "pop"
+  ],
+  "usage": "MosioPrims.charSlamExplode(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 120,
+    "frames": [
+      18,
+      60,
+      102
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Apache-2.0; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/heygen-com/hyperframes",
+    "path": "registry/char-slam-explode",
+    "licence": "Apache-2.0",
+    "commit": "1071ff35a7ba803decfc1a6f8fcf810009e83018",
+    "catalogue_item": "registry/components/char-slam-explode",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

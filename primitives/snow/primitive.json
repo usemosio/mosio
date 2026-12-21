@@ -1,0 +1,134 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "snow",
+  "title": "Snow",
+  "kind": "particles",
+  "version": "0.1.0",
+  "summary": "Soft flakes at three depths drift down and sway. They are in flight from the first frame.",
+  "api": "MosioPrims.snow(tl, canvasOrContainer, vars)",
+  "target": "A <canvas class=\"mp-fx\"> (sized by CSS) or any positioned container, in which a full-size canvas is created.",
+  "parts": [],
+  "vars": {
+    "seed": {
+      "type": "integer",
+      "default": 1,
+      "description": "Seed of the particle hash. Same seed, same particles; change it for another arrangement."
+    },
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (scene time)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Emission slot, seconds: new particles are born from `at` until `at + duration`, those in flight finish their life. null = until the end of the scene."
+    },
+    "count": {
+      "type": "integer",
+      "default": 320,
+      "min": 1,
+      "max": 4000,
+      "description": "Particles. Hard cap 4000 for this preset; `mosio check` warns when the effects of one scene add up to more than 2000 (W_PARTICLES_BUDGET)."
+    },
+    "colors": {
+      "type": "string[]",
+      "default": [
+        "--text"
+      ],
+      "description": "Theme token names (1 to 8), for example --accent. Never colour literals: the effect follows the theme."
+    },
+    "gravity": {
+      "type": "number",
+      "default": 95,
+      "min": -5000,
+      "max": 5000,
+      "description": "Fall acceleration, px/s squared at 1080p."
+    },
+    "drag": {
+      "type": "number",
+      "default": 1.5,
+      "min": 0,
+      "max": 20,
+      "description": "Air drag, 1/s. Higher stops fast particles sooner; terminal speed = gravity / drag."
+    },
+    "wind": {
+      "type": "number",
+      "default": 30,
+      "min": -3000,
+      "max": 3000,
+      "description": "Ambient wind, px/s at 1080p (positive = to the right). Particles drift toward it."
+    },
+    "sway": {
+      "type": "number",
+      "default": 26,
+      "min": 0,
+      "max": 500,
+      "description": "Side-to-side sway, px at 1080p."
+    },
+    "life": {
+      "type": "number",
+      "default": 14,
+      "min": 0.1,
+      "max": 120,
+      "description": "Life of one particle, seconds."
+    },
+    "life_var": {
+      "type": "number",
+      "default": 0.15,
+      "min": 0,
+      "max": 0.9,
+      "description": "Random life variation, 0 to 0.9 (0.25 = life +/- 25 %)."
+    },
+    "size": {
+      "type": "number",
+      "default": 11,
+      "min": 0.5,
+      "max": 400,
+      "description": "Largest flake, px at 1080p (far flakes are a quarter of it)."
+    }
+  },
+  "timing": {
+    "natural_s": 14,
+    "elastic": true,
+    "rule": "Closed form: the state of every particle at time t is computed from (seed, vars, t) alone, so any frame renders on its own, in any order. `at` and `duration` are scene seconds; the timeline is extended to cover the effect."
+  },
+  "eases": "none: motion is ballistic (gravity, drag, wind), not eased",
+  "tokens": [
+    "text"
+  ],
+  "use_when": [
+    "a seasonal or calm ambient layer",
+    "a winter scene behind a title"
+  ],
+  "avoid_when": [
+    "fast, energetic edits",
+    "text-heavy slides where moving dots distract"
+  ],
+  "pairs_with": [
+    "dust-drift",
+    "title-card",
+    "ken-burns"
+  ],
+  "usage": "MosioPrims.snow(tl, '.fx', { count: 320, wind: 40 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 120,
+    "frames": [
+      0,
+      50,
+      110
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work (a closed-form particle model); no third-party code."
+}

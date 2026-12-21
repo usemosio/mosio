@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 640px; height: 360px; background: #101828; overflow: hidden; font-family: sans-serif; }
+  .box { position: absolute; box-sizing: border-box; padding: 8px; color: #fff; font-size: 13px; line-height: 16px; border-radius: 8px; }
+  .step { width: 150px; min-height: 90px; }
+  .lbl { white-space: nowrap; background: #2a9d8f; }
+</style>
+</head>
+<body>
+<div data-mosio-depth="1" style="position:absolute;left:-60px;top:-60px;width:760px;height:480px;background:repeating-linear-gradient(90deg,#1b2a47 0 40px,#101828 40px 80px)"></div>
+<div class="box" style="left:380px;top:170px;width:120px;height:24px;padding:4px;background:#e63946" data-mosio-id="cap">Moving backdrop</div>
+<script type="application/mosio-camera">
+[
+  { "shot": "zoom-in", "to": "cap", "fit": 0.5, "dur": 3 },
+  { "shot": "parallax", "strength": 0.5 }
+]
+</script>
+</body>
+</html>

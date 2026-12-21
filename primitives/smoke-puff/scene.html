@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="smoke-puff/scene">
+    <canvas class="mp-fx" data-mosio-id="smoke-puff/fx"></canvas>
+    <div class="mp-center"><h1 class="mp-display" data-mosio-id="smoke-puff/title">Gone</h1><p class="mp-body mp-dim" data-mosio-id="smoke-puff/sub">A soft puff of smoke</p></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.smokePuff(tl, '[data-mosio-id="smoke-puff/fx"]', { at: 0.3, origin: [50, 78] });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

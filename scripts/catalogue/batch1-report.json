@@ -1,0 +1,184 @@
+{
+  "batch": 1,
+  "source": {
+    "origin": "https://github.com/heygen-com/hyperframes",
+    "commit": "1071ff35a7ba803decfc1a6f8fcf810009e83018",
+    "licence": "Apache-2.0",
+    "dir": "registry/components",
+    "upstreamDir": "registry/components"
+  },
+  "converted": [
+    "blur-out-up",
+    "chromatic-aberration-wipe",
+    "grid-pixelate-wipe",
+    "line-by-line-slide",
+    "rgb-glitch-text",
+    "shared-axis-y",
+    "shared-axis-z",
+    "strikethrough-replace",
+    "text-stagger",
+    "text-state-swap",
+    "vignette"
+  ],
+  "skipped_duplicate": [
+    {
+      "id": "blur-in",
+      "same_as": "blur-in",
+      "reason": "same id and behaviour"
+    },
+    {
+      "id": "bottom-up-letters",
+      "same_as": "letter-cascade",
+      "reason": "letters rise in (from: bottom)"
+    },
+    {
+      "id": "confetti",
+      "same_as": "confetti-burst",
+      "reason": "confetti burst"
+    },
+    {
+      "id": "directional-wipe",
+      "same_as": "shape-wipe",
+      "reason": "travelling edge reveals the next layer"
+    },
+    {
+      "id": "fade-through",
+      "same_as": "dip-to-color",
+      "reason": "fade out, fade in the next layer"
+    },
+    {
+      "id": "focus-blur-resolve",
+      "same_as": "blur-in",
+      "reason": "blur and opacity resolve together"
+    },
+    {
+      "id": "per-word-crossfade",
+      "same_as": "per-word-rise",
+      "reason": "words fade in with a short vertical drift"
+    },
+    {
+      "id": "slot-machine-roll",
+      "same_as": "slot-machine-roll",
+      "reason": "same id and behaviour"
+    },
+    {
+      "id": "soft-blur-in",
+      "same_as": "blur-in",
+      "reason": "blur and opacity resolve together"
+    },
+    {
+      "id": "staggered-fade-up",
+      "same_as": "per-word-rise",
+      "reason": "words fade and lift in turn"
+    },
+    {
+      "id": "top-down-letters",
+      "same_as": "letter-cascade",
+      "reason": "letters drop in (from: top)"
+    },
+    {
+      "id": "typewriter",
+      "same_as": "typewriter",
+      "reason": "same id and behaviour"
+    }
+  ],
+  "rejected": [
+    {
+      "id": "caption-blend-difference",
+      "reason": "class-based item without root markup (the effect is applied to the author's own elements)"
+    },
+    {
+      "id": "echo-smear",
+      "reason": "class-based item without root markup (the effect is applied to the author's own elements)"
+    },
+    {
+      "id": "inline-highlight",
+      "reason": "class-based item without root markup (the effect is applied to the author's own elements)"
+    },
+    {
+      "id": "matrix-decode",
+      "reason": "the glyph cycling lived in a host-side script, the recipe alone is a plain rise: not the effect its name promises"
+    },
+    {
+      "id": "mesh-gradient-bg",
+      "reason": "timeline recipe does not evaluate alone: Cannot read properties of undefined (reading 'toArray')"
+    },
+    {
+      "id": "motion-blur",
+      "reason": "class-based item without root markup (the effect is applied to the author's own elements)"
+    },
+    {
+      "id": "parallax-unzoom",
+      "reason": "class-based item without root markup (the effect is applied to the author's own elements)"
+    },
+    {
+      "id": "parallax-zoom",
+      "reason": "class-based item without root markup (the effect is applied to the author's own elements)"
+    },
+    {
+      "id": "perspective-marquee",
+      "reason": "timeline recipe uses a linear ease (house rule: no linear ease)"
+    },
+    {
+      "id": "sheet-spring-up",
+      "reason": "timeline recipe does not evaluate alone: Unexpected identifier 'are'"
+    },
+    {
+      "id": "shimmer-sweep",
+      "reason": "class-based item without root markup (the effect is applied to the author's own elements)"
+    },
+    {
+      "id": "spotlight-card",
+      "reason": "timeline recipe does not evaluate alone: Cannot read properties of undefined (reading 'toArray')"
+    },
+    {
+      "id": "streaming-text",
+      "reason": "timeline recipe uses a linear ease (house rule: no linear ease)"
+    },
+    {
+      "id": "tracking-in",
+      "reason": "class-based item without root markup (the effect is applied to the author's own elements)"
+    },
+    {
+      "id": "typing-indicator",
+      "reason": "timeline recipe does not evaluate alone: Cannot read properties of undefined (reading 'toArray')"
+    }
+  ],
+  "excluded": [
+    {
+      "id": "x-follow-card",
+      "reason": "brand or trademark imitation"
+    }
+  ],
+  "deferred": [
+    "animated-bar-chart",
+    "arc-motion-path",
+    "avatar-group-hover",
+    "badge-pop",
+    "camera-rig-depth-stack",
+    "card-resize",
+    "dynamic-grid",
+    "icon-swap",
+    "input-feedback",
+    "keyframe-scrub-stack",
+    "menu-morph",
+    "micro-transitions",
+    "number-pop-in",
+    "number-wheel",
+    "onboarding-stepper-flow",
+    "page-slide",
+    "panel-reveal",
+    "pendulum-swing",
+    "separator",
+    "settings-toggle-flow",
+    "signup-flow",
+    "skeleton-reveal",
+    "stagger-lattice",
+    "success-check",
+    "svg-line-draw-loader",
+    "tabs-slide-indicator",
+    "terminal-simulator",
+    "three-orbiting-cards",
+    "tilt-card"
+  ]
+}

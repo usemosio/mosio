@@ -1,0 +1,113 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "typewriter",
+  "title": "Typewriter",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "Letters appear one by one at a fixed rate with a caret that follows them.",
+  "api": "MosioPrims.typewriter(tl, target, vars)",
+  "target": "One text element; its text nodes are split into letters in place and carets are inserted between them.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "cps": {
+      "type": "number",
+      "default": 22,
+      "min": 4,
+      "max": 30,
+      "description": "Letters per second (30 at most: one letter per frame at 30 fps)."
+    },
+    "lead": {
+      "type": "number",
+      "default": 0.3,
+      "min": 0,
+      "max": 2,
+      "description": "Seconds the caret waits alone before the first letter."
+    },
+    "caret": {
+      "type": "string",
+      "default": "blink",
+      "enum": [
+        "blink",
+        "solid",
+        "none"
+      ],
+      "description": "After the last letter: blink a finite number of times and stay on, stay solid, or no caret."
+    },
+    "tone": {
+      "type": "string",
+      "default": "accent",
+      "enum": [
+        "accent",
+        "main",
+        "text"
+      ],
+      "description": "Theme colour of the caret."
+    }
+  },
+  "timing": {
+    "natural_s": 1.5,
+    "elastic": true,
+    "rule": "Typing speed is fixed by `cps`; a slot too short for it speeds the typing up (never above one letter per frame). The caret blink is finite and stops before the exit."
+  },
+  "eases": "letters step (no ease); exit launch power2.in",
+  "tokens": [
+    "accent",
+    "main",
+    "text"
+  ],
+  "use_when": [
+    "a command, a search query or a short line that is being written",
+    "code or terminal-style scenes"
+  ],
+  "avoid_when": [
+    "long paragraphs (the slot becomes long)",
+    "text under 3 letters"
+  ],
+  "pairs_with": [
+    "fade",
+    "cursor-click",
+    "highlight-sweep"
+  ],
+  "usage": "MosioPrims.typewriter(tl, '.query', { at: 0.4, cps: 18 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 105,
+    "frames": [
+      20,
+      38,
+      62
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

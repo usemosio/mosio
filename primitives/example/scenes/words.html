@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="words/scene">
+    <div class="mp-center">
+      <div class="mp-eyebrow" data-mosio-id="words/eyebrow">Text primitives</div>
+      <h2 class="mp-display" data-mosio-id="words/head">Make every word <em class="acc">count</em></h2>
+      <p class="mp-body" data-mosio-id="words/sub">Ship <span data-mosio-id="words/slot"><span data-mp="word" class="acc">faster</span><span data-mp="word" class="acc">smarter</span><span data-mp="word" class="acc">calmer</span></span> videos with <span data-mosio-id="words/mark">no extra tools</span> and <span data-mosio-id="words/line">no surprises</span></p>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.fade(tl, '[data-mosio-id="words/eyebrow"]', { at: 0.2, duration: 3.8 });
+    MosioPrims.letterCascade(tl, '[data-mosio-id="words/head"]', { at: 0.4, duration: 3.6, order: 'center' });
+    MosioPrims.fade(tl, '[data-mosio-id="words/sub"]', { at: 1.2, duration: 2.8 });
+    MosioPrims.wordSwap(tl, '[data-mosio-id="words/slot"]', { at: 1.6, duration: 2.4 });
+    MosioPrims.highlightSweep(tl, '[data-mosio-id="words/mark"]', { at: 2.4, duration: 1.6 });
+    MosioPrims.underlineDraw(tl, '[data-mosio-id="words/line"]', { at: 2.9, duration: 1.1 });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

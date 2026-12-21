@@ -1,0 +1,550 @@
+[
+ {
+  "fn": "revisionsFromCoreLog",
+  "args": [
+   [
+    {
+     "id": "r1",
+     "parent": null,
+     "message": "init",
+     "created_unix": 100
+    },
+    {
+     "id": "r2",
+     "parent": "r1",
+     "message": "edit",
+     "created_unix": 200,
+     "author": {
+      "kind": "human",
+      "id": "studio"
+     },
+     "prompt": [
+      "make it red",
+      "bigger"
+     ],
+     "model": "m-1",
+     "take": "main"
+    },
+    {
+     "id": "r3",
+     "parent": "r2",
+     "message": "agent",
+     "created_unix": 300,
+     "author": {
+      "kind": "agent",
+      "id": "claude"
+     },
+     "prompt": [],
+     "model": "",
+     "take": ""
+    },
+    {
+     "id": "r4",
+     "parent": "r3",
+     "message": "sys",
+     "created_unix": 400,
+     "author": {
+      "kind": "system",
+      "id": "cli"
+     }
+    },
+    {
+     "id": "r5",
+     "parent": "r4",
+     "message": "odd",
+     "created_unix": 500,
+     "author": {
+      "kind": "robot",
+      "id": "x"
+     }
+    },
+    {
+     "id": "r6",
+     "parent": "r5",
+     "message": "null author",
+     "created_unix": 600,
+     "author": null
+    },
+    {
+     "id": "r2",
+     "parent": "r4",
+     "message": "retried",
+     "created_unix": 999
+    },
+    {
+     "id": "r7",
+     "message": "no parent",
+     "created_unix": 700,
+     "author": {
+      "kind": "human"
+     }
+    }
+   ],
+   "r5"
+  ],
+  "out": [
+   {
+    "id": "r7",
+    "parent": null,
+    "message": "no parent",
+    "created_unix": 700,
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "user"
+    },
+    "head": false
+   },
+   {
+    "id": "r6",
+    "parent": "r5",
+    "message": "null author",
+    "created_unix": 600,
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "unknown"
+    },
+    "head": false
+   },
+   {
+    "id": "r5",
+    "parent": "r4",
+    "message": "odd",
+    "created_unix": 500,
+    "status": "working",
+    "status_source": "runtime",
+    "author": {
+     "kind": "unknown",
+     "name": "x"
+    },
+    "head": true
+   },
+   {
+    "id": "r4",
+    "parent": "r3",
+    "message": "sys",
+    "created_unix": 400,
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "system",
+     "name": "cli"
+    },
+    "head": false
+   },
+   {
+    "id": "r3",
+    "parent": "r2",
+    "message": "agent",
+    "created_unix": 300,
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "agent",
+     "name": "claude"
+    },
+    "head": false
+   },
+   {
+    "id": "r2",
+    "parent": "r1",
+    "message": "edit",
+    "created_unix": 200,
+    "prompt": [
+     "make it red",
+     "bigger"
+    ],
+    "model": "m-1",
+    "take": "main",
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "user",
+     "name": "studio"
+    },
+    "head": false
+   },
+   {
+    "id": "r1",
+    "parent": null,
+    "message": "init",
+    "created_unix": 100,
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "unknown"
+    },
+    "head": false
+   }
+  ]
+ },
+ {
+  "fn": "revisionsFromCoreLog",
+  "args": [
+   [
+    {
+     "id": "r1",
+     "parent": null,
+     "message": "init",
+     "created_unix": 100
+    },
+    {
+     "id": "r2",
+     "parent": "r1",
+     "message": "edit",
+     "created_unix": 200,
+     "author": {
+      "kind": "human",
+      "id": "studio"
+     },
+     "prompt": [
+      "make it red",
+      "bigger"
+     ],
+     "model": "m-1",
+     "take": "main"
+    },
+    {
+     "id": "r3",
+     "parent": "r2",
+     "message": "agent",
+     "created_unix": 300,
+     "author": {
+      "kind": "agent",
+      "id": "claude"
+     },
+     "prompt": [],
+     "model": "",
+     "take": ""
+    },
+    {
+     "id": "r4",
+     "parent": "r3",
+     "message": "sys",
+     "created_unix": 400,
+     "author": {
+      "kind": "system",
+      "id": "cli"
+     }
+    },
+    {
+     "id": "r5",
+     "parent": "r4",
+     "message": "odd",
+     "created_unix": 500,
+     "author": {
+      "kind": "robot",
+      "id": "x"
+     }
+    },
+    {
+     "id": "r6",
+     "parent": "r5",
+     "message": "null author",
+     "created_unix": 600,
+     "author": null
+    },
+    {
+     "id": "r2",
+     "parent": "r4",
+     "message": "retried",
+     "created_unix": 999
+    },
+    {
+     "id": "r7",
+     "message": "no parent",
+     "created_unix": 700,
+     "author": {
+      "kind": "human"
+     }
+    }
+   ],
+   null
+  ],
+  "out": [
+   {
+    "id": "r7",
+    "parent": null,
+    "message": "no parent",
+    "created_unix": 700,
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "user"
+    },
+    "head": false
+   },
+   {
+    "id": "r6",
+    "parent": "r5",
+    "message": "null author",
+    "created_unix": 600,
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "unknown"
+    },
+    "head": false
+   },
+   {
+    "id": "r5",
+    "parent": "r4",
+    "message": "odd",
+    "created_unix": 500,
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "unknown",
+     "name": "x"
+    },
+    "head": false
+   },
+   {
+    "id": "r4",
+    "parent": "r3",
+    "message": "sys",
+    "created_unix": 400,
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "system",
+     "name": "cli"
+    },
+    "head": false
+   },
+   {
+    "id": "r3",
+    "parent": "r2",
+    "message": "agent",
+    "created_unix": 300,
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "agent",
+     "name": "claude"
+    },
+    "head": false
+   },
+   {
+    "id": "r2",
+    "parent": "r1",
+    "message": "edit",
+    "created_unix": 200,
+    "prompt": [
+     "make it red",
+     "bigger"
+    ],
+    "model": "m-1",
+    "take": "main",
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "user",
+     "name": "studio"
+    },
+    "head": false
+   },
+   {
+    "id": "r1",
+    "parent": null,
+    "message": "init",
+    "created_unix": 100,
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "unknown"
+    },
+    "head": false
+   }
+  ]
+ },
+ {
+  "fn": "revisionsFromCoreLog",
+  "args": [
+   [
+    {
+     "id": "r1",
+     "parent": null,
+     "message": "init",
+     "created_unix": 100
+    },
+    {
+     "id": "r2",
+     "parent": "r1",
+     "message": "edit",
+     "created_unix": 200,
+     "author": {
+      "kind": "human",
+      "id": "studio"
+     },
+     "prompt": [
+      "make it red",
+      "bigger"
+     ],
+     "model": "m-1",
+     "take": "main"
+    },
+    {
+     "id": "r3",
+     "parent": "r2",
+     "message": "agent",
+     "created_unix": 300,
+     "author": {
+      "kind": "agent",
+      "id": "claude"
+     },
+     "prompt": [],
+     "model": "",
+     "take": ""
+    },
+    {
+     "id": "r4",
+     "parent": "r3",
+     "message": "sys",
+     "created_unix": 400,
+     "author": {
+      "kind": "system",
+      "id": "cli"
+     }
+    },
+    {
+     "id": "r5",
+     "parent": "r4",
+     "message": "odd",
+     "created_unix": 500,
+     "author": {
+      "kind": "robot",
+      "id": "x"
+     }
+    },
+    {
+     "id": "r6",
+     "parent": "r5",
+     "message": "null author",
+     "created_unix": 600,
+     "author": null
+    },
+    {
+     "id": "r2",
+     "parent": "r4",
+     "message": "retried",
+     "created_unix": 999
+    },
+    {
+     "id": "r7",
+     "message": "no parent",
+     "created_unix": 700,
+     "author": {
+      "kind": "human"
+     }
+    }
+   ],
+   "nope"
+  ],
+  "out": [
+   {
+    "id": "r7",
+    "parent": null,
+    "message": "no parent",
+    "created_unix": 700,
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "user"
+    },
+    "head": false
+   },
+   {
+    "id": "r6",
+    "parent": "r5",
+    "message": "null author",
+    "created_unix": 600,
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "unknown"
+    },
+    "head": false
+   },
+   {
+    "id": "r5",
+    "parent": "r4",
+    "message": "odd",
+    "created_unix": 500,
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "unknown",
+     "name": "x"
+    },
+    "head": false
+   },
+   {
+    "id": "r4",
+    "parent": "r3",
+    "message": "sys",
+    "created_unix": 400,
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "system",
+     "name": "cli"
+    },
+    "head": false
+   },
+   {
+    "id": "r3",
+    "parent": "r2",
+    "message": "agent",
+    "created_unix": 300,
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "agent",
+     "name": "claude"
+    },
+    "head": false
+   },
+   {
+    "id": "r2",
+    "parent": "r1",
+    "message": "edit",
+    "created_unix": 200,
+    "prompt": [
+     "make it red",
+     "bigger"
+    ],
+    "model": "m-1",
+    "take": "main",
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "user",
+     "name": "studio"
+    },
+    "head": false
+   },
+   {
+    "id": "r1",
+    "parent": null,
+    "message": "init",
+    "created_unix": 100,
+    "status": "historical",
+    "status_source": "runtime",
+    "author": {
+     "kind": "unknown"
+    },
+    "head": false
+   }
+  ]
+ },
+ {
+  "fn": "revisionsFromCoreLog",
+  "args": [
+   [],
+   null
+  ],
+  "out": []
+ }
+]

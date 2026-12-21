@@ -1,0 +1,29 @@
+{
+  "mosio": 1,
+  "name": "northwind-notes-launch",
+  "description": "Showcase A: a 24.5 s product-launch motion-graphics video for a fictional notes app, built from the motion primitives. Fonts are not stored: scripts/showcase-launch.sh copies Inter into assets/fonts before checking.",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "seed": 3,
+  "background": "#0c1a1f",
+  "libraries": ["gsap@3.15.1"],
+  "shared": ["shared/tokens.css", "shared/prim.css", "shared/launch.css", "shared/mosio-prims.js"],
+  "assets": ["assets/fonts/Inter-Regular.otf", "assets/fonts/Inter-Bold.otf", "assets/fonts/Inter-ExtraBold.otf"],
+  "scenes": [
+    { "id": "title", "src": "scenes/01-title.html", "frames": 135 },
+    { "id": "ui", "src": "scenes/02-ui.html", "frames": 195 },
+    { "id": "stat", "src": "scenes/03-stat.html", "frames": 105 },
+    { "id": "chart", "src": "scenes/04-chart.html", "frames": 135 },
+    { "id": "trust", "src": "scenes/05-trust.html", "frames": 105 },
+    { "id": "cta", "src": "scenes/06-cta.html", "frames": 120 }
+  ],
+  "transitions": [
+    { "from": "title", "to": "ui", "kind": "crossfade", "frames": 12 },
+    { "from": "ui", "to": "stat", "kind": "crossfade", "frames": 12 },
+    { "from": "stat", "to": "chart", "kind": "crossfade", "frames": 12 },
+    { "from": "chart", "to": "trust", "kind": "crossfade", "frames": 12 },
+    { "from": "trust", "to": "cta", "kind": "crossfade", "frames": 12 }
+  ],
+  "audio": []
+}

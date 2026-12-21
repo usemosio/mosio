@@ -1,0 +1,14 @@
+{
+  "words": [
+    { "text": "Every", "start": 0.12, "end": 0.38 },
+    { "text": "word", "start": 0.38, "end": 0.62 },
+    { "text": "lands", "start": 0.62, "end": 0.94 },
+    { "text": "right", "start": 0.94, "end": 1.18 },
+    { "text": "on", "start": 1.18, "end": 1.30 },
+    { "text": "time.", "start": 1.30, "end": 1.72 },
+    { "text": "Same", "start": 1.86, "end": 2.08 },
+    { "text": "frames,", "start": 2.08, "end": 2.40 },
+    { "text": "every", "start": 2.40, "end": 2.62 },
+    { "text": "render.", "start": 2.62, "end": 3.10 }
+  ]
+}

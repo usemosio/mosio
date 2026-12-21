@@ -1,0 +1,10 @@
+{
+  "media": [
+    {
+      "id": "upl_ready",
+      "kind": "video",
+      "path": "assets/media/upl_ready.mp4"
+    }
+  ],
+  "processing": 0
+}

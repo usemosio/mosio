@@ -1,0 +1,717 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mosio.dev/schemas/mosio.blender-scene-1.schema.json",
+  "title": "Mosio declarative Blender scene (mosio.blender-scene/1)",
+  "description": "A *.blender.json file referenced by a Blender render source in mosio.json. The engine validates it and builds the scene without running any project code. docs/3d/BLENDER-SCENES.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema"
+  ],
+  "properties": {
+    "schema": {
+      "const": "mosio.blender-scene/1"
+    },
+    "description": {
+      "type": "string"
+    },
+    "models": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/model"
+      }
+    },
+    "ground": {
+      "$ref": "#/$defs/ground"
+    },
+    "lighting": {
+      "$ref": "#/$defs/lighting"
+    },
+    "world": {
+      "$ref": "#/$defs/world"
+    },
+    "camera": {
+      "$ref": "#/$defs/camera"
+    },
+    "animations": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "$ref": "#/$defs/animation"
+      }
+    },
+    "render": {
+      "$ref": "#/$defs/render"
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": -1000,
+        "maximum": 1000
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "hex": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "ref": {
+      "description": "A model id (its bounding-box centre at rest) or a world point [x, y, z] (Blender: metres, Z up).",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/vec3"
+        }
+      ]
+    },
+    "ease": {
+      "enum": [
+        "linear",
+        "ease_in",
+        "ease_out",
+        "ease_in_out",
+        "sine_in_out",
+        "back_out"
+      ],
+      "description": "Easing of a span or of the move from one key to the next."
+    },
+    "preset": {
+      "enum": [
+        "matte_white",
+        "matte_black",
+        "matte_dark",
+        "glossy_white",
+        "glossy_black",
+        "ceramic",
+        "rubber",
+        "brushed_aluminium",
+        "steel",
+        "chrome",
+        "gold",
+        "copper",
+        "glass",
+        "emissive"
+      ],
+      "description": "Built-in material preset."
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "src"
+      ],
+      "description": "A GLB asset placed in the scene.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,48}$"
+        },
+        "src": {
+          "type": "string",
+          "description": "Project-relative .glb, declared in mosio.json \"assets\"."
+        },
+        "position": {
+          "$ref": "#/$defs/vec3"
+        },
+        "rotation_deg": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3600,
+            "maximum": 3600
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "fit": {
+          "$ref": "#/$defs/fit"
+        },
+        "materials": {
+          "type": "object",
+          "description": "glTF material name (or \"*\") to override.",
+          "additionalProperties": {
+            "$ref": "#/$defs/materialOverride"
+          }
+        },
+        "visible": {
+          "type": "boolean"
+        }
+      }
+    },
+    "fit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000,
+          "description": "Scale so the largest dimension is this many metres."
+        },
+        "align": {
+          "enum": [
+            "floor",
+            "center",
+            "origin"
+          ],
+          "default": "floor"
+        }
+      }
+    },
+    "materialOverride": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "preset": {
+          "$ref": "#/$defs/preset"
+        },
+        "color": {
+          "$ref": "#/$defs/hex"
+        },
+        "roughness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "metallic": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "emission": {
+          "$ref": "#/$defs/emission"
+        }
+      }
+    },
+    "emission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "color"
+      ],
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/hex"
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000
+        }
+      }
+    },
+    "ground": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A square ground plane (absent = none).",
+      "properties": {
+        "preset": {
+          "$ref": "#/$defs/preset"
+        },
+        "color": {
+          "$ref": "#/$defs/hex"
+        },
+        "size": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "z": {
+          "type": "number",
+          "minimum": -1000,
+          "maximum": 1000
+        }
+      }
+    },
+    "lighting": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rig": {
+          "enum": [
+            "studio_3point",
+            "softbox",
+            "rim",
+            "hdri",
+            "none"
+          ],
+          "default": "studio_3point"
+        },
+        "target": {
+          "$ref": "#/$defs/ref"
+        },
+        "intensity": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "color": {
+          "$ref": "#/$defs/hex"
+        },
+        "rotation_deg": {
+          "type": "number",
+          "minimum": -3600,
+          "maximum": 3600
+        },
+        "lights": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "$ref": "#/$defs/light"
+          }
+        }
+      }
+    },
+    "light": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "position"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "area",
+            "point",
+            "spot",
+            "sun"
+          ]
+        },
+        "position": {
+          "$ref": "#/$defs/vec3"
+        },
+        "look_at": {
+          "$ref": "#/$defs/ref"
+        },
+        "energy": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000000
+        },
+        "color": {
+          "$ref": "#/$defs/hex"
+        },
+        "size_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "spot_deg": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 180
+        }
+      }
+    },
+    "world": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "color",
+            "gradient",
+            "sky"
+          ]
+        },
+        "color": {
+          "$ref": "#/$defs/hex"
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "horizon": {
+          "$ref": "#/$defs/hex"
+        },
+        "zenith": {
+          "$ref": "#/$defs/hex"
+        },
+        "sun": {
+          "$ref": "#/$defs/sun"
+        },
+        "visible_to_camera": {
+          "type": "boolean"
+        }
+      }
+    },
+    "sun": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "elevation_deg": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "azimuth_deg": {
+          "type": "number",
+          "minimum": -3600,
+          "maximum": 3600
+        },
+        "energy": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "color": {
+          "$ref": "#/$defs/hex"
+        }
+      }
+    },
+    "camera": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lens_mm": {
+          "type": "number",
+          "minimum": 4,
+          "maximum": 600
+        },
+        "sensor_mm": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "clip": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "position": {
+          "$ref": "#/$defs/vec3"
+        },
+        "look_at": {
+          "$ref": "#/$defs/ref"
+        },
+        "dof": {
+          "$ref": "#/$defs/dof"
+        },
+        "path": {
+          "$ref": "#/$defs/camPath"
+        }
+      }
+    },
+    "dof": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "focus": {
+          "$ref": "#/$defs/ref"
+        },
+        "distance": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000
+        },
+        "f_stop": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 64
+        }
+      }
+    },
+    "camPath": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "orbit",
+            "dolly",
+            "crane",
+            "points"
+          ]
+        },
+        "ease": {
+          "$ref": "#/$defs/ease"
+        },
+        "t0_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "t1_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "azimuth_deg": {
+          "description": "Degrees around the target; 0 = from the front (-Y), 90 = from +X. A number or [from, to].",
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": -3600,
+              "maximum": 3600
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -3600,
+                "maximum": 3600
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "elevation_deg": {
+          "description": "Degrees above the horizon. A number or [from, to].",
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": -89,
+              "maximum": 89
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -89,
+                "maximum": 89
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "distance": {
+          "description": "Metres from the target (crane: horizontal). Omit to frame the target automatically.",
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100000
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "height": {
+          "description": "Crane: camera height above the target, [from, to].",
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -1000,
+                "maximum": 1000
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "points": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/vec3"
+          },
+          "description": "points: world positions, evenly spaced in time."
+        },
+        "interpolation": {
+          "enum": [
+            "smooth",
+            "linear"
+          ]
+        }
+      }
+    },
+    "animation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "model"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "turntable",
+            "exploded",
+            "keyframes"
+          ]
+        },
+        "model": {
+          "type": "string"
+        },
+        "ease": {
+          "$ref": "#/$defs/ease"
+        },
+        "t0_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "t1_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "turns": {
+          "type": "number",
+          "minimum": -1000,
+          "maximum": 1000
+        },
+        "axis": {
+          "enum": [
+            "x",
+            "y",
+            "z"
+          ]
+        },
+        "factor": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "mode": {
+          "enum": [
+            "radial",
+            "axis"
+          ]
+        },
+        "from": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "to": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "keys": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/key"
+          }
+        }
+      }
+    },
+    "key": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "t_s"
+      ],
+      "properties": {
+        "t_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "position": {
+          "$ref": "#/$defs/vec3"
+        },
+        "rotation_deg": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3600,
+            "maximum": 3600
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "ease": {
+          "$ref": "#/$defs/ease"
+        }
+      }
+    },
+    "render": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Owns engine, samples, device, transparency and view for the scene (the same keys of the mosio.json renders entry are ignored).",
+      "properties": {
+        "engine": {
+          "enum": [
+            "eevee",
+            "cycles"
+          ]
+        },
+        "samples": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "denoise": {
+          "type": "boolean"
+        },
+        "device": {
+          "enum": [
+            "cpu",
+            "gpu"
+          ]
+        },
+        "motion_blur": {
+          "$ref": "#/$defs/motionBlur"
+        },
+        "transparent": {
+          "type": "boolean"
+        },
+        "view": {
+          "enum": [
+            "standard",
+            "agx",
+            "filmic"
+          ]
+        }
+      }
+    },
+    "motionBlur": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "shutter": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        }
+      }
+    }
+  }
+}

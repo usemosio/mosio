@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="ring-progress/scene">
+    <div class="mp-center is-centered">
+      <div class="mp-ring" data-mosio-id="ring-progress/ring"><div data-mp="figure" data-mosio-id="ring-progress/figure"><span data-mp="value" data-mosio-id="ring-progress/value">72</span><span data-mp="unit">%</span></div><div data-mp="label" data-mosio-id="ring-progress/label">setup done</div></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.ringProgress(tl, '[data-mosio-id="ring-progress/ring"]', { at: 0.2, duration: 2.8 });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

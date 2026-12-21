@@ -1,0 +1,25 @@
+{
+  "mosio": 1,
+  "name": "kinetic-quote",
+  "description": "9.4 s vertical quote, 1080x1920 at 30 fps, three scenes with a different ground each, a hard cut and one wipe. Hand-written GSAP. Run scripts/fonts.sh on a copy before check.",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "seed": 1,
+  "background": "#f2ede3",
+  "libraries": ["gsap@3.15.1"],
+  "shared": ["shared/brand.css"],
+  "assets": [
+    "assets/fonts/Inter-Regular.otf",
+    "assets/fonts/InterDisplay-ExtraBold.otf"
+  ],
+  "scenes": [
+    { "id": "once", "src": "scenes/01-once.html", "frames": 98 },
+    { "id": "change", "src": "scenes/02-change.html", "frames": 98 },
+    { "id": "render", "src": "scenes/03-render.html", "frames": 98 }
+  ],
+  "transitions": [
+    { "from": "change", "to": "render", "kind": "wipe-left", "frames": 12 }
+  ],
+  "audio": []
+}

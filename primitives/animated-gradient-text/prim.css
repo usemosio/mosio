@@ -1,0 +1,20 @@
+/* animated-gradient-text: converted, see primitive.json source */
+.mp-c-animated-gradient-text { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-animated-gradient-text .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-animated-gradient-text .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-animated-gradient-text .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          font-family: var(--font-display, Geist, system-ui, sans-serif);
+          pointer-events: none;
+        }
+.mp-c-animated-gradient-text .agt-stage {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+.mp-c-animated-gradient-text .agt-text { display: inline-block; line-height: 1.15; white-space: pre; padding: 0 0.04em; color: transparent; -webkit-text-fill-color: transparent; -webkit-background-clip: text; background-clip: text; background-size: 200% auto; background-position: 0% 50%; }

@@ -1,0 +1,130 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "impact-burst",
+  "title": "Impact burst",
+  "kind": "motion",
+  "version": "0.1.0",
+  "summary": "The contact frame of a hit or a landing: a two-frame flash, a ring bursting out, radial speed lines and a jagged star that pops and fades in 12 frames.",
+  "api": "MosioPrims.impactBurst(tl, target, vars)",
+  "target": "One empty, positioned element covering the stage (above the characters).",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "The contact frame, seconds (a strike's `contact`, a landing, a stamp)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "description": "Unused (the burst is 12 frames); kept for the common API."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "description": "Unused; kept for the common API."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Unused; the burst always clears itself."
+    },
+    "point": {
+      "type": "number[2]",
+      "default": [
+        50,
+        50
+      ],
+      "description": "Centre [x, y], percent of the target box."
+    },
+    "on": {
+      "type": "string|null",
+      "default": null,
+      "description": "Selector of an element to centre on instead (measured at the contact time)."
+    },
+    "size": {
+      "type": "number",
+      "default": 1,
+      "min": 0.2,
+      "max": 5,
+      "description": "Scale: 1 is about 500 px across at its widest."
+    },
+    "lines": {
+      "type": "integer",
+      "default": 10,
+      "min": 0,
+      "max": 32,
+      "description": "Radial speed lines."
+    },
+    "color": {
+      "type": "string",
+      "default": "--text",
+      "description": "Flash, ring and line colour (token or CSS colour)."
+    },
+    "accent": {
+      "type": "string",
+      "default": "--accent",
+      "description": "Star fill."
+    },
+    "flash": {
+      "type": "boolean",
+      "default": true,
+      "description": "A two-frame solid disc on contact."
+    },
+    "star": {
+      "type": "boolean",
+      "default": true,
+      "description": "The jagged comic star."
+    },
+    "seed": {
+      "type": "integer",
+      "default": 1,
+      "min": 0,
+      "description": "Seed of the line angles and star points."
+    }
+  },
+  "timing": {
+    "natural_s": 0.4,
+    "elastic": true,
+    "rule": "Fixed length: 2 frames of flash, ring and lines over 7 to 8 frames, gone after 12. Put it on the exact contact frame, with the hit sound and the camera shake."
+  },
+  "eases": "power3.out bursts, power2.in fade of the star",
+  "tokens": [
+    "text",
+    "accent"
+  ],
+  "use_when": [
+    "a punch, kick or collision lands",
+    "a heavy landing or a stamp that needs weight",
+    "a reveal that should hit like an impact (once or twice a film)"
+  ],
+  "avoid_when": [
+    "soft or calm films",
+    "more than about one burst per two seconds (it stops reading as an event)"
+  ],
+  "pairs_with": [
+    "stick-figure",
+    "sparks",
+    "headline-slam"
+  ],
+  "usage": "MosioPrims.impactBurst(tl, '#fx', { at: hero.times[0].contact, point: [55, 48] })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 60,
+    "frames": [
+      30,
+      32,
+      36
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

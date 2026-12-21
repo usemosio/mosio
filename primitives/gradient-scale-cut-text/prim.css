@@ -1,0 +1,22 @@
+/* gradient-scale-cut-text: converted, see primitive.json source */
+.mp-c-gradient-scale-cut-text { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-gradient-scale-cut-text .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-gradient-scale-cut-text .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-gradient-scale-cut-text .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          color: var(--color, var(--text));
+          background: var(--bg, var(--bg));
+          font-family: Arial, Helvetica, sans-serif;
+          pointer-events: none;
+        }
+.mp-c-gradient-scale-cut-text .gsc-layer { position: absolute; }
+.mp-c-gradient-scale-cut-text .gsc-box { position: relative; }
+.mp-c-gradient-scale-cut-text .gsc-text { display: block; line-height: 1.12; white-space: nowrap; }
+.mp-c-gradient-scale-cut-text .gsc-grad {
+          position: absolute; inset: 0; color: transparent;
+          -webkit-background-clip: text; background-clip: text;
+          -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+        }

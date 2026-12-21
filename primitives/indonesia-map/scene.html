@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="indonesia-map/scene">
+    <div class="mp-center is-centered">
+      <div class="mp-idmap" data-mosio-id="indonesia-map/map"></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.indonesiaMap(tl, '[data-mosio-id="indonesia-map/map"]', {
+      at: 0.1, duration: 2.85, accumulate: true, interval: 0.5,
+      highlight: ["ID-SU", "ID-JK", "ID-KI", "ID-SN"],
+      values: { "ID-SU": "420", "ID-JK": "1.280", "ID-KI": "310", "ID-SN": "560" },
+    });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

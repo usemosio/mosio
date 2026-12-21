@@ -1,0 +1,36 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>teardown</title>
+<script type="importmap">{"imports":{"three":"/_lib/three@0.187.0/build/three.module.js","three/addons/":"/_lib/three@0.187.0/examples/jsm/"}}</script>
+<link rel="stylesheet" href="/shared/showcase.css">
+</head><body>
+<canvas id="c" data-mosio-id="teardown/canvas"></canvas>
+<div class="scrim"></div>
+<div class="kicker" id="k" data-mosio-id="teardown/kicker">01 · Casing</div>
+<div class="title" id="t" data-mosio-id="teardown/title" style="font-size:64px">Empat sekrup,<br>dua cangkang</div>
+<div class="label" id="lab-front" data-mosio-id="html/lab-front"><b>Front shell</b><span>ABS, matte white</span></div><div class="label" id="lab-grille" data-mosio-id="html/lab-grille"><b>Grille</b><span>perforated steel</span></div><div class="label" id="lab-back" data-mosio-id="html/lab-back"><b>Back shell</b><span>screw bosses ×4</span></div><div class="label" id="lab-qr" data-mosio-id="html/lab-qr"><b>QR stand</b><span>static code plate</span></div>
+<script type="module">
+import * as THREE from "three";
+import { createStage, span, ease } from "/_lib/mosio-three@0.1.0/mosio-three.js";
+import { studio, exploder, orbit } from "/shared/studio.js";
+const $ = (id) => document.getElementById(id);
+const fade = (el, v) => { el.style.opacity = String(v); el.style.transform = (el.dataset.base || "") + ` translateY(${(1 - v) * 18}px)`; };
+await createStage({
+  THREE, canvas: $("c"), backend: "webgl", shadows: true, background: "#0b0d12", fov: 28,
+  async setup(ctx) {
+    const s = await studio(ctx, THREE); ctx.s = s; ctx.ex = exploder(ctx, THREE);
+    ctx.label($("lab-front"), "speaker/case_front", { anchor: "right", offset: [-0.04, 0.03, 0] });
+    ctx.label($("lab-grille"), "speaker/grille", { anchor: "right", offset: [-0.04, -0.02, 0] });
+    ctx.label($("lab-back"), "speaker/case_back", { anchor: "left", offset: [0.04, 0.02, 0] });
+    ctx.label($("lab-qr"), "speaker/qr_stand", { anchor: "left", offset: [0.04, 0.03, 0] });
+  },
+  update(t, f, ctx) {
+    const k = span(t, 0.8, 3.6, ease.inOutCubic);
+    ctx.ex(k);
+    ctx.s.model.rotation.y = -0.9 + 0.5 * span(t, 0, 7, ease.smooth);
+    orbit(ctx.camera, { radius: 0.78 - 0.1 * span(t, 0, 4, ease.smooth), height: 0.2, angle: 0.25, target: [0.0, 0.08, 0] });
+    for (const [i, id] of ["lab-front", "lab-grille", "lab-back", "lab-qr"].entries()) $(id).style.opacity = String(span(t, 3.4 + i * 0.35, 3.9 + i * 0.35));
+    fade($("k"), span(t, 0.2, 0.8)); fade($("t"), span(t, 0.35, 1.0));
+  },
+});
+</script>
+</body></html>

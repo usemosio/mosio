@@ -1,0 +1,14 @@
+<!doctype html><html><head><script src="./gsap.min.js"></script><style>.t{position:absolute}</style></head><body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="9" data-width="1080" data-height="1920">
+  <div id="bg" class="clip" data-start="0" data-duration="9" data-track-index="0"></div>
+  <div id="hook" class="clip" data-start="0" data-duration="3" data-track-index="1"><p class="t" id="h1">Hook</p></div>
+  <section id="Problem Beat" class="clip" data-start="3" data-duration="3" data-track-index="1"><p class="t" id="p1">Problem</p></section>
+  <div id="cta" class="clip" data-start="6" data-duration="3" data-track-index="1"><p class="t" id="c1">Buy</p></div>
+</div>
+<script>
+const tl = gsap.timeline({ paused: true });
+tl.from("#h1", { opacity: 0, duration: 1 }, 0.2);
+tl.from("#p1", { opacity: 0, duration: 1 }, 3.2);
+tl.from("#c1", { opacity: 0, duration: 1 }, 6.2);
+window.__timelines = { main: tl };
+</script></body></html>

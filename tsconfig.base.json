@@ -1,0 +1,60 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "customConditions": [
+      "source"
+    ],
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": false,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "types": [
+      "node"
+    ],
+    "paths": {
+      "@mosio/protocol": [
+        "./packages/protocol/src/index.ts"
+      ],
+      "@mosio/runtime": [
+        "./packages/runtime/src/index.ts"
+      ],
+      "@mosio/runtime/*": [
+        "./packages/runtime/src/*"
+      ],
+      "@mosio/sdk": [
+        "./packages/sdk/src/index.ts"
+      ],
+      "@mosio/player": [
+        "./packages/player/src/index.ts"
+      ],
+      "@mosio/player/*": [
+        "./packages/player/src/*"
+      ],
+      "@mosio/player-react": [
+        "./packages/player-react/src/index.ts"
+      ],
+      "@mosio/media": [
+        "./packages/media/src/index.ts"
+      ],
+      "@mosio/media/*": [
+        "./packages/media/src/*"
+      ],
+      "@mosio/media-react": [
+        "./packages/media-react/src/index.ts"
+      ]
+    }
+  }
+}

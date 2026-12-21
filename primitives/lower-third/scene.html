@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="lower-third/scene">
+    <div class="mp-lower-third" data-mosio-id="lower-third/root"><div data-mp="bar" data-mosio-id="lower-third/bar"></div><div><div data-mp="name" data-mosio-id="lower-third/name">Dewi Anggraini</div><div data-mp="role" data-mosio-id="lower-third/role">Head of Product</div></div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.lowerThird(tl, '[data-mosio-id="lower-third/root"]', { at: 0.2, duration: 2.4, exit: true });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

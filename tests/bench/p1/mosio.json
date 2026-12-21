@@ -1,0 +1,35 @@
+{
+  "mosio": 1,
+  "name": "bench-p1",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "seed": 1,
+  "background": "#000000",
+  "libraries": [
+    "gsap@3.15.1"
+  ],
+  "shared": [],
+  "assets": [
+    "assets/fonts/Inter-ExtraBold.otf",
+    "assets/fonts/Inter-Medium.otf"
+  ],
+  "scenes": [
+    {
+      "id": "main",
+      "src": "scenes/main.html",
+      "frames": 300
+    }
+  ],
+  "transitions": [],
+  "audio": [],
+  "output": {
+    "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+    }
+  }
+}

@@ -1,0 +1,180 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "gradient-scale-cut-text",
+  "title": "Gradient Scale Cut Text",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "An oversized gradient reveal snaps to a compact blurred line that settles into focus.",
+  "api": "MosioPrims.gradientScaleCutText(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "giant_font_size": {
+      "description": "Type size of the first, oversized framing, in px at a 1920 px wide frame.",
+      "type": "number",
+      "default": 520,
+      "min": 160,
+      "max": 720
+    },
+    "compact_font_size": {
+      "description": "Type size after the cut, in px at a 1920 px wide frame.",
+      "type": "number",
+      "default": 132,
+      "min": 40,
+      "max": 240
+    },
+    "font_weight": {
+      "description": "Weight of the text.",
+      "type": "string",
+      "default": "700",
+      "enum": [
+        "400",
+        "600",
+        "700",
+        "900"
+      ]
+    },
+    "gradient_start": {
+      "description": "Color at the leading edge of the gradient.",
+      "type": "string",
+      "default": "var(--accent)"
+    },
+    "gradient_end": {
+      "description": "Color the gradient settles into.",
+      "type": "string",
+      "default": "var(--text)"
+    },
+    "ghost_color": {
+      "description": "Color of the unrevealed text.",
+      "type": "string",
+      "default": "var(--bg)"
+    },
+    "background_color": {
+      "description": "Color of the field behind the text.",
+      "type": "string",
+      "default": "var(--bg)"
+    },
+    "anchor_offset_x": {
+      "description": "Horizontal offset of the text from the center.",
+      "type": "number",
+      "default": -16,
+      "min": -400,
+      "max": 400
+    },
+    "giant_travel": {
+      "description": "How far the giant framing drifts left before the cut.",
+      "type": "number",
+      "default": 400,
+      "min": 0,
+      "max": 800
+    },
+    "settle_travel": {
+      "description": "How far right of its place the compact line starts.",
+      "type": "number",
+      "default": 160,
+      "min": 0,
+      "max": 400
+    },
+    "cut_frame": {
+      "description": "Frame of the cut from giant to compact (30 fps).",
+      "type": "number",
+      "default": 13,
+      "min": 4,
+      "max": 24
+    },
+    "reveal_softness": {
+      "description": "Softness of the reveal edge, in percent of the line.",
+      "type": "number",
+      "default": 14,
+      "min": 0,
+      "max": 40
+    },
+    "compact_blur": {
+      "description": "Blur in pixels the compact line starts with.",
+      "type": "number",
+      "default": 12,
+      "min": 0,
+      "max": 40
+    },
+    "text": {
+      "description": "Title that is revealed at giant scale, then cut to compact.",
+      "type": "string",
+      "default": "Introducing"
+    }
+  },
+  "timing": {
+    "natural_s": 1.2,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "bg",
+    "text",
+    "accent"
+  ],
+  "use_when": [
+    "A title should begin at an imposing scale and resolve through a deliberately abrupt editorial cut.",
+    "A gradient reveal needs to continue across two very different framings."
+  ],
+  "avoid_when": [
+    "The scale change must feel continuous: use scale-down-fade or zoom-words.",
+    "The text should stay one size while a gradient passes over it: use shimmer-sweep."
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "letter-cascade",
+    "fade"
+  ],
+  "usage": "MosioPrims.gradientScaleCutText(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 51,
+    "frames": [
+      8,
+      26,
+      43
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/Remocn/remocn",
+    "path": "registry/remocn/gradient-scale-cut-text/index.tsx",
+    "licence": "MIT",
+    "commit": "126221ae00ba86eb40b65731b125ff398687d3b7",
+    "author": "Remocn",
+    "catalogue_item": "blocks/components/gradient-scale-cut-text",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

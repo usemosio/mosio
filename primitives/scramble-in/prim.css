@@ -1,0 +1,16 @@
+/* scramble-in: converted, see primitive.json source */
+.mp-c-scramble-in { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-scramble-in .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-scramble-in .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-scramble-in .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          pointer-events: none;
+        }
+.mp-c-scramble-in .mp-cr { color: var(--bg); font-family: "Geist Mono", ui-monospace, monospace; }
+.mp-c-scramble-in .si-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.mp-c-scramble-in .si-block { text-align: left; }
+.mp-c-scramble-in .si-line { white-space: pre; }
+.mp-c-scramble-in .si-ch { display: inline-block; }

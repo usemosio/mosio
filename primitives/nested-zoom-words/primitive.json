@@ -1,0 +1,105 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "nested-zoom-words",
+  "title": "Nested zoom words",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "Two to six nested frames, one word each; the camera zooms through them and lands on the last word with a lockup line.",
+  "api": "MosioPrims.nestedZoomWords(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds its own markup.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "words": {
+      "type": "string[]",
+      "default": [
+        "Dari",
+        "biji",
+        "ke",
+        "gelasmu"
+      ],
+      "description": "2 to 6 words, one per frame (up to 14 characters each)."
+    },
+    "lockup": {
+      "type": "string",
+      "default": "Kopi Senja · Jl. Melati 12",
+      "description": "Line under the last word; \"\" hides it.",
+      "maxLength": 40
+    },
+    "ratio": {
+      "type": "number",
+      "default": 0.36,
+      "description": "Size of each frame relative to the one before it.",
+      "min": 0.25,
+      "max": 0.6
+    }
+  },
+  "timing": {
+    "natural_s": 4.7,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "accent",
+    "surface",
+    "bg",
+    "font-display"
+  ],
+  "use_when": [
+    "a short tagline revealed word by word",
+    "storytelling: a chain of ideas that lead to one name"
+  ],
+  "avoid_when": [
+    "sentences longer than six words",
+    "several lines per frame"
+  ],
+  "pairs_with": [
+    "title-card",
+    "word-swap",
+    "zoom-through"
+  ],
+  "usage": "MosioPrims.nestedZoomWords(tl, '[data-mosio-id=\"shop/root\"]', { at: 0.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 177,
+    "frames": [
+      42,
+      84,
+      141
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

@@ -1,0 +1,116 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "svg-stroke-trace",
+  "title": "SVG Stroke Trace",
+  "kind": "motion",
+  "version": "0.1.0",
+  "summary": "An authored SVG path draws from its measured length, holds with subtle drift, and optionally fills when the path is closed.",
+  "api": "MosioPrims.svgStrokeTrace(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "stroke_width": {
+      "description": "Width of the traced stroke in SVG viewBox units.",
+      "type": "number",
+      "default": 12,
+      "min": 2,
+      "max": 32
+    },
+    "accent": {
+      "description": "Color used by the trace and optional fill.",
+      "type": "string",
+      "default": "green",
+      "enum": [
+        "green",
+        "blue",
+        "violet"
+      ]
+    },
+    "item_exit": {
+      "description": "Optional departure. Default none: the finished mark holds until the frame cuts.",
+      "type": "string",
+      "default": "none",
+      "enum": [
+        "none",
+        "fade",
+        "up"
+      ]
+    },
+    "path": {
+      "description": "SVG path data for the authored mark.",
+      "type": "string",
+      "default": "M 92 328 C 178 142 292 138 366 276 C 430 396 500 414 558 262 C 622 94 724 112 786 274 C 836 406 894 376 930 194"
+    }
+  },
+  "timing": {
+    "natural_s": 3.5,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "accent",
+    "main"
+  ],
+  "use_when": [
+    "a ready-made look for this effect inside a scene"
+  ],
+  "avoid_when": [
+    "when a plain fade or rise does the job"
+  ],
+  "pairs_with": [
+    "fade",
+    "ken-burns",
+    "pop"
+  ],
+  "usage": "MosioPrims.svgStrokeTrace(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 120,
+    "frames": [
+      18,
+      60,
+      102
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Apache-2.0; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/heygen-com/hyperframes",
+    "path": "registry/svg-stroke-trace",
+    "licence": "Apache-2.0",
+    "commit": "1071ff35a7ba803decfc1a6f8fcf810009e83018",
+    "catalogue_item": "registry/components/svg-stroke-trace",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

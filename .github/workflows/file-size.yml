@@ -1,0 +1,17 @@
+name: File size
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'depot-ubuntu-24.04' }}
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/check-file-size.sh

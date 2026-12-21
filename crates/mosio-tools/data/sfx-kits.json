@@ -1,0 +1,678 @@
+{
+ "calm": [
+  [
+   "tick",
+   {
+    "file": "fit-tick-domino",
+    "seconds": 0.139,
+    "lead": 0.0042,
+    "volume": 0.562
+   }
+  ],
+  [
+   "tick.crisp",
+   {
+    "file": "pro_tap-glass",
+    "seconds": 0.0981,
+    "lead": 0.0012,
+    "volume": 0.398
+   }
+  ],
+  [
+   "tock",
+   {
+    "file": "tap-knuckle",
+    "seconds": 0.152,
+    "lead": 0.0012,
+    "volume": 0.501
+   }
+  ],
+  [
+   "hit",
+   {
+    "file": "notify-m0",
+    "seconds": 2.3,
+    "lead": 0,
+    "volume": 0.708
+   }
+  ],
+  [
+   "land",
+   {
+    "file": "pro_pop_in-deep",
+    "seconds": 0.1759,
+    "lead": 0.0012,
+    "volume": 0.562
+   }
+  ],
+  [
+   "land.light",
+   {
+    "file": "tap-soft",
+    "seconds": 0.1304,
+    "lead": 0.0012,
+    "volume": 0.398
+   }
+  ],
+  [
+   "pop",
+   {
+    "file": "fit-pop-mouth_plop",
+    "seconds": 0.2808,
+    "lead": 0.008,
+    "volume": 0.75
+   }
+  ],
+  [
+   "whoosh.short",
+   {
+    "file": "fit-whoosh.short-bamboo_swish",
+    "seconds": 0.477,
+    "lead": 0.1295,
+    "volume": 0.355
+   }
+  ],
+  [
+   "whoosh.long",
+   {
+    "file": "whoosh_big-swell",
+    "seconds": 1.3547,
+    "lead": 0.4365,
+    "volume": 0.447
+   }
+  ],
+  [
+   "key",
+   {
+    "file": "typing_key-thock",
+    "seconds": 0.3365,
+    "lead": 0.0088,
+    "volume": 0.316
+   }
+  ],
+  [
+   "key.space",
+   {
+    "file": "fit-key.space-thock_space",
+    "seconds": 0.39,
+    "lead": 0.0065,
+    "volume": 0.335
+   }
+  ],
+  [
+   "key.return",
+   {
+    "file": "typing_key-deep",
+    "seconds": 0.3187,
+    "lead": 0.01,
+    "volume": 0.447
+   }
+  ],
+  [
+   "click",
+   {
+    "file": "fit-click-floss_lid",
+    "seconds": 0.132,
+    "lead": 0.004,
+    "volume": 0.596
+   }
+  ],
+  [
+   "click.confirm",
+   {
+    "file": "pluck-kalimba_soft.C6",
+    "seconds": 3,
+    "lead": 0.0032,
+    "volume": 0.316
+   }
+  ],
+  [
+   "snap",
+   {
+    "file": "fit-snap-switch_flip",
+    "seconds": 0.185,
+    "lead": 0.0008,
+    "volume": 0.668
+   }
+  ],
+  [
+   "bell",
+   {
+    "file": "pluck-kalimba",
+    "seconds": 3,
+    "lead": 0.0032,
+    "volume": 0.562
+   }
+  ],
+  [
+   "text",
+   {
+    "file": "pluck-kalimba_soft",
+    "seconds": 3,
+    "lead": 0.0032,
+    "volume": 0.251
+   }
+  ]
+ ],
+ "crisp": [
+  [
+   "tick",
+   {
+    "file": "fit-tick-domino",
+    "seconds": 0.139,
+    "lead": 0.0042,
+    "volume": 0.562
+   }
+  ],
+  [
+   "tick.crisp",
+   {
+    "file": "pro_click-tink",
+    "seconds": 0.0373,
+    "lead": 0.0012,
+    "volume": 0.316
+   }
+  ],
+  [
+   "tock",
+   {
+    "file": "tap-knuckle",
+    "seconds": 0.152,
+    "lead": 0.0012,
+    "volume": 0.501
+   }
+  ],
+  [
+   "hit",
+   {
+    "file": "pro_impact-short",
+    "seconds": 0.6668,
+    "lead": 0,
+    "volume": 1
+   }
+  ],
+  [
+   "land",
+   {
+    "file": "pro_pop_in-deep",
+    "seconds": 0.1759,
+    "lead": 0.0012,
+    "volume": 0.631
+   }
+  ],
+  [
+   "land.light",
+   {
+    "file": "fit-land.light-fingertip_book",
+    "seconds": 0.375,
+    "lead": 0.0045,
+    "volume": 0.447
+   }
+  ],
+  [
+   "pop",
+   {
+    "file": "pro_pop_in-round",
+    "seconds": 0.1716,
+    "lead": 0.0012,
+    "volume": 0.501
+   }
+  ],
+  [
+   "whoosh.short",
+   {
+    "file": "whoosh_fast-tight",
+    "seconds": 0.5364,
+    "lead": 0.1615,
+    "volume": 0.501
+   }
+  ],
+  [
+   "whoosh.long",
+   {
+    "file": "whoosh_big-swell",
+    "seconds": 1.3547,
+    "lead": 0.4365,
+    "volume": 0.501
+   }
+  ],
+  [
+   "drop",
+   {
+    "file": "pro_sub_drop-quick",
+    "seconds": 1,
+    "lead": 0,
+    "volume": 0.631
+   }
+  ],
+  [
+   "key",
+   {
+    "file": "fit-key-medium",
+    "seconds": 0.4265,
+    "lead": 0.0932,
+    "volume": 0.282
+   }
+  ],
+  [
+   "key.space",
+   {
+    "file": "fit-key.space-thock_space",
+    "seconds": 0.39,
+    "lead": 0.0065,
+    "volume": 0.355
+   }
+  ],
+  [
+   "key.return",
+   {
+    "file": "typing_key-clicky",
+    "seconds": 0.1937,
+    "lead": 0.0105,
+    "volume": 0.447
+   }
+  ],
+  [
+   "click",
+   {
+    "file": "fit-click-floss_lid",
+    "seconds": 0.132,
+    "lead": 0.004,
+    "volume": 0.596
+   }
+  ],
+  [
+   "click.confirm",
+   {
+    "file": "pro_notify-ding_2045",
+    "seconds": 0.36,
+    "lead": 0,
+    "volume": 0.355
+   }
+  ],
+  [
+   "snap",
+   {
+    "file": "fit-snap-switch_flip",
+    "seconds": 0.185,
+    "lead": 0.0008,
+    "volume": 0.473
+   }
+  ],
+  [
+   "bell",
+   {
+    "file": "pluck-kalimba",
+    "seconds": 3,
+    "lead": 0.0032,
+    "volume": 0.562
+   }
+  ],
+  [
+   "text",
+   {
+    "file": "fit-land.light-finger_phone",
+    "seconds": 0.331,
+    "lead": 0.0082,
+    "volume": 0.562
+   }
+  ]
+ ],
+ "minimal": [
+  [
+   "tick",
+   {
+    "file": "pro_hover_tick-soft",
+    "seconds": 0.0324,
+    "lead": 0.0012,
+    "volume": 0.316
+   }
+  ],
+  [
+   "tick.crisp",
+   {
+    "file": "pro_hover_tick-ping",
+    "seconds": 0.0389,
+    "lead": 0.0012,
+    "volume": 0.251
+   }
+  ],
+  [
+   "tock",
+   {
+    "file": "pro_tap-soft",
+    "seconds": 0.0983,
+    "lead": 0.0015,
+    "volume": 0.398
+   }
+  ],
+  [
+   "hit",
+   {
+    "file": "pro_impact-air",
+    "seconds": 0.8476,
+    "lead": 0,
+    "volume": 1
+   }
+  ],
+  [
+   "land",
+   {
+    "file": "pro_pop_in-deep",
+    "seconds": 0.1759,
+    "lead": 0.0012,
+    "volume": 0.562
+   }
+  ],
+  [
+   "land.light",
+   {
+    "file": "fit-land.light-fingertip_book",
+    "seconds": 0.375,
+    "lead": 0.0045,
+    "volume": 0.422
+   }
+  ],
+  [
+   "pop",
+   {
+    "file": "pro_pop_in-round",
+    "seconds": 0.1716,
+    "lead": 0.0012,
+    "volume": 0.447
+   }
+  ],
+  [
+   "whoosh.short",
+   {
+    "file": "whoosh_fast-heavy",
+    "seconds": 0.765,
+    "lead": 0.1345,
+    "volume": 0.447
+   }
+  ],
+  [
+   "whoosh.long",
+   {
+    "file": "pro_whoosh_big-swell",
+    "seconds": 0.8053,
+    "lead": 0.3545,
+    "volume": 0.562
+   }
+  ],
+  [
+   "drop",
+   {
+    "file": "pro_sub_drop-ref",
+    "seconds": 1.4452,
+    "lead": 0,
+    "volume": 0.708
+   }
+  ],
+  [
+   "key",
+   {
+    "file": "pro_typing_key-glass",
+    "seconds": 0.0645,
+    "lead": 0.0005,
+    "volume": 0.251
+   }
+  ],
+  [
+   "key.space",
+   {
+    "file": "pro_typing_key-tick",
+    "seconds": 0.0607,
+    "lead": 0,
+    "volume": 0.251
+   }
+  ],
+  [
+   "key.return",
+   {
+    "file": "pro_typing_key-double",
+    "seconds": 0.0916,
+    "lead": 0,
+    "volume": 0.316
+   }
+  ],
+  [
+   "click",
+   {
+    "file": "pro_click-soft",
+    "seconds": 0.0532,
+    "lead": 0.0012,
+    "volume": 0.355
+   }
+  ],
+  [
+   "click.confirm",
+   {
+    "file": "pro_notify-ding_1822",
+    "seconds": 0.26,
+    "lead": 0,
+    "volume": 0.316
+   }
+  ],
+  [
+   "snap",
+   {
+    "file": "fit-snap-switch_flip",
+    "seconds": 0.185,
+    "lead": 0.0008,
+    "volume": 0.668
+   }
+  ],
+  [
+   "bell",
+   {
+    "file": "pro_notify-ding_1822",
+    "seconds": 0.26,
+    "lead": 0,
+    "volume": 0.398
+   }
+  ],
+  [
+   "text",
+   {
+    "file": "fit-land.light-finger_phone",
+    "seconds": 0.331,
+    "lead": 0.0082,
+    "volume": 0.398
+   }
+  ]
+ ],
+ "launch": [
+  [
+   "tick",
+   {
+    "file": "pro_hover_tick-ping",
+    "seconds": 0.0389,
+    "lead": 0.0012,
+    "volume": 1,
+    "gap": 0.066
+   }
+  ],
+  [
+   "tick.crisp",
+   {
+    "file": "pro_click-tink",
+    "seconds": 0.0373,
+    "lead": 0.0012,
+    "volume": 0.224,
+    "gap": 0.066
+   }
+  ],
+  [
+   "tock",
+   {
+    "file": "knock-wood",
+    "seconds": 0.1536,
+    "lead": 0.0522,
+    "volume": 0.841,
+    "gap": 0.1
+   }
+  ],
+  [
+   "hit",
+   {
+    "file": "cut_hit-punch",
+    "seconds": 0.2823,
+    "lead": 0,
+    "volume": 0.355
+   }
+  ],
+  [
+   "land",
+   {
+    "file": "pro_pop_in-round",
+    "seconds": 0.1716,
+    "lead": -0.0288,
+    "volume": 0.531,
+    "gap": 0.159
+   }
+  ],
+  [
+   "land.light",
+   {
+    "file": "tap-finger",
+    "seconds": 0.1205,
+    "lead": 0.0612,
+    "volume": 0.316,
+    "gap": 0.115
+   }
+  ],
+  [
+   "pop",
+   {
+    "file": "ui_pop-soft",
+    "seconds": 0.1805,
+    "lead": -0.0015,
+    "volume": 0.398,
+    "gap": 0.114
+   }
+  ],
+  [
+   "whoosh.short",
+   {
+    "file": "whoosh_fast-crisp",
+    "seconds": 1.0561,
+    "lead": 0.0935,
+    "volume": 0.531
+   }
+  ],
+  [
+   "whoosh.long",
+   {
+    "file": "whoosh_big-thump",
+    "seconds": 1.03,
+    "lead": 0.1345,
+    "volume": 0.473
+   }
+  ],
+  [
+   "riser",
+   {
+    "file": "riser-dark",
+    "seconds": 0.9511,
+    "lead": 0.7195,
+    "volume": 0.668
+   }
+  ],
+  [
+   "swell",
+   {
+    "file": "reverse_swell-dark",
+    "seconds": 0.9189,
+    "lead": 0.5275,
+    "volume": 0.531
+   }
+  ],
+  [
+   "drop",
+   {
+    "file": "cut_hit-kick",
+    "seconds": 0.325,
+    "lead": 0,
+    "volume": 0.376
+   }
+  ],
+  [
+   "key",
+   {
+    "file": "typing_key-clicky",
+    "seconds": 0.1937,
+    "lead": 0.0025,
+    "volume": 0.891,
+    "gap": 0.087
+   }
+  ],
+  [
+   "key.space",
+   {
+    "file": "fit-key.space-thock_space",
+    "seconds": 0.39,
+    "lead": -0.0015,
+    "volume": 0.841
+   }
+  ],
+  [
+   "key.return",
+   {
+    "file": "typing_key-clicky",
+    "seconds": 0.1937,
+    "lead": 0.0025,
+    "volume": 0.944
+   }
+  ],
+  [
+   "click",
+   {
+    "file": "fit-click-floss_lid",
+    "seconds": 0.132,
+    "lead": 0.015,
+    "volume": 1,
+    "gap": 0.085
+   }
+  ],
+  [
+   "click.confirm",
+   {
+    "file": "notify-mid_tine",
+    "seconds": 0.425,
+    "lead": 0.0035,
+    "volume": 0.376
+   }
+  ],
+  [
+   "snap",
+   {
+    "file": "shutter-dslr",
+    "seconds": 0.2418,
+    "lead": -0.0085,
+    "volume": 0.447,
+    "gap": 0.066
+   }
+  ],
+  [
+   "bell",
+   {
+    "file": "mallet-glock",
+    "seconds": 0.4123,
+    "lead": 0.02,
+    "volume": 0.376,
+    "gap": 0.11
+   }
+  ],
+  [
+   "text",
+   {
+    "file": "mallet-pluck",
+    "seconds": 0.4944,
+    "lead": 0.0065,
+    "volume": 0.158,
+    "gap": 0.11
+   }
+  ]
+ ]
+}

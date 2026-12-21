@@ -1,0 +1,4 @@
+{ "mosio": 0, "name": "direct-seek", "description": "Single frames that seek straight to the frame: pure (no seek field, --direct), meta (\"seek\": \"direct\"), clock (\"seek\": \"direct\" but stateful, so it replays), slow (heavy frames: a long replay reports progress on stderr).",
+  "width": 320, "height": 180, "fps": 30, "seed": 0, "background": "#102030", "libraries": [], "shared": [], "assets": [],
+  "scenes": [ { "id": "pure", "src": "scenes/pure.html", "frames": 300 }, { "id": "meta", "src": "scenes/meta.html", "frames": 300, "seek": "direct" },
+              { "id": "clock", "src": "scenes/clock.html", "frames": 60, "seek": "direct" }, { "id": "slow", "src": "scenes/slow.html", "frames": 200 } ], "transitions": [], "audio": [] }

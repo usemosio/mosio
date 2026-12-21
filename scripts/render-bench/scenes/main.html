@@ -1,0 +1,30 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body>
+<style>
+  html, body { margin: 0; width: 1080px; height: 1920px; background: #0b0b0f; overflow: hidden; }
+  .w { position: absolute; left: 0; width: 1080px; text-align: center; margin: 0; font: 700 200px/1 'Helvetica Neue', Arial, sans-serif; color: #f5f5f7; transform-origin: 50% 60%; will-change: transform; }
+  #w0 { top: 180px; } #w1 { top: 400px; } #w2 { top: 620px; }
+  .s { position: absolute; left: 0; top: 0; will-change: transform; }
+  #circle { width: 140px; height: 140px; border-radius: 50%; background: #ff4f6d; }
+  #square { width: 160px; height: 160px; background: #2ad1a3; border-radius: 18px; }
+  #tri { width: 0; height: 0; border-left: 90px solid transparent; border-right: 90px solid transparent; border-bottom: 156px solid #8c6bff; }
+  #frame { position: absolute; left: 60px; top: 1400px; width: 440px; height: 440px; overflow: hidden; border-radius: 28px; }
+  #photo { width: 440px; height: 440px; display: block; transform-origin: 50% 50%; }
+  #gl { position: absolute; left: 510px; top: 1340px; width: 560px; height: 560px; }
+</style>
+<h1 class="w" id="w0" data-mosio-id="main/w0">RENDER</h1>
+<h1 class="w" id="w1" data-mosio-id="main/w1">IT</h1>
+<h1 class="w" id="w2" data-mosio-id="main/w2">LOCAL</h1>
+<div class="s" id="circle" data-mosio-id="main/circle"></div>
+<div class="s" id="square" data-mosio-id="main/square"></div>
+<div class="s" id="tri" data-mosio-id="main/tri"></div>
+<div id="frame" data-mosio-id="main/frame"><img id="photo" data-mosio-id="main/photo" src="/assets/photo.jpg" alt=""></div>
+<canvas id="gl" width="560" height="560" data-mosio-id="main/gl"></canvas>
+<script src="/assets/scene.js"></script>
+<script type="importmap">{"imports":{"three":"/_lib/three@0.187.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from "three";
+SCENE_SETUP_CUBE(THREE);
+__mosio.onSeek((t) => SCENE_SEEK(t));
+SCENE_SEEK(0);
+</script>
+</body></html>

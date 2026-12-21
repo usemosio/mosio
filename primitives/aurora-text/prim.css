@@ -1,0 +1,22 @@
+/* aurora-text: converted, see primitive.json source */
+.mp-c-aurora-text { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-aurora-text .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-aurora-text .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-aurora-text .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          pointer-events: none;
+        }
+.mp-c-aurora-text .aut-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.mp-c-aurora-text .aut-line { font-family: var(--font-display, Geist, system-ui, sans-serif); font-weight: 700; letter-spacing: -0.05em; line-height: 1.1; white-space: pre; }
+.mp-c-aurora-text .aut-aurora {
+          display: inline;
+          background-size: 200% auto;
+          background-repeat: no-repeat;
+          -webkit-background-clip: text;
+          background-clip: text;
+          color: transparent;
+          -webkit-text-fill-color: transparent;
+        }

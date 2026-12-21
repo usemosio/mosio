@@ -1,0 +1,102 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "ken-burns",
+  "title": "Ken Burns",
+  "kind": "motion",
+  "version": "0.1.0",
+  "summary": "Slow zoom and drift on a picture. Fixed speed: a longer slot holds at the end.",
+  "api": "MosioPrims.kenBurns(tl, target, vars)",
+  "target": "The picture; its parent clips it (overflow hidden is set for you).",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number",
+      "default": 4,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "scale_per_s": {
+      "type": "number",
+      "default": 0.03,
+      "min": 0.005,
+      "max": 0.2,
+      "description": "Zoom speed, scale units per second."
+    },
+    "max_scale": {
+      "type": "number",
+      "default": 1.2,
+      "min": 1.02,
+      "max": 2,
+      "description": "Largest scale reached."
+    },
+    "pan": {
+      "type": "string",
+      "default": "right",
+      "enum": [
+        "left",
+        "right",
+        "up",
+        "down",
+        "none"
+      ],
+      "description": "Drift direction."
+    },
+    "pan_pct": {
+      "type": "number",
+      "default": 4,
+      "min": 0,
+      "max": 20,
+      "description": "Drift distance at full zoom, percent of the picture size. Keep below (max_scale - 1) x 50 so no edge shows."
+    }
+  },
+  "timing": {
+    "natural_s": 4.0,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "drift sine.inOut",
+  "tokens": [
+    "surface",
+    "main",
+    "accent",
+    "text-dim"
+  ],
+  "use_when": [
+    "still images and flat illustrations that need life",
+    "a calm background under a title"
+  ],
+  "avoid_when": [
+    "screen recordings and UI shots (zoom softens text)",
+    "footage that already moves"
+  ],
+  "pairs_with": [
+    "fade",
+    "split-reveal",
+    "title-card"
+  ],
+  "usage": "MosioPrims.kenBurns(tl, '.photo', { duration: 5, pan: 'left' })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      0,
+      40,
+      89
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

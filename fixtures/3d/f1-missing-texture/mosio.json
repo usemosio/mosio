@@ -1,0 +1,33 @@
+{
+  "mosio": 0,
+  "name": "f1-missing-texture",
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "seed": 11,
+  "background": "#0b0d12",
+  "libraries": [
+    "three@0.187.0",
+    "mosio-three@0.1.0"
+  ],
+  "assets": [
+    "assets/broken.gltf",
+    "assets/missing-label.png"
+  ],
+  "scenes": [
+    {
+      "id": "broken",
+      "src": "scenes/broken.html",
+      "frames": 10
+    }
+  ],
+  "output": {
+    "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+    }
+  }
+}

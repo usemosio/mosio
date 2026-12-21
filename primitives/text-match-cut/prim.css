@@ -1,0 +1,77 @@
+/* text-match-cut: converted, see primitive.json source */
+.mp-c-text-match-cut { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-text-match-cut .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-text-match-cut .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-text-match-cut *,
+.mp-c-text-match-cut *::before,
+.mp-c-text-match-cut *::after {
+            box-sizing: border-box;
+          }
+.mp-c-text-match-cut .mp-cr {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            container-type: size;
+            isolation: isolate;
+            color: var(--text);
+            font-family:
+              Inter,
+              system-ui,
+              -apple-system,
+              "Segoe UI",
+              sans-serif;
+            pointer-events: none;
+          }
+.mp-c-text-match-cut .tmx-clip,
+.mp-c-text-match-cut .tmx-shell {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+          }
+.mp-c-text-match-cut .tmx-shell[data-bg="navy"] {
+            background: radial-gradient(
+              48cqw 58cqh at 50% 104%,
+              var(--main) 0%,
+              var(--main) 25%,
+              var(--bg) 50%,
+              var(--bg) 80%,
+              var(--bg) 100%
+            );
+          }
+.mp-c-text-match-cut .tmx-text {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            white-space: nowrap;
+            font-size: 8.2cqmin;
+            font-weight: 450;
+            letter-spacing: -0.052em;
+            line-height: 1;
+            transform-origin: 50% 50%;
+            will-change: transform, filter;
+          }
+.mp-c-text-match-cut .tmx-layer {
+            position: absolute;
+            left: 0;
+            top: 0;
+            white-space: nowrap;
+            letter-spacing: inherit;
+          }
+.mp-c-text-match-cut .tmx-grad {
+            color: transparent;
+            -webkit-background-clip: text;
+            background-clip: text;
+            background-repeat: no-repeat;
+            background-image: linear-gradient(
+              90deg,
+              rgba(0, 197, 255, 0) 0%,
+              rgba(0, 197, 255, 1) 16%,
+              rgba(0, 180, 255, 1) 30%,
+              rgba(7, 38, 249, 1) 58%,
+              rgba(66, 71, 255, 1) 76%,
+              rgba(93, 86, 255, 0) 100%
+            );
+          }
+.mp-c-text-match-cut .tmx-shell[data-sweep="off"] .tmx-grad {
+            display: none;
+          }

@@ -1,0 +1,13 @@
+{
+  "mosio": 0,
+  "name": "w1-kinetic",
+  "description": "W1: 10 s 1080x1920 kinetic typography, 19 GSAP fromTo tweens (19 GSAP tweens).",
+  "width": 1080, "height": 1920, "fps": 30, "seed": 1,
+  "background": "#0f172a",
+  "libraries": ["gsap@3.15.1"],
+  "shared": [],
+  "assets": ["assets/fonts/Inter-ExtraBold.otf"],
+  "scenes": [ { "id": "main", "src": "scenes/main.html", "frames": 300 } ],
+  "transitions": [],
+  "audio": []
+}

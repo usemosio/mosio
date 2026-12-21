@@ -1,0 +1,120 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "order-tracker",
+  "title": "Order tracker",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "A delivery line of 2 to 5 steps: a dot travels to the current step, the line fills behind it and each step is checked off.",
+  "api": "MosioPrims.orderTracker(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds the title and the steps (a row in a wide box, a column in a tall one).",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "title": {
+      "type": "string",
+      "default": "Pesanan #A-1048",
+      "description": "Order title.",
+      "maxLength": 40
+    },
+    "subtitle": {
+      "type": "string",
+      "default": "Kopi Senja · 2 item",
+      "description": "Line under the title; \"\" hides it.",
+      "maxLength": 60
+    },
+    "steps": {
+      "type": "string[]",
+      "default": [
+        "Diterima",
+        "Dikemas",
+        "Dikirim",
+        "Sampai"
+      ],
+      "description": "2 to 5 step labels, first to last (each up to 24 characters)."
+    },
+    "current": {
+      "type": "integer",
+      "default": 3,
+      "min": 1,
+      "max": 5,
+      "description": "The step the dot stops on (1 to the number of steps)."
+    },
+    "step_s": {
+      "type": "number",
+      "default": 0.7,
+      "min": 0.3,
+      "max": 1.5,
+      "description": "Seconds the dot takes between two steps."
+    }
+  },
+  "timing": {
+    "natural_s": 3.9,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "bg",
+    "text",
+    "text-dim",
+    "surface",
+    "accent",
+    "main",
+    "text-on-accent",
+    "font-display"
+  ],
+  "use_when": [
+    "order, delivery or booking status in a shop video",
+    "any short linear process with a current stage"
+  ],
+  "avoid_when": [
+    "more than five steps",
+    "a map or live location"
+  ],
+  "pairs_with": [
+    "receipt-print",
+    "qr-pay-scan",
+    "fade"
+  ],
+  "usage": "MosioPrims.orderTracker(tl, '[data-mosio-id=\"order/root\"]', { at: 0.2, current: 3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 120,
+    "frames": [
+      20,
+      70,
+      110
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

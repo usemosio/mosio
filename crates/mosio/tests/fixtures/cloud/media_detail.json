@@ -1,0 +1,17 @@
+{
+  "media_id": "upl_ready",
+  "status": "ready",
+  "kind": "video",
+  "duration_seconds": 12.5,
+  "transcript": {
+    "language": "id",
+    "phrases": [
+      {
+        "from": 0.0,
+        "to": 1.2,
+        "text": "Halo semua."
+      }
+    ]
+  },
+  "cutouts": []
+}

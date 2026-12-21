@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="pop/scene">
+    <div class="mp-center"><h1 class="mp-display" data-mosio-id="pop/title">Pop</h1><p class="mp-body mp-dim" data-mosio-id="pop/sub">With a small overshoot</p></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.pop(tl, '[data-mosio-id="pop/title"], [data-mosio-id="pop/sub"]', { at: 0.2, duration: 2.4, exit: true });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

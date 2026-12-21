@@ -1,0 +1,21 @@
+--- first-pass/index.html	2026-11-24 09:10:29.021425491 +0000
++++ project/index.html	2026-11-24 09:10:29.044642894 +0000
+@@ -54,15 +54,15 @@
+       </div>
+ 
+       <div id="feat" class="abs clip" data-start="4.6" data-duration="7.2" data-track-index="2">
+-        <div id="r1" class="row" style="top:300px"><span class="dot"></span><span class="t"><b>40h</b> battery</span></div>
+-        <div id="r2" class="row" style="top:475px"><span class="dot"></span><span class="t"><b>Adaptive</b> ANC</span></div>
++        <div id="r1" class="row" style="top:300px"><span class="dot"></span><span class="t"><b>Adaptive</b> ANC</span></div>
++        <div id="r2" class="row" style="top:475px"><span class="dot"></span><span class="t"><b>40h</b> battery</span></div>
+         <div id="r3" class="row" style="top:650px"><span class="dot"></span><span class="t"><b>IPX5</b> sweat-proof</span></div>
+         <div id="rule1" class="rule" style="top:440px"></div>
+         <div id="rule2" class="rule" style="top:615px"></div>
+       </div>
+ 
+       <div id="offer" class="abs clip" data-start="11.3" data-duration="2.6" data-track-index="2">
+-        <div id="price"><span class="p">$129</span><span class="a">— Available now</span></div>
++        <div id="price"><span class="p">$149</span><span class="a">— Available now</span></div>
+       </div>
+ 
+       <div id="end" class="abs clip" data-start="13.3" data-duration="1.7" data-track-index="3">

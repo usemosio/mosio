@@ -1,0 +1,3236 @@
+{
+ "schema": "mosio.sfx/1",
+ "pack": "mosio-sfx-1",
+ "format": "flac 16-bit 48000 Hz, 1152-sample frames, as rendered by the sound bank",
+ "platform_commit": "e40df0db205cb3433b518dd051914aa45214b326",
+ "sounds": [
+  {
+   "id": "click-soft",
+   "role": "ui",
+   "category": "click",
+   "tags": [
+    "click",
+    "button",
+    "soft"
+   ],
+   "duration_s": 0.0938,
+   "lead_s": 0.0012,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/click-soft.flac",
+     "sha256": "0ba481eeddbf362ea65bb27c70cf2246102adf6ab82966d4b593d6f009997ca5",
+     "bytes": 15739,
+     "seconds": 0.0938,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/click-soft.v2.flac",
+     "sha256": "7a4cfd2e0be3378779ebe3d22813557e065c5dd15c577c6d165a960a72067210",
+     "bytes": 15314,
+     "seconds": 0.0938,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/click-soft.v3.flac",
+     "sha256": "302aeaff00658dc238136b343a6c76b3690a6f6a400e8194756ea3194e6d942b",
+     "bytes": 15220,
+     "seconds": 0.0938,
+     "lead": 0.0012,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "click-snap",
+   "role": "ui",
+   "category": "click",
+   "tags": [
+    "click",
+    "button",
+    "crisp"
+   ],
+   "duration_s": 0.0621,
+   "lead_s": 0.0015,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/click-snap.flac",
+     "sha256": "de8601fc6b6e51e48e4833378c7dec51c64141e100eaad021b0af1246384fc98",
+     "bytes": 13146,
+     "seconds": 0.0621,
+     "lead": 0.0015,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/click-snap.v2.flac",
+     "sha256": "1078401872c4b150db4c954ea8a74d9623145309a748ba6cd2962288eb060545",
+     "bytes": 13171,
+     "seconds": 0.0621,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/click-snap.v3.flac",
+     "sha256": "55bf5c2cf2d9983ce395303bb4b93158ab2205c88e439548247800fa1080034c",
+     "bytes": 13143,
+     "seconds": 0.0621,
+     "lead": 0.0012,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "click-thock",
+   "role": "ui",
+   "category": "click",
+   "tags": [
+    "click",
+    "button",
+    "deep"
+   ],
+   "duration_s": 0.1026,
+   "lead_s": 0.0012,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/click-thock.flac",
+     "sha256": "eeb5311697bee681a1d680698dab9b7d4072d8169f2289c0c624c1d8bc5b13da",
+     "bytes": 13657,
+     "seconds": 0.1026,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/click-thock.v2.flac",
+     "sha256": "1cab1417b3715a37d0171e294996ab7a31d956b58e807a6cd2f00b1af627a8a3",
+     "bytes": 13428,
+     "seconds": 0.1026,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/click-thock.v3.flac",
+     "sha256": "0230966c7709c2266841768bd64ae854db1cb795e358f8a3ff0503dc8036ab14",
+     "bytes": 13845,
+     "seconds": 0.1026,
+     "lead": 0.0012,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "click-tink",
+   "role": "ui",
+   "category": "click",
+   "tags": [
+    "click",
+    "button",
+    "light"
+   ],
+   "duration_s": 0.0695,
+   "lead_s": 0.0012,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/click-tink.flac",
+     "sha256": "3a5db0da94a10f0b3cc0583bdcaec36449a828328fca8d3a96fc70d0b8596c08",
+     "bytes": 14940,
+     "seconds": 0.0695,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/click-tink.v2.flac",
+     "sha256": "6b6a20e8a925018abac33657f869fd2cc5866c722149152ea815db478cd2b112",
+     "bytes": 14366,
+     "seconds": 0.0695,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/click-tink.v3.flac",
+     "sha256": "f23a4171290ccdcfba19ca134f9d4e7ae444f9c40974be1085eb93981e4f125c",
+     "bytes": 14820,
+     "seconds": 0.0695,
+     "lead": 0.0012,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "click-plastic",
+   "role": "ui",
+   "category": "fit",
+   "tags": [
+    "click",
+    "button",
+    "text"
+   ],
+   "duration_s": 0.132,
+   "lead_s": 0.004,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT; fitted to a CC0 recording: Plastic Clicks.flac by qubodup (https://freesound.org/people/qubodup/sounds/167829/)",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/fit-click-floss_lid.flac",
+     "sha256": "a2862f79b520ec8967f92ef97963ba4728a7bb42b87dc7aa7170dad3f5ba0d36",
+     "bytes": 17476,
+     "seconds": 0.132,
+     "lead": 0.004,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "tick-domino",
+   "role": "ui",
+   "category": "fit",
+   "tags": [
+    "tick",
+    "counter",
+    "text"
+   ],
+   "duration_s": 0.139,
+   "lead_s": 0.0042,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT; fitted to a CC0 recording: Domino pieces hit by Macif (https://freesound.org/people/Macif/sounds/329098/)",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/fit-tick-domino.flac",
+     "sha256": "e26e229a11889de2b3d9e3d266dc9a53e7371b17715084b820463b300153b2cc",
+     "bytes": 12277,
+     "seconds": 0.139,
+     "lead": 0.0042,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "tick-select",
+   "role": "ui",
+   "category": "ui_select",
+   "tags": [
+    "tick",
+    "list",
+    "select"
+   ],
+   "duration_s": 0.0552,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "Kenney Interface Sounds (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/ui_select-tick_001.flac",
+     "sha256": "944d733d30046fc32a1d8791be9e1d53f9ac5906530a69710fe23853c524cc67",
+     "bytes": 9517,
+     "seconds": 0.0328,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/ui_select-tick_004.flac",
+     "sha256": "27982fb8c87d6da92c8a8c0d039f6b520a6b0349ffae1ab8c071dafade6877f8",
+     "bytes": 10837,
+     "seconds": 0.0552,
+     "lead": 0.0008,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "tick-ui",
+   "role": "ui",
+   "category": "ui_select",
+   "tags": [
+    "tick",
+    "select",
+    "kenney"
+   ],
+   "duration_s": 0.0404,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "Kenney Interface Sounds (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/ui_select-01.flac",
+     "sha256": "54add894ec092afd722c61e29f9efd962855f99b61aa8d411c18c2b005e255d3",
+     "bytes": 10013,
+     "seconds": 0.0404,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/ui_select-02.flac",
+     "sha256": "60898eb50554b9abb719aa51fe1048b0ae7bd1d032e9abaa42bed6f4c46d346c",
+     "bytes": 10181,
+     "seconds": 0.0404,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "hover-air",
+   "role": "ui",
+   "category": "hover_tick",
+   "tags": [
+    "hover",
+    "tick",
+    "soft"
+   ],
+   "duration_s": 0.0745,
+   "lead_s": 0.0012,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/hover_tick-air.flac",
+     "sha256": "c1fcc47d3afad8ab6b81b4b654fde750f66dab9561497b8aa1e14a40b26fd374",
+     "bytes": 16072,
+     "seconds": 0.0745,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/hover_tick-air.v2.flac",
+     "sha256": "5bf781cd1c76b1b1bcbcdb08916f6256bdce6cdd3d406571a98dcb6564c1192a",
+     "bytes": 16389,
+     "seconds": 0.0745,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/hover_tick-air.v3.flac",
+     "sha256": "ea460c000225f26a37034c51978404bde1f32fdb88f2ac91e9d96206bbf0d9fe",
+     "bytes": 16461,
+     "seconds": 0.0745,
+     "lead": 0.0012,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "hover-high",
+   "role": "ui",
+   "category": "hover_tick",
+   "tags": [
+    "hover",
+    "tick",
+    "light"
+   ],
+   "duration_s": 0.047,
+   "lead_s": 0.0012,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/hover_tick-high.flac",
+     "sha256": "29dec7e0e70b062f93ea404e0ba96abec30c6c3688cc2a099df7bebd502526ef",
+     "bytes": 13177,
+     "seconds": 0.047,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/hover_tick-high.v2.flac",
+     "sha256": "70f49480cf741a244c29c481f97c279268e802c62213fcbebd7016f23d2585e6",
+     "bytes": 13571,
+     "seconds": 0.047,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/hover_tick-high.v3.flac",
+     "sha256": "87bf4299e3ee95f14c6f77bdd9f6195246b0af26624aed341091eed7ebcf53ac",
+     "bytes": 13491,
+     "seconds": 0.047,
+     "lead": 0.0012,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "hover-ping",
+   "role": "ui",
+   "category": "hover_tick",
+   "tags": [
+    "hover",
+    "tick",
+    "ping"
+   ],
+   "duration_s": 0.0504,
+   "lead_s": 0.0012,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/hover_tick-ping.flac",
+     "sha256": "e104df8e4b4d3ec0f463e8c8562f143bc2782fc060cbd55ede9941479f0146f1",
+     "bytes": 13584,
+     "seconds": 0.0504,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/hover_tick-ping.v2.flac",
+     "sha256": "8dd49879b45a143c7f089f6ab8ddc6a31c573faf13dea2a68ed4b82bdeb19f5e",
+     "bytes": 13717,
+     "seconds": 0.0504,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/hover_tick-ping.v3.flac",
+     "sha256": "a1aafc798f084b413276f7a7882e840fd598ab923d5bbabb4a752e95032a4c66",
+     "bytes": 13623,
+     "seconds": 0.0504,
+     "lead": 0.0012,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "rollover",
+   "role": "ui",
+   "category": "rollover",
+   "tags": [
+    "hover",
+    "cursor"
+   ],
+   "duration_s": 0.2244,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "Kenney UI Audio (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/rollover-01.flac",
+     "sha256": "e0c9d5cecc3495d2a819e1de5e86f7811f48d8016cc1ac33ed5447be60a5d5e1",
+     "bytes": 24789,
+     "seconds": 0.2244,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/rollover-02.flac",
+     "sha256": "e5b762e1256462e598386f62874766d483a2269f9244ba4246aa0bb66bb25a1a",
+     "bytes": 12458,
+     "seconds": 0.0544,
+     "lead": 0.0205,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/rollover-03.flac",
+     "sha256": "8cf3e7bcee8e66044e5d0944cd4899a28413557e9bb3f0744f095ebaecca3e7e",
+     "bytes": 16603,
+     "seconds": 0.0664,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "pop-round",
+   "role": "ui",
+   "category": "pop",
+   "tags": [
+    "pop",
+    "bubble",
+    "arrive"
+   ],
+   "duration_s": 0.2,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/pop-0.flac",
+     "sha256": "d197055f4f951963d7c8937e366e6596b5de2e7304fc14d3595902871ad68c02",
+     "bytes": 21573,
+     "seconds": 0.2,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/pop-0.v2.flac",
+     "sha256": "1f50cc389787409df2865e3db0bb2481a28ac8b300f1ba8cde13b55987a58d0c",
+     "bytes": 21695,
+     "seconds": 0.2,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/pop-0.v3.flac",
+     "sha256": "8875a78adf8b0f9445e0ff09a1509ab20d677fa61fb4c2fa98173eec71a1a087",
+     "bytes": 21737,
+     "seconds": 0.2,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "pop-small",
+   "role": "ui",
+   "category": "pop",
+   "tags": [
+    "pop",
+    "bubble",
+    "light"
+   ],
+   "duration_s": 0.15,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/pop-1.flac",
+     "sha256": "35d6a20dbd0e906dfe6312ae81372c3f674c08b9ecec57a17612b1c24573bdd2",
+     "bytes": 19847,
+     "seconds": 0.15,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/pop-1.v2.flac",
+     "sha256": "73d5354dad99605efcad96615072485ef226c385dc113c619365b55f61a1acde",
+     "bytes": 19878,
+     "seconds": 0.15,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/pop-1.v3.flac",
+     "sha256": "a0add2f72d844f3ee38d048c514437a964d49cc95eabd67fc591ede982b37c77",
+     "bytes": 19875,
+     "seconds": 0.15,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "pop-soft",
+   "role": "ui",
+   "category": "ui_pop",
+   "tags": [
+    "pop",
+    "arrive",
+    "soft"
+   ],
+   "duration_s": 0.1805,
+   "lead_s": 0.0025,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/ui_pop-soft.flac",
+     "sha256": "475c1041f20a00907e3c7caff530078aa8408fde32acf379493979f4df27dc5b",
+     "bytes": 17589,
+     "seconds": 0.1805,
+     "lead": 0.0025,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/ui_pop-soft.v2.flac",
+     "sha256": "1e46b1e3dabd99abf1319760bb7d0c833259cbab96bd5bd803c3a9e8ac764852",
+     "bytes": 16770,
+     "seconds": 0.1723,
+     "lead": 0.0025,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/ui_pop-soft.v3.flac",
+     "sha256": "18feaecdecad5517e840dd36e803df1a551cd9202e025b706ddd1387908492c4",
+     "bytes": 16809,
+     "seconds": 0.1725,
+     "lead": 0.0025,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "pop-boop",
+   "role": "ui",
+   "category": "ui_pop",
+   "tags": [
+    "pop",
+    "arrive",
+    "playful"
+   ],
+   "duration_s": 0.1949,
+   "lead_s": 0.0002,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/ui_pop-boop.flac",
+     "sha256": "49d49cdff4027e6d47e69558bacbbe35eb0b1d5600e7969b5159190bcc8394c0",
+     "bytes": 20909,
+     "seconds": 0.1949,
+     "lead": 0.0002,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/ui_pop-boop.v2.flac",
+     "sha256": "4d30e4307f3165a9dfe115bf8fd48087bfea893fba8461bf87610ab25ea3cdab",
+     "bytes": 20344,
+     "seconds": 0.1919,
+     "lead": 0.0002,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/ui_pop-boop.v3.flac",
+     "sha256": "d4d1e7b78947e24559a0a7282f97b767e8c4938e7110162f93e3d3346cd66d5d",
+     "bytes": 19488,
+     "seconds": 0.1757,
+     "lead": 0.0002,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "pop-lip",
+   "role": "ui",
+   "category": "fit",
+   "tags": [
+    "pop",
+    "organic"
+   ],
+   "duration_s": 0.221,
+   "lead_s": 0.0052,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT; fitted to a CC0 recording: Pop sound by deraj (https://freesound.org/people/deraj/sounds/202230/)",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/fit-pop-lip_pop.flac",
+     "sha256": "489212a3b28d2cba3b63d6c0138040efe663d9b54a0765c1274b3d8cabb49ea3",
+     "bytes": 14440,
+     "seconds": 0.221,
+     "lead": 0.0052,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "pop-plop",
+   "role": "ui",
+   "category": "fit",
+   "tags": [
+    "pop",
+    "organic",
+    "soft"
+   ],
+   "duration_s": 0.2808,
+   "lead_s": 0.008,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT; fitted to a CC0 recording: Mouth Plops.wav by CapsLok (https://freesound.org/people/CapsLok/sounds/181907/)",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/fit-pop-mouth_plop.flac",
+     "sha256": "1c30e4b11988321874643cb33493a044dd4b244ceffbbb17d9d6ed10dc9d023e",
+     "bytes": 14878,
+     "seconds": 0.2808,
+     "lead": 0.008,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "toggle-on",
+   "role": "ui",
+   "category": "toggle",
+   "tags": [
+    "toggle",
+    "switch",
+    "on"
+   ],
+   "duration_s": 0.1703,
+   "lead_s": 0.0012,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/toggle-on.flac",
+     "sha256": "b2c86da8cb46dbf0508da896e5a6de6291e633bbb98f3dfb217d4640c94420da",
+     "bytes": 20075,
+     "seconds": 0.1666,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/toggle-on.v2.flac",
+     "sha256": "3b70aa78fde0a21f03094228530c74b67e33a2a8ba5b9417492d6677cefdf872",
+     "bytes": 19917,
+     "seconds": 0.1703,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/toggle-on.v3.flac",
+     "sha256": "2e39f994472036796d43b22bd976eea81c7bff14825546693f93c2c1a66bb9e3",
+     "bytes": 19764,
+     "seconds": 0.1691,
+     "lead": 0.0012,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "toggle-off",
+   "role": "ui",
+   "category": "toggle",
+   "tags": [
+    "toggle",
+    "switch",
+    "off"
+   ],
+   "duration_s": 0.1376,
+   "lead_s": 0.0012,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/toggle-off.flac",
+     "sha256": "e7aa4f357424d4be56b790bf73cbadd36ec6793562a1216bc55dcb4c9c330c6a",
+     "bytes": 20044,
+     "seconds": 0.1365,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/toggle-off.v2.flac",
+     "sha256": "b05c3f00518292df514869fc803f904de4d2df60db69f05455111899db06bd13",
+     "bytes": 19848,
+     "seconds": 0.1327,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/toggle-off.v3.flac",
+     "sha256": "217a6758b7a8dc25bd493972c093a018a5c785abff201b15b4e409cf48ee3c1d",
+     "bytes": 20549,
+     "seconds": 0.1376,
+     "lead": 0.0012,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "toggle-rocker",
+   "role": "ui",
+   "category": "toggle",
+   "tags": [
+    "toggle",
+    "switch",
+    "latch"
+   ],
+   "duration_s": 0.2391,
+   "lead_s": 0.0012,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/toggle-rocker.flac",
+     "sha256": "102876b49f57e18e8781d547473a91d37df7ce20191eae5d37e3c9aa433f4d05",
+     "bytes": 22730,
+     "seconds": 0.2348,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/toggle-rocker.v2.flac",
+     "sha256": "35f48cecb7323d06c48022aeeecd49d4b4676ff63b682b0fc28a19a85691fee6",
+     "bytes": 23113,
+     "seconds": 0.2391,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/toggle-rocker.v3.flac",
+     "sha256": "624be72740e5e8063937878a9cf1050c9fb233fb870541701dfaed02cfb64b54",
+     "bytes": 22707,
+     "seconds": 0.2344,
+     "lead": 0.0012,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "switch-flip",
+   "role": "ui",
+   "category": "fit",
+   "tags": [
+    "toggle",
+    "switch",
+    "snap"
+   ],
+   "duration_s": 0.185,
+   "lead_s": 0.0008,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT; fitted to a CC0 recording: Switch Flip #1 by IanStarGem (https://freesound.org/people/IanStarGem/sounds/278205/)",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/fit-snap-switch_flip.flac",
+     "sha256": "8c20e4bf60215bb600e47fddf08d0962cdc76ff62a84fc12f2a47b10185632a3",
+     "bytes": 22599,
+     "seconds": 0.185,
+     "lead": 0.0008,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "tap-finger",
+   "role": "ui",
+   "category": "tap",
+   "tags": [
+    "tap",
+    "touch"
+   ],
+   "duration_s": 0.1205,
+   "lead_s": 0.0012,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/tap-finger.flac",
+     "sha256": "6cc1bc00fdcdeeafd21f2fa62ffc695594771601820a8b1bf69d0d43af6b95a2",
+     "bytes": 16544,
+     "seconds": 0.1205,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/tap-finger.v2.flac",
+     "sha256": "89ce6d183f2ce4e93cbd114c42be395115a51146e6364929daf06c5d89a2353b",
+     "bytes": 16320,
+     "seconds": 0.1205,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/tap-finger.v3.flac",
+     "sha256": "6a78a4c7b755bfdcd3a0b9d2ee368d8c88aa49b59e8010bace01695d63bfe3b7",
+     "bytes": 16482,
+     "seconds": 0.1205,
+     "lead": 0.0012,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "tap-soft",
+   "role": "ui",
+   "category": "tap",
+   "tags": [
+    "tap",
+    "touch",
+    "soft"
+   ],
+   "duration_s": 0.1304,
+   "lead_s": 0.0012,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/tap-soft.flac",
+     "sha256": "3a8947fd5c46d9e200eb6de7cc1b447805ede71ba65595265169d531ce7bb7cb",
+     "bytes": 16431,
+     "seconds": 0.1304,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/tap-soft.v2.flac",
+     "sha256": "528fe3e89fd2947573e49556f3d22cafb3982d1bc07e841001187d2b56582ba0",
+     "bytes": 16929,
+     "seconds": 0.1304,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/tap-soft.v3.flac",
+     "sha256": "e1c15f74a0107372dd9f5fda195a237c5038a4cba24211f4ebac914ea8181fbf",
+     "bytes": 16836,
+     "seconds": 0.1304,
+     "lead": 0.0012,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "tap-glass",
+   "role": "ui",
+   "category": "tap",
+   "tags": [
+    "tap",
+    "touch",
+    "glass"
+   ],
+   "duration_s": 0.1525,
+   "lead_s": 0.0012,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/tap-glass.flac",
+     "sha256": "f124f026171471cd5a44f745b799bd1b8d89a0f181d3e7f21eec638dafd747b0",
+     "bytes": 15249,
+     "seconds": 0.1525,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/tap-glass.v2.flac",
+     "sha256": "4c6cfcebcd2ecdaa04f7a2d7a2c5e6e6736716b1a4ad7436d687289ef281e1d6",
+     "bytes": 15147,
+     "seconds": 0.1525,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/tap-glass.v3.flac",
+     "sha256": "e84fb5a4749b27ef55556e7bd7f7e1114d32ad47785af93599a1702c86a57264",
+     "bytes": 15760,
+     "seconds": 0.1525,
+     "lead": 0.0012,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "tap-table",
+   "role": "ui",
+   "category": "tap",
+   "tags": [
+    "tap",
+    "touch",
+    "wood"
+   ],
+   "duration_s": 0.1349,
+   "lead_s": 0.0012,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/tap-table.flac",
+     "sha256": "c788b98f74485fe57742d348eb70e89ee0480336b0cfb6f5929f7f6d07bd7a85",
+     "bytes": 15108,
+     "seconds": 0.1349,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/tap-table.v2.flac",
+     "sha256": "ca5d2739ae49216d581c7a8ac69fbad12cc52b4921beafb39a3e8eac7f2c91ee",
+     "bytes": 15037,
+     "seconds": 0.1349,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/tap-table.v3.flac",
+     "sha256": "5e519eef57c24221db69f9fa4e0617ce029841eae480ad0b1469dc88c46fe16a",
+     "bytes": 15311,
+     "seconds": 0.1349,
+     "lead": 0.0012,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "key-thock",
+   "role": "ui",
+   "category": "fit",
+   "tags": [
+    "key",
+    "typing",
+    "text"
+   ],
+   "duration_s": 0.4541,
+   "lead_s": 0.0048,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT; fitted to a CC0 recording: Keychron k10 A to + individual keys by Sadiquecat (https://freesound.org/people/Sadiquecat/sounds/789628/)",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/fit-key-thock.flac",
+     "sha256": "dd2e7a606c393dd368440a1e5b38687c9d4f4711d4f467d07cde6e2fc094dfcd",
+     "bytes": 32761,
+     "seconds": 0.4541,
+     "lead": 0.0048,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "key-space",
+   "role": "ui",
+   "category": "fit",
+   "tags": [
+    "key",
+    "typing",
+    "text"
+   ],
+   "duration_s": 0.39,
+   "lead_s": 0.0065,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT; fitted to a CC0 recording: Keychron k10 space_bar by Sadiquecat (https://freesound.org/people/Sadiquecat/sounds/789630/)",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/fit-key.space-thock_space.flac",
+     "sha256": "4df6cfa6c24e419ebc99d145af7055f18b3ae30e5294bcfdc2c8b6b7d862a467",
+     "bytes": 28447,
+     "seconds": 0.39,
+     "lead": 0.0065,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "notify-ding",
+   "role": "ui",
+   "category": "pro_notify",
+   "tags": [
+    "notify",
+    "ding",
+    "alert"
+   ],
+   "duration_s": 0.36,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/pro_notify-ding_1822.flac",
+     "sha256": "a9b88bdf4ce30fd72dbb7ca35281ef36dfd710b6a03cd98ac6be5a69a0d6598e",
+     "bytes": 21675,
+     "seconds": 0.26,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/pro_notify-ding_2045.flac",
+     "sha256": "36b252dad0df5a955e47587d5279ba98259e42afbd88e6f292b5e4aa22aa4a87",
+     "bytes": 26923,
+     "seconds": 0.36,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/pro_notify-ding_2296.flac",
+     "sha256": "b29df447fb02ad7238013b9e06a4823c4e0b6bd6ec1fe6066760bb7038954efd",
+     "bytes": 20975,
+     "seconds": 0.26,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "notify-tine",
+   "role": "ui",
+   "category": "notify",
+   "tags": [
+    "notify",
+    "ding",
+    "soft"
+   ],
+   "duration_s": 0.425,
+   "lead_s": 0.0035,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/notify-mid_tine.flac",
+     "sha256": "ab3a216aa2866edfc3849ac3ed1fcaf6edafc6b2993336d14d5840c8e4fe365a",
+     "bytes": 23915,
+     "seconds": 0.425,
+     "lead": 0.0035,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "notify-wood",
+   "role": "ui",
+   "category": "notify",
+   "tags": [
+    "notify",
+    "soft",
+    "wood"
+   ],
+   "duration_s": 0.317,
+   "lead_s": 0.0045,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/notify-mid_wood.flac",
+     "sha256": "bf4bb9002e29064d9760c99b68e0d7440414fbae5a2aa472642433f6bf7579e7",
+     "bytes": 21606,
+     "seconds": 0.317,
+     "lead": 0.0045,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "swish-soft",
+   "role": "motion",
+   "category": "swish",
+   "tags": [
+    "swish",
+    "text-slide",
+    "soft"
+   ],
+   "duration_s": 0.8826,
+   "lead_s": 0.1095,
+   "align": "peak",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/swish-soft.flac",
+     "sha256": "2125c1a76b4297a4bcbe7d633ee76c5d608fc702eb3d3c57533609cbb146762f",
+     "bytes": 59538,
+     "seconds": 0.8826,
+     "lead": 0.1095,
+     "align": "peak"
+    },
+    {
+     "take": 2,
+     "file": "flac/swish-soft.v2.flac",
+     "sha256": "17ee0097e7c38e18587eabf9730a793d89dddd2836778e2f4c68f0a088689797",
+     "bytes": 57304,
+     "seconds": 0.8026,
+     "lead": 0.1065,
+     "align": "peak"
+    },
+    {
+     "take": 3,
+     "file": "flac/swish-soft.v3.flac",
+     "sha256": "540941f11bcc594b63b160094af8ab9049652e899d49cf4d5562bcee5fce6855",
+     "bytes": 56570,
+     "seconds": 0.8476,
+     "lead": 0.0835,
+     "align": "peak"
+    }
+   ]
+  },
+  {
+   "id": "swish-flick",
+   "role": "motion",
+   "category": "swish",
+   "tags": [
+    "swish",
+    "flick",
+    "small"
+   ],
+   "duration_s": 0.32,
+   "lead_s": 0.1105,
+   "align": "peak",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/swish-flick.flac",
+     "sha256": "5b9fae822e0cc334a02eb939821ee740ebfa86baa169e6535a00a5ce4f4a80a8",
+     "bytes": 35525,
+     "seconds": 0.32,
+     "lead": 0.1105,
+     "align": "peak"
+    },
+    {
+     "take": 2,
+     "file": "flac/swish-flick.v2.flac",
+     "sha256": "0e199b86572fa51595840ebe75cd12f5c07145d1cfb8ada20c703255f42fa250",
+     "bytes": 32384,
+     "seconds": 0.315,
+     "lead": 0.1085,
+     "align": "peak"
+    },
+    {
+     "take": 3,
+     "file": "flac/swish-flick.v3.flac",
+     "sha256": "b5d8de28daab19d76ec75488bc7284cd526069b68f02e9332eb3c7433dbf3c0d",
+     "bytes": 35334,
+     "seconds": 0.32,
+     "lead": 0.1085,
+     "align": "peak"
+    }
+   ]
+  },
+  {
+   "id": "swish-bright",
+   "role": "motion",
+   "category": "swish",
+   "tags": [
+    "swish",
+    "ui-move",
+    "bright"
+   ],
+   "duration_s": 0.35,
+   "lead_s": 0.1555,
+   "align": "peak",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/swish-bright.flac",
+     "sha256": "81eee2a192b6242a4a01ff6520b7c97b63081e0992dcf0be55a7f9a7c24c7850",
+     "bytes": 39170,
+     "seconds": 0.345,
+     "lead": 0.1555,
+     "align": "peak"
+    },
+    {
+     "take": 2,
+     "file": "flac/swish-bright.v2.flac",
+     "sha256": "48b79855e2b2383df1748ae35b46fa63f809286618706769bbaa0021fc49190e",
+     "bytes": 38245,
+     "seconds": 0.35,
+     "lead": 0.1625,
+     "align": "peak"
+    },
+    {
+     "take": 3,
+     "file": "flac/swish-bright.v3.flac",
+     "sha256": "0f0b31b0d969844cbd2987a687fe1e5ae97306216cc9245ff34d73353200a32c",
+     "bytes": 39572,
+     "seconds": 0.345,
+     "lead": 0.1705,
+     "align": "peak"
+    }
+   ]
+  },
+  {
+   "id": "swish-blade",
+   "role": "motion",
+   "category": "swish",
+   "tags": [
+    "swish",
+    "quick",
+    "thin"
+   ],
+   "duration_s": 0.3685,
+   "lead_s": 0.0595,
+   "align": "peak",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/swish-blade.flac",
+     "sha256": "4d977882b74963c7beca72c12ee1d2f1389ca20f918b41aa321bb46c6d5255a4",
+     "bytes": 36692,
+     "seconds": 0.3685,
+     "lead": 0.0595,
+     "align": "peak"
+    },
+    {
+     "take": 2,
+     "file": "flac/swish-blade.v2.flac",
+     "sha256": "dc6cf5d4f0b33009b5a091dacfac231d6da42f953058ee061be3f39d2b583a87",
+     "bytes": 35551,
+     "seconds": 0.3635,
+     "lead": 0.0665,
+     "align": "peak"
+    },
+    {
+     "take": 3,
+     "file": "flac/swish-blade.v3.flac",
+     "sha256": "840aab68a9f9fbe78e88620ae25f01c0f622786bf11eb9f7b3822aa5ad4eab90",
+     "bytes": 35218,
+     "seconds": 0.3685,
+     "lead": 0.0655,
+     "align": "peak"
+    }
+   ]
+  },
+  {
+   "id": "swipe-paper",
+   "role": "motion",
+   "category": "swipe",
+   "tags": [
+    "swipe",
+    "page",
+    "paper"
+   ],
+   "duration_s": 0.7947,
+   "lead_s": 0.1295,
+   "align": "peak",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/swipe-paper.flac",
+     "sha256": "c57804a4c3432f2d761c6ae71b6439b607be28a525194251d8b82907225dd44f",
+     "bytes": 68864,
+     "seconds": 0.7697,
+     "lead": 0.1295,
+     "align": "peak"
+    },
+    {
+     "take": 2,
+     "file": "flac/swipe-paper.v2.flac",
+     "sha256": "47ebcb023b475cb5dfe6ad8201efdf4c64267bc1e88ddee8579259d5a8aaa0bb",
+     "bytes": 73299,
+     "seconds": 0.7947,
+     "lead": 0.1525,
+     "align": "peak"
+    },
+    {
+     "take": 3,
+     "file": "flac/swipe-paper.v3.flac",
+     "sha256": "a223197085eed82559c15c0340dfab24d690c8c5d2f1d30a56c1759e473963f0",
+     "bytes": 69982,
+     "seconds": 0.7897,
+     "lead": 0.1625,
+     "align": "peak"
+    }
+   ]
+  },
+  {
+   "id": "swipe-cloth",
+   "role": "motion",
+   "category": "swipe",
+   "tags": [
+    "swipe",
+    "panel",
+    "cloth"
+   ],
+   "duration_s": 0.7707,
+   "lead_s": 0.1765,
+   "align": "peak",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/swipe-cloth.flac",
+     "sha256": "a206c76ac9256498e32e29255b9b67098b2259805b7dfc6a2954a87eb03b9c57",
+     "bytes": 61164,
+     "seconds": 0.6757,
+     "lead": 0.1765,
+     "align": "peak"
+    },
+    {
+     "take": 2,
+     "file": "flac/swipe-cloth.v2.flac",
+     "sha256": "e8d6bee34365dafb9a60a1d46cdb9e139e7b821d4c65b99f5d0b6bcc0808fcb0",
+     "bytes": 67687,
+     "seconds": 0.7557,
+     "lead": 0.2045,
+     "align": "peak"
+    },
+    {
+     "take": 3,
+     "file": "flac/swipe-cloth.v3.flac",
+     "sha256": "a6976f21d9e2a0a7544a61074717d0efa0cd4b7a0287d3ac0971e7f5d1fb2f12",
+     "bytes": 63291,
+     "seconds": 0.7707,
+     "lead": 0.2075,
+     "align": "peak"
+    }
+   ]
+  },
+  {
+   "id": "whoosh-short",
+   "role": "motion",
+   "category": "fit",
+   "tags": [
+    "whoosh",
+    "short",
+    "element"
+   ],
+   "duration_s": 0.477,
+   "lead_s": 0.087,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT; fitted to a CC0 recording: Short Whoosh, 13x by Kinoton (https://freesound.org/people/Kinoton/sounds/427979/)",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/fit-whoosh.short-bamboo_swish.flac",
+     "sha256": "d9120db25b67843d13cda87540a7b9b478f8829ecf1ffcb42665403ffe079366",
+     "bytes": 43448,
+     "seconds": 0.477,
+     "lead": 0.087,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "whoosh-tight",
+   "role": "motion",
+   "category": "whoosh_fast",
+   "tags": [
+    "whoosh",
+    "short",
+    "fast"
+   ],
+   "duration_s": 0.5364,
+   "lead_s": 0.1615,
+   "align": "peak",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/whoosh_fast-tight.flac",
+     "sha256": "654ad694aed85836f2cd595fcc2b38022d8b491aa792e1f8d0c392290be1fbda",
+     "bytes": 43051,
+     "seconds": 0.5364,
+     "lead": 0.1615,
+     "align": "peak"
+    },
+    {
+     "take": 2,
+     "file": "flac/whoosh_fast-tight.v2.flac",
+     "sha256": "b63c054efcedc46aad63de13adbbbeb8c3605853c95e1b718d0f68815b508b62",
+     "bytes": 41870,
+     "seconds": 0.5314,
+     "lead": 0.1575,
+     "align": "peak"
+    },
+    {
+     "take": 3,
+     "file": "flac/whoosh_fast-tight.v3.flac",
+     "sha256": "cf430b87a2828f3acd139df507ad00ffb96656bfff5d8e657f6aaf56c5d97cc0",
+     "bytes": 40858,
+     "seconds": 0.5314,
+     "lead": 0.1605,
+     "align": "peak"
+    }
+   ]
+  },
+  {
+   "id": "whoosh-crisp",
+   "role": "motion",
+   "category": "whoosh_fast",
+   "tags": [
+    "whoosh",
+    "short",
+    "whip-pan"
+   ],
+   "duration_s": 1.0561,
+   "lead_s": 0.1305,
+   "align": "peak",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/whoosh_fast-crisp.flac",
+     "sha256": "82bd4eb52aa59476a75ffcaafc83b21234e4844860d8d3a395ceee63dc4001f5",
+     "bytes": 67193,
+     "seconds": 1.0561,
+     "lead": 0.1305,
+     "align": "peak"
+    },
+    {
+     "take": 2,
+     "file": "flac/whoosh_fast-crisp.v2.flac",
+     "sha256": "9acdba89f33a315c6cb722bd9c44f51998eb6c62170763929011588bde0ee35e",
+     "bytes": 61874,
+     "seconds": 1.0311,
+     "lead": 0.1475,
+     "align": "peak"
+    },
+    {
+     "take": 3,
+     "file": "flac/whoosh_fast-crisp.v3.flac",
+     "sha256": "06d63e9944247c3198350ebfb9c86ef4506ba3bd601bfca6338d0c25bd41e3dc",
+     "bytes": 60402,
+     "seconds": 0.9561,
+     "lead": 0.1415,
+     "align": "peak"
+    }
+   ]
+  },
+  {
+   "id": "whoosh-heavy",
+   "role": "motion",
+   "category": "whoosh_fast",
+   "tags": [
+    "whoosh",
+    "short",
+    "weight"
+   ],
+   "duration_s": 0.765,
+   "lead_s": 0.1345,
+   "align": "peak",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/whoosh_fast-heavy.flac",
+     "sha256": "c7a5e6baa86026739481fdd131290612d050a57995f8720b65220ad8c503e405",
+     "bytes": 52016,
+     "seconds": 0.765,
+     "lead": 0.1345,
+     "align": "peak"
+    },
+    {
+     "take": 2,
+     "file": "flac/whoosh_fast-heavy.v2.flac",
+     "sha256": "18cebbc2caf68689725b28ddc26f1a169edaae898344343053b09ef7f50a8628",
+     "bytes": 50249,
+     "seconds": 0.69,
+     "lead": 0.1535,
+     "align": "peak"
+    },
+    {
+     "take": 3,
+     "file": "flac/whoosh_fast-heavy.v3.flac",
+     "sha256": "718b1164f2807627b23d0c65380d585693bcc3f119f76e41cb8d05828aa7bedf",
+     "bytes": 49638,
+     "seconds": 0.67,
+     "lead": 0.1575,
+     "align": "peak"
+    }
+   ]
+  },
+  {
+   "id": "whoosh-big-gust",
+   "role": "motion",
+   "category": "whoosh_big",
+   "tags": [
+    "whoosh",
+    "big",
+    "transition",
+    "air"
+   ],
+   "duration_s": 1.886,
+   "lead_s": 0.6025,
+   "align": "peak",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/whoosh_big-gust.flac",
+     "sha256": "93f69f81f64a4d66e4b7052cc6ceb668ba3b5cb28fb5a00b02df009a2a625449",
+     "bytes": 152098,
+     "seconds": 1.886,
+     "lead": 0.6025,
+     "align": "peak"
+    }
+   ]
+  },
+  {
+   "id": "whoosh-big-swell",
+   "role": "motion",
+   "category": "whoosh_big",
+   "tags": [
+    "whoosh",
+    "big",
+    "transition",
+    "swell"
+   ],
+   "duration_s": 1.3547,
+   "lead_s": 0.4365,
+   "align": "peak",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/whoosh_big-swell.flac",
+     "sha256": "9b955de93945187dd356b2c34c0f483e1119acdf5d9fdcbe67bd18c142f9341a",
+     "bytes": 107433,
+     "seconds": 1.3547,
+     "lead": 0.4365,
+     "align": "peak"
+    }
+   ]
+  },
+  {
+   "id": "whoosh-big-deep",
+   "role": "motion",
+   "category": "whoosh_big",
+   "tags": [
+    "whoosh",
+    "big",
+    "transition",
+    "deep"
+   ],
+   "duration_s": 2.0383,
+   "lead_s": 0.7485,
+   "align": "peak",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/whoosh_big-deep.flac",
+     "sha256": "02dcf75aaf7947e4b562c16bdf52830102d9e79a81893ea37f524b5617568d6d",
+     "bytes": 114792,
+     "seconds": 2.0383,
+     "lead": 0.7485,
+     "align": "peak"
+    }
+   ]
+  },
+  {
+   "id": "whoosh-big-cape",
+   "role": "motion",
+   "category": "whoosh_big",
+   "tags": [
+    "whoosh",
+    "big",
+    "transition",
+    "cloth"
+   ],
+   "duration_s": 1.3268,
+   "lead_s": 0.4585,
+   "align": "peak",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/whoosh_big-cape.flac",
+     "sha256": "5a9c86ffe2fd0a1837f5a2903c2f1ecfc3d4f9475ea15ae9912274e740323723",
+     "bytes": 97009,
+     "seconds": 1.3268,
+     "lead": 0.4585,
+     "align": "peak"
+    }
+   ]
+  },
+  {
+   "id": "whoosh-big-windy",
+   "role": "motion",
+   "category": "pro_whoosh_big",
+   "tags": [
+    "whoosh",
+    "big",
+    "transition",
+    "wind"
+   ],
+   "duration_s": 0.7704,
+   "lead_s": 0.3395,
+   "align": "peak",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/pro_whoosh_big-windy.flac",
+     "sha256": "eb3d25cb996ca98ce36003ed4d9c8523239891415845b88f6954fe9db9d06385",
+     "bytes": 45311,
+     "seconds": 0.7704,
+     "lead": 0.3395,
+     "align": "peak"
+    }
+   ]
+  },
+  {
+   "id": "land-wood",
+   "role": "motion",
+   "category": "fit",
+   "tags": [
+    "land",
+    "light",
+    "soft"
+   ],
+   "duration_s": 0.339,
+   "lead_s": 0.005,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT; fitted to a CC0 recording: finger tap table counter wood various.wav by kyles (https://freesound.org/people/kyles/sounds/452621/)",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/fit-land.light-finger_wood.flac",
+     "sha256": "a745936ad4101fc0dfe0d80fe2ea95ddde36a8862bec0b33c1e2b6dcbdad4783",
+     "bytes": 17976,
+     "seconds": 0.339,
+     "lead": 0.005,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "land-phone",
+   "role": "motion",
+   "category": "fit",
+   "tags": [
+    "land",
+    "light",
+    "tap"
+   ],
+   "duration_s": 0.331,
+   "lead_s": 0.0082,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT; fitted to a CC0 recording: Finger Tapping Phone by jentlemen (https://freesound.org/people/jentlemen/sounds/704862/)",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/fit-land.light-finger_phone.flac",
+     "sha256": "6e0ce4df10851a716993e6ca60122370ce583f9bd3b2d2b1421931531704dd1d",
+     "bytes": 16372,
+     "seconds": 0.331,
+     "lead": 0.0082,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "land-book",
+   "role": "motion",
+   "category": "fit",
+   "tags": [
+    "land",
+    "light",
+    "paper"
+   ],
+   "duration_s": 0.375,
+   "lead_s": 0.0045,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT; fitted to a CC0 recording: Light Footsteps On Book by IENBA (https://freesound.org/people/IENBA/sounds/760337/)",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/fit-land.light-fingertip_book.flac",
+     "sha256": "818c750678d66833a2c27e0e098871f94e6877d6ce032b4db6e1c3cd1739f9aa",
+     "bytes": 16742,
+     "seconds": 0.375,
+     "lead": 0.0045,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "knock-wood",
+   "role": "motion",
+   "category": "knock",
+   "tags": [
+    "land",
+    "knock",
+    "wood"
+   ],
+   "duration_s": 0.163,
+   "lead_s": 0.0122,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/knock-wood.flac",
+     "sha256": "91cad73e6a81be58d04659dbe23d6740ea1c6ad969fe79cd56922a27a807ea33",
+     "bytes": 16098,
+     "seconds": 0.1536,
+     "lead": 0.0122,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/knock-wood.v2.flac",
+     "sha256": "9ba03660a8b1f5441a8f57386bdc75f49cf615e723d5a5f9adcae871ce84b425",
+     "bytes": 16480,
+     "seconds": 0.163,
+     "lead": 0.0122,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/knock-wood.v3.flac",
+     "sha256": "574066c703fed14cff4358de4193b6256eed16ec0bc472bd9f4e9027543962eb",
+     "bytes": 15910,
+     "seconds": 0.1556,
+     "lead": 0.0122,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "impact-short",
+   "role": "motion",
+   "category": "pro_impact",
+   "tags": [
+    "impact",
+    "hit",
+    "short"
+   ],
+   "duration_s": 0.6668,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/pro_impact-short.flac",
+     "sha256": "66bb37a9df3347a09d0ef2b83bbf741a32e94bb32f63dfb67e078ce2b767281a",
+     "bytes": 58034,
+     "seconds": 0.6668,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "impact-deep",
+   "role": "motion",
+   "category": "pro_impact",
+   "tags": [
+    "impact",
+    "hit",
+    "deep"
+   ],
+   "duration_s": 1.3148,
+   "lead_s": 0.0048,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/pro_impact-deep.flac",
+     "sha256": "122f7027d36249969f401ef0fd1f7b595b4e21a342eaf9493bb59e00e4e1b478",
+     "bytes": 99836,
+     "seconds": 1.3148,
+     "lead": 0.0048,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "impact-air",
+   "role": "motion",
+   "category": "pro_impact",
+   "tags": [
+    "impact",
+    "hit",
+    "air"
+   ],
+   "duration_s": 0.8476,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/pro_impact-air.flac",
+     "sha256": "623e1a4e47c4cb613d1f5eb8990dd732e1c2ccbabfde4e8ce912dabfe12a5288",
+     "bytes": 81055,
+     "seconds": 0.8476,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "impact-punch",
+   "role": "motion",
+   "category": "impact",
+   "tags": [
+    "impact",
+    "hit",
+    "punch"
+   ],
+   "duration_s": 2.845,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/impact-punch.flac",
+     "sha256": "101ce4cd869c32c2019a78eea22278701846695e7bb2c96e946ad4974f8e36df",
+     "bytes": 145761,
+     "seconds": 2.845,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "door-open",
+   "role": "story",
+   "category": "door",
+   "tags": [
+    "door",
+    "open"
+   ],
+   "duration_s": 1.4133,
+   "lead_s": 0.0308,
+   "align": "onset",
+   "source": "Kenney RPG Audio (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/door-open_1.flac",
+     "sha256": "a48ce04ade3e2249bfcb9a9264fcd16e9731938ae2802f9fac1a0f85f2a07da0",
+     "bytes": 79257,
+     "seconds": 0.919,
+     "lead": 0.0308,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/door-open_2.flac",
+     "sha256": "775a07c4045884d330f68ef40abcc1a4eba03d1af4a03a69ca7bf9d260e9fd4a",
+     "bytes": 104356,
+     "seconds": 1.4133,
+     "lead": 0.0392,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "door-close",
+   "role": "story",
+   "category": "door",
+   "tags": [
+    "door",
+    "close"
+   ],
+   "duration_s": 0.7139,
+   "lead_s": 0.0058,
+   "align": "onset",
+   "source": "Kenney RPG Audio (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/door-close_1.flac",
+     "sha256": "9a9d558e1bb8187a05b3deba37f5c959151d64ce53bac3701b0d3d09e5ac3ef0",
+     "bytes": 62494,
+     "seconds": 0.675,
+     "lead": 0.0058,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/door-close_2.flac",
+     "sha256": "ca2f6b3dcf8bbb36e5b8c5bb9e17abdac4c23782a79b55cbfe428bb996d52ed2",
+     "bytes": 69233,
+     "seconds": 0.6125,
+     "lead": 0.0253,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/door-close_3.flac",
+     "sha256": "44cb2081b9d7afea5c2179b20e0d2fd7f505e029ed2dc162bbb4e8a471c9fa2c",
+     "bytes": 78533,
+     "seconds": 0.7139,
+     "lead": 0.024,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "door-creak",
+   "role": "story",
+   "category": "door",
+   "tags": [
+    "door",
+    "creak"
+   ],
+   "duration_s": 0.8301,
+   "lead_s": 0.0485,
+   "align": "onset",
+   "source": "Kenney RPG Audio (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/door-creak_1.flac",
+     "sha256": "45208cac6d8236d03671c5855e8ccdd93c1771ea0b63f6d6be0eccd1283bcaa8",
+     "bytes": 54287,
+     "seconds": 0.6452,
+     "lead": 0.0485,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/door-creak_2.flac",
+     "sha256": "d48e6bb181f28d55ec476a0ff4e2a4e5da5b50235947889d19cdf01707d085f5",
+     "bytes": 60630,
+     "seconds": 0.8301,
+     "lead": 0.0102,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/door-creak_3.flac",
+     "sha256": "b3e7ae05d02c45af90ee359695e95fdc8eb2d39865738171eb301dae498a7887",
+     "bytes": 30686,
+     "seconds": 0.3382,
+     "lead": 0.021,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "door-latch",
+   "role": "story",
+   "category": "door",
+   "tags": [
+    "door",
+    "latch",
+    "metal"
+   ],
+   "duration_s": 0.2613,
+   "lead_s": 0.04,
+   "align": "onset",
+   "source": "Kenney RPG Audio (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/door-metal_latch.flac",
+     "sha256": "3e4c3daa57177e61794b563a6b29aacc03f29f3449d678397f482109eb7927ef",
+     "bytes": 32660,
+     "seconds": 0.2613,
+     "lead": 0.04,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "cloth-rustle",
+   "role": "story",
+   "category": "cloth",
+   "tags": [
+    "cloth",
+    "rustle"
+   ],
+   "duration_s": 0.661,
+   "lead_s": 0.0758,
+   "align": "onset",
+   "source": "Kenney RPG Audio (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/cloth-01.flac",
+     "sha256": "178e4803ecfbeee46ac073fb6d3c4ae2dda0a573b4f08a61f65750f04482c92f",
+     "bytes": 58201,
+     "seconds": 0.661,
+     "lead": 0.0758,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/cloth-02.flac",
+     "sha256": "9791c77edc2ddb757c92c391b900935db07bc1f37950c570eb87f5ebaa9c1204",
+     "bytes": 42127,
+     "seconds": 0.4151,
+     "lead": 0.0595,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/cloth-03.flac",
+     "sha256": "4e7405b8a814135cd945b750db7591c9da8835785ae0b706df0fde1a957caf80",
+     "bytes": 45361,
+     "seconds": 0.4766,
+     "lead": 0.0235,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "cloth-leather",
+   "role": "story",
+   "category": "cloth",
+   "tags": [
+    "cloth",
+    "leather",
+    "bag"
+   ],
+   "duration_s": 0.4151,
+   "lead_s": 0.05,
+   "align": "onset",
+   "source": "Kenney RPG Audio (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/cloth-handle_small_leather.flac",
+     "sha256": "7ca51a833120b07fac8588956bf22654bc34ac15f705252fcb878e217e8092d4",
+     "bytes": 37468,
+     "seconds": 0.3382,
+     "lead": 0.05,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/cloth-handle_small_leather_2.flac",
+     "sha256": "8c6da799a0da8781be44a8d9e557937fd8fa2e5eee8a3f2117e0c40a283fa27d",
+     "bytes": 41422,
+     "seconds": 0.3075,
+     "lead": 0.0775,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/cloth-drop_leather.flac",
+     "sha256": "94d82201317084981e0f47b86a698615817188dbd990f0b0b780867401b06359",
+     "bytes": 40024,
+     "seconds": 0.4151,
+     "lead": 0.0135,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "cloth-belt",
+   "role": "story",
+   "category": "cloth",
+   "tags": [
+    "cloth",
+    "belt",
+    "handle"
+   ],
+   "duration_s": 0.4624,
+   "lead_s": 0.0173,
+   "align": "onset",
+   "source": "Kenney RPG Audio (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/cloth-belt_handle_1.flac",
+     "sha256": "16cd68b2d8364275ac354ee7aac5ca741f979fb1e3a7e9b36ef84796381a3387",
+     "bytes": 34162,
+     "seconds": 0.2767,
+     "lead": 0.0173,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/cloth-belt_handle_2.flac",
+     "sha256": "65b8370cc245e5feb8146efe4668df7dc3aa86516fdd0464e446d9a114ac3562",
+     "bytes": 49711,
+     "seconds": 0.4624,
+     "lead": 0.086,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "book-open",
+   "role": "story",
+   "category": "book",
+   "tags": [
+    "book",
+    "paper",
+    "open"
+   ],
+   "duration_s": 0.1511,
+   "lead_s": 0.0158,
+   "align": "onset",
+   "source": "Kenney RPG Audio (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/book-open.flac",
+     "sha256": "5a5d46198312337d45a367a9bb3757ea91ef834878515e05321d48b41eaa2a19",
+     "bytes": 22709,
+     "seconds": 0.1511,
+     "lead": 0.0158,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "book-close",
+   "role": "story",
+   "category": "book",
+   "tags": [
+    "book",
+    "paper",
+    "close"
+   ],
+   "duration_s": 0.2306,
+   "lead_s": 0.0605,
+   "align": "onset",
+   "source": "Kenney RPG Audio (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/book-close.flac",
+     "sha256": "b5b8d660d7a0b02411e311595376be8e3054fec5bffd4d5ea1400cd2dfdc4782",
+     "bytes": 29172,
+     "seconds": 0.2306,
+     "lead": 0.0605,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "book-flip",
+   "role": "story",
+   "category": "book",
+   "tags": [
+    "book",
+    "paper",
+    "page-turn"
+   ],
+   "duration_s": 0.7173,
+   "lead_s": 0.2505,
+   "align": "onset",
+   "source": "Kenney RPG Audio (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/book-flip_1.flac",
+     "sha256": "0072ed2aa8ac7d720118f56848eb99b8e8c8374bc958aa88698518218e2f8b37",
+     "bytes": 70746,
+     "seconds": 0.7173,
+     "lead": 0.2505,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/book-flip_2.flac",
+     "sha256": "7bdfe5eb601ab7d594655ce6feacfcc3bb1b609e18bc505fb3c80ee55d27a771",
+     "bytes": 53940,
+     "seconds": 0.4304,
+     "lead": 0.035,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/book-flip_3.flac",
+     "sha256": "bb2e0760fa63d4bd3449718d41f87a464f03e4a787819179b6ccaab6c7f04e63",
+     "bytes": 33336,
+     "seconds": 0.2306,
+     "lead": 0.0298,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "book-place",
+   "role": "story",
+   "category": "book",
+   "tags": [
+    "book",
+    "paper",
+    "set-down"
+   ],
+   "duration_s": 0.3122,
+   "lead_s": 0.025,
+   "align": "onset",
+   "source": "Kenney RPG Audio (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/book-place_1.flac",
+     "sha256": "ca6c57a43426db4fb0168089e175fd28c977cbb80165bbb7e0c817c1686fc15f",
+     "bytes": 28953,
+     "seconds": 0.2767,
+     "lead": 0.025,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/book-place_2.flac",
+     "sha256": "7b29cc079683ce71e1b368ec450b0001e6f03d4025cb197e802073e1930fab33",
+     "bytes": 31735,
+     "seconds": 0.3122,
+     "lead": 0.0335,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/book-place_3.flac",
+     "sha256": "a97b9166f9a1439009d02d2fd5d47fee961e6d895e73df15a2aabd12c10a44ff",
+     "bytes": 29525,
+     "seconds": 0.2613,
+     "lead": 0.0118,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "footstep-wood",
+   "role": "story",
+   "category": "footstep",
+   "tags": [
+    "footstep",
+    "wood",
+    "indoor"
+   ],
+   "duration_s": 0.2714,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "Kenney Impact Sounds (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/footstep-wood_000.flac",
+     "sha256": "9ef62ef8199bf9ef0658df0148dc742ef776926672e286838278f722438dff7a",
+     "bytes": 11088,
+     "seconds": 0.2714,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/footstep-wood_001.flac",
+     "sha256": "492571981d9f6a18f877ba68d894f073a007a4b68513b92220e3408d4d34cba6",
+     "bytes": 10990,
+     "seconds": 0.2487,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/footstep-wood_002.flac",
+     "sha256": "0e04751a4db6d4927738fec388acf4c02f9074e662513c692d74e4198f968b89",
+     "bytes": 10925,
+     "seconds": 0.2485,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "footstep-concrete",
+   "role": "story",
+   "category": "footstep",
+   "tags": [
+    "footstep",
+    "concrete",
+    "street"
+   ],
+   "duration_s": 0.1099,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "Kenney Impact Sounds (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/footstep-concrete_000.flac",
+     "sha256": "72d8a964cecaf1ab5a7f91715fa3de2c23ab5934181d91cc95ee31ede1ec3588",
+     "bytes": 10869,
+     "seconds": 0.103,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/footstep-concrete_002.flac",
+     "sha256": "51225f950b0b2e80473e3c2bab009dae19ade5393da646817ded5735ee72a16e",
+     "bytes": 11919,
+     "seconds": 0.1099,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/footstep-concrete_003.flac",
+     "sha256": "2904452ead849ebaa68def11d1c350bbad5cab28b98d516fd3ba4b5b2c4d96c2",
+     "bytes": 11191,
+     "seconds": 0.1076,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "footstep-grass",
+   "role": "story",
+   "category": "footstep",
+   "tags": [
+    "footstep",
+    "grass",
+    "outdoor"
+   ],
+   "duration_s": 0.7747,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "Kenney Impact Sounds (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/footstep-grass_000.flac",
+     "sha256": "2d91d9e642bd02041f2677709054fa40bf7bbd56f4155b8301d82191b0d9dd0b",
+     "bytes": 19998,
+     "seconds": 0.7747,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/footstep-grass_001.flac",
+     "sha256": "84a2d4ac39f41866e7db03dc71fc356a49893f72ae688f3f49efe91f66b1c8b1",
+     "bytes": 20442,
+     "seconds": 0.6707,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/footstep-grass_002.flac",
+     "sha256": "7c2df299c591a9c26853236f8b391379014f77724527d7255076418d2ac2337e",
+     "bytes": 18659,
+     "seconds": 0.6896,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "footstep-carpet",
+   "role": "story",
+   "category": "footstep",
+   "tags": [
+    "footstep",
+    "carpet",
+    "indoor"
+   ],
+   "duration_s": 0.1669,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "Kenney Impact Sounds (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/footstep-carpet_000.flac",
+     "sha256": "9fd10abb6e7575a7428ec672ae7ca31b9ac5a2d2475fe83974615a215a4ac8fe",
+     "bytes": 13051,
+     "seconds": 0.1669,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/footstep-carpet_001.flac",
+     "sha256": "050806ef19f6a9ed0277cece6d26d9414718d5c5055fca4e660dd51fdfaa01d0",
+     "bytes": 13819,
+     "seconds": 0.1419,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/footstep-carpet_003.flac",
+     "sha256": "13215a87792440c4a2b4a4c82995d3a73a035f1db8500f31112d3ad5ad072989",
+     "bytes": 12593,
+     "seconds": 0.1419,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "footstep-snow",
+   "role": "story",
+   "category": "footstep",
+   "tags": [
+    "footstep",
+    "snow",
+    "outdoor"
+   ],
+   "duration_s": 0.3713,
+   "lead_s": 0.0002,
+   "align": "onset",
+   "source": "Kenney Impact Sounds (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/footstep-snow_000.flac",
+     "sha256": "1d9ba2fefd97c7dc3e1285461205f09de684c9054ac3e79c2c176dcd2676fbcb",
+     "bytes": 20604,
+     "seconds": 0.3713,
+     "lead": 0.0002,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/footstep-snow_001.flac",
+     "sha256": "a8d0aaafab0c3c287c29e37c195623a36a4712987e88ee1306d25deed77c6e8d",
+     "bytes": 20037,
+     "seconds": 0.3713,
+     "lead": 0.0005,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "drip-drop",
+   "role": "story",
+   "category": "drip",
+   "tags": [
+    "drip",
+    "water",
+    "drop"
+   ],
+   "duration_s": 0.3341,
+   "lead_s": 0.0038,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/drip-drop.flac",
+     "sha256": "fccbf7e6b391c75e7b9b7b1ab28d4a700f193a392101859a72210fe2495e36f6",
+     "bytes": 24567,
+     "seconds": 0.3341,
+     "lead": 0.0038,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/drip-drop.v2.flac",
+     "sha256": "44220c97dd9a83a6e0090cddd8fbb4dfc70c380c46f81e5c8a786b10e434c5cf",
+     "bytes": 23815,
+     "seconds": 0.3158,
+     "lead": 0.0038,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/drip-drop.v3.flac",
+     "sha256": "ba39857d6fffdd55a7fbcd9afd85127f974a7061a65a472f58fbbbe0afc950ab",
+     "bytes": 23683,
+     "seconds": 0.3295,
+     "lead": 0.0038,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "drip-plink",
+   "role": "story",
+   "category": "drip",
+   "tags": [
+    "drip",
+    "water",
+    "bright"
+   ],
+   "duration_s": 0.2625,
+   "lead_s": 0.0018,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/drip-plink.flac",
+     "sha256": "d916e739211d42d1221fb8e99396edddd122d3bdd470f776420fceb790fcfbfd",
+     "bytes": 20686,
+     "seconds": 0.2565,
+     "lead": 0.0018,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/drip-plink.v2.flac",
+     "sha256": "69593fe61e9592b2130c676f1f29621ccc1337692ce789bfa6c5d77fd90fd4af",
+     "bytes": 20629,
+     "seconds": 0.2593,
+     "lead": 0.002,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/drip-plink.v3.flac",
+     "sha256": "ade5913ea2a63cef9a77e2736e780f6181aba141d07885b70e9ac2e792ec248d",
+     "bytes": 20823,
+     "seconds": 0.2625,
+     "lead": 0.002,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "drip-bloop",
+   "role": "story",
+   "category": "drip",
+   "tags": [
+    "drip",
+    "water",
+    "bubble"
+   ],
+   "duration_s": 0.3805,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/drip-bloop.flac",
+     "sha256": "c2cb5f50f4563ca8f8275e2afb894484ec125170a2b46c23b33e89b4c381d69e",
+     "bytes": 29330,
+     "seconds": 0.3725,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/drip-bloop.v2.flac",
+     "sha256": "d1512bad32df37fef87778898d40d770ae90142d5f960fcec39727d82ecf27d5",
+     "bytes": 28953,
+     "seconds": 0.3721,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/drip-bloop.v3.flac",
+     "sha256": "1b4ab55ff9fe38752f7c70ea7397803c5879fa05e00ae9ca46022ca2899422b8",
+     "bytes": 30058,
+     "seconds": 0.3805,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "drip-tiny",
+   "role": "story",
+   "category": "drip",
+   "tags": [
+    "drip",
+    "water",
+    "small"
+   ],
+   "duration_s": 0.1422,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/drip-tiny.flac",
+     "sha256": "5d147fcdb46c2a07934b20a9eff7340fffdb2513fd2b710565099312af8b6492",
+     "bytes": 19542,
+     "seconds": 0.1422,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/drip-tiny.v2.flac",
+     "sha256": "afbfbad18ef34a1cce4a3437bbc4a71da84203eb46967233b8a8d53dbc030b2e",
+     "bytes": 19788,
+     "seconds": 0.1402,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/drip-tiny.v3.flac",
+     "sha256": "579f73603450c5cb3a580e9adbfabd346b044f95d4dded5c888b22fce890275e",
+     "bytes": 19177,
+     "seconds": 0.1331,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "glass-light",
+   "role": "story",
+   "category": "hit_glass",
+   "tags": [
+    "glass",
+    "tap",
+    "light"
+   ],
+   "duration_s": 0.2302,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "Kenney Impact Sounds (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/hit_glass-light_000.flac",
+     "sha256": "4839781f7647eef79ab4d486eaa6d90dba373075f1ca112c13951ff16198d1cc",
+     "bytes": 12233,
+     "seconds": 0.2302,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/hit_glass-light_001.flac",
+     "sha256": "458f151ae986155904739d68aa3fea22293f1bfa1b00961bf4600a4e4c9a3d9a",
+     "bytes": 12421,
+     "seconds": 0.2067,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/hit_glass-light_002.flac",
+     "sha256": "da37ce6e6e2cb810d122c86a37a3c3cf676c67b3483083fb6cea67b1f236b170",
+     "bytes": 12727,
+     "seconds": 0.2067,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "glass-medium",
+   "role": "story",
+   "category": "hit_glass",
+   "tags": [
+    "glass",
+    "clink"
+   ],
+   "duration_s": 0.5405,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "Kenney Impact Sounds (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/hit_glass-medium_000.flac",
+     "sha256": "ac2caa1862f65a2d8386971e7e3c07c4d105ad0d688c4bb8a6e5e9b39405f0bf",
+     "bytes": 16355,
+     "seconds": 0.5405,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/hit_glass-medium_001.flac",
+     "sha256": "147de5d069bfbdca53392c4acc5890d3022622292d112d0a7b97bde15b78db36",
+     "bytes": 16655,
+     "seconds": 0.5405,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 3,
+     "file": "flac/hit_glass-medium_002.flac",
+     "sha256": "725ab8313c9e68f57c1b6a465336f813fe58a445651e17ff75af7bf430664c7f",
+     "bytes": 16198,
+     "seconds": 0.5405,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "glass-heavy",
+   "role": "story",
+   "category": "hit_glass",
+   "tags": [
+    "glass",
+    "hit",
+    "heavy"
+   ],
+   "duration_s": 0.429,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "Kenney Impact Sounds (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/hit_glass-heavy_000.flac",
+     "sha256": "c35dfca3eacb88ba39d362e686ac6b985beed765127fb854c25cf4b6c0738935",
+     "bytes": 16613,
+     "seconds": 0.2383,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/hit_glass-heavy_001.flac",
+     "sha256": "14117fe741d10345fdc964dbc156ffd89095d5adeaf7be7d6857019fc994aad1",
+     "bytes": 18032,
+     "seconds": 0.429,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "coins-handful",
+   "role": "story",
+   "category": "coins",
+   "tags": [
+    "coins",
+    "money",
+    "price"
+   ],
+   "duration_s": 0.7582,
+   "lead_s": 0.0268,
+   "align": "onset",
+   "source": "Kenney RPG Audio (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/coins-handle_coins.flac",
+     "sha256": "efc8bc8ff776c3c09b0d7d485cb03a889d26e01caeb9a298b35d8092c590b896",
+     "bytes": 71457,
+     "seconds": 0.7582,
+     "lead": 0.0268,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/coins-handle_coins_2.flac",
+     "sha256": "d0784d2f836238dd73b96aa80497add520d474122e6b1af95ccf667976a27627",
+     "bytes": 45531,
+     "seconds": 0.3382,
+     "lead": 0.02,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "bell-heavy",
+   "role": "story",
+   "category": "bell_hit",
+   "tags": [
+    "bell",
+    "struck",
+    "long"
+   ],
+   "duration_s": 1.7409,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "Kenney Impact Sounds (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/bell_hit-heavy_000.flac",
+     "sha256": "e296cf379a61afc624e78de6edaf3bd4b2072f6cbd70ed3e77ae63a0600087d8",
+     "bytes": 30546,
+     "seconds": 1.4802,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/bell_hit-heavy_001.flac",
+     "sha256": "39ec359c27c29977abb81c61765db39fe252c178c38e27c42ac4a1ba8e6ce5d2",
+     "bytes": 35967,
+     "seconds": 1.7409,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "bell-medium",
+   "role": "story",
+   "category": "bell_hit",
+   "tags": [
+    "bell",
+    "struck"
+   ],
+   "duration_s": 0.6973,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "Kenney Impact Sounds (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/bell_hit-heavy_002.flac",
+     "sha256": "ea402b3663c9d08fa00e39928158e0c5922565ee2591fec3692de00be2624899",
+     "bytes": 18841,
+     "seconds": 0.6973,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/bell_hit-heavy_003.flac",
+     "sha256": "4f24eed60419e4449c166882567343ea8b5af2e821007441e3bfaa916a655ee7",
+     "bytes": 18707,
+     "seconds": 0.6536,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "bell-short",
+   "role": "story",
+   "category": "bell_hit",
+   "tags": [
+    "bell",
+    "struck",
+    "short"
+   ],
+   "duration_s": 0.2986,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "Kenney Impact Sounds (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/bell_hit-heavy_004.flac",
+     "sha256": "2606575b9046883491d8fc54e4af3a4038f979c5e351225c48e8b1c2598af7c6",
+     "bytes": 12320,
+     "seconds": 0.2986,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "bell-small",
+   "role": "ending",
+   "category": "fit",
+   "tags": [
+    "bell",
+    "small",
+    "end-card"
+   ],
+   "duration_s": 1.66,
+   "lead_s": 0.0012,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT; fitted to a CC0 recording: Small Bell #2 by steffcaffrey (https://freesound.org/people/steffcaffrey/sounds/452379/)",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/fit-bell-small_bell.flac",
+     "sha256": "fbdc51a24118f8c4a27456b7d2ce63bebe00edb604fec52dab15ae11f7a1144e",
+     "bytes": 48727,
+     "seconds": 1.66,
+     "lead": 0.0012,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "ding-end",
+   "role": "ending",
+   "category": "pro_notify",
+   "tags": [
+    "ding",
+    "end-card"
+   ],
+   "duration_s": 0.3,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/pro_notify-ding_2167.flac",
+     "sha256": "9eb30d61ab3b4ef4626037ca82fd683d20a04fc5f86dc133366270aa8eaa54a4",
+     "bytes": 24072,
+     "seconds": 0.3,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "confirm-soft",
+   "role": "ending",
+   "category": "ui_confirm",
+   "tags": [
+    "confirm",
+    "success",
+    "soft"
+   ],
+   "duration_s": 0.322,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "Kenney Interface Sounds (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/ui_confirm-confirmation_001.flac",
+     "sha256": "b09d5be340483ebca6870b44aad715067939d943f61f38baede8e8a9f0160c1e",
+     "bytes": 14677,
+     "seconds": 0.2899,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/ui_confirm-confirmation_003.flac",
+     "sha256": "125ee63d48ae113b8a654d915b060b1733f6223c32910d930dcda911a7909b19",
+     "bytes": 16322,
+     "seconds": 0.322,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "confirm-long",
+   "role": "ending",
+   "category": "ui_confirm",
+   "tags": [
+    "confirm",
+    "success",
+    "ring"
+   ],
+   "duration_s": 0.539,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "Kenney Interface Sounds (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/ui_confirm-confirmation_002.flac",
+     "sha256": "1a3453f6efdbecc8acdc8d4ccb93134d8b1ec9dc2d1304822a8acc672b4948e8",
+     "bytes": 21215,
+     "seconds": 0.539,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/ui_confirm-confirmation_004.flac",
+     "sha256": "1380151e02bdc67ab5cba695f90b30bdb02119ac318aa2505ea8c28063632cdd",
+     "bytes": 19641,
+     "seconds": 0.4904,
+     "lead": 0.005,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "confirm-question",
+   "role": "ending",
+   "category": "ui_confirm",
+   "tags": [
+    "confirm",
+    "question",
+    "prompt"
+   ],
+   "duration_s": 0.3325,
+   "lead_s": 0.0012,
+   "align": "onset",
+   "source": "Kenney Interface Sounds (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/ui_confirm-question_002.flac",
+     "sha256": "c2d2d560d27840afc14f7650d01688c27cde857b992b18e9f8fcf6f9fba98024",
+     "bytes": 15483,
+     "seconds": 0.3325,
+     "lead": 0.0012,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/ui_confirm-question_003.flac",
+     "sha256": "0688438483df8d4adef39ca3436813fdf23b34cf9fc249baeb5861c09d325351",
+     "bytes": 16340,
+     "seconds": 0.3296,
+     "lead": 0.001,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "confirm-pluck",
+   "role": "ending",
+   "category": "ui_confirm",
+   "tags": [
+    "confirm",
+    "pluck",
+    "short"
+   ],
+   "duration_s": 0.1617,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "Kenney Interface Sounds (kenney.nl)",
+   "licence": "CC0-1.0",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/ui_confirm-pluck_001.flac",
+     "sha256": "ce45c6c83ea48603e3082f8222ed4d88d4f5cb5c4535efc3a8e87e345cae9fde",
+     "bytes": 12394,
+     "seconds": 0.0995,
+     "lead": 0.0,
+     "align": "onset"
+    },
+    {
+     "take": 2,
+     "file": "flac/ui_confirm-pluck_002.flac",
+     "sha256": "b9333d353440f77dd23e50f0d6d873fecc0b58cde3613895d72e400a43afbea5",
+     "bytes": 13435,
+     "seconds": 0.1617,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  },
+  {
+   "id": "chime-m3",
+   "role": "ending",
+   "category": "shimmer",
+   "tags": [
+    "chime",
+    "shimmer",
+    "end-card"
+   ],
+   "duration_s": 3.6,
+   "lead_s": 0.0,
+   "align": "onset",
+   "source": "earshot (Leon Lin), MIT",
+   "licence": "MIT",
+   "takes": [
+    {
+     "take": 1,
+     "file": "flac/shimmer-m3.flac",
+     "sha256": "ab33e7b1ab4e490579b88364cea23a1920028ef54d02d095a46edf98d7f9cb9a",
+     "bytes": 294636,
+     "seconds": 3.6,
+     "lead": 0.0,
+     "align": "onset"
+    }
+   ]
+  }
+ ]
+}

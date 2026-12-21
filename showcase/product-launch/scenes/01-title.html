@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <link rel="stylesheet" href="/shared/launch.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="title/scene">
+    <div class="bg">
+      <svg data-mosio-id="title/bg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+        <defs><pattern id="dots" width="64" height="64" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="3" fill="#f3f7f6" fill-opacity="0.1"/></pattern></defs>
+        <rect width="1920" height="1080" fill="url(#dots)"/>
+        <circle cx="1560" cy="300" r="520" fill="none" stroke="#6ee7c8" stroke-opacity="0.16" stroke-width="3"/>
+        <circle cx="1560" cy="300" r="360" fill="#6ee7c8" fill-opacity="0.05"/>
+      </svg>
+    </div>
+    <div class="stage s1"><div class="row">
+      <div class="copy" data-mosio-id="title/card">
+        <div class="mp-eyebrow" data-mp="eyebrow" data-mosio-id="title/eyebrow">Northwind Notes</div>
+        <div class="mp-rule" data-mp="rule" data-mosio-id="title/rule"></div>
+        <h1 class="mp-display" data-mp="title" data-mosio-id="title/headline">Write less.<br>Remember <em class="acc">more.</em></h1>
+        <p class="mp-body mp-dim" data-mp="subtitle" data-mosio-id="title/subtitle">Meeting notes that write themselves</p>
+      </div>
+      <div class="cards" data-mosio-id="title/cards">
+        <div class="note-card done" data-mosio-id="title/card-1"><i></i>Send the Q3 recap</div>
+        <div class="note-card" data-mosio-id="title/card-2"><i></i>Confirm the beta list</div>
+        <div class="note-card" data-mosio-id="title/card-3"><i></i>Review pricing copy</div>
+      </div>
+    </div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.kenBurns(tl, '[data-mosio-id="title/bg"]', { at: 0, duration: 4.5, pan: 'left' });
+    MosioPrims.titleCard(tl, '[data-mosio-id="title/card"]', { at: 0.2, duration: 3.3 });
+    MosioPrims.slide(tl, '[data-mosio-id="title/cards"] .note-card', { at: 0.9, from: 'right', duration: 2.6 });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

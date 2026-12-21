@@ -1,0 +1,121 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "paper-tear",
+  "title": "Paper Tear",
+  "kind": "transition",
+  "version": "0.1.0",
+  "summary": "The outgoing scene is printed on paper that strains, rips down the middle with a jolt of the camera and a flash, and is flung apart in two torn halves with flying scraps, revealing the next scene. Built-in placeholder scenes A and B (the two .ptr-panel elements) make it preview on its own; to use it between your own scenes, replace the contents of those two panels with your scenes (or set them to your full-frame clips) and keep the block on a track above.",
+  "api": "MosioPrims.paperTear(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "impact": {
+      "description": "Strength of the shake, flash and debris. 0 turns them off.",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 2
+    },
+    "roughness": {
+      "description": "How jagged the rip is, 0 to 1.",
+      "type": "number",
+      "default": 0.5,
+      "min": 0,
+      "max": 1
+    },
+    "seed": {
+      "description": "Seed for the shape of the rip.",
+      "type": "number",
+      "default": 7,
+      "min": 0,
+      "max": 9999
+    },
+    "edge_color": {
+      "description": "Color of the fibrous torn edge.",
+      "type": "string",
+      "default": "var(--text)"
+    },
+    "shadow_color": {
+      "description": "CSS color of the shadow the torn halves cast.",
+      "type": "string",
+      "default": "rgba(0, 0, 0, 0.45)"
+    }
+  },
+  "timing": {
+    "natural_s": 1.2,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "bg",
+    "text",
+    "accent",
+    "main",
+    "surface"
+  ],
+  "use_when": [
+    "A violent, physical scene change: a reveal, a breakthrough, a big announcement.",
+    "Scenes that already feel printed or poster-like."
+  ],
+  "avoid_when": [
+    "Calm or elegant pieces where an impact would feel out of place.",
+    "Scenes with important content on the seam in the middle."
+  ],
+  "pairs_with": [
+    "iris",
+    "shape-wipe",
+    "whip-pan"
+  ],
+  "usage": "MosioPrims.paperTear(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 51,
+    "frames": [
+      8,
+      26,
+      43
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/Remocn/remocn",
+    "path": "registry/remocn/paper-tear/index.tsx",
+    "licence": "MIT",
+    "commit": "126221ae00ba86eb40b65731b125ff398687d3b7",
+    "author": "Remocn",
+    "catalogue_item": "blocks/components/paper-tear",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

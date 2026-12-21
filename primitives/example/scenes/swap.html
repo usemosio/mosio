@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="swap/scene">
+    <div class="mp-layer" style="background:var(--surface)" data-mosio-id="swap/a"><div class="mp-center"><h2 class="mp-display" data-mosio-id="swap/before">Before: ten tools</h2></div></div>
+    <div class="mp-layer" data-mosio-id="swap/b"><div class="mp-center"><h2 class="mp-display" data-mosio-id="swap/after">After: <em class="acc">one</em> project</h2></div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.rise(tl, '[data-mosio-id="swap/before"]', { at: 0.2, duration: 1.6 });
+    MosioPrims.iris(tl, null, { from: '[data-mosio-id="swap/a"]', to: '[data-mosio-id="swap/b"]', at: 1.6, cx: 30, cy: 50 });
+    MosioPrims.rise(tl, '[data-mosio-id="swap/after"]', { at: 2.4, duration: 1.6 });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

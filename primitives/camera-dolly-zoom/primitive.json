@@ -1,0 +1,122 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "camera-dolly-zoom",
+  "title": "Dolly Zoom (Vertigo Shot)",
+  "kind": "motion",
+  "version": "0.1.0",
+  "summary": "Camera tracks toward or away from the subject while the field of view changes the opposite way, so the subject holds its frame size while the background collapses behind it or rushes in. Focal length is solved from dolly distance every frame against d * tan(FOV/2) = const, not keyframed beside it. Requires depth: the subject sits on the z = 0 plane and the content behind it must be layered or genuinely 3D (translateZ at two or more distinct depths) -- a flat element gains nothing from this move.",
+  "api": "MosioPrims.cameraDollyZoom(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "direction": {
+      "description": "Dolly direction",
+      "type": "string",
+      "default": "out",
+      "enum": [
+        "out",
+        "in"
+      ]
+    },
+    "strength": {
+      "description": "Move strength (end / start distance ratio)",
+      "type": "number",
+      "default": 2,
+      "min": 1.1,
+      "max": 4
+    },
+    "subject_distance": {
+      "description": "Camera-to-subject distance at the start of the move",
+      "type": "number",
+      "default": 1400,
+      "min": 600,
+      "max": 3000
+    },
+    "easing": {
+      "description": "Dolly easing",
+      "type": "string",
+      "default": "power2.inOut",
+      "enum": [
+        "none",
+        "sine.inOut",
+        "power1.inOut",
+        "power2.inOut",
+        "power3.inOut"
+      ]
+    }
+  },
+  "timing": {
+    "natural_s": 4,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "bg",
+    "text",
+    "accent",
+    "main",
+    "surface"
+  ],
+  "use_when": [
+    "a ready-made look for this effect inside a scene"
+  ],
+  "avoid_when": [
+    "when a plain fade or rise does the job"
+  ],
+  "pairs_with": [
+    "fade",
+    "ken-burns",
+    "pop"
+  ],
+  "usage": "MosioPrims.cameraDollyZoom(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 135,
+    "frames": [
+      20,
+      68,
+      115
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Apache-2.0; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/heygen-com/hyperframes",
+    "path": "registry/camera-dolly-zoom",
+    "licence": "Apache-2.0",
+    "commit": "1071ff35a7ba803decfc1a6f8fcf810009e83018",
+    "catalogue_item": "registry/blocks/camera-dolly-zoom",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

@@ -1,0 +1,132 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "bundle-builder",
+  "title": "Bundle builder",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "Two to four product tiles drop into a box one by one while the total counts up in rupiah; a saving badge stamps on and the total falls by the saving.",
+  "api": "MosioPrims.bundleBuilder(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds its own markup.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "title": {
+      "type": "string",
+      "default": "Paket Hemat",
+      "description": "Label on the front of the box.",
+      "maxLength": 28
+    },
+    "products": {
+      "type": "object[]",
+      "default": [
+        {
+          "name": "Kopi susu",
+          "price": 18000
+        },
+        {
+          "name": "Roti bakar",
+          "price": 15000
+        },
+        {
+          "name": "Cookies",
+          "price": 12000
+        }
+      ],
+      "description": "2 to 4 products, each { name (up to 22 chars), price (whole rupiah) }."
+    },
+    "total_label": {
+      "type": "string",
+      "default": "Total",
+      "description": "Label above the total.",
+      "maxLength": 20
+    },
+    "saving": {
+      "type": "integer",
+      "default": 15000,
+      "description": "Saving in whole rupiah (not more than the sum of the prices); 0 hides the badge.",
+      "min": 0,
+      "max": 1000000000
+    },
+    "saving_label": {
+      "type": "string",
+      "default": "Hemat",
+      "description": "Word before the saving in the badge.",
+      "maxLength": 16
+    },
+    "drop_gap": {
+      "type": "number",
+      "default": 0.7,
+      "description": "Seconds between tile drops.",
+      "min": 0.4,
+      "max": 1.4
+    }
+  },
+  "timing": {
+    "natural_s": 4.2,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "accent",
+    "surface",
+    "text-on-accent",
+    "font-display"
+  ],
+  "use_when": [
+    "a bundle or combo price",
+    "showing what is inside a package deal"
+  ],
+  "avoid_when": [
+    "a single product (use price-drop)",
+    "more than four items"
+  ],
+  "pairs_with": [
+    "price-drop",
+    "voucher-ticket",
+    "pop"
+  ],
+  "usage": "MosioPrims.bundleBuilder(tl, '[data-mosio-id=\"shop/root\"]', { at: 0.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 162,
+    "frames": [
+      37,
+      75,
+      126
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

@@ -1,0 +1,126 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "glass-price-card",
+  "title": "Glass price card",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "A frosted card rises over two blurred drifting shapes, a rule draws, the price counts up in rupiah and a badge pops.",
+  "api": "MosioPrims.glassPriceCard(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds its own markup.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "eyebrow": {
+      "type": "string",
+      "default": "Paket hemat",
+      "description": "Small line above the name; \"\" hides it.",
+      "maxLength": 28
+    },
+    "product": {
+      "type": "string",
+      "default": "Nasi Box Ayam Bakar",
+      "description": "Product name.",
+      "maxLength": 32
+    },
+    "detail": {
+      "type": "string",
+      "default": "Min. 10 box · gratis antar",
+      "description": "Detail line; \"\" hides it.",
+      "maxLength": 44
+    },
+    "price": {
+      "type": "integer",
+      "default": 28000,
+      "description": "Price in whole rupiah, counted up from Rp0.",
+      "min": 0,
+      "max": 1000000000000
+    },
+    "unit": {
+      "type": "string",
+      "default": "/ box",
+      "description": "Unit after the price; \"\" hides it.",
+      "maxLength": 12
+    },
+    "badge": {
+      "type": "string",
+      "default": "Hemat 20%",
+      "description": "Badge text; \"\" hides it.",
+      "maxLength": 20
+    },
+    "glass": {
+      "type": "number",
+      "default": 0.42,
+      "description": "How opaque the frosting is.",
+      "min": 0.15,
+      "max": 0.9
+    }
+  },
+  "timing": {
+    "natural_s": 3.3,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "accent",
+    "surface",
+    "text-on-accent",
+    "font-display"
+  ],
+  "use_when": [
+    "a premium or package price",
+    "one price with a short pitch"
+  ],
+  "avoid_when": [
+    "several products",
+    "prices that are not whole rupiah"
+  ],
+  "pairs_with": [
+    "price-drop",
+    "voucher-ticket",
+    "pop"
+  ],
+  "usage": "MosioPrims.glassPriceCard(tl, '[data-mosio-id=\"shop/root\"]', { at: 0.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 135,
+    "frames": [
+      29,
+      59,
+      99
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

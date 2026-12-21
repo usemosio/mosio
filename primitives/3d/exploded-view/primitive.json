@@ -1,0 +1,72 @@
+{
+  "schema": "mosio.primitive3d/1",
+  "id": "exploded-view",
+  "title": "Exploded view",
+  "kind": "3d",
+  "version": "0.1.0",
+  "summary": "Parts fly outward along their bounding-box directions with a stagger, hold, then collapse; softbox lighting, slow orbit.",
+  "api": "createKit(THREE) from /shared/mosio-kit-3d.js",
+  "helpers": [
+    "lights.softbox",
+    "exploded",
+    "camera.orbit",
+    "floor"
+  ],
+  "requires": [
+    "webgl2"
+  ],
+  "libraries": [
+    "three@0.187.0",
+    "mosio-three@0.1.0"
+  ],
+  "shared": [
+    "shared/tokens.css",
+    "shared/prim.css",
+    "shared/mosio-kit-3d.js",
+    "shared/demo-product.js"
+  ],
+  "assets": [
+    "assets/fonts/Inter-Regular.otf",
+    "assets/fonts/Inter-Bold.otf",
+    "assets/fonts/Inter-ExtraBold.otf",
+    "assets/fonts/inter-extrabold.typeface.json"
+  ],
+  "tokens": [
+    "bg",
+    "main",
+    "accent",
+    "text",
+    "surface",
+    "text-dim"
+  ],
+  "use_when": [
+    "showing what is inside a product",
+    "teardown and spec scenes"
+  ],
+  "avoid_when": [
+    "single-body products with no separable parts"
+  ],
+  "pairs_with": [
+    "product-turntable",
+    "hybrid-lower-third"
+  ],
+  "usage": "const ex = K.exploded(product, { start: 0.5, end: 2.6, distance: 0.6, stagger: 0.07, collapse: { start: 4.2, end: 5.5 } });\nctx.tracks = K.tracks(cam, ex);   // ex.at(t) offsets every part from its rest pose",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 180,
+    "frames": [
+      10,
+      100,
+      160
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.5,
+      "outlier_share": 0.01
+    }
+  },
+  "licence": "Own work; three.js (MIT) and GSAP are pinned project libraries; Inter is SIL OFL 1.1."
+}

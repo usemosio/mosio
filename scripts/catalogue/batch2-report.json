@@ -1,0 +1,75 @@
+{
+ "batch": 2,
+ "name": "HyperFrames, remaining items",
+ "converted": [
+  "beat-pulse-background",
+  "char-slam-explode",
+  "gloss-sweep",
+  "halftone-dissolve",
+  "headline-slam",
+  "ink-bleed-reveal",
+  "light-sweep-pass",
+  "logo-wall",
+  "match-cut",
+  "morph-swap",
+  "outline-draw",
+  "paper-collage-reveal",
+  "rubber-band-bumper",
+  "spring-stack-shuffle",
+  "stitched-text-draw",
+  "success-check",
+  "svg-stroke-trace",
+  "testimonial-card",
+  "text-match-cut",
+  "text-shimmer",
+  "ticker-takeover",
+  "torn-paper-rip",
+  "tracing-beam",
+  "type-match-cut",
+  "camera-dolly-zoom"
+ ],
+ "skipped_duplicate": [],
+ "rejected": [
+  {
+   "id": "aurora-drift",
+   "reason": "contrast check: ambient layer, content practically invisible on the theme background (99.8th percentile ratio 1.49)"
+  },
+  {
+   "id": "code-terminal-run",
+   "reason": "validation: a linear ease outside a frame clock (house rule: no linear ease)"
+  },
+  {
+   "id": "editorial-flash-overlay",
+   "reason": "contrast check: nothing visible in the sampled stills"
+  },
+  {
+   "id": "hw-write-title",
+   "reason": "needs an external asset (image, media or font file)"
+  },
+  {
+   "id": "organic-light-leak-overlay",
+   "reason": "contrast check: nothing visible in the sampled stills"
+  },
+  {
+   "id": "particle-text-dissolve",
+   "reason": "validation: a linear ease outside a frame clock (house rule: no linear ease)"
+  },
+  {
+   "id": "split-flap-board",
+   "reason": "validation: a linear ease outside a frame clock (house rule: no linear ease)"
+  },
+  {
+   "id": "star-rating-fill",
+   "reason": "contrast check: stars render black on the dark theme (ratio 1.11)"
+  },
+  {
+   "id": "system-notification",
+   "reason": "script does math on hex colour strings (colours are theme tokens here)"
+  }
+ ],
+ "excluded": [],
+ "deferred": [],
+ "sources": {
+  "https://github.com/heygen-com/hyperframes": 32
+ }
+}

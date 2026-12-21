@@ -1,0 +1,30 @@
+/* success-check: converted, see primitive.json source */
+.mp-c-success-check { --mpc-u: calc(var(--w) / 1920);  }
+.mp-c-success-check {
+    display: grid;
+    place-items: center;
+    width: var(--mpc-check-size, calc(82 * var(--mpc-u)));
+    height: var(--mpc-check-size, calc(82 * var(--mpc-u)));
+    border-radius: calc(999 * var(--mpc-u));
+    background: var(--mpc-check-halo, var(--text));
+    color: var(--mpc-check-ink, var(--main));
+  }
+.mp-c-success-check svg {
+    width: var(--mpc-check-mark-size, calc(64 * var(--mpc-u)));
+    height: var(--mpc-check-mark-size, calc(64 * var(--mpc-u)));
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    filter: blur(var(--mpc-check-blur, 0px));
+    transform: rotate(calc(var(--mpc-check-rotate, 0deg) * var(--mpc-check-spin, 1)))
+      scale(var(--mpc-check-scale, 1));
+  }
+.mp-c-success-check circle {
+    opacity: var(--mpc-check-ring-opacity, 0.28);
+  }
+.mp-c-success-check path {
+    stroke-dasharray: 36;
+    stroke-dashoffset: var(--mpc-check-dash, 0);
+  }

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="stat-counter/scene">
+    <div class="mp-center"><div class="mp-stat" data-mosio-id="stat-counter/root"><div class="mp-big" data-mp="figure" data-mosio-id="stat-counter/figure"><span data-mp="value" data-mosio-id="stat-counter/value">98</span><span data-mp="unit">%</span></div><div class="mp-rule" data-mp="rule" data-mosio-id="stat-counter/rule"></div><div data-mp="label" data-mosio-id="stat-counter/label">of customers renew</div></div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.statCounter(tl, '[data-mosio-id="stat-counter/root"]', { at: 0.2, duration: 2.4, exit: true });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

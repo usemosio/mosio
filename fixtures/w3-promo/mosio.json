@@ -1,0 +1,40 @@
+{
+  "mosio": 0,
+  "name": "w3-promo",
+  "description": "W3: 60 s 1920x1080 product promo, 6 scenes, web fonts, 8 images, one 1080p video clip, music + VO, crossfades. Each scene uses a different animation system: CSS @keyframes, WAAPI, GSAP (optional adapter), <video>, plain JS rAF + canvas with async data, CSS transitions.",
+  "width": 1920, "height": 1080, "fps": 30, "seed": 7,
+  "background": "#0b1020",
+  "libraries": ["gsap@3.15.1"],
+  "shared": ["shared/brand.css"],
+  "assets": [
+    "assets/fonts/Inter-Regular.otf", "assets/fonts/Inter-Bold.otf", "assets/fonts/Inter-ExtraBold.otf", "assets/fonts/InterDisplay-Bold.otf",
+    "assets/img/hook-bg.png", "assets/img/product-1.png", "assets/img/product-2.png", "assets/img/product-3.png",
+    "assets/img/feature-1.png", "assets/img/feature-2.png", "assets/img/logo.png", "assets/img/cta-bg.png",
+    "assets/video/demo.webm", "assets/video/demo-h264.mp4", "assets/img/product-2-alt.png",
+    "assets/audio/music.wav", "assets/audio/vo.wav",
+    "data/sales.json"
+  ],
+  "scenes": [
+    { "id": "hook",     "src": "scenes/01-hook.html",     "frames": 315 },
+    { "id": "product",  "src": "scenes/02-product.html",  "frames": 315 },
+    { "id": "features", "src": "scenes/03-features.html", "frames": 315 },
+    { "id": "demo",     "src": "scenes/04-demo.html",     "frames": 315 },
+    { "id": "chart",    "src": "scenes/05-chart.html",    "frames": 315 },
+    { "id": "cta",      "src": "scenes/06-cta.html",      "frames": 300 }
+  ],
+  "transitions": [
+    { "from": "hook",     "to": "product",  "kind": "crossfade", "frames": 15 },
+    { "from": "product",  "to": "features", "kind": "crossfade", "frames": 15 },
+    { "from": "features", "to": "demo",     "kind": "wipe-left", "frames": 15 },
+    { "from": "demo",     "to": "chart",    "kind": "crossfade", "frames": 15 },
+    { "from": "chart",    "to": "cta",      "kind": "crossfade", "frames": 15 }
+  ],
+  "audio": [
+    { "id": "music", "src": "assets/audio/music.wav", "start_frame": 0, "gain_db": -10 },
+    { "id": "vo",    "src": "assets/audio/vo.wav",    "start_frame": 0, "gain_db": 0 }
+  ],
+  "output": {
+    "default": { "codec": "h264", "crf": 18, "preset": "medium", "pix_fmt": "yuv420p", "gop_frames": 60 },
+    "4k":      { "codec": "h264", "crf": 18, "preset": "medium", "pix_fmt": "yuv420p", "gop_frames": 60, "scale": 2, "note": "W5 = this project rendered at 3840x2160 (device scale factor 2)" }
+  }
+}

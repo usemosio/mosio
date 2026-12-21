@@ -1,0 +1,82 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "vignette",
+  "title": "Vignette",
+  "kind": "motion",
+  "version": "0.1.0",
+  "summary": "Cinematic radial vignette overlay using a pure-CSS gradient — darkens the edges to pull focus toward the center.",
+  "api": "MosioPrims.vignette(tl, target, vars)",
+  "target": "One element: empty (it gets the default markup) or holding the item's own markup.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the root out at the end of the slot, lasting 0.6 x the entrance."
+    }
+  },
+  "timing": {
+    "natural_s": 3,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = fade over 0.6 x entrance."
+  },
+  "eases": "as authored for the item (GSAP eases, no linear)",
+  "tokens": [],
+  "use_when": [
+    "a treatment over the whole frame",
+    "ambient depth or a finishing layer on top of a scene"
+  ],
+  "avoid_when": [
+    "frames full of small text that must stay crisp",
+    "when a plain fade does the job"
+  ],
+  "pairs_with": [
+    "fade",
+    "ken-burns",
+    "pop"
+  ],
+  "usage": "MosioPrims.vignette(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3, duration: 3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      12,
+      45,
+      73
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Apache-2.0; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/heygen-com/hyperframes",
+    "path": "registry/components/vignette",
+    "licence": "Apache-2.0",
+    "commit": "1071ff35a7ba803decfc1a6f8fcf810009e83018",
+    "changes": "Converted to the engine primitive format: frame-clock plan, theme tokens, namespaced CSS, seeded/determinism rules."
+  }
+}

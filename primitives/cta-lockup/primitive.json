@@ -1,0 +1,103 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "cta-lockup",
+  "title": "CTA lockup",
+  "kind": "structure",
+  "version": "0.1.0",
+  "summary": "Headline words rise, the button pops, a url line fades in. Holds still at the end.",
+  "api": "MosioPrims.ctaLockup(tl, target, vars)",
+  "target": "The lockup element holding the parts.",
+  "parts": [
+    {
+      "name": "headline",
+      "required": true,
+      "description": "call to action text"
+    },
+    {
+      "name": "button",
+      "required": true,
+      "description": "the button"
+    },
+    {
+      "name": "sub",
+      "required": false,
+      "description": "url or handle"
+    }
+  ],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "hold_min_s": {
+      "type": "number",
+      "default": 1.5,
+      "min": 0.5,
+      "max": 6,
+      "description": "Smallest hold after everything has landed, seconds."
+    }
+  },
+  "timing": {
+    "natural_s": 1.7,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out",
+  "tokens": [
+    "accent",
+    "text-on-accent",
+    "text",
+    "text-dim"
+  ],
+  "use_when": [
+    "the closing beat of an ad or explainer",
+    "one clear action with a button and a url"
+  ],
+  "avoid_when": [
+    "mid-video scenes",
+    "two competing actions"
+  ],
+  "pairs_with": [
+    "pop",
+    "fade",
+    "dip-to-color"
+  ],
+  "usage": "MosioPrims.ctaLockup(tl, '#cta', { at: 0.2, duration: 4 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      14,
+      40,
+      80
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

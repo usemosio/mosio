@@ -1,0 +1,11 @@
+{
+  "id": "vid_00000000-0000-4000-8000-000000000002",
+  "status": "canceled",
+  "recipe": "composition",
+  "project_id": null,
+  "created_at": "2026-01-02T03:04:05.000Z",
+  "finished_at": "2026-01-02T03:04:30.000Z",
+  "duration_seconds": null,
+  "output_url": null,
+  "error": null
+}

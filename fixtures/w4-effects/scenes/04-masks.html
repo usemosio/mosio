@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<style>@font-face { font-family: "Inter"; font-weight: 700; src: url("/assets/fonts/Inter-Bold.otf") format("opentype"); }
+* { margin: 0; padding: 0; box-sizing: border-box; } html, body { width: 1280px; height: 720px; overflow: hidden; background: #101010; color: #fff; font-family: "Inter", sans-serif; }
+.label { position: absolute; left: 24px; top: 18px; font-weight: 700; font-size: 26px; opacity: .8; }</style>
+<style>
+  .img { position: absolute; inset: 0; background: url("/assets/img/product-1.png") center / cover;
+         -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 0 30%, transparent 31%); mask-image: radial-gradient(circle at 50% 50%, #000 0 30%, transparent 31%);
+         animation: m 3s ease-in-out both; }
+  @keyframes m { from { mask-size: 60% 60%; -webkit-mask-size: 60% 60%; clip-path: inset(0 0 0 0 round 0); } to { mask-size: 300% 300%; -webkit-mask-size: 300% 300%; clip-path: inset(40px 80px 40px 80px round 40px); } }
+  .blend { position: absolute; left: 80px; bottom: 80px; font-size: 90px; font-weight: 700; color: #fff; mix-blend-mode: difference; }
+</style></head><body>
+<div class="img" data-mosio-id="masks/img"></div><div class="blend" data-mosio-id="masks/blend">BLEND</div>
+<div class="label">mask-image, clip-path, mix-blend-mode</div>
+</body></html>

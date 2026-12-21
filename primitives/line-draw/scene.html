@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="line-draw/scene">
+    <div class="mp-center">
+      <div class="mp-body mp-dim" style="font-size:calc(var(--fs-body) * 0.7)" data-mosio-id="line-draw/title">Active users, 12 weeks</div>
+      <div class="mp-line-chart" data-mosio-id="line-draw/chart"><div data-mp="dot" data-mosio-id="line-draw/dot"></div><div data-mp="label" data-mosio-id="line-draw/label">48k</div></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.lineDraw(tl, '[data-mosio-id="line-draw/chart"]', { at: 0.2, duration: 2.8, data: [12, 14, 13, 19, 22, 21, 27, 30, 29, 36, 41, 48], min: 0, smooth: true });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

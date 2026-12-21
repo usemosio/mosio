@@ -1,0 +1,7810 @@
+[
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": true,
+   "data": {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p",
+    "selection": null,
+    "playhead": null,
+    "scene_id": null
+   }
+  ],
+  "out": {
+   "ok": true,
+   "data": {
+    "projectId": "/p",
+    "selection": null,
+    "playhead": null,
+    "scene_id": null
+   }
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p",
+    "selection": null,
+    "playhead": null,
+    "scene_id": null,
+    "note_id": null
+   }
+  ],
+  "out": {
+   "ok": true,
+   "data": {
+    "projectId": "/p",
+    "selection": null,
+    "playhead": null,
+    "scene_id": null,
+    "note_id": null
+   }
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element",
+     "extra": 1
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": null,
+     "composition_id": "hook",
+     "element_id": null,
+     "frame": 12,
+     "scene_frame": null,
+     "time_range": null,
+     "bounding_box": null,
+     "viewport_transform": null,
+     "source_reference": {
+      "file": "f",
+      "confidence": "weird",
+      "extra": 1
+     },
+     "annotation": {
+      "id": "a",
+      "shape": {
+       "kind": "freehand",
+       "points": [
+        {
+         "x": 0,
+         "y": 0,
+         "z": 9
+        },
+        {
+         "x": 1,
+         "y": 1
+        }
+       ]
+      },
+      "frame": 0,
+      "revision_id": "r",
+      "author": {
+       "kind": "agent"
+      },
+      "created_at": "t",
+      "junk": 1
+     },
+     "preview": {
+      "provider": "exact-frame",
+      "exact": true,
+      "more": 1
+     },
+     "mapping": "coordinates"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": true,
+   "data": {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": null,
+     "composition_id": "hook",
+     "element_id": null,
+     "frame": 12,
+     "scene_frame": null,
+     "time_range": null,
+     "bounding_box": null,
+     "viewport_transform": null,
+     "source_reference": {
+      "file": "f",
+      "confidence": "unknown"
+     },
+     "annotation": {
+      "id": "a",
+      "shape": {
+       "kind": "freehand",
+       "points": [
+        {
+         "x": 0,
+         "y": 0
+        },
+        {
+         "x": 1,
+         "y": 1
+        }
+       ]
+      },
+      "frame": 0,
+      "revision_id": "r",
+      "note": "",
+      "author": {
+       "kind": "agent"
+      },
+      "created_at": "t"
+     },
+     "user_instruction": "",
+     "preview": {
+      "provider": "exact-frame",
+      "exact": true
+     },
+     "mapping": "coordinates"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "a",
+      "shape": {
+       "kind": "point",
+       "at": {
+        "x": 1,
+        "y": 2,
+        "w": 3
+       }
+      },
+      "frame": 1,
+      "revision_id": null,
+      "author": {
+       "kind": "user"
+      },
+      "created_at": "t"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": true,
+   "data": {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "a",
+      "shape": {
+       "kind": "point",
+       "at": {
+        "x": 1,
+        "y": 2
+       }
+      },
+      "frame": 1,
+      "revision_id": null,
+      "note": "",
+      "author": {
+       "kind": "user"
+      },
+      "created_at": "t"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "projectId"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": 5,
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "projectId"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "projectId"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": 5,
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": "x",
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": [],
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {},
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "playhead.frame"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": 3,
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "playhead"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": -1,
+     "time_s": 0
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "playhead.frame"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 1,
+     "time_s": -1
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "playhead.time_s"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 1.5,
+     "time_s": 0
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "playhead.frame"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 1,
+     "time_s": 0,
+     "x": 1
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "playhead"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "scene_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "scene_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": 5,
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "scene_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "note_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "x3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "note_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n1234567890"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "note_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": 5
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "note_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3\n"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "note_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/2",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.schema"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": 5,
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.schema"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.project_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": 5,
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.project_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.project_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.revision_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": 5,
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.revision_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.revision_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": 5,
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.composition_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": null,
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.composition_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.element_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.element_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": 5,
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.element_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": -1,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.frame"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 1.5,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.frame"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": "1",
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.frame"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": null,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.frame"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 9007199254740992,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.frame"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": -1,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.scene_frame"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": "x",
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.scene_frame"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 5,
+      "end": 2
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.time_range"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 1
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.time_range.end"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": 5,
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.time_range"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": -1,
+      "end": 2
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.time_range.start"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 1,
+      "width": -1,
+      "height": 1
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.bounding_box.width"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.bounding_box.y"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": 5,
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.bounding_box"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {},
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.viewport_transform.composition_width"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "zoom"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.viewport_transform.fit"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.viewport_transform.scale"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 0,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.viewport_transform.composition_width"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": -1,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.viewport_transform.stage_width"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 0,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.viewport_transform.device_pixel_ratio"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {},
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.source_reference.file"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "f"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.source_reference.confidence"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "f",
+      "confidence": "exact",
+      "line": 0
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.source_reference.line"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "f",
+      "confidence": 5
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.source_reference.confidence"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "f",
+      "confidence": "exact",
+      "element_id": ""
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.source_reference.element_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "f",
+      "confidence": "exact",
+      "selector": 5
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.source_reference.selector"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {},
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.annotation.id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "a",
+      "shape": {
+       "kind": "blob"
+      },
+      "frame": 1,
+      "revision_id": null,
+      "author": {
+       "kind": "user"
+      },
+      "created_at": "t"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.annotation.shape.kind"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "a",
+      "shape": {
+       "kind": "freehand",
+       "points": [
+        {
+         "x": 1,
+         "y": 1
+        }
+       ]
+      },
+      "frame": 1,
+      "revision_id": null,
+      "author": {
+       "kind": "user"
+      },
+      "created_at": "t"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.annotation.shape.points"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "a",
+      "shape": {
+       "kind": "point",
+       "at": {
+        "x": 1
+       }
+      },
+      "frame": 1,
+      "revision_id": null,
+      "author": {
+       "kind": "user"
+      },
+      "created_at": "t"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.annotation.shape.at.y"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "a",
+      "shape": {
+       "kind": "point",
+       "at": {
+        "x": 1,
+        "y": 1
+       }
+      },
+      "frame": 1,
+      "revision_id": null,
+      "note": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "author": {
+       "kind": "user"
+      },
+      "created_at": "t"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.annotation.note"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "a",
+      "shape": {
+       "kind": "point",
+       "at": {
+        "x": 1,
+        "y": 1
+       }
+      },
+      "frame": 1,
+      "revision_id": null,
+      "author": {
+       "kind": "robot"
+      },
+      "created_at": "t"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.annotation.author.kind"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.user_instruction"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": 5,
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.user_instruction"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": null,
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.user_instruction"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "x",
+      "exact": true
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.preview.provider"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html"
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.preview.exact"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": 5,
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.preview"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "x"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.mapping"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": 5
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.mapping"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "projectId"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "playhead"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "scene_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.schema"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.project_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.revision_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.composition_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.element_id"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.frame"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.scene_frame"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.time_range"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.bounding_box"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.viewport_transform"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.source_reference"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.annotation"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.preview"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     }
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection.mapping"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": null,
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3"
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": "selection"
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   {
+    "projectId": "/p/one",
+    "selection": {
+     "schema": "mosio.selection/1",
+     "project_id": "/p/one",
+     "revision_id": "abc",
+     "composition_id": "hook",
+     "element_id": "hook/title",
+     "frame": 12,
+     "scene_frame": 12,
+     "time_range": {
+      "start": 10,
+      "end": 20
+     },
+     "bounding_box": {
+      "x": 1,
+      "y": 2,
+      "width": 3.5,
+      "height": 4
+     },
+     "viewport_transform": {
+      "composition_width": 1920,
+      "composition_height": 1080,
+      "stage_width": 960,
+      "stage_height": 540,
+      "scale": 0.5,
+      "offset_x": 0,
+      "offset_y": -3.5,
+      "device_pixel_ratio": 2,
+      "fit": "fit"
+     },
+     "source_reference": {
+      "file": "scenes/hook.html",
+      "line": 3,
+      "column": 4,
+      "selector": "#t",
+      "element_id": "hook/title",
+      "confidence": "exact"
+     },
+     "annotation": {
+      "id": "an1",
+      "shape": {
+       "kind": "rect",
+       "rect": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+       }
+      },
+      "frame": 12,
+      "revision_id": null,
+      "note": "n",
+      "author": {
+       "kind": "user",
+       "name": "u"
+      },
+      "created_at": "2026-01-01T00:00:00Z"
+     },
+     "user_instruction": "make it blue",
+     "preview": {
+      "provider": "live-html",
+      "exact": false
+     },
+     "mapping": "element"
+    },
+    "playhead": {
+     "frame": 12,
+     "time_s": 0.4
+    },
+    "scene_id": "hook",
+    "note_id": "n3",
+    "extra": 1
+   }
+  ],
+  "out": {
+   "ok": false,
+   "path": ""
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   5
+  ],
+  "out": {
+   "ok": false,
+   "path": ""
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   null
+  ],
+  "out": {
+   "ok": false,
+   "path": ""
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   []
+  ],
+  "out": {
+   "ok": false,
+   "path": ""
+  }
+ },
+ {
+  "fn": "FocusUpdate",
+  "args": [
+   "x"
+  ],
+  "out": {
+   "ok": false,
+   "path": ""
+  }
+ },
+ {
+  "fn": "focusConsts",
+  "args": [],
+  "out": {
+   "FOCUS_SCHEMA": "mosio.focus/1",
+   "FOCUS_MAX_BYTES": 262144,
+   "FOCUS_STALE_AFTER_S": 1800,
+   "FOCUS_DEBOUNCE_MS": 250,
+   "AGENT_SCHEMA": "mosio.agent/1",
+   "AGENT_STALE_AFTER_S": 30,
+   "AGENT_POLL_MS": 5000
+  }
+ }
+]

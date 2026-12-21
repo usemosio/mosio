@@ -1,0 +1,13 @@
+{
+  "capabilities": {
+    "tools": {
+      "listChanged": false
+    }
+  },
+  "instructions": "Mosio: deterministic video engine. You are working directly in the user's project directory; every write you make is recorded as a revision (history, diff and rollback are tools). Workflow: get_project, then create_project for a new video, write or edit scene files, check, inspect and stills to LOOK at the result (stills returns images), fix what inspect reports, then render. Read the mosio-engine skill if you have it.",
+  "protocolVersion": "2025-06-18",
+  "serverInfo": {
+    "name": "mosio",
+    "version": "0.1.0"
+  }
+}

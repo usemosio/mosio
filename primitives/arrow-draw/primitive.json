@@ -1,0 +1,136 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "arrow-draw",
+  "title": "Arrow draw",
+  "kind": "structure",
+  "version": "0.1.0",
+  "summary": "A curved leader line draws from a label to an element in the scene and lands with an arrowhead.",
+  "api": "MosioPrims.arrowDraw(tl, target, vars)",
+  "target": "A full-frame layer holding the label; the primitive adds the SVG line inside it.",
+  "parts": [
+    {
+      "name": "label",
+      "required": true,
+      "description": "the words the arrow starts from, placed by the scene"
+    }
+  ],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "to": {
+      "type": "selector|null",
+      "default": null,
+      "description": "Required. The element the arrow points at. Aimed like cursor-click `press`: its box is measured when the line starts to draw, once the page's fonts have loaded, on the timeline the scene script built, so it follows transforms, percentages and grid."
+    },
+    "to_at": {
+      "type": "array|null",
+      "default": null,
+      "description": "[fx, fy] end point inside the `to` element, as fractions of its box. null = the edge of the element that faces the label."
+    },
+    "from_at": {
+      "type": "array|null",
+      "default": null,
+      "description": "[fx, fy] start point inside the label, as fractions of its box. null = the edge of the label that faces the target."
+    },
+    "gap": {
+      "type": "number",
+      "default": 0.3,
+      "min": 0,
+      "max": 3,
+      "description": "Space left at each end of the line, in units of --fs-body."
+    },
+    "curve": {
+      "type": "number",
+      "default": 0.18,
+      "min": -0.6,
+      "max": 0.6,
+      "description": "Bend of the line as a share of its length; 0 is straight, the sign picks the side."
+    },
+    "head": {
+      "type": "boolean",
+      "default": true,
+      "description": "Draw an arrowhead at the target end (false = a plain leader line)."
+    },
+    "tone": {
+      "type": "string",
+      "default": "accent",
+      "enum": [
+        "accent",
+        "main",
+        "text"
+      ],
+      "description": "Theme colour of the line and head."
+    },
+    "draw_s": {
+      "type": "number",
+      "default": 0.7,
+      "min": 0.2,
+      "max": 3,
+      "description": "Time the line takes to draw, seconds."
+    }
+  },
+  "timing": {
+    "natural_s": 1.15,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out (label), move power2.inOut (line), overshoot back.out(1.5) (head), launch power2.in out",
+  "tokens": [
+    "accent",
+    "main",
+    "text"
+  ],
+  "use_when": [
+    "pointing at a button, a number or a part of a screenshot",
+    "annotating a product shot with one or two callouts"
+  ],
+  "avoid_when": [
+    "the target is not an element in the scene (an arrow needs a box to aim at)",
+    "more than 3 arrows in one scene: use focus-box on one element instead"
+  ],
+  "pairs_with": [
+    "cursor-click",
+    "focus-box",
+    "pop"
+  ],
+  "usage": "MosioPrims.arrowDraw(tl, '.arrow-layer', { at: 1.2, to: '.export-button', exit: true })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      24,
+      45,
+      66
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

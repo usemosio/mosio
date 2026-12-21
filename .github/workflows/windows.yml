@@ -1,0 +1,259 @@
+name: windows
+
+# Native Windows x64 builds of the CLI (docs/design/windows.md), checked on a real Windows machine rather than only by
+# the cross-check from Linux.
+#   toolchain:  installs the pinned Chromium headless shell and FFmpeg 7.0.2 for win64 the way the npm installer does
+#               (hash-checked against toolchain.lock.json), and runs both.
+#   build-test: clippy for the whole workspace, unit tests of mosio and mosio-agent, the mosio-winfs suite (junctions,
+#               reparse points, locks, rename and delete by handle) and a release build of both binaries.
+#               mosio-agent's bwrap jail is Linux-only; on Windows it answers E_JAIL_UNSUPPORTED and mcp-direct runs.
+#   linux-ref + smoke: render fixtures/w1-kinetic and the bench projects P1/P2 on Linux and on Windows, png and master
+#               capture, and require SSIM >= 0.99 against Linux (scripts/platform-smoke.sh).
+
+# Runs after merge, not on every pull request push: a Windows run is the priciest runner minute we have. Run it on a
+# pull request branch by hand (workflow_dispatch) when the change is platform-specific.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "toolchain.lock.json"
+      - "packaging/npm/**"
+      - "scripts/platform-smoke.sh"
+      - "scripts/publish-matrix.sh"
+      - "fixtures/direct-seek/**"
+      - "scripts/gl-readback-check.sh"
+      - "fixtures/gl-readback/**"
+      - ".github/workflows/windows.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  # the SSIM comparisons are against software-raster Linux references: keep these jobs on CPU raster
+  MOSIO_RASTER: cpu
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  toolchain:
+    needs: [build-test]
+    name: windows-x64 toolchain
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'windows-latest' || 'depot-windows-2025' }}
+    timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 20 || 40 }}
+    env:
+      MOSIO_HOME: ${{ github.workspace }}/.mosio-home
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          key: windows-bin-x64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: out/bin
+          fail-on-cache-miss: true
+      - name: Install Chromium, FFmpeg and Inter with the native `mosio setup`
+        run: |
+          out/bin/mosio.exe setup --no-libraries | tee setup.json
+          {
+            echo "CHROME=$(find "$MOSIO_HOME/browsers" -name chrome-headless-shell.exe | head -1)"
+            echo "FFMPEG=$MOSIO_HOME/ffmpeg/bin/ffmpeg.exe"
+            echo "FFPROBE=$MOSIO_HOME/ffmpeg/bin/ffprobe.exe"
+          } >> "$GITHUB_ENV"
+      - name: Run the binaries
+        run: |
+          "$FFMPEG" -hide_banner -version | head -1
+          "$FFPROBE" -hide_banner -version | head -1
+          "$FFMPEG" -hide_banner -encoders 2>/dev/null | grep -E ' libx264 | libopenh264 | h264_mf ' || true
+          "$CHROME" --version
+
+  build-test:
+    name: windows-x64 build
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'windows-latest' || 'depot-windows-2025-8' }}
+    timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 60 || 120 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain (rust-toolchain.toml)
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustc -vV
+          test "$(rustc -vV | sed -n 's/^host: //p')" = "x86_64-pc-windows-msvc"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: windows-x64-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: windows-x64-
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: mosio-winfs tests
+        run: cargo test -p mosio-winfs --locked --no-fail-fast
+      - name: Unit tests
+        env:
+          MOSIO_LOCK: ${{ github.workspace }}/toolchain.lock.json
+        run: cargo test -p mosio -p mosio-agent --lib --bins --locked --no-fail-fast
+      - name: Release build
+        run: |
+          cargo build --release --locked -p mosio -p mosio-agent
+          target/release/mosio.exe --version
+          target/release/mosio-agent.exe --version
+      - name: Keep the binary for the smoke job
+        run: mkdir -p out/bin && cp target/release/mosio.exe out/bin/
+      - uses: actions/cache/save@v4
+        with:
+          key: windows-bin-x64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: out/bin
+
+  linux-ref:
+    name: linux reference render
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'depot-ubuntu-24.04-16' }}
+    timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 45 || 90 }}
+    container:
+      image: debian:trixie
+      options: --init --shm-size=4g --privileged --security-opt seccomp=unconfined
+    steps:
+      - name: Base packages
+        # zstd: the cache must be written with the compressor the Windows runner reads it with
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates curl rsync python3 zstd >/dev/null
+      - uses: actions/checkout@v4
+      - name: Provision toolchain (Rust, Chromium, FFmpeg, fonts, GSAP)
+        run: scripts/e2b/template/provision.sh "$GITHUB_WORKSPACE" 2>&1 | tail -12
+      - name: Build
+        run: . /etc/profile.d/mosio-ci.sh && cargo build --release --locked -p mosio
+      - name: Unprivileged user namespaces (Chromium's sandbox; some runner hosts restrict them through AppArmor)
+        run: sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Render (unprivileged user, sandbox on)
+        run: |
+          . /etc/profile.d/mosio-ci.sh
+          mkdir -p /work && rsync -a --exclude target "$GITHUB_WORKSPACE"/ /work/mosio/ && cp target/release/mosio /work/mosio/mosio
+          mkdir -p /work/fonts && cp /usr/share/fonts/opentype/inter/Inter-ExtraBold.otf /usr/share/fonts/opentype/inter/Inter-Medium.otf /work/fonts/
+          chown -R mosio /work
+          su mosio -c "cd /work/mosio && MOSIO_HOME=$MOSIO_HOME MOSIO_LOCK=/work/mosio/toolchain.lock.json scripts/platform-smoke.sh ./mosio /work/fonts /work/ref screenshot master"
+          mkdir -p out/ref && cp -R /work/ref/. out/ref/ && cp -R /work/fonts out/ref/fonts && cp -R "$MOSIO_HOME/lib" out/ref/lib
+          ls -l out/ref
+      # the same publish matrix as on Windows: pure and hybrid, png and master, -o relative and absolute, with and
+      # without --no-cache, and a deep folder; every render leaves its MP4 and records its capture per scene
+      - name: Publish matrix
+        run: |
+          . /etc/profile.d/mosio-ci.sh
+          su mosio -c "cd /work/mosio && MOSIO_HOME=$MOSIO_HOME MOSIO_LOCK=/work/mosio/toolchain.lock.json GITHUB_STEP_SUMMARY=$GITHUB_STEP_SUMMARY scripts/publish-matrix.sh ./mosio /work/fonts /work/pm"
+      - uses: actions/cache/save@v4
+        with:
+          key: windows-ref-${{ github.run_id }}-${{ github.run_attempt }}
+          path: out/ref
+          enableCrossOsArchive: true
+
+  # Renders the same projects with the same fonts as Linux and requires SSIM >= 0.99 for every project and capture
+  # mode; the timings of the bench projects P1/P2 go to the job summary next to the Linux ones.
+  smoke:
+    name: smoke windows-x64
+    needs: [build-test, linux-ref]
+    # 16 CPUs like the Linux reference job, so the timings compare the platforms, not the machine sizes
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'windows-latest' || 'depot-windows-2025-16' }}
+    timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 45 || 90 }}
+    env:
+      MOSIO_HOME: ${{ github.workspace }}/.mosio-home
+      MOSIO_LOCK: ${{ github.workspace }}/toolchain.lock.json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          key: windows-bin-x64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: out/bin
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        with:
+          key: windows-ref-${{ github.run_id }}-${{ github.run_attempt }}
+          path: out/ref
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - name: Toolchain with the native `mosio setup` (Chromium, FFmpeg, Inter)
+        run: |
+          out/bin/mosio.exe setup --no-libraries > /dev/null
+          # the same GSAP file as on Linux (it is checked against the lock by the render)
+          cp -R out/ref/lib "$MOSIO_HOME/lib"
+          echo "$MOSIO_HOME/ffmpeg/bin" >> "$GITHUB_PATH"
+      - name: Toolchain facts
+        run: |
+          ffmpeg -hide_banner -version | head -1
+          out/bin/mosio.exe doctor > doctor.json 2>&1 || true
+          cat doctor.json
+      - name: Render
+        run: scripts/platform-smoke.sh out/bin/mosio.exe out/ref/fonts out/win screenshot master
+      # every render leaves its MP4 (video published before its frames.json, staged names short, long paths verbatim)
+      # and records its capture per scene: pure and hybrid (audio + captions), png and master, -o relative and
+      # absolute, with and without --no-cache, and a project folder past MAX_PATH (scripts/publish-matrix.sh)
+      - name: Publish matrix
+        run: scripts/publish-matrix.sh out/bin/mosio.exe out/ref/fonts out/win/pm
+      # Single frames seek straight to the frame (--direct, "seek": "direct"): out-of-order frames of a scene drawn from
+      # the frame number replay nothing and hash identical to the sequential run; a stateful scene falls back to replay.
+      - name: Direct seek
+        run: |
+          m=out/bin/mosio.exe; P=fixtures/direct-seek; D=out/win/direct; mkdir -p $D
+          $m frames $P --scene pure --order seq -o $D/seq.json > $D/seq.log
+          $m frames $P --scene pure --frames 250,40,299,7 --direct -o $D/pure.json > $D/pure.log
+          $m frames $P --scene meta --frames 250,40,299,7 -o $D/meta.json > $D/meta.log
+          $m frames $P --scene clock --frames 50,10,59 -o $D/clock.json > $D/clock.log 2> $D/clock.err
+          python - "$D" <<'PY'
+          import json, sys
+          d = sys.argv[1]
+          seq = json.load(open(f"{d}/seq.json"))["frames"]
+          want = [seq[i] for i in sorted([250, 40, 299, 7])]
+          ok = True
+          for sc in ("pure", "meta"):
+              log, got = json.load(open(f"{d}/{sc}.log")), json.load(open(f"{d}/{sc}.json"))["frames"]
+              r = log["seek"] == "direct" and log["stages"]["replayed_frames"] == 0 and got == want
+              print(sc, "seek", log["seek"], "replayed", log["stages"]["replayed_frames"], "same as sequential", got == want, "wall ms", round(log["wall_ms"]))
+              ok &= r
+          c = json.load(open(f"{d}/clock.log"))
+          fell_back = c["seek"] == "replay" and "cannot seek directly" in open(f"{d}/clock.err").read()
+          print("clock seek", c["seek"], "fell back with a message", fell_back)
+          sys.exit(0 if ok and fell_back else 1)
+          PY
+      # A plain WebGL canvas drawn from onSeek, shown through the runtime's readback mirror (what a GPU profile uses)
+      # and through the compositor: same bytes on SwiftShader, and the frames change (no GPU on the runner)
+      - name: WebGL readback present
+        run: scripts/gl-readback-check.sh out/bin/mosio.exe out/gl-readback
+      - name: Compare with Linux (SSIM)
+        run: |
+          {
+            echo "### windows-x64: same projects, same fonts, Linux reference"
+            echo
+            echo "| project | capture | frames | windows s | linux s | SSIM vs Linux |"
+            echo "|---|---|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          tail -n +2 out/win/timings.tsv | tr -d '\r' | while IFS=$'\t' read -r name cap frames secs; do
+            ref=out/ref/$name-$cap.mp4
+            lsecs=$(awk -F'\t' -v n="$name" -v c="$cap" '$1==n && $2==c {print $4}' out/ref/timings.tsv)
+            if [ -f "$ref" ]; then
+              ssim=$(ffmpeg -hide_banner -nostdin -i "out/win/$name-$cap.mp4" -i "$ref" -lavfi ssim -f null - 2>&1 | grep -o 'All:[0-9.]*' | tail -1 | cut -d: -f2)
+            else
+              ssim=n/a
+            fi
+            echo "| $name | $cap | $frames | $secs | ${lsecs:-n/a} | $ssim |" >> "$GITHUB_STEP_SUMMARY"
+            echo "$name $cap ssim=$ssim"
+            if [ "$ssim" = n/a ]; then :; elif awk -v s="${ssim:-0}" 'BEGIN { exit !(s >= 0.99) }'; then :; else echo "::error::$name/$cap SSIM ${ssim:-none} < 0.99"; echo 1 > failed; fi
+          done
+          [ ! -f failed ]
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        continue-on-error: true
+        with:
+          name: smoke-windows-x64
+          path: |
+            out/win
+            doctor.json
+          retention-days: 3

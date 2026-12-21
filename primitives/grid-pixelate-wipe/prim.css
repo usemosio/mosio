@@ -1,0 +1,10 @@
+/* grid-pixelate-wipe: converted, see primitive.json source */
+.mp-c-grid-pixelate-wipe { --mpc-u: calc(var(--w) / 1920); position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 999; display: grid;  }
+.mp-c-grid-pixelate-wipe {
+    --grid-color: black;
+  }
+.mp-c-grid-pixelate-wipe .grid-cell {
+    background: var(--grid-color);
+    transform: scale(0);
+    transform-origin: center center;
+  }

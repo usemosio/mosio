@@ -1,0 +1,1 @@
+{ "kind": "inspection", "expect_findings": [ { "code": "E_FONT_FALLBACK", "id": "ff/trap", "requested": "Mosio Missing Display" } ], "expect_clean_ids": ["ff/ok"] }

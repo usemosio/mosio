@@ -1,0 +1,131 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "notification-stack",
+  "title": "Notification stack",
+  "kind": "structure",
+  "version": "0.1.0",
+  "summary": "Phone-style notifications slide in from the top one after another and stack with a slight offset; older ones compress, and the stack can clear at the end.",
+  "api": "MosioPrims.notificationStack(tl, target, vars)",
+  "target": "The .mp-notifs element: either empty (pass `items`) or holding .mp-notif cards you wrote.",
+  "parts": [
+    {
+      "name": "title",
+      "required": true,
+      "description": "headline of a card, inside each .mp-notif (only for hand-written cards)"
+    },
+    {
+      "name": "body",
+      "required": false,
+      "description": "two-line message under the title"
+    },
+    {
+      "name": "app",
+      "required": false,
+      "description": "small app label above the title"
+    },
+    {
+      "name": "time",
+      "required": false,
+      "description": "small time label next to the app"
+    },
+    {
+      "name": "icon",
+      "required": false,
+      "description": "one or two characters in a coloured square"
+    }
+  ],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "items": {
+      "type": "array|null",
+      "default": null,
+      "description": "Cards to build, 1 to 12 objects { title (required), body, app, time, icon (1-2 characters) }; unknown keys throw. null = use the .mp-notif elements written in the HTML. Without an icon, the app's first letter is used."
+    },
+    "interval": {
+      "type": "number",
+      "default": 0.9,
+      "min": 0.5,
+      "max": 6,
+      "description": "Seconds between one card arriving and the next."
+    },
+    "maxVisible": {
+      "type": "integer",
+      "default": 3,
+      "min": 1,
+      "max": 6,
+      "description": "Cards visible at once; each one further back is smaller and dimmer, and past this many it is hidden."
+    },
+    "clear": {
+      "type": "boolean",
+      "default": false,
+      "description": "At the end of the slot every card slides back out upward, newest first, instead of the root fading (turns the exit on)."
+    }
+  },
+  "timing": {
+    "natural_s": 0.5,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out",
+  "tokens": [
+    "accent",
+    "text",
+    "text-dim",
+    "text-on-accent",
+    "bg"
+  ],
+  "use_when": [
+    "a phone lock-screen moment: messages, alerts or app events arriving in sequence",
+    "showing how many things happen while the product does its job"
+  ],
+  "avoid_when": [
+    "one single message that must be read for a long time (use lower-third)",
+    "long text in the cards (the body is cut at two lines)"
+  ],
+  "pairs_with": [
+    "device-frame",
+    "pop",
+    "count-up"
+  ],
+  "usage": "MosioPrims.notificationStack(tl, '.mp-notifs', { at: 0.2, interval: 0.8, maxVisible: 3, clear: true, items: [{ app: 'Mosio', title: 'Video siap', body: 'Reel selesai dirender.' }] })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      14,
+      48,
+      78
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

@@ -1,0 +1,362 @@
+[
+ {
+  "fn": "MosioError.toJSON",
+  "args": [
+   "E_BAD",
+   "boom",
+   null
+  ],
+  "out": {
+   "code": "E_BAD",
+   "message": "boom",
+   "retryable": false
+  }
+ },
+ {
+  "fn": "MosioError.toJSON",
+  "args": [
+   "E_BUSY",
+   "busy",
+   {
+    "retryable": true,
+    "fix": "wait",
+    "details": {
+     "a": 1
+    }
+   }
+  ],
+  "out": {
+   "code": "E_BUSY",
+   "message": "busy",
+   "fix": "wait",
+   "retryable": true,
+   "details": {
+    "a": 1
+   }
+  }
+ },
+ {
+  "fn": "MosioError.toJSON",
+  "args": [
+   "E_TIMEOUT",
+   "no flag",
+   null
+  ],
+  "out": {
+   "code": "E_TIMEOUT",
+   "message": "no flag",
+   "retryable": false
+  }
+ },
+ {
+  "fn": "MosioError.toJSON",
+  "args": [
+   "W_X",
+   "E_NESTED: keep",
+   null
+  ],
+  "out": {
+   "code": "W_X",
+   "message": "E_NESTED: keep",
+   "retryable": false
+  }
+ },
+ {
+  "fn": "MosioError.toJSON",
+  "args": [
+   "E_X",
+   "",
+   {
+    "details": {}
+   }
+  ],
+  "out": {
+   "code": "E_X",
+   "message": "",
+   "retryable": false,
+   "details": {}
+  }
+ },
+ {
+  "fn": "MosioError.from(object)",
+  "args": [
+   {
+    "code": "E_TIMEOUT",
+    "message": "t"
+   }
+  ],
+  "out": {
+   "code": "E_TIMEOUT",
+   "message": "t",
+   "retryable": true
+  }
+ },
+ {
+  "fn": "MosioError.from(object)",
+  "args": [
+   {
+    "code": "E_BUSY",
+    "message": "b",
+    "retryable": false
+   }
+  ],
+  "out": {
+   "code": "E_BUSY",
+   "message": "b",
+   "retryable": true
+  }
+ },
+ {
+  "fn": "MosioError.from(object)",
+  "args": [
+   {
+    "code": "E_X",
+    "message": "x",
+    "fix": "f",
+    "details": {
+     "k": [
+      1
+     ]
+    },
+    "retryable": true
+   }
+  ],
+  "out": {
+   "code": "E_X",
+   "message": "x",
+   "fix": "f",
+   "retryable": true,
+   "details": {
+    "k": [
+     1
+    ]
+   }
+  }
+ },
+ {
+  "fn": "MosioError.from(object)",
+  "args": [
+   {
+    "code": "E_TRANSPORT",
+    "message": "x",
+    "retryable": true
+   }
+  ],
+  "out": {
+   "code": "E_TRANSPORT",
+   "message": "x",
+   "retryable": true
+  }
+ },
+ {
+  "fn": "MosioError.from(object)",
+  "args": [
+   {
+    "code": "E_OTHER",
+    "message": "x"
+   }
+  ],
+  "out": {
+   "code": "E_OTHER",
+   "message": "x",
+   "retryable": false
+  }
+ },
+ {
+  "fn": "MosioError.from(message)",
+  "args": [
+   "E_CORE: it failed"
+  ],
+  "out": {
+   "code": "E_CORE",
+   "message": "it failed",
+   "retryable": false
+  }
+ },
+ {
+  "fn": "MosioError.from(message)",
+  "args": [
+   "W_X: multi\nline"
+  ],
+  "out": {
+   "code": "W_X",
+   "message": "multi\nline",
+   "retryable": false
+  }
+ },
+ {
+  "fn": "MosioError.from(message)",
+  "args": [
+   "plain failure"
+  ],
+  "out": {
+   "code": "E_INTERNAL",
+   "message": "plain failure",
+   "retryable": false
+  }
+ },
+ {
+  "fn": "MosioError.from(message)",
+  "args": [
+   "E_lower: x"
+  ],
+  "out": {
+   "code": "E_INTERNAL",
+   "message": "E_lower: x",
+   "retryable": false
+  }
+ },
+ {
+  "fn": "MosioError.from(message)",
+  "args": [
+   "E_X:no space"
+  ],
+  "out": {
+   "code": "E_X",
+   "message": "no space",
+   "retryable": false
+  }
+ },
+ {
+  "fn": "MosioError.from(message)",
+  "args": [
+   "E_X:  two spaces"
+  ],
+  "out": {
+   "code": "E_X",
+   "message": "two spaces",
+   "retryable": false
+  }
+ },
+ {
+  "fn": "MosioError.from(message)",
+  "args": [
+   ""
+  ],
+  "out": {
+   "code": "E_INTERNAL",
+   "message": "",
+   "retryable": false
+  }
+ },
+ {
+  "fn": "isRetryable",
+  "args": [
+   "E_TIMEOUT"
+  ],
+  "out": true
+ },
+ {
+  "fn": "isRetryable",
+  "args": [
+   "E_TRANSPORT"
+  ],
+  "out": true
+ },
+ {
+  "fn": "isRetryable",
+  "args": [
+   "E_RENDERER_CRASHED"
+  ],
+  "out": true
+ },
+ {
+  "fn": "isRetryable",
+  "args": [
+   "E_TARGET_CLOSED"
+  ],
+  "out": true
+ },
+ {
+  "fn": "isRetryable",
+  "args": [
+   "E_BROWSER_CRASHED"
+  ],
+  "out": true
+ },
+ {
+  "fn": "isRetryable",
+  "args": [
+   "E_BUSY"
+  ],
+  "out": true
+ },
+ {
+  "fn": "isRetryable",
+  "args": [
+   "E_CORE"
+  ],
+  "out": false
+ },
+ {
+  "fn": "isRetryable",
+  "args": [
+   "e_busy"
+  ],
+  "out": false
+ },
+ {
+  "fn": "protocolVersion",
+  "args": [],
+  "out": {
+   "v": 2,
+   "min": 2
+  }
+ },
+ {
+  "fn": "negotiate",
+  "args": [
+   {
+    "min": 2,
+    "max": 2
+   },
+   {
+    "min": 2,
+    "max": 3
+   }
+  ],
+  "out": 2
+ },
+ {
+  "fn": "negotiate",
+  "args": [
+   {
+    "min": 3,
+    "max": 4
+   },
+   {
+    "min": 2,
+    "max": 2
+   }
+  ],
+  "out": null
+ },
+ {
+  "fn": "negotiate",
+  "args": [
+   {
+    "min": 1,
+    "max": 9
+   },
+   {
+    "min": 2,
+    "max": 2
+   }
+  ],
+  "out": 2
+ },
+ {
+  "fn": "negotiate",
+  "args": [
+   {
+    "min": 1,
+    "max": 1
+   },
+   {
+    "min": 2,
+    "max": 2
+   }
+  ],
+  "out": null
+ }
+]

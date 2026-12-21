@@ -1,0 +1,6 @@
+{ "mosio": 0, "name": "direct-seek-media", "description": "media frame with a scene that seeks straight to the frame (\"seek\": \"direct\"): one scene frame instead of the scene's whole run.",
+  "width": 320, "height": 180, "fps": 30, "seed": 0, "background": "#000000", "libraries": [], "shared": [], "assets": ["assets/dot.png"],
+  "scenes": [ { "id": "pure", "src": "scenes/pure.html", "frames": 300, "seek": "direct" } ],
+  "html_layer": { "z": 0 },
+  "tracks": [ { "id": "badge", "kind": "video", "z": 1, "clips": [ { "id": "dot", "src": "assets/dot.png", "start": 0, "frames": 300, "fit": "none" } ] } ],
+  "transitions": [], "audio": [] }

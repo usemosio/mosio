@@ -1,0 +1,7 @@
+# SHA-256 of the generated talking-head fixture. Generator: scripts/gen-talking-head-fixture.sh
+36cac8fd16696e0292ed92d6eddf88bae7ef15e6a5a1c27680e94d9fee8a6a8b  assets/th-broll-cells.mp4
+4a6db116009bba4a8dc3aba4d27a3e4804051a8c158b7560c986a523a2f7bd78  assets/th-broll-timeline.mp4
+4d408dd01a610f6021b95bd4e61bb832d94913a36c1f1c41de5be0cfdcef47f1  assets/th-broll-zoom.mp4
+f0224bac2dae4c457f339235d46856ff0c0a348873b29bce172f2cd9e07d7184  assets/th-footage.mp4
+8605dae6cc813c7eb9e30b4b27562faf0b8dc523c10ffc5ef3f716c0a9d8c0c1  assets/th-music.wav
+687b27db92d2e4cae69522aff4a25930cb7edf13d71d5b25d616b3898d7103f1  assets/th-transcript.srt

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <style>
+    html, body { margin: 0; width: 320px; height: 180px; background: #102030; overflow: hidden; }
+    .b { position: absolute; width: 60px; height: 60px; top: 60px; visibility: hidden; opacity: 0; }
+  </style>
+</head>
+<body>
+  <div class="b" id="a" style="left: 20px; background: #ffcc00" data-mosio-id="f0/a"></div>
+  <div class="b" id="b" style="left: 130px; background: #33ccff" data-mosio-id="f0/b"></div>
+  <div class="b" id="c" style="left: 240px; background: #ff5577" data-mosio-id="f0/c"></div>
+  <script>
+    // elements that must already be visible at frame 0 are made visible by a zero-duration set at time 0.
+    // The timeline is registered first and filled afterwards (as a scene does when it builds in steps or after an
+    // await): the registration seek has already put the playhead at 0, so a later seek to 0 is a GSAP no-op.
+    const tl = gsap.timeline({ paused: true });
+    __mosio.timeline(tl);
+    tl.set('#a', { autoAlpha: 1 }, 0);
+    tl.set('#b', { autoAlpha: 1, x: 10 }, 0);
+    tl.to('#c', { autoAlpha: 1, duration: 0.5 }, 0.2);
+  </script>
+</body>
+</html>

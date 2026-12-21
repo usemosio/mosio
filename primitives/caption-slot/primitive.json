@@ -1,0 +1,134 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "caption-slot",
+  "title": "Caption Slot",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "One short line at a time, each new phrase rolling up into place as the previous one rolls out the top.",
+  "api": "MosioPrims.captionSlot(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "font_size": {
+      "description": "Caption text size in pixels (at 1080 px on the short side).",
+      "type": "number",
+      "default": 64,
+      "min": 24,
+      "max": 140
+    },
+    "font_weight": {
+      "description": "Weight of the caption text.",
+      "type": "number",
+      "default": 800,
+      "min": 400,
+      "max": 900
+    },
+    "color": {
+      "description": "Caption text color.",
+      "type": "string",
+      "default": "var(--text)"
+    },
+    "combine_tokens_within_milliseconds": {
+      "description": "Words that start within this window share one page of captions. A sentence end always starts a new page.",
+      "type": "number",
+      "default": 800,
+      "min": 0,
+      "max": 2000
+    },
+    "hold_ms": {
+      "description": "How long the last page stays after its final word.",
+      "type": "number",
+      "default": 600,
+      "min": 0,
+      "max": 2000
+    },
+    "shadow": {
+      "description": "Soft shadow behind the text for legibility on footage.",
+      "type": "boolean",
+      "default": true
+    },
+    "active_color": {
+      "description": "Optional color for the word being spoken. Leave empty to keep the text color.",
+      "type": "string",
+      "default": ""
+    },
+    "captions": {
+      "description": "Word timings as JSON: [{\"text\",\"startMs\",\"endMs\"}] in milliseconds, or [{\"text\",\"start\",\"end\"}] in seconds. A transcript from Mosio works as is.",
+      "type": "string",
+      "default": "[{\"text\":\" So\",\"startMs\":300,\"endMs\":460},{\"text\":\" here's\",\"startMs\":460,\"endMs\":700},{\"text\":\" the\",\"startMs\":700,\"endMs\":820},{\"text\":\" thing.\",\"startMs\":820,\"endMs\":1240},{\"text\":\" Most\",\"startMs\":1700,\"endMs\":1960},{\"text\":\" demo\",\"startMs\":1960,\"endMs\":2240},{\"text\":\" videos\",\"startMs\":2240,\"endMs\":2680},{\"text\":\" lose\",\"startMs\":2680,\"endMs\":2960},{\"text\":\" people\",\"startMs\":2960,\"endMs\":3320},{\"text\":\" in\",\"startMs\":3320,\"endMs\":3420},{\"text\":\" the\",\"startMs\":3420,\"endMs\":3520},{\"text\":\" first\",\"startMs\":3520,\"endMs\":3820},{\"text\":\" three\",\"startMs\":3820,\"endMs\":4100},{\"text\":\" seconds.\",\"startMs\":4100,\"endMs\":4780},{\"text\":\" Captions\",\"startMs\":5400,\"endMs\":5920},{\"text\":\" keep\",\"startMs\":5920,\"endMs\":6140},{\"text\":\" them\",\"startMs\":6140,\"endMs\":6300},{\"text\":\" watching,\",\"startMs\":6300,\"endMs\":6860},{\"text\":\" even\",\"startMs\":6960,\"endMs\":7180},{\"text\":\" with\",\"startMs\":7180,\"endMs\":7320},{\"text\":\" the\",\"startMs\":7320,\"endMs\":7420},{\"text\":\" sound\",\"startMs\":7420,\"endMs\":7760},{\"text\":\" off.\",\"startMs\":7760,\"endMs\":8300}]"
+    }
+  },
+  "timing": {
+    "natural_s": 9.3,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "text"
+  ],
+  "use_when": [
+    "Fast talking-head or social video where the caption should keep moving with the speaker without words animating individually.",
+    "Space is tight: the caption is always exactly one line tall, so it never grows into the subject or the platform UI."
+  ],
+  "avoid_when": [
+    "The viewer should see which word is being spoken: use caption-karaoke or caption-active-pop.",
+    "Long, calm sentences that need to stay readable as a whole: use caption-subtitle."
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "letter-cascade",
+    "fade"
+  ],
+  "usage": "MosioPrims.captionSlot(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 294,
+    "frames": [
+      44,
+      147,
+      250
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/Remocn/remocn",
+    "path": "registry/remocn/caption-slot/index.tsx",
+    "licence": "MIT",
+    "commit": "126221ae00ba86eb40b65731b125ff398687d3b7",
+    "author": "Remocn",
+    "catalogue_item": "blocks/components/caption-slot",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "mosio": 0,
+  "name": "nm-hybrid-demo",
+  "description": "End-to-end hybrid demo (22 s, 1080x1920): native footage (VFR phone clip with rotation metadata, landscape camera cover-cropped, 0.5x slow motion), three transparent HTML/GSAP scenes with crossfades, an external-renderer 3D sequence (24 fps, straight alpha), a VP9 alpha lower third, libass captions timed to an espeak-ng voiceover, a music bed, clip crossfade and wipe.",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "seed": 5,
+  "background": "#0a0a0f",
+  "libraries": ["gsap@3.15.1"],
+  "shared": ["shared/brand.css"],
+  "assets": [
+    "assets/phone.mp4", "assets/cam-a.mp4", "assets/lowerthird.webm", "assets/cube/artifact.json", "assets/badge.png",
+    "assets/captions.srt", "assets/voiceover.wav", "assets/music.wav", "assets/fonts/Inter-Bold.otf"
+  ],
+  "scenes": [
+    { "id": "intro", "src": "scenes/01-intro.html", "frames": 165 },
+    { "id": "middle", "src": "scenes/02-middle.html", "frames": 315 },
+    { "id": "outro", "src": "scenes/03-outro.html", "frames": 210 }
+  ],
+  "transitions": [
+    { "from": "intro", "to": "middle", "kind": "crossfade", "frames": 15 },
+    { "from": "middle", "to": "outro", "kind": "crossfade", "frames": 15 }
+  ],
+  "html_layer": { "z": 0 },
+  "tracks": [
+    { "id": "footage", "kind": "video", "z": -10, "clips": [
+        { "id": "phone", "src": "assets/phone.mp4", "start": 0, "frames": 270, "fit": "cover", "gain_db": -12 },
+        { "id": "cam", "src": "assets/cam-a.mp4", "start": 255, "frames": 225, "source_in": "0.5", "fit": "cover", "audio": false,
+          "transition": { "kind": "crossfade", "frames": 15 } },
+        { "id": "cam-slow", "src": "assets/cam-a.mp4", "start": 465, "frames": 195, "source_in": "9", "speed": "1/2", "fit": "cover", "audio": false,
+          "transition": { "kind": "wipe-left", "frames": 15 }, "fade_out": 20 }
+    ] },
+    { "id": "gfx", "kind": "video", "z": 3, "clips": [
+        { "id": "lower", "src": "assets/lowerthird.webm", "start": 75, "frames": 120, "fit": "none", "transform": { "x": -10, "y": 520 } }
+    ] },
+    { "id": "render3d", "kind": "video", "z": 5, "clips": [
+        { "id": "cube", "src": "assets/cube/artifact.json", "start": 240, "frames": 210, "fit": "none", "transform": { "x": 0, "y": -80, "scale": 1.5 }, "fade_in": 12, "fade_out": 12 }
+    ] },
+    { "id": "vo", "kind": "audio", "clips": [ { "id": "voiceover", "src": "assets/voiceover.wav", "start": 0, "frames": 617 } ] },
+    { "id": "music", "kind": "audio", "gain_db": -16, "clips": [ { "id": "bed", "src": "assets/music.wav", "start": 0, "frames": 660, "fade_in": 20, "fade_out": 60 } ] }
+  ],
+  "captions": [
+    { "id": "cc", "src": "assets/captions.srt", "z": 100, "fonts": ["assets/fonts/Inter-Bold.otf"],
+      "style": { "font": "Inter", "size_px": 54, "color": "#FAFAFA", "outline_color": "#0A0A0F", "outline_px": 4, "margin_v_px": 170, "bold": true } }
+  ],
+  "output": { "default": { "codec": "h264", "crf": 18, "preset": "medium", "pix_fmt": "yuv420p", "gop_frames": 60 } }
+}

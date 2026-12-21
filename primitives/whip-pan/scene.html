@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="whip-pan/scene">
+    <div class="mp-layer" style="background:var(--main)" data-mosio-id="whip-pan/a"><div class="mp-center" style="color:var(--text-on-accent)"><h1 class="mp-display">Scene A</h1><p class="mp-body">Slide out</p></div></div><div class="mp-layer" style="background:var(--accent)" data-mosio-id="whip-pan/b"><div class="mp-center" style="color:var(--text-on-accent)"><h1 class="mp-display">Scene B</h1><p class="mp-body">Slide in</p></div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.whipPan(tl, null, { from: '[data-mosio-id="whip-pan/a"]', to: '[data-mosio-id="whip-pan/b"]', dir: 'left', at: 0.6 });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

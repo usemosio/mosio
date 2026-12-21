@@ -1,0 +1,13 @@
+{
+  "mosio": 0,
+  "name": "nm-entropy",
+  "description": "Negative control: a hybrid HTML layer that draws from the random UUID of a blob URL (URL.createObjectURL, not seeded by Mosio) over a still. The hybrid scene run must fail the determinism canary (E_NONDETERMINISTIC) and leave no cache entry.",
+  "width": 640,
+  "height": 360,
+  "fps": 30,
+  "background": "#000000",
+  "assets": ["assets/photo.jpg"],
+  "scenes": [ { "id": "s", "src": "scenes/s.html", "frames": 30 } ],
+  "tracks": [ { "id": "bg", "kind": "video", "z": -1, "clips": [ { "id": "photo", "src": "assets/photo.jpg", "start": 0, "frames": 30, "fit": "cover" } ] } ],
+  "output": { "default": { "codec": "h264", "crf": 23, "preset": "veryfast", "pix_fmt": "yuv420p", "gop_frames": 30 } }
+}

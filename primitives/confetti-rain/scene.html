@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="confetti-rain/scene">
+    <div class="mp-center"><h1 class="mp-display" data-mosio-id="confetti-rain/title">You did it</h1><p class="mp-body mp-dim" data-mosio-id="confetti-rain/sub">Confetti rain behind the headline</p></div>
+    <canvas class="mp-fx" data-mosio-id="confetti-rain/fx"></canvas>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.confettiRain(tl, '[data-mosio-id="confetti-rain/fx"]', { at: 0, count: 160 });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

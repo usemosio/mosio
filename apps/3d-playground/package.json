@@ -1,0 +1,25 @@
+{
+  "name": "@mosio/3d-playground",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "description": "Engineering playground and production component showcase for @mosio/ui-3d, fed with real Mosio output (scripts/build-3d-ui.sh).",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@mosio/ui": "1.0.0",
+    "@mosio/ui-3d": "1.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "tailwindcss": "4.3.5",
+    "vite": "8.3.7"
+  }
+}

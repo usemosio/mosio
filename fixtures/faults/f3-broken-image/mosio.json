@@ -1,0 +1,3 @@
+{ "mosio": 0, "name": "fault-f3-broken-image", "description": "A declared image whose bytes are truncated (decode fails).",
+  "width": 640, "height": 360, "fps": 30, "seed": 0, "background": "#000000", "libraries": [], "shared": [], "assets": ["assets/img/broken.png"],
+  "scenes": [ { "id": "s", "src": "scenes/s.html", "frames": 30 } ], "transitions": [], "audio": [] }

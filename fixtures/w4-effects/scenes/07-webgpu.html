@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<style>@font-face { font-family: "Inter"; font-weight: 700; src: url("/assets/fonts/Inter-Bold.otf") format("opentype"); }
+* { margin: 0; padding: 0; box-sizing: border-box; } html, body { width: 1280px; height: 720px; overflow: hidden; background: #101010; color: #fff; font-family: "Inter", sans-serif; }
+.label { position: absolute; left: 24px; top: 18px; font-weight: 700; font-size: 26px; opacity: .8; }</style>
+</head><body>
+<canvas width="1280" height="720" data-mosio-id="webgpu/c"></canvas><div class="label" id="lbl">WebGPU probe</div>
+<script>
+  // Probe: WebGPU availability differs by platform. Unavailability must be visible and reported, never blank.
+  const lbl = document.getElementById("lbl");
+  const ready = __mosio.delayFrame("webgpu/adapter");
+  (async () => {
+    try {
+      const adapter = navigator.gpu && await navigator.gpu.requestAdapter();
+      if (!adapter) { lbl.textContent = "WEBGPU UNAVAILABLE (reported)"; return; }
+      const device = await adapter.requestDevice();
+      const ctx = document.querySelector("canvas").getContext("webgpu");
+      const format = navigator.gpu.getPreferredCanvasFormat();
+      ctx.configure({ device, format, alphaMode: "opaque" });
+      __mosio.onSeek(t => {
+        const enc = device.createCommandEncoder();
+        const pass = enc.beginRenderPass({ colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store",
+          clearValue: { r: 0.5 + 0.5 * Math.sin(t * 2), g: 0.3, b: 0.5 + 0.5 * Math.cos(t * 2), a: 1 } }] });
+        pass.end(); device.queue.submit([enc.finish()]);
+      });
+      lbl.textContent = "WebGPU clear (adapter OK)";
+    } catch (e) { lbl.textContent = "WEBGPU ERROR: " + e.message; }
+    finally { ready.done(); }
+  })();
+</script>
+</body></html>

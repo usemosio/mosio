@@ -1,0 +1,111 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "device-frame",
+  "title": "Device frame",
+  "kind": "structure",
+  "version": "0.1.0",
+  "summary": "A phone, laptop or browser frame holds a screenshot or footage, sized to fit the frame's safe area, and rises in.",
+  "api": "MosioPrims.deviceFrame(tl, target, vars)",
+  "target": "The .mp-device element; put the screenshot, video or markup in its screen.",
+  "parts": [
+    {
+      "name": "screen",
+      "required": true,
+      "description": "the screen area: holds an <img>/<video class=\"mp-media\"> or any markup"
+    }
+  ],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "device": {
+      "type": "string",
+      "default": "browser",
+      "enum": [
+        "browser",
+        "laptop",
+        "phone"
+      ],
+      "description": "The frame to draw."
+    },
+    "fill": {
+      "type": "number",
+      "default": 0.9,
+      "min": 0.2,
+      "max": 1,
+      "description": "Share of the safe area the device may take. The safe area here is the frame inside --margin; it does not avoid the platform UI zones of 9:16 feeds (lower `fill` or move `place` for those)."
+    },
+    "place": {
+      "type": "array",
+      "default": [
+        50,
+        50
+      ],
+      "description": "[x, y] centre of the device, percent of the frame; pushed back inside the safe area if needed."
+    }
+  },
+  "timing": {
+    "natural_s": 0.7,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out",
+  "tokens": [
+    "surface",
+    "text",
+    "text-dim",
+    "bg"
+  ],
+  "use_when": [
+    "product demos: a screenshot or screen recording in context",
+    "a phone beside a headline (place it at [72, 50])"
+  ],
+  "avoid_when": [
+    "full-screen footage where the frame would only shrink it",
+    "more than two devices in one scene"
+  ],
+  "pairs_with": [
+    "zoom-to",
+    "cursor-click",
+    "rise"
+  ],
+  "usage": "MosioPrims.deviceFrame(tl, '.mp-device', { at: 0.3, device: 'phone', place: [72, 50] })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      8,
+      45,
+      76
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

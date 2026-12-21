@@ -1,0 +1,15 @@
+/* echo-stack: converted, see primitive.json source */
+.mp-c-echo-stack { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-echo-stack .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-echo-stack .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-echo-stack .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          pointer-events: none;
+        }
+.mp-c-echo-stack .es-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; font-family: Inter, system-ui, sans-serif; }
+.mp-c-echo-stack .es-wrap { position: relative; }
+.mp-c-echo-stack .es-line { line-height: 1; white-space: pre; font-weight: 800; font-variation-settings: "wght" 800; }
+.mp-c-echo-stack .es-echo { position: absolute; left: 50%; top: 50%; }

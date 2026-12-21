@@ -1,0 +1,83 @@
+/* camera-dolly-zoom: converted, see primitive.json source */
+.mp-c-camera-dolly-zoom { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-camera-dolly-zoom .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-camera-dolly-zoom .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-camera-dolly-zoom .mp-cr {
+          width: 1920px;
+          height: 1080px;
+          position: relative;
+          overflow: hidden;
+          background: var(--bg);
+          font-family: Inter, sans-serif;
+        }
+.mp-c-camera-dolly-zoom #dz-stage {
+          position: absolute;
+          inset: 0;
+          perspective-origin: 50% 50%;
+        }
+.mp-c-camera-dolly-zoom #dz-rig {
+          position: absolute;
+          inset: 0;
+          transform-style: preserve-3d;
+        }
+.mp-c-camera-dolly-zoom .dz-arch {
+          position: absolute;
+          left: -140px;
+          top: -80px;
+          width: 2200px;
+          height: 1240px;
+          border: 16px solid var(--surface);
+          border-radius: 8px;
+          transform-style: preserve-3d;
+        }
+.mp-c-camera-dolly-zoom #dz-backwall {
+          position: absolute;
+          left: -3040px;
+          top: -1710px;
+          width: 8000px;
+          height: 4500px;
+          background: var(--bg);
+          transform-style: preserve-3d;
+        }
+.mp-c-camera-dolly-zoom #dz-portal {
+          position: absolute;
+          left: 3300px;
+          top: 1850px;
+          width: 1400px;
+          height: 1500px;
+          background: var(--text);
+        }
+.mp-c-camera-dolly-zoom #dz-subject {
+          position: absolute;
+          left: 840px;
+          top: 300px;
+          width: 240px;
+          height: 620px;
+          transform-style: preserve-3d;
+        }
+.mp-c-camera-dolly-zoom .dz-fig-head {
+          width: 120px;
+          height: 120px;
+          margin: 0 auto;
+          border-radius: 50%;
+          background: var(--accent);
+        }
+.mp-c-camera-dolly-zoom .dz-fig-body {
+          width: 240px;
+          height: 470px;
+          margin-top: 30px;
+          border-radius: 120px 120px 10px 10px;
+          background: var(--accent);
+        }
+.mp-c-camera-dolly-zoom .dz-label {
+          position: absolute;
+          left: 64px;
+          bottom: 56px;
+          padding: 14px 22px;
+          border-radius: 8px;
+          background: var(--bg);
+          color: var(--text);
+          font-size: 26px;
+          letter-spacing: 0.14em;
+          text-transform: uppercase;
+        }

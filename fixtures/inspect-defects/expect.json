@@ -1,0 +1,63 @@
+{
+  "kind": "inspection",
+  "expect_findings": [
+    {
+      "scene": "overflow",
+      "code": "E_TEXT_OVERFLOW",
+      "id": "overflow/price"
+    },
+    {
+      "scene": "clipped",
+      "code": "E_TEXT_CLIPPED",
+      "id": "clipped/headline"
+    },
+    {
+      "scene": "offcanvas",
+      "code": "E_OFF_CANVAS",
+      "id": "offcanvas/cta"
+    },
+    {
+      "scene": "covered",
+      "code": "E_COVERED_TEXT",
+      "id": "covered/claim"
+    },
+    {
+      "scene": "contrast",
+      "code": "W_LOW_CONTRAST",
+      "id": "contrast/terms"
+    },
+    {
+      "scene": "fontfallback",
+      "code": "E_FONT_FALLBACK",
+      "id": "fontfallback/title"
+    },
+    {
+      "scene": "console",
+      "code": "W_CONSOLE_ERROR"
+    },
+    {
+      "scene": "undeclared",
+      "code": "E_UNDECLARED_READ"
+    },
+    {
+      "scene": "brokenimage",
+      "code": "E_ASSET_DECODE"
+    },
+    {
+      "scene": "entropy",
+      "code": "E_NONDETERMINISTIC"
+    }
+  ],
+  "expect_clean_ids": [
+    "overflow/ok",
+    "clipped/ok",
+    "offcanvas/ok",
+    "covered/ok",
+    "contrast/ok",
+    "fontfallback/ok",
+    "console/ok",
+    "undeclared/ok",
+    "brokenimage/ok",
+    "entropy/ok"
+  ]
+}

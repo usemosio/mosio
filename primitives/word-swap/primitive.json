@@ -1,0 +1,100 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "word-swap",
+  "title": "Word swap",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "One keyword in a sentence is replaced by the next, in turn.",
+  "api": "MosioPrims.wordSwap(tl, target, vars)",
+  "target": "A slot element inside a sentence; its children carry data-mp=\"word\" (two or more).",
+  "parts": [
+    {
+      "name": "word",
+      "required": true,
+      "description": "one candidate word per child, in the order shown (two or more)"
+    }
+  ],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "hold_each": {
+      "type": "number",
+      "default": 1.2,
+      "min": 0.3,
+      "max": 10,
+      "description": "Seconds each word stays when no duration is given."
+    },
+    "direction": {
+      "type": "string",
+      "default": "up",
+      "enum": [
+        "up",
+        "down"
+      ],
+      "description": "Direction the words travel."
+    },
+    "distance_pct": {
+      "type": "number",
+      "default": 30,
+      "min": 5,
+      "max": 100,
+      "description": "Travel distance, percent of a word's height. Above about 40 the moved words reach past the sentence box and `mosio inspect` reports E_TEXT_OVERFLOW."
+    }
+  },
+  "timing": {
+    "natural_s": 0.45,
+    "elastic": true,
+    "rule": "`duration` is divided evenly between the words; each swap keeps its natural length and is capped at half of a word's slot. The first word is visible at `at`."
+  },
+  "eases": "land power3.out in, launch power2.in out",
+  "tokens": [],
+  "use_when": [
+    "a repeated claim that lists alternatives (\"We ship faster / safer / cheaper\")",
+    "one slot in a sentence that stays on screen"
+  ],
+  "avoid_when": [
+    "more than five words (the slot gets long)",
+    "words of very different widths (the sentence reflows around the widest)",
+    "inside a h1 or a title (keeps moving after it lands)"
+  ],
+  "pairs_with": [
+    "fade",
+    "per-word-rise",
+    "highlight-sweep"
+  ],
+  "usage": "MosioPrims.wordSwap(tl, '.slot', { at: 0.5, duration: 3.6 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 108,
+    "frames": [
+      12,
+      30,
+      100
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

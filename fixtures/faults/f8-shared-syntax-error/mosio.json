@@ -1,0 +1,3 @@
+{ "mosio": 0, "name": "fault-f8-shared-syntax-error", "description": "A shared module has a syntax error; the error names the file.",
+  "width": 640, "height": 360, "fps": 30, "seed": 0, "background": "#000000", "libraries": [], "shared": ["shared/broken.js"], "assets": [],
+  "scenes": [ { "id": "s", "src": "scenes/s.html", "frames": 30 } ], "transitions": [], "audio": [] }

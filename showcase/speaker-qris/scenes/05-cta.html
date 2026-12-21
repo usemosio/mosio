@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>cta</title>
+<script type="importmap">{"imports":{"three":"/_lib/three@0.187.0/build/three.module.js","three/addons/":"/_lib/three@0.187.0/examples/jsm/"}}</script>
+<link rel="stylesheet" href="/shared/showcase.css">
+</head><body>
+<canvas id="c" data-mosio-id="cta/canvas"></canvas>
+<div class="kicker" id="k" data-mosio-id="cta/kicker" style="top:auto;bottom:350px">RIUH S1</div>
+<div class="title" id="t" data-mosio-id="cta/title" style="top:auto;bottom:170px;font-size:76px">Bayar QRIS,<br>langsung bunyi.</div>
+<div class="foot" data-mosio-id="cta/foot">Mosio 3D showcase · Three.js + Blender · original model</div>
+<script type="module">
+import * as THREE from "three";
+import { createStage, span, ease } from "/_lib/mosio-three@0.1.0/mosio-three.js";
+import { studio, exploder, orbit } from "/shared/studio.js";
+const $ = (id) => document.getElementById(id);
+const fade = (el, v) => { el.style.opacity = String(v); el.style.transform = (el.dataset.base || "") + ` translateY(${(1 - v) * 18}px)`; };
+await createStage({
+  THREE, canvas: $("c"), backend: "webgl", shadows: true, background: "#0b0d12", fov: 26,
+  async setup(ctx) { const s = await studio(ctx, THREE); ctx.s = s; ctx.clip = ctx.clips(s.gltf, [{ clip: "button_press", start: 1.2, end: 1.7 }]); },
+  update(t, f, ctx) {
+    ctx.s.model.rotation.y = -0.55 + 0.35 * span(t, 0, 4, ease.smooth);
+    ctx.s.model.position.x = 0.07;
+    orbit(ctx.camera, { radius: 0.62, height: 0.16, angle: 0, target: [0.0, 0.08, 0] });
+    fade($("k"), span(t, 0.3, 0.9)); fade($("t"), span(t, 0.45, 1.1));
+  },
+});
+</script>
+</body></html>

@@ -1,0 +1,19 @@
+/* inline-word-roll: converted, see primitive.json source */
+.mp-c-inline-word-roll { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-inline-word-roll .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-inline-word-roll .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-inline-word-roll .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          pointer-events: none;
+        }
+.mp-c-inline-word-roll .iwr-stage { position: absolute; inset: 0; overflow: hidden; font-family: Arimo, Arial, Helvetica, sans-serif; letter-spacing: -0.035em; line-height: 1.2; white-space: pre; }
+.mp-c-inline-word-roll .iwr-measure { position: absolute; visibility: hidden; left: 0; top: 0; white-space: pre; }
+.mp-c-inline-word-roll .iwr-measure span { display: inline-block; }
+.mp-c-inline-word-roll .iwr-anchor { position: absolute; left: 50%; top: 50%; }
+.mp-c-inline-word-roll .iwr-row { position: absolute; }
+.mp-c-inline-word-roll .iwr-prefix { position: absolute; left: 0; top: 0; }
+.mp-c-inline-word-roll .iwr-slot { position: absolute; top: 0; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, transparent, black 12%, black 88%, transparent); mask-image: linear-gradient(to bottom, transparent, black 12%, black 88%, transparent); }
+.mp-c-inline-word-roll .iwr-word { position: absolute; left: 0; top: 0; }

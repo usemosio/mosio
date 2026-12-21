@@ -1,0 +1,7 @@
+/*
+ * Mosio Player styles. Tokens and the Tailwind theme come from @mosio/ui (generated from the Wonder file "Penguin",
+ * Wonder variable names: --surface-card, --font-body, …). Consumers import this file after `@import "tailwindcss";`.
+ */
+@import "@mosio/ui/styles.css";
+@source "./";
+/* .mosio-stage-grid (dot grid) and .mosio-hatch come from @mosio/ui */

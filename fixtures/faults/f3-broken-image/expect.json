@@ -1,0 +1,1 @@
+{ "kind": "fault", "expect_error": { "code": "E_ASSET_DECODE", "asset": "assets/img/broken.png", "id": "s/img" }, "expect_frames": 0 }

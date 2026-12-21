@@ -1,0 +1,31 @@
+{
+  "mosio": 1,
+  "name": "camera-inspect-vertical",
+  "description": "Camera safe-zone check of mosio inspect in a 9:16 film: a clean tour (good) and text parked in the top band (safe).",
+  "width": 360,
+  "height": 640,
+  "fps": 30,
+  "seed": 3,
+  "background": "#101828",
+  "scenes": [
+    {
+      "id": "good",
+      "src": "scenes/good.html",
+      "frames": 150
+    },
+    {
+      "id": "safe",
+      "src": "scenes/safe.html",
+      "frames": 120
+    }
+  ],
+  "output": {
+    "default": {
+      "codec": "h264",
+      "crf": 28,
+      "preset": "ultrafast",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 30
+    }
+  }
+}

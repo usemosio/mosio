@@ -1,0 +1,120 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "spring-stack-shuffle",
+  "title": "Spring Stack Shuffle",
+  "kind": "motion",
+  "version": "0.1.0",
+  "summary": "A stack of 3 to 5 slotted cards reshuffles on cues: the back card throws over the top and lands at the front with real mass, the rest compress and resettle; cues that land mid-flight redirect the moving cards with velocity preserved.",
+  "api": "MosioPrims.springStackShuffle(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "cards": {
+      "description": "Number of cards in the stack, 3 to 5.",
+      "type": "number",
+      "default": 4,
+      "min": 3,
+      "max": 5
+    },
+    "cues": {
+      "description": "Comma-separated seconds from mount start; each cue throws the back card to the front. Cues inside a running throw redirect it mid-flight, velocity preserved. Empty keeps the default rhythm.",
+      "type": "string",
+      "default": "0.9, 1.7, 1.95"
+    },
+    "accent": {
+      "description": "Active-card ring color from the contract token map.",
+      "type": "string",
+      "default": "green",
+      "enum": [
+        "green",
+        "blue",
+        "violet"
+      ]
+    },
+    "item_exit": {
+      "description": "Optional departure. Default none: the settled stack holds until the frame cuts.",
+      "type": "string",
+      "default": "none",
+      "enum": [
+        "none",
+        "fade",
+        "up"
+      ]
+    }
+  },
+  "timing": {
+    "natural_s": 4,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "bg",
+    "text",
+    "accent",
+    "main",
+    "surface",
+    "text-dim"
+  ],
+  "use_when": [
+    "a ready-made look for this effect inside a scene"
+  ],
+  "avoid_when": [
+    "when a plain fade or rise does the job"
+  ],
+  "pairs_with": [
+    "fade",
+    "ken-burns",
+    "pop"
+  ],
+  "usage": "MosioPrims.springStackShuffle(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 135,
+    "frames": [
+      20,
+      68,
+      115
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Apache-2.0; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/heygen-com/hyperframes",
+    "path": "registry/spring-stack-shuffle",
+    "licence": "Apache-2.0",
+    "commit": "1071ff35a7ba803decfc1a6f8fcf810009e83018",
+    "catalogue_item": "registry/components/spring-stack-shuffle",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

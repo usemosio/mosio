@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="arrow-draw/scene">
+    <div class="mp-layer" data-mosio-id="arrow-draw/content">
+      <div class="mp-card" style="position:absolute;right:var(--margin);bottom:var(--margin);width:45%;height:42%" data-mosio-id="arrow-draw/card">
+        <div class="mp-button" style="position:absolute;right:12%;bottom:18%;white-space:nowrap" data-mosio-id="arrow-draw/target">Export</div>
+      </div>
+    </div>
+    <div class="mp-arrow-layer" data-mosio-id="arrow-draw/layer"><div data-mp="label" style="left:var(--margin);top:var(--margin)" data-mosio-id="arrow-draw/label">One click to share</div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.arrowDraw(tl, '[data-mosio-id="arrow-draw/layer"]', { at: 0.2, duration: 2.5, exit: true, to: '[data-mosio-id="arrow-draw/target"]' });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

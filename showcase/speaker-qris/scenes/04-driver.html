@@ -1,0 +1,42 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>driver</title>
+<script type="importmap">{"imports":{"three":"/_lib/three@0.187.0/build/three.module.js","three/addons/":"/_lib/three@0.187.0/examples/jsm/"}}</script>
+<link rel="stylesheet" href="/shared/showcase.css">
+</head><body>
+<canvas id="c" data-mosio-id="driver/canvas"></canvas>
+<div class="scrim"></div>
+<div class="kicker" id="k" data-mosio-id="driver/kicker">03 · Speaker & power</div>
+<div class="title" id="t" data-mosio-id="driver/title" style="font-size:64px">Suaranya dari sini</div>
+<div class="label" id="lab-cone" data-mosio-id="html/lab-cone"><b>40 mm driver</b><span>paper cone + rubber surround</span></div><div class="label" id="lab-mag" data-mosio-id="html/lab-mag"><b>Magnet</b><span>neodymium motor</span></div><div class="label" id="lab-bat" data-mosio-id="html/lab-bat"><b>18650 cell</b><span>≈ 2 days standby</span></div>
+<script type="module">
+import * as THREE from "three";
+import { createStage, span, ease } from "/_lib/mosio-three@0.1.0/mosio-three.js";
+import { studio, exploder, orbit } from "/shared/studio.js";
+const $ = (id) => document.getElementById(id);
+const fade = (el, v) => { el.style.opacity = String(v); el.style.transform = (el.dataset.base || "") + ` translateY(${(1 - v) * 18}px)`; };
+await createStage({
+  THREE, canvas: $("c"), backend: "webgl", shadows: true, background: "#0b0d12", fov: 26,
+  async setup(ctx) {
+    const s = await studio(ctx, THREE); ctx.s = s; ctx.ex = exploder(ctx, THREE);
+    ctx.cone = ctx.get("speaker/driver_cone"); ctx.cone0 = ctx.cone.position.clone();
+    ctx.label($("lab-cone"), "speaker/driver_surround", { anchor: "right", offset: [-0.035, 0.02, 0] });
+    ctx.label($("lab-mag"), "speaker/driver_magnet", { anchor: "left", offset: [0.03, -0.015, 0] });
+    ctx.label($("lab-bat"), "speaker/battery", { anchor: "left", offset: [0.045, 0, 0] });
+  },
+  update(t, f, ctx) {
+    // reassembly in the second half
+    const k = 1 - span(t, 3.0, 4.6, ease.inOutCubic);
+    ctx.ex(k);
+    // front shell and grille swing aside so the driver is visible; they come back with the reassembly
+    for (const id of ["speaker/case_front", "speaker/brand_stripe", "speaker/display", "speaker/status_led", "speaker/grille"]) ctx.get(id).position.x -= 0.17 * k;
+    // the cone "plays" a 4 Hz excursion (deterministic, from t)
+    ctx.cone.position.z += 0.0015 * Math.sin(t * 2 * Math.PI * 4) * (1 - span(t, 2.6, 3.0));
+    ctx.s.model.rotation.y = 0.55 - 0.9 * span(t, 0, 5, ease.smooth);
+    orbit(ctx.camera, { radius: 0.5 + 0.12 * span(t, 2.8, 5, ease.smooth), height: 0.13 + 0.04 * span(t, 2.8, 5), angle: -0.2, target: [0, 0.07, 0] });
+    const lab = span(t, 0.9, 1.4) * (1 - span(t, 2.7, 3.1));
+    for (const id of ["lab-cone", "lab-mag", "lab-bat"]) $(id).style.opacity = String(lab);
+    fade($("k"), span(t, 0.2, 0.8) * (1 - span(t, 3, 3.5))); fade($("t"), span(t, 0.35, 1.0) * (1 - span(t, 3, 3.5)));
+  },
+});
+</script>
+</body></html>

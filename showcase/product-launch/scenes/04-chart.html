@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <link rel="stylesheet" href="/shared/launch.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="chart/scene">
+    <div class="tag" data-mosio-id="chart/tag"><b>02</b> Share</div>
+    <div class="stage s4"><div class="row">
+      <div class="left">
+        <h2 class="mp-display" data-mosio-id="chart/headline">Recaps in minutes, not meetings</h2>
+        <p class="note" data-mosio-id="chart/note">Minutes to send the recap</p>
+      </div>
+      <div class="mp-bars" data-mosio-id="chart/chart">
+        <div class="mp-bar" style="--v:100" data-mosio-id="chart/bar-docs"><div data-mp="value">38</div><div data-mp="fill"></div><div data-mp="label">Docs</div></div>
+        <div class="mp-bar" style="--v:63" data-mosio-id="chart/bar-wiki"><div data-mp="value">24</div><div data-mp="fill"></div><div data-mp="label">Wiki</div></div>
+        <div class="mp-bar" style="--v:39" data-mosio-id="chart/bar-email"><div data-mp="value">15</div><div data-mp="fill"></div><div data-mp="label">Email</div></div>
+        <div class="mp-bar is-hot" style="--v:8" data-mosio-id="chart/bar-nw"><div data-mp="value">3</div><div data-mp="fill"></div><div data-mp="label">Northwind</div></div>
+      </div>
+    </div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.fade(tl, '[data-mosio-id="chart/tag"]', { at: 0.1, duration: 3.6 });
+    MosioPrims.splitReveal(tl, '[data-mosio-id="chart/headline"]', { at: 0.2, duration: 3.6 });
+    MosioPrims.fade(tl, '[data-mosio-id="chart/note"]', { at: 1.0, duration: 2.8 });
+    MosioPrims.barChartReveal(tl, '[data-mosio-id="chart/chart"]', { at: 0.9, duration: 2.9, stagger: 0.12 });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

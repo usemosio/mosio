@@ -1,0 +1,14 @@
+/* perspective-squeeze: converted, see primitive.json source */
+.mp-c-perspective-squeeze { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-perspective-squeeze .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-perspective-squeeze .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-perspective-squeeze .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          pointer-events: none;
+        }
+.mp-c-perspective-squeeze .ps-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+.mp-c-perspective-squeeze .ps-block { position: absolute; width: 990px; height: 546px; transform-origin: 0 0; }
+.mp-c-perspective-squeeze .ps-block svg { display: block; overflow: hidden; }

@@ -1,0 +1,29 @@
+{
+  "mosio": 0,
+  "name": "inspect-motion",
+  "description": "Motion-check fixture: one element that is visible for exactly one frame, one that jumps position inside the scene, a smooth mover that must not be flagged, and a long static scene that exceeds the motion frame cap.",
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "seed": 5,
+  "background": "#0b1020",
+  "libraries": [
+    "gsap@3.15.1"
+  ],
+  "shared": [],
+  "assets": [],
+  "scenes": [
+    {
+      "id": "motion",
+      "src": "scenes/motion.html",
+      "frames": 60
+    },
+    {
+      "id": "long",
+      "src": "scenes/long.html",
+      "frames": 1500
+    }
+  ],
+  "transitions": [],
+  "audio": []
+}

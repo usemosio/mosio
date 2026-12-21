@@ -1,0 +1,24 @@
+/* page-turn: converted, see primitive.json source */
+.mp-c-page-turn { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-page-turn .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-page-turn .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-page-turn .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          font-family: var(--font-display, Geist, system-ui, sans-serif);
+          pointer-events: none;
+        }
+.mp-c-page-turn .mp-cr { background: var(--bg); }
+.mp-c-page-turn .pgt-stage { position: absolute; inset: 0; }
+.mp-c-page-turn .pgt-panel { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.mp-c-page-turn .pgt-in { display: flex; flex-direction: column; align-items: center; gap: 2.4cqmin; }
+.mp-c-page-turn .pgt-in span { font-size: 9cqmin; font-weight: 600; letter-spacing: -0.03em; line-height: 1; color: var(--text); white-space: nowrap; }
+.mp-c-page-turn .pgt-bar { display: block; width: 14cqmin; height: 0.8cqmin; border-radius: 1cqmin; background: rgba(242, 242, 242, 0.55); }
+.mp-c-page-turn .pgt-pa { background: var(--bg); }
+.mp-c-page-turn .pgt-pb { background: linear-gradient(135deg, var(--main) 0%, var(--main) 55%, var(--main) 100%); }
+.mp-c-page-turn .pgt-pc { background: linear-gradient(135deg, var(--accent) 0%, var(--surface) 55%, var(--bg) 100%); }
+.mp-c-page-turn .pgt-pa { z-index: 2; box-shadow: 0 0 6cqmin rgba(0,0,0,0.45); }
+.mp-c-page-turn .pgt-pb { z-index: 1; }
+.mp-c-page-turn .pgt-pa { background: var(--surface); }

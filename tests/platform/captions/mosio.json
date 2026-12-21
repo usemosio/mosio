@@ -1,0 +1,29 @@
+{
+  "mosio": 1,
+  "name": "platform-captions",
+  "description": "Captions through libass on every platform: an SRT track whose font is named by its typographic family (Inter, file Inter-ExtraBold.otf). scripts/platform-smoke.sh renders it on Linux, Windows and macOS and compares the frames.",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "seed": 1,
+  "background": "#000000",
+  "libraries": [],
+  "shared": [],
+  "assets": [
+    "assets/fonts/Inter-ExtraBold.otf",
+    "assets/fonts/Inter-Medium.otf",
+    "captions/lines.srt"
+  ],
+  "scenes": [
+    { "id": "main", "src": "scenes/main.html", "frames": 90 }
+  ],
+  "transitions": [],
+  "audio": [],
+  "captions": [
+    { "id": "lines", "src": "captions/lines.srt", "fonts": ["assets/fonts/Inter-ExtraBold.otf"],
+      "style": { "font": "Inter", "size_px": 72, "color": "#FFFFFF", "outline_color": "#000000", "outline_px": 5, "margin_v_px": 360 } }
+  ],
+  "output": {
+    "default": { "codec": "h264", "crf": 18, "preset": "medium", "pix_fmt": "yuv420p", "gop_frames": 60 }
+  }
+}

@@ -1,0 +1,27 @@
+/* paper-tear: converted, see primitive.json source */
+.mp-c-paper-tear { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-paper-tear .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-paper-tear .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-paper-tear .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          font-family: var(--font-display, Geist, system-ui, sans-serif);
+          pointer-events: none;
+        }
+.mp-c-paper-tear .mp-cr { background: var(--bg); }
+.mp-c-paper-tear .ptr-stage { position: absolute; inset: 0; }
+.mp-c-paper-tear .ptr-panel { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.mp-c-paper-tear .ptr-in { display: flex; flex-direction: column; align-items: center; gap: 2.4cqmin; }
+.mp-c-paper-tear .ptr-in span { font-size: 9cqmin; font-weight: 600; letter-spacing: -0.03em; line-height: 1; color: var(--text); white-space: nowrap; }
+.mp-c-paper-tear .ptr-bar { display: block; width: 14cqmin; height: 0.8cqmin; border-radius: 1cqmin; background: rgba(242, 242, 242, 0.55); }
+.mp-c-paper-tear .ptr-pa { background: var(--bg); }
+.mp-c-paper-tear .ptr-pb { background: linear-gradient(135deg, var(--main) 0%, var(--main) 55%, var(--main) 100%); }
+.mp-c-paper-tear .ptr-pc { background: linear-gradient(135deg, var(--accent) 0%, var(--surface) 55%, var(--bg) 100%); }
+.mp-c-paper-tear .ptr-pb { z-index: 1; }
+.mp-c-paper-tear .ptr-shell { position: absolute; inset: 0; z-index: 2; }
+.mp-c-paper-tear .ptr-half,
+.mp-c-paper-tear .ptr-fill { position: absolute; inset: 0; }
+.mp-c-paper-tear .ptr-shard { position: absolute; display: none; }
+.mp-c-paper-tear .ptr-flash { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }

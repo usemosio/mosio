@@ -1,0 +1,24 @@
+/* line-by-line-slide: converted, see primitive.json source */
+.mp-c-line-by-line-slide { --mpc-u: calc(var(--w) / 1920);  }
+.mp-c-line-by-line-slide {
+    color: var(--mpc-line-color, var(--text));
+    font-family: Inter, system-ui, sans-serif;
+    font-weight: 900;
+    letter-spacing: -0.04em;
+  }
+.mp-c-line-by-line-slide {
+    display: grid;
+    gap: var(--mpc-line-gap, calc(10 * var(--mpc-u)));
+    font-size: var(--mpc-line-size, calc(52 * var(--mpc-u)));
+    line-height: 1;
+    overflow: hidden;
+  }
+.mp-c-line-by-line-slide span {
+    display: block;
+    transform: translate(
+      calc(var(--mpc-line-x, 0px) * var(--mpc-line-axis-x, 1)),
+      var(--mpc-line-y, 0px)
+    );
+    filter: blur(var(--mpc-line-blur, 0px));
+    will-change: transform, filter, opacity;
+  }

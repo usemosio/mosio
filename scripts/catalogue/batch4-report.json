@@ -1,0 +1,114 @@
+{
+ "batch": 4,
+ "name": "remocn transitions, captions, filters and other looks",
+ "converted": [
+  "animated-gradient-text",
+  "aurora-text",
+  "comic-text",
+  "light-leak",
+  "long-shadow",
+  "neon-flicker-text",
+  "page-turn",
+  "paper-tear",
+  "scramble-in",
+  "stroke-to-fill-text",
+  "text-explode",
+  "text-kinetic",
+  "text-shimmer-wave"
+ ],
+ "skipped_duplicate": [],
+ "rejected": [
+  {
+   "id": "circular-text",
+   "reason": "a linear ease outside a frame clock (house rule: no linear ease)"
+  },
+  {
+   "id": "dolly-zoom",
+   "reason": "script does math on hex colour strings (colours are theme tokens here)"
+  },
+  {
+   "id": "duotone-beat",
+   "reason": "script does math on hex colour strings (colours are theme tokens here)"
+  },
+  {
+   "id": "impact-shake",
+   "reason": "script does math on hex colour strings (colours are theme tokens here)"
+  },
+  {
+   "id": "inflate",
+   "reason": "script does math on hex colour strings (colours are theme tokens here)"
+  },
+  {
+   "id": "keystroke",
+   "reason": "script does math on hex colour strings (colours are theme tokens here)"
+  },
+  {
+   "id": "liquid-fill",
+   "reason": "script does math on hex colour strings (colours are theme tokens here)"
+  },
+  {
+   "id": "neon-sign",
+   "reason": "script does math on hex colour strings (colours are theme tokens here)"
+  },
+  {
+   "id": "parallax-depth",
+   "reason": "script does math on hex colour strings (colours are theme tokens here)"
+  },
+  {
+   "id": "shadow-text",
+   "reason": "script does math on hex colour strings (colours are theme tokens here)"
+  },
+  {
+   "id": "spinning-text",
+   "reason": "a linear ease outside a frame clock (house rule: no linear ease)"
+  },
+  {
+   "id": "text-reveal",
+   "reason": "a linear ease outside a frame clock (house rule: no linear ease)"
+  },
+  {
+   "id": "gradual-spacing-text",
+   "reason": "validation: contrast: blank in every still"
+  },
+  {
+   "id": "jitter-text",
+   "reason": "validation: contrast: blank in every still"
+  },
+  {
+   "id": "line-shadow-text",
+   "reason": "validation: contrast: blank in every still"
+  },
+  {
+   "id": "text-animate",
+   "reason": "validation: contrast: blank in every still"
+  },
+  {
+   "id": "text-effect",
+   "reason": "validation: contrast: blank in every still"
+  },
+  {
+   "id": "text-morph",
+   "reason": "validation: contrast: blank in every still"
+  },
+  {
+   "id": "text-roll",
+   "reason": "validation: contrast: blank in every still"
+  },
+  {
+   "id": "wave-reveal",
+   "reason": "validation: contrast: blank in every still"
+  }
+ ],
+ "excluded": [],
+ "deferred": [],
+ "sources": {
+  "https://github.com/codse/animata": 3,
+  "https://github.com/magicuidesign/magicui": 4,
+  "https://github.com/karthikmudunuri/eldoraui": 1,
+  "https://github.com/Remocn/remocn": 4,
+  "https://github.com/riaz37/remotion-ui": 2,
+  "https://github.com/danielpetho/fancy": 1,
+  "https://github.com/ibelick/motion-primitives": 4,
+  "https://github.com/lifeprompt-team/remotion-scenes": 2
+ }
+}

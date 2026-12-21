@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<style>@font-face { font-family: "Inter"; font-weight: 700; src: url("/assets/fonts/Inter-Bold.otf") format("opentype"); }
+* { margin: 0; padding: 0; box-sizing: border-box; } html, body { width: 1280px; height: 720px; overflow: hidden; background: #101010; color: #fff; font-family: "Inter", sans-serif; }
+.label { position: absolute; left: 24px; top: 18px; font-weight: 700; font-size: 26px; opacity: .8; }</style>
+</head><body>
+<canvas width="1280" height="720" data-mosio-id="canvas/c"></canvas><div class="label">Canvas2D: gradients, shadows, composite ops, seeded random</div>
+<script>
+  const c = document.querySelector("canvas").getContext("2d");
+  // Math.random is seeded by Mosio, so these particles are identical in every render.
+  const pts = Array.from({ length: 120 }, () => ({ x: Math.random() * 1280, y: Math.random() * 720, r: 4 + Math.random() * 18, v: 20 + Math.random() * 80 }));
+  __mosio.onSeek(t => {
+    c.globalCompositeOperation = "source-over";
+    const g = c.createRadialGradient(640, 360, 20, 640, 360, 700); g.addColorStop(0, "#1e293b"); g.addColorStop(1, "#020617");
+    c.fillStyle = g; c.fillRect(0, 0, 1280, 720);
+    c.globalCompositeOperation = "lighter"; c.shadowColor = "#38bdf8"; c.shadowBlur = 24;
+    for (const p of pts) { c.fillStyle = "rgba(56,189,248,.35)"; c.beginPath(); c.arc(p.x, (p.y - p.v * t + 720) % 720, p.r, 0, Math.PI * 2); c.fill(); }
+    c.shadowBlur = 0; c.globalCompositeOperation = "source-over";
+  });
+</script>
+</body></html>

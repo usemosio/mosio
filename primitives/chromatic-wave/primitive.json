@@ -1,0 +1,130 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "chromatic-wave",
+  "title": "Chromatic Wave",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "A soft wave travels down through the type; where it crosses, the letters ripple and split into RGB fringes, then settle back to white.",
+  "api": "MosioPrims.chromaticWave(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "fill": {
+      "description": "Text color. The channel split reassembles to this over a dark background.",
+      "type": "string",
+      "default": "var(--text)"
+    },
+    "background": {
+      "description": "Backdrop color. Keep it dark.",
+      "type": "string",
+      "default": "var(--bg)"
+    },
+    "wave_height": {
+      "description": "Amplitude of the wave edge.",
+      "type": "number",
+      "default": 28,
+      "min": 0,
+      "max": 40
+    },
+    "max_displacement_px": {
+      "description": "Largest glass displacement in pixels.",
+      "type": "number",
+      "default": 39,
+      "min": 0,
+      "max": 60
+    },
+    "turbulence": {
+      "description": "How much noise ripples the wave.",
+      "type": "number",
+      "default": 130,
+      "min": 0,
+      "max": 200
+    },
+    "headline": {
+      "description": "Large centre word.",
+      "type": "string",
+      "default": "MUSIC"
+    },
+    "kicker": {
+      "description": "Small spaced word above and below the headline.",
+      "type": "string",
+      "default": "LIVE"
+    }
+  },
+  "timing": {
+    "natural_s": 5,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "bg",
+    "text"
+  ],
+  "use_when": [
+    "A held title (an album cover, a poster hold, a loop) needs slow, ambient distortion instead of a one-shot entrance.",
+    "The look is music-video or vaporwave: rippling glass with red, green and blue fringes at the distortion edges.",
+    "The type can sit on a dark background: the channel split sums back to white via screen blending, exact only over black."
+  ],
+  "avoid_when": [
+    "You need a quick glitch accent rather than a five-second traveling wave: use rgb-glitch-text.",
+    "The background is light: the screen blend that reassembles the channels breaks over anything but dark fills.",
+    "The copy enters or changes mid-scene: the type is static, this is a treatment, not a reveal."
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "letter-cascade",
+    "fade"
+  ],
+  "usage": "MosioPrims.chromaticWave(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 165,
+    "frames": [
+      25,
+      83,
+      140
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/Remocn/remocn",
+    "path": "registry/remocn/chromatic-wave/index.tsx",
+    "licence": "MIT",
+    "commit": "126221ae00ba86eb40b65731b125ff398687d3b7",
+    "author": "Remocn",
+    "catalogue_item": "blocks/components/chromatic-wave",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

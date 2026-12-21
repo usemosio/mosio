@@ -1,0 +1,15 @@
+@font-face { font-family: "Inter"; font-weight: 400; src: url("/assets/fonts/Inter-Regular.otf") format("opentype"); }
+@font-face { font-family: "Inter Display"; font-weight: 800; src: url("/assets/fonts/InterDisplay-ExtraBold.otf") format("opentype"); }
+
+:root {
+  --cream: #f2ede3;
+  --ink: #17140f;
+  --tomato: #e4572e;
+  --lemon: #f2d94e;
+  --side: 90px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1080px; height: 1920px; overflow: hidden; }
+.scene { position: absolute; inset: 0; overflow: hidden; }
+.mask { display: block; overflow: hidden; padding: 0.12em 0 0.22em; margin: -0.12em 0 -0.22em; }
+.mask > span { display: block; }

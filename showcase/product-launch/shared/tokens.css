@@ -1,0 +1,29 @@
+/* Theme tokens for Northwind Notes. The primitives read these names; change the values, not the primitives. */
+:root {
+  --bg: #0c1a1f;
+  --main: #6ee7c8;
+  --accent: #ff8a5b;
+  --text: #f3f7f6;
+  --text-on-accent: #1d0f09;
+  --surface: color-mix(in srgb, var(--text) 8%, var(--bg));
+  --text-dim: color-mix(in srgb, var(--text) 68%, var(--bg));
+  --font-display: "Inter", sans-serif;
+  --font-body: "Inter", sans-serif;
+  --w: 1920px;
+  --h: 1080px;
+  --fs-display: 112px;
+  --fs-body: 46px;
+  --margin: 120px;
+  --radius: 16px;
+  /* product UI mock (light window on the dark stage) */
+  --paper: #f4f6f3;
+  --paper-2: #e6ede9;
+  --ink: #12232a;
+  --ink-dim: #566a70;
+  --line: #d5ded9;
+  --ok: #0f766e;
+}
+/* 9:16 variant: same scenes, same tokens, different frame (mosio.json width/height swapped) */
+@media (orientation: portrait) {
+  :root { --w: 1080px; --h: 1920px; --fs-display: 100px; --fs-body: 44px; --margin: 72px; }
+}

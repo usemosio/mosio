@@ -1,0 +1,1 @@
+{ "kind": "correctness", "checks": { "sample_row": 360, "bars_srgb": ["#bfbfbf","#bfbf00","#00bfbf","#00bf00","#bf00bf","#bf0000","#0000bf","#000000"], "max_channel_error_8bit": 3, "output_tags": { "color_primaries": "bt709", "color_trc": "bt709", "colorspace": "bt709", "color_range": "tv" } } }

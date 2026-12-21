@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mosio.dev/schemas/mosio.notes-1.schema.json",
+  "title": "mosio.notes/1",
+  "description": "Review notes of a Mosio project, stored as review/notes.json with the capture images in review/captures/. A note marks a frame or a time range with a region (composition pixels) and a comment; agents reply and resolve. Every change is a revision. See docs/REVIEW-NOTES.md.",
+  "type": "object",
+  "required": ["schema", "notes"],
+  "properties": {
+    "schema": { "const": "mosio.notes/1" },
+    "notes": { "type": "array", "maxItems": 500, "items": { "$ref": "#/$defs/note" } }
+  },
+  "$defs": {
+    "point": {
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": { "x": { "type": "number", "minimum": -100000, "maximum": 100000 }, "y": { "type": "number", "minimum": -100000, "maximum": 100000 } }
+    },
+    "rect": {
+      "type": "object",
+      "required": ["x", "y", "width", "height"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number", "minimum": 0 },
+        "height": { "type": "number", "minimum": 0 }
+      }
+    },
+    "author": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id"],
+      "properties": { "kind": { "enum": ["human", "agent", "system"] }, "id": { "type": "string", "minLength": 1, "maxLength": 128 } }
+    },
+    "shape": {
+      "description": "The marked region in composition pixels (origin top-left of the composition).",
+      "oneOf": [
+        { "type": "object", "required": ["kind", "at"], "properties": { "kind": { "const": "point" }, "at": { "$ref": "#/$defs/point" } } },
+        { "type": "object", "required": ["kind", "rect"], "properties": { "kind": { "const": "box" }, "rect": { "$ref": "#/$defs/rect" } } },
+        {
+          "type": "object",
+          "required": ["kind", "from", "to"],
+          "properties": { "kind": { "const": "arrow" }, "from": { "$ref": "#/$defs/point" }, "to": { "$ref": "#/$defs/point" } },
+          "description": "The tip (to) decides which element the note is about."
+        },
+        {
+          "type": "object",
+          "required": ["kind", "points"],
+          "properties": { "kind": { "const": "stroke" }, "points": { "type": "array", "minItems": 2, "maxItems": 2000, "items": { "$ref": "#/$defs/point" } } }
+        }
+      ]
+    },
+    "note": {
+      "type": "object",
+      "required": ["id", "created", "updated", "author", "revision", "time", "text", "replies", "status"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^n[0-9]{1,9}$" },
+        "created": { "type": "string", "format": "date-time" },
+        "updated": { "type": "string", "format": "date-time" },
+        "author": { "$ref": "#/$defs/author" },
+        "revision": {
+          "type": "object",
+          "description": "What the note was made on: HEAD at that moment (null before the first revision) and the working-tree token.",
+          "required": ["id", "tree"],
+          "properties": {
+            "id": { "type": ["string", "null"] },
+            "tree": { "type": "string" },
+            "content": { "type": "string", "description": "token of the project files outside review/; `mosio notes show` compares it to say whether the video changed since" }
+          }
+        },
+        "time": {
+          "type": "object",
+          "required": ["fps", "frame", "time_s"],
+          "properties": {
+            "fps": { "type": "object", "required": ["num", "den"], "properties": { "num": { "type": "integer", "minimum": 1 }, "den": { "type": "integer", "minimum": 1 } } },
+            "frame": { "type": "integer", "minimum": 0, "description": "global frame on the project timeline" },
+            "time_s": { "type": "number", "minimum": 0, "description": "frame * den / num, rounded to 1e-6" },
+            "end_frame": { "type": "integer", "minimum": 1, "description": "a time range: the exclusive end frame; greater than frame" },
+            "end_time_s": { "type": "number", "minimum": 0 }
+          }
+        },
+        "scene": {
+          "type": "object",
+          "description": "The scene `time.frame` falls in (the incoming scene inside a transition) and its scene-local frame.",
+          "required": ["id", "frame"],
+          "properties": { "id": { "type": "string" }, "frame": { "type": "integer", "minimum": 0 } }
+        },
+        "shape": { "$ref": "#/$defs/shape" },
+        "kind": { "enum": ["frame", "range", "transition", "audio"], "description": "What the note is on (Studio). Absent on older notes: read it as range when end_frame is set, else frame." },
+        "drawings": {
+          "type": "array",
+          "maxItems": 40,
+          "description": "Drawings on the frame, in a 1600x900 space: pen (points), rect (x, y, width, height), arrow (from, to), each with a #rrggbb colour.",
+          "items": { "type": "object", "required": ["type", "color"], "properties": { "type": { "enum": ["pen", "rect", "arrow"] }, "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" } } }
+        },
+        "element": {
+          "type": "object",
+          "description": "The data-mosio-id element under the region at that frame, from the inspector geometry.",
+          "required": ["id", "scene", "rect"],
+          "properties": {
+            "id": { "type": "string" },
+            "scene": { "type": "string" },
+            "rect": { "$ref": "#/$defs/rect" },
+            "at": { "type": "string", "description": "file:line of the element in the scene source when the note was made" }
+          }
+        },
+        "text": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "replies": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "required": ["id", "created", "author", "text"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^r[0-9]+$" },
+              "created": { "type": "string", "format": "date-time" },
+              "author": { "$ref": "#/$defs/author" },
+              "text": { "type": "string", "minLength": 1, "maxLength": 2000 }
+            }
+          }
+        },
+        "status": { "enum": ["open", "resolved", "wont-fix"] },
+        "resolution": {
+          "type": "object",
+          "description": "Present once the note is closed. `revision` is the revision that holds the fix (or the one a wont-fix was decided on).",
+          "required": ["revision", "by", "at"],
+          "properties": { "revision": { "type": "string" }, "by": { "$ref": "#/$defs/author" }, "at": { "type": "string", "format": "date-time" } }
+        },
+        "capture_status": { "enum": ["pending", "failed"], "description": "pending: the capture is still to be taken (notes add --defer-capture); failed: see capture_error. Absent once attached or when none was asked for." },
+        "capture_error": { "type": "string", "description": "Why the capture failed." },
+        "capture": {
+          "type": "object",
+          "description": "The still of that frame with the region drawn on it (at most 1280 px wide), a project file.",
+          "required": ["path", "width", "height"],
+          "properties": { "path": { "type": "string", "pattern": "^review/captures/n[0-9]{1,9}\\.png$" }, "width": { "type": "integer" }, "height": { "type": "integer" } }
+        }
+      }
+    }
+  }
+}

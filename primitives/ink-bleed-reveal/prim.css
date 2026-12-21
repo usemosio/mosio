@@ -1,0 +1,65 @@
+/* ink-bleed-reveal: converted, see primitive.json source */
+.mp-c-ink-bleed-reveal { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-ink-bleed-reveal .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-ink-bleed-reveal .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-ink-bleed-reveal *,
+.mp-c-ink-bleed-reveal *::before,
+.mp-c-ink-bleed-reveal *::after {
+            box-sizing: border-box;
+          }
+.mp-c-ink-bleed-reveal .mp-cr {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            container-type: size;
+            isolation: isolate;
+            color: var(--fg, var(--bg));
+            font-family: var(--font-display, "Inter", system-ui, sans-serif);
+            pointer-events: none;
+          }
+.mp-c-ink-bleed-reveal .ibr-clip {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            background: var(--bg, transparent);
+          }
+.mp-c-ink-bleed-reveal .ibr-stage {
+            position: absolute;
+            inset: 0;
+            will-change: transform, opacity;
+          }
+.mp-c-ink-bleed-reveal .ibr-canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+          }
+.mp-c-ink-bleed-reveal .ibr-mark {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            will-change: transform, opacity;
+          }
+.mp-c-ink-bleed-reveal .ibr-monogram {
+            display: grid;
+            place-items: center;
+            width: 44cqmin;
+            height: 44cqmin;
+            border: 0.5cqmin solid color-mix(in srgb, var(--ibr-accent) 58%, var(--fg, var(--bg)));
+            border-radius: 50%;
+          }
+.mp-c-ink-bleed-reveal .ibr-monogram-glyph {
+            color: color-mix(in srgb, var(--ibr-accent) 55%, var(--fg, var(--bg)));
+            font-size: 22cqmin;
+            font-weight: 600;
+            line-height: 1;
+            letter-spacing: 0.02em;
+          }
+.mp-c-ink-bleed-reveal .ibr-grain {
+            position: absolute;
+            inset: 0;
+            filter: url(#ibr-grain-filter);
+            opacity: 0.5;
+            mix-blend-mode: multiply;
+          }

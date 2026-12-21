@@ -1,0 +1,22 @@
+/* light-leak: converted, see primitive.json source */
+.mp-c-light-leak { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-light-leak .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-light-leak .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-light-leak .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          pointer-events: none;
+        }
+.mp-c-light-leak .mp-cr { background: var(--bg); }
+.mp-c-light-leak .ll-stage { position: absolute; inset: 0; }
+.mp-c-light-leak .ll-scene { position: absolute; inset: 0; }
+.mp-c-light-leak .ll-panel { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.mp-c-light-leak .ll-in { display: flex; flex-direction: column; align-items: center; gap: 2.4cqmin; }
+.mp-c-light-leak .ll-in span { font-family: Geist, system-ui, sans-serif; font-size: 9cqmin; font-weight: 600; letter-spacing: -0.03em; line-height: 1; color: var(--text); white-space: nowrap; }
+.mp-c-light-leak .ll-bar { display: block; width: 14cqmin; height: 0.8cqmin; border-radius: 1cqmin; background: rgba(242, 242, 242, 0.55); }
+.mp-c-light-leak .ll-pa { background: var(--bg); }
+.mp-c-light-leak .ll-pb { background: linear-gradient(135deg, var(--main) 0%, var(--main) 55%, var(--main) 100%); }
+.mp-c-light-leak .ll-flare { position: absolute; inset: 0; mix-blend-mode: screen; opacity: 0; }
+.mp-c-light-leak .ll-flash { position: absolute; inset: 0; opacity: 0; }

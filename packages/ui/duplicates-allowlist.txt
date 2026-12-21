@@ -1,0 +1,14 @@
+# Files allowed to keep duplicated primitives while they migrate to @mosio/ui. Each entry is
+# printed by check:ui-duplicates as PENDING MIGRATION on every run; anything not listed fails CI.
+# Entries are whole files: a new duplicate added to a listed file is not caught until it migrates.
+# agent-react:
+packages/agent-react/src/components/primitives.tsx   # Button, Card, CardHeader, CardActions, Dot (→ ui Button/Card/Dot; "red" tone → status-error)
+packages/agent-react/src/components/artifacts.tsx    # StatusTag (→ ui Tag)
+packages/agent-react/src/cn.ts                       # cn (→ ui cn)
+packages/agent-react/src/styles.css                  # @theme token copy (→ @mosio/ui/styles.css)
+# media-react:
+packages/media-react/src/ui/button.tsx               # Button (→ ui Button; its md 34 px has no Wonder height)
+packages/media-react/src/ui/menu.tsx                 # SelectMenu, ContextMenu (→ ui Menu/SelectMenu)
+packages/media-react/src/ui/fields.tsx               # Segmented, Section, Slider/Number fields, FactTable (→ ui fields)
+packages/media-react/src/lib/cn.ts                   # cn (→ ui cn)
+packages/media-react/src/styles.css                  # @theme token copy (→ @mosio/ui/styles.css)

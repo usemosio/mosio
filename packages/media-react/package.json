@@ -1,0 +1,17 @@
+{
+  "name": "@mosio/media-react",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Production media components for the Studio (timeline clips with filmstrips and waveforms, trim, inspector, asset library, render queue) on the Wonder 'Studio Master' designs. Same stack and tokens as @mosio/player-react.",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./styles.css": "./src/styles.css" },
+  "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" },
+  "dependencies": {
+    "@base-ui/react": "1.9.0",
+    "@mosio/media": "1.0.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "tailwind-merge": "3.7.0"
+  }
+}

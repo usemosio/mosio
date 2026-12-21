@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="mosio-studio-token" content="%MOSIO_STUDIO_TOKEN%" />
+    <title>Mosio Studio</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2076%2078%27%3E%3Cpath%20d%3D%27M4%2027C4%2023%206%2020%2010%2018L39%205C44%203%2049%206%2049%2012V44C49%2048%2046%2051%2042%2053L13%2065C8%2067%204%2064%204%2059Z%27%20fill%3D%27%236ec2fb%27%2F%3E%3Cpath%20d%3D%27M27%2035C27%2031%2029%2028%2033%2026L62%2013C67%2011%2072%2014%2072%2020V52C72%2056%2069%2059%2065%2061L36%2073C31%2075%2027%2072%2027%2067Z%27%20fill%3D%27%232b62ff%27%2F%3E%3C%2Fsvg%3E" />
+    <style>
+      /* boot screen (shell/boot-loader.ts closes it once the preview shows its first frame); inline so it paints before the bundle */
+      #mosio-loader { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; isolation: isolate; overflow: hidden;
+        background: #0d0d0e; color: #a8abb5; font: 13px/1.4 system-ui, sans-serif; opacity: 1; transition: opacity 240ms cubic-bezier(.34, 0, .2, 1); }
+      #mosio-loader[data-closing] { opacity: 0; pointer-events: none; }
+      #mosio-loader .ml-aura { position: absolute; z-index: -1; inset: 0; pointer-events: none;
+        background: radial-gradient(ellipse 290px 215px at 50% 48%, #28458722, #16213f18 62%, transparent 100%); }
+      #mosio-loader .ml-center { display: grid; position: relative; justify-items: center; width: 184px; }
+      #mosio-loader .ml-logo { display: block; width: 174px; overflow: visible; }
+      #mosio-loader .ml-back { animation: ml-back-enter 520ms cubic-bezier(.18,.82,.18,1) both; }
+      #mosio-loader .ml-front { animation: ml-front-enter 570ms 65ms cubic-bezier(.18,.82,.18,1) both; }
+      #mosio-loader .ml-wordmark { animation: ml-reveal 410ms 165ms cubic-bezier(.22,.74,.27,1) both; }
+      #mosio-loader .ml-timeline { position: absolute; top: calc(100% + 22px); width: 148px; height: 18px; box-sizing: border-box; padding: 0;
+        background: linear-gradient(#252a38, #252a38) center / 100% 1px no-repeat, repeating-linear-gradient(90deg, #343a49 0 1px, transparent 1px 7px) center / 100% 5px no-repeat;
+        animation: ml-reveal 340ms 250ms both; }
+      #mosio-loader .ml-playhead { position: absolute; top: 1px; left: 0; width: 2px; height: 16px; border-radius: 2px; background: #87c8ff;
+        box-shadow: 0 0 10px #4e8dff9c, -8px 0 16px #3159ff55; animation: ml-scan 1450ms 270ms cubic-bezier(.32,.01,.22,1) infinite both; }
+      #mosio-loader .ml-playhead::before { content: ""; position: absolute; top: -1px; left: -2px; width: 6px; height: 4px; background: #a2d7ff; border-radius: 1px; }
+      #mosio-loader .ml-message { position: absolute; top: calc(100% + 54px); width: max-content; max-width: min(240px, 85vw); margin: 0; color: #a8abb5;
+        text-align: center; font-size: 11px; letter-spacing: .025em; animation: ml-reveal 340ms 310ms both; }
+      #mosio-loader [hidden] { display: none !important; }
+      #mosio-loader .ml-retry { position: absolute; top: calc(100% + 83px); width: max-content; padding: 5px 12px; border: 1px solid #4e5671; border-radius: 6px;
+        color: #f0f2fb; background: #232a40; font: inherit; cursor: pointer; }
+      #mosio-loader .ml-retry:focus-visible { outline: 2px solid #8abaff; outline-offset: 3px; }
+      :root[data-theme="light"] #mosio-loader { background: #f1f3f7; color: #5b6472; }
+      :root[data-theme="light"] #mosio-loader .ml-aura { background: radial-gradient(ellipse 290px 215px at 50% 48%, #2b62ff14, #2b62ff08 62%, transparent 100%); }
+      :root[data-theme="light"] #mosio-loader .ml-ink { fill: #0f172a; }
+      :root[data-theme="light"] #mosio-loader .ml-timeline { background: linear-gradient(#cfd5e1, #cfd5e1) center / 100% 1px no-repeat, repeating-linear-gradient(90deg, #b8c0cf 0 1px, transparent 1px 7px) center / 100% 5px no-repeat; }
+      :root[data-theme="light"] #mosio-loader .ml-playhead { background: #2b62ff; box-shadow: 0 0 10px #2b62ff55; }
+      :root[data-theme="light"] #mosio-loader .ml-playhead::before { background: #2b62ff; }
+      :root[data-theme="light"] #mosio-loader .ml-message { color: #5b6472; }
+      :root[data-theme="light"] #mosio-loader .ml-retry { color: #0f172a; background: #fff; border-color: #0f172a38; }
+      @keyframes ml-back-enter { from { opacity: 0; transform: translate(-23px, 13px) skewY(-6deg); } 72% { opacity: 1; transform: translate(1px, -1px) skewY(0deg); } to { opacity: 1; transform: translate(0, 0); } }
+      @keyframes ml-front-enter { from { opacity: 0; transform: translate(24px, -16px) skewY(-6deg); } 73% { opacity: 1; transform: translate(-2px, 1px) skewY(0deg); } to { opacity: 1; transform: translate(0, 0); } }
+      @keyframes ml-reveal { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+      @keyframes ml-scan { 0% { opacity: 0; transform: translateX(0); } 12% { opacity: 1; } 79% { opacity: 1; } 100% { opacity: 0; transform: translateX(146px); } }
+      @media (prefers-reduced-motion: reduce) {
+        #mosio-loader, #mosio-loader * { animation: none !important; transition: none !important; }
+        #mosio-loader .ml-playhead { transform: translateX(73px); }
+      }
+    </style>
+  </head>
+  <body class="bg-surface-ground">
+    <div id="mosio-loader" aria-label="Memuat Mosio">
+      <div class="ml-aura" aria-hidden="true"></div>
+      <div class="ml-center">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="20 6 925 283" class="ml-logo" aria-hidden="true" focusable="false"><defs>
+ <linearGradient id="mosio-loader-back" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#81D4FF"/><stop offset="1" stop-color="#57AEF6"/></linearGradient>
+ <linearGradient id="mosio-loader-front" x1=".12" y1=".05" x2=".9" y2="1"><stop stop-color="#2251FF"/><stop offset="1" stop-color="#3577FF"/></linearGradient>
+</defs><g transform="translate(8 9) scale(3.72)"><path class="ml-back" d="M4 27C4 23 6 20 10 18L39 5C44 3 49 6 49 12V44C49 48 46 51 42 53L13 65C8 67 4 64 4 59V27Z" fill="url(#mosio-loader-back)"/><path class="ml-front" d="M27 35C27 31 29 28 33 26L62 13C67 11 72 14 72 20V52C72 56 69 59 65 61L36 73C31 75 27 72 27 67V35Z" fill="url(#mosio-loader-front)"/></g><g class="ml-wordmark"><g class="ml-ink" fill="#FFFFFF" transform="translate(322 262) scale(0.105469 -0.105469)"><path d="M86 0H486V606C486 702 538 762 619 762C702 762 754 702 754 606V0H1134V606C1134 702 1186 762 1266 762C1349 762 1402 702 1402 606V0H1802V706C1802 933 1656 1080 1444 1080C1295 1080 1155 1007 1102 860C1060 1008 935 1080 796 1080C656 1080 529 1008 470 849V1056H86Z" transform="translate(0.0 0)"/><path d="M622 -24C966 -24 1198 190 1198 528C1198 865 966 1080 622 1080C279 1080 46 865 46 528C46 189 279 -24 622 -24ZM622 288C527 288 450 369 450 528C450 687 527 768 622 768C717 768 794 687 794 528C794 369 717 288 622 288Z" transform="translate(1857.0 0)"/><path d="M584 -27C900 -27 1108 129 1108 353C1108 511 1004 602 782 639L556 677C493 688 458 712 458 745C458 784 501 813 578 813C655 813 714 766 716 705H1080C1074 934 881 1077 562 1077C246 1077 60 941 60 723C60 552 174 443 386 409L584 377C664 364 702 341 702 307C702 266 657 239 578 239C492 239 439 282 430 345H36C57 122 270 -27 584 -27Z" transform="translate(3070.0 0)"/><path d="M86 0H486V1056H86ZM285 1126C410 1126 498 1206 498 1319C498 1431 410 1510 285 1510C160 1510 72 1431 72 1319C72 1206 160 1126 285 1126Z" transform="translate(4183.0 0)"/><path d="M622 -24C966 -24 1198 190 1198 528C1198 865 966 1080 622 1080C279 1080 46 865 46 528C46 189 279 -24 622 -24ZM622 288C527 288 450 369 450 528C450 687 527 768 622 768C717 768 794 687 794 528C794 369 717 288 622 288Z" transform="translate(4724.0 0)"/></g></g></svg>
+        <div class="ml-timeline" aria-hidden="true"><span class="ml-playhead"></span></div>
+        <p class="ml-message" role="status">Membuka editor…</p>
+        <button class="ml-retry" type="button" hidden>Coba lagi</button>
+      </div>
+    </div>
+    <noscript><style>#mosio-loader { display: none; }</style></noscript>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

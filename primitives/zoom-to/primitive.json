@@ -1,0 +1,100 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "zoom-to",
+  "title": "Zoom to",
+  "kind": "motion",
+  "version": "0.1.0",
+  "summary": "The scene scales and pans so one element fills a set share of the frame, holds, then returns.",
+  "api": "MosioPrims.zoomTo(tl, target, vars)",
+  "target": "The layer to move (usually the scene's full-frame content layer).",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": true,
+      "description": "Return to the full view at the end of the slot, lasting 0.6 x the entrance. false = stay zoomed."
+    },
+    "on": {
+      "type": "selector|null",
+      "default": null,
+      "description": "Required. The element to zoom to, inside the target layer. Aimed like cursor-click `press`: its box is measured at `at` once the page's fonts have loaded, on the timeline the scene script built."
+    },
+    "fill": {
+      "type": "number",
+      "default": 0.6,
+      "min": 0.1,
+      "max": 1,
+      "description": "Share of the frame the element fills (its larger side against the frame's matching side). A value small enough to need a scale below 1 zooms out, and clamp does not apply then."
+    },
+    "max_scale": {
+      "type": "number",
+      "default": 4,
+      "min": 1,
+      "max": 8,
+      "description": "Upper limit of the zoom."
+    },
+    "clamp": {
+      "type": "boolean",
+      "default": true,
+      "description": "Keep the layer covering the frame (no empty edges); the element is then as close to centre as the edges allow."
+    }
+  },
+  "timing": {
+    "natural_s": 0.9,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "move power2.inOut in and back",
+  "tokens": [],
+  "use_when": [
+    "a closer look at one part of a screen, chart or diagram",
+    "explaining a detail, then returning to the overview"
+  ],
+  "avoid_when": [
+    "text-heavy layers: neighbouring text leaves the frame while zoomed",
+    "zooming past 3x on bitmap screenshots (they soften)",
+    "a layer that already has its own transform (ken-burns, slide): zoom-to starts from the identity transform and replaces it; animate an inner element instead"
+  ],
+  "pairs_with": [
+    "focus-box",
+    "arrow-draw",
+    "ken-burns"
+  ],
+  "usage": "MosioPrims.zoomTo(tl, '.content', { at: 1.5, on: '.chart-card', fill: 0.6, duration: 3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      20,
+      45,
+      80
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

@@ -1,0 +1,110 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "dip-to-color",
+  "title": "Dip to colour",
+  "kind": "transition",
+  "version": "0.1.0",
+  "summary": "The frame dips to a theme colour and comes back as the next layer.",
+  "api": "MosioPrims.dipToColor(tl, target, vars)",
+  "target": "Not used: pass null. Layers are `from` and `to` in vars.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "from": {
+      "type": "selector|null",
+      "default": null,
+      "description": "Outgoing layer (a full-frame element). Needed for modes between and out."
+    },
+    "to": {
+      "type": "selector|null",
+      "default": null,
+      "description": "Incoming layer. Needed for modes between and in."
+    },
+    "mode": {
+      "type": "string",
+      "default": "between",
+      "enum": [
+        "between",
+        "out",
+        "in"
+      ],
+      "description": "between = swap two layers in one scene; out = leave a scene (ends hidden/covered); in = start a scene (from hidden/covered). Out then in cover a hard cut between two scenes."
+    },
+    "color": {
+      "type": "string",
+      "default": "bg",
+      "enum": [
+        "bg",
+        "main",
+        "accent",
+        "text"
+      ],
+      "description": "Theme token for the overlay."
+    },
+    "id": {
+      "type": "string",
+      "default": "dip",
+      "description": "data-mosio-id of the overlay element (give each dip its own)."
+    }
+  },
+  "timing": {
+    "natural_s": 0.7,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "move/land/launch per layer",
+  "tokens": [
+    "bg",
+    "main",
+    "accent",
+    "text"
+  ],
+  "use_when": [
+    "a clear break between chapters",
+    "ending on a brand colour before the CTA"
+  ],
+  "avoid_when": [
+    "every cut (it becomes a rhythm of its own)",
+    "between two scenes that share a background already"
+  ],
+  "pairs_with": [
+    "cta-lockup",
+    "title-card"
+  ],
+  "usage": "MosioPrims.dipToColor(tl, null, { from: '#a', to: '#b', at: 3.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      10,
+      32,
+      70
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

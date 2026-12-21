@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mosio.dev/schemas/mosio.render-artifact-2.schema.json",
+  "title": "mosio.render-artifact/2",
+  "description": "Manifest of an external renderer's output directory (artifact.json). content_key is the only cache identity and is computed by Mosio; input_key is the producer's staleness key; frames are placed at pts*timebase; paths are relative regular files inside the directory.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "artifact_id", "revision_id", "producer", "quality", "timebase", "rate", "frames", "width", "height", "pixel_format", "alpha", "color", "output", "inputs", "input_key", "content_key", "status", "diagnostics"],
+  "$defs": {
+    "rational": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["num", "den"],
+      "description": "Both parts within 2^31-1 after reduction (Mosio refuses larger values with E_RATIONAL)",
+      "properties": { "num": { "type": "integer", "minimum": -2147483647, "maximum": 2147483647 }, "den": { "type": "integer", "minimum": 1, "maximum": 2147483647 } }
+    },
+    "relpath": { "type": "string", "minLength": 1, "not": { "pattern": "(^/)|(^|/)\\.\\.(/|$)" } },
+    "blake3": { "type": "string" },
+    "sidecar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "blake3"],
+      "properties": { "path": { "$ref": "#/$defs/relpath" }, "blake3": { "$ref": "#/$defs/blake3" } }
+    }
+  },
+  "properties": {
+    "schema": { "const": "mosio.render-artifact/2" },
+    "artifact_id": { "type": "string" },
+    "revision_id": { "type": ["string", "null"] },
+    "producer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "version", "capability"],
+      "properties": {
+        "kind": { "type": "string" },
+        "version": { "type": "string" },
+        "capability": { "type": "string" },
+        "config": { "type": "object", "description": "settings and provenance (engine, samples, device, gpu_backend, driver_blake3, blender_blake3, sandbox, host, job_key); feeds input_key, never content_key" }
+      }
+    },
+    "quality": { "enum": ["final", "proxy"] },
+    "timebase": { "$ref": "#/$defs/rational" },
+    "rate": { "$ref": "#/$defs/rational" },
+    "frames": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "count"],
+      "properties": { "start": { "type": "integer", "minimum": 0 }, "count": { "type": "integer", "minimum": 0, "maximum": 1000000 } }
+    },
+    "width": { "type": "integer", "minimum": 1 },
+    "height": { "type": "integer", "minimum": 1 },
+    "pixel_format": { "enum": ["rgba8", "rgb8", "rgba16", "rgba_f16"] },
+    "alpha": { "enum": ["opaque", "straight", "premultiplied"] },
+    "color": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["primaries", "transfer", "matrix", "range", "encoding"],
+      "properties": {
+        "primaries": { "type": "string" },
+        "transfer": { "enum": ["srgb", "bt709", "iec61966-2-1", "linear"] },
+        "matrix": { "type": "string" },
+        "range": { "enum": ["full", "limited"] },
+        "encoding": { "enum": ["display", "scene_linear"] },
+        "view_transform": { "type": "string" },
+        "display": { "type": "string" }
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["image_sequence", "media"] },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["index", "pts", "path", "blake3", "bytes"],
+            "properties": {
+              "index": { "type": "integer", "minimum": 0 },
+              "pts": { "type": "integer", "minimum": -1073741824, "maximum": 1073741824 },
+              "path": { "$ref": "#/$defs/relpath" },
+              "blake3": { "$ref": "#/$defs/blake3" },
+              "bytes": { "type": "integer", "minimum": 0, "maximum": 268435456 },
+              "meta": { "$ref": "#/$defs/sidecar" }
+            }
+          }
+        },
+        "media": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "blake3", "bytes", "container", "codec"],
+          "properties": {
+            "path": { "$ref": "#/$defs/relpath" },
+            "blake3": { "$ref": "#/$defs/blake3" },
+            "bytes": { "type": "integer", "minimum": 0 },
+            "container": { "type": "string" },
+            "codec": { "type": "string" }
+          }
+        }
+      }
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "blake3"],
+        "properties": { "path": { "type": "string" }, "blake3": { "$ref": "#/$defs/blake3" }, "role": { "type": "string" } }
+      }
+    },
+    "input_key": { "type": "string" },
+    "content_key": { "type": "string" },
+    "status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "progress"],
+      "properties": {
+        "state": { "enum": ["complete", "partial", "failed", "cancelled"] },
+        "progress": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["frames_done", "frames_total"],
+          "properties": { "frames_done": { "type": "integer", "minimum": 0 }, "frames_total": { "type": "integer", "minimum": 0 } }
+        },
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "message"],
+          "properties": { "code": { "type": "string" }, "message": { "type": "string" }, "frame": { "type": ["integer", "null"] }, "retryable": { "type": "boolean" } }
+        }
+      }
+    },
+    "provenance": { "type": "object", "description": "settings, job, scene snapshot, glb proxy; never keyed" },
+    "extensions": { "type": "object", "description": "producer extensions; ignored, never keyed" },
+    "diagnostics": { "type": "object", "description": "free-form; never keyed" }
+  }
+}

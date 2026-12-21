@@ -1,0 +1,109 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "step-explainer",
+  "title": "Step explainer",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "A title and two to four numbered steps with line icons, joined by lines that draw from step to step; a row in a wide box, a column in a tall one.",
+  "api": "MosioPrims.stepExplainer(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds its own markup.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "title": {
+      "type": "string",
+      "default": "Cara pesan",
+      "description": "Title; \"\" hides it.",
+      "maxLength": 32
+    },
+    "steps": {
+      "type": "object[]",
+      "default": [
+        {
+          "title": "Pilih menu",
+          "detail": "Lihat katalog dan tentukan pesananmu",
+          "icon": "list"
+        },
+        {
+          "title": "Kirim pesanan",
+          "detail": "Lewat chat, tanpa antre",
+          "icon": "chat"
+        },
+        {
+          "title": "Terima di rumah",
+          "detail": "Dikirim di hari yang sama",
+          "icon": "box"
+        }
+      ],
+      "description": "2 to 4 steps, each { title (up to 24 chars), detail (up to 40 chars), icon (list, chat, box, card, clock, pin or check) }."
+    }
+  },
+  "timing": {
+    "natural_s": 3.5,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "accent",
+    "surface",
+    "text-on-accent",
+    "font-display"
+  ],
+  "use_when": [
+    "how to order, how it works, how to use",
+    "education and process explainers"
+  ],
+  "avoid_when": [
+    "more than four steps",
+    "steps that need a long paragraph each"
+  ],
+  "pairs_with": [
+    "order-tracker",
+    "cursor-click",
+    "pop"
+  ],
+  "usage": "MosioPrims.stepExplainer(tl, '[data-mosio-id=\"shop/root\"]', { at: 0.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 141,
+    "frames": [
+      31,
+      63,
+      105
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

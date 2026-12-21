@@ -1,0 +1,49 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>pcb</title>
+<script type="importmap">{"imports":{"three":"/_lib/three@0.187.0/build/three.module.js","three/addons/":"/_lib/three@0.187.0/examples/jsm/"}}</script>
+<link rel="stylesheet" href="/shared/showcase.css">
+</head><body>
+<canvas id="c" data-mosio-id="pcb/canvas"></canvas>
+<div class="scrim"></div>
+<div class="kicker" id="k" data-mosio-id="pcb/kicker">02 · Main board</div>
+<div class="title" id="t" data-mosio-id="pcb/title" style="font-size:64px">Otak di balik<br>“pembayaran diterima”</div>
+<div class="label" id="lab-mcu" data-mosio-id="html/lab-mcu"><b>MCU</b><span>decodes the payment push</span></div><div class="label" id="lab-wifi" data-mosio-id="html/lab-wifi"><b>Wi-Fi module</b><span>shielded RF can</span></div><div class="label" id="lab-amp" data-mosio-id="html/lab-amp"><b>Class-D amp</b><span>drives the 40 mm speaker</span></div><div class="label" id="lab-usb" data-mosio-id="html/lab-usb"><b>USB-C</b><span>5 V charge in</span></div>
+<script type="module">
+import * as THREE from "three";
+import { createStage, span, ease } from "/_lib/mosio-three@0.1.0/mosio-three.js";
+import { studio, exploder, orbit } from "/shared/studio.js";
+const $ = (id) => document.getElementById(id);
+const fade = (el, v) => { el.style.opacity = String(v); el.style.transform = (el.dataset.base || "") + ` translateY(${(1 - v) * 18}px)`; };
+await createStage({
+  THREE, canvas: $("c"), backend: "webgl", shadows: true, background: "#0b0d12", fov: 26,
+  async setup(ctx) {
+    const s = await studio(ctx, THREE); ctx.s = s; ctx.ex = exploder(ctx, THREE);
+    // x-ray material for the shells (material change over time)
+    ctx.shells = ["speaker/case_front", "speaker/case_back"].map((id) => ctx.get(id)).flatMap((o) => { const l = []; o.traverse((m) => m.isMesh && l.push(m)); return l; });
+    for (const m of ctx.shells) { m.material = m.material.clone(); m.material.transparent = true; }
+    ctx.led = ctx.get("speaker/status_led"); ctx.ledMat = []; ctx.led.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); ctx.ledMat.push(m.material); } });
+    ctx.label($("lab-mcu"), "speaker/chip_mcu", { anchor: "right", offset: [-0.02, 0.01, 0.01] });
+    ctx.label($("lab-wifi"), "speaker/wifi_module", { anchor: "left", offset: [0.03, 0.02, 0.01] });
+    ctx.label($("lab-amp"), "speaker/chip_amp", { anchor: "left", offset: [0.03, 0.004, 0.01] });
+    ctx.label($("lab-usb"), "speaker/usb_c", { anchor: "right", offset: [-0.03, -0.004, 0] });
+    ctx.warm = new THREE.Color("#fff1e0"); ctx.cool = new THREE.Color("#9cc8ff");
+  },
+  update(t, f, ctx) {
+    // front parts lift away to the left, back parts slide back: the board stays in place
+    const k = span(t, 0, 0.01);
+    ctx.ex(1);
+    for (const id of ["speaker/case_front", "speaker/brand_stripe", "speaker/display", "speaker/status_led", "speaker/grille", "speaker/driver_cone"]) ctx.get(id).position.x -= 0.16 * k;
+    const xr = span(t, 0.6, 1.8);
+    for (const m of ctx.shells) { m.material.opacity = 1 - 0.82 * xr; m.material.depthWrite = xr < 0.5; }
+    ctx.s.key.color.copy(ctx.warm).lerp(ctx.cool, span(t, 1.5, 3.5));
+    ctx.s.key.intensity = 2.4 + 0.8 * span(t, 1.5, 3.5);
+    ctx.s.rim.intensity = 1.6 + 1.6 * span(t, 2, 4);
+    for (const m of ctx.ledMat) m.emissiveIntensity = 2 + 6 * (0.5 + 0.5 * Math.sin(t * 6));
+    ctx.s.model.rotation.y = -0.15 + 0.12 * span(t, 0, 6, ease.smooth);
+    orbit(ctx.camera, { radius: 0.34 - 0.07 * span(t, 0, 5, ease.inOutCubic), height: 0.11, angle: 0.42, target: [0.012, 0.062, 0.0] });
+    for (const [i, id] of ["lab-mcu", "lab-wifi", "lab-amp", "lab-usb"].entries()) $(id).style.opacity = String(span(t, 2.2 + i * 0.4, 2.7 + i * 0.4));
+    fade($("k"), span(t, 0.2, 0.8)); fade($("t"), span(t, 0.35, 1.0));
+  },
+});
+</script>
+</body></html>

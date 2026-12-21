@@ -1,0 +1,12 @@
+{
+  "mosio": 0,
+  "name": "nm-footage-chromium",
+  "description": "Comparison baseline: the same 10 s of camera footage played by Chromium's <video> element in an HTML scene and captured as screenshots (the M0-M6 Core path).",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "background": "#000000",
+  "assets": ["assets/cam-a.mp4"],
+  "scenes": [ { "id": "clip", "src": "scenes/clip.html", "frames": 300 } ],
+  "output": { "default": { "codec": "h264", "crf": 18, "preset": "medium", "pix_fmt": "yuv420p", "gop_frames": 60 } }
+}

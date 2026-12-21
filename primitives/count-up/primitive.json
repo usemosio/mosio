@@ -1,0 +1,100 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "count-up",
+  "title": "Count up",
+  "kind": "motion",
+  "version": "0.1.0",
+  "summary": "A number counts from a start value to the final value written in the HTML.",
+  "api": "MosioPrims.countUp(tl, target, vars)",
+  "target": "One element whose text is the final number.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "from": {
+      "type": "number",
+      "default": 0,
+      "description": "Start value."
+    },
+    "to": {
+      "type": "number|null",
+      "default": null,
+      "description": "End value; null reads it from the element's text."
+    },
+    "decimals": {
+      "type": "integer|null",
+      "default": null,
+      "min": 0,
+      "max": 6,
+      "description": "Decimals shown; null copies the decimals of the written number."
+    },
+    "separator": {
+      "type": "string",
+      "default": "",
+      "description": "Thousands separator, for example \",\" or \".\" (\"\" = none)."
+    }
+  },
+  "timing": {
+    "natural_s": 1.4,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out",
+  "tokens": [
+    "text",
+    "text-dim"
+  ],
+  "use_when": [
+    "one number that is the point of the scene (revenue, users, a price)",
+    "a quick proof beat inside an ad"
+  ],
+  "avoid_when": [
+    "numbers with units in the same text node (put the unit in its own element)",
+    "several numbers in one scene (use stat-counter or bar-chart-reveal)"
+  ],
+  "pairs_with": [
+    "stat-counter",
+    "pop",
+    "fade"
+  ],
+  "usage": "MosioPrims.countUp(tl, '#orders', { at: 0.3, separator: '.' })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      10,
+      30,
+      70
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

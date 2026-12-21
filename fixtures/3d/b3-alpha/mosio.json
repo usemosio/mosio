@@ -1,0 +1,51 @@
+{
+  "mosio": 0,
+  "name": "b3-alpha",
+  "description": "Transparent Blender output (straight-alpha PNG) through a transparent scene into ProRes 4444 / VP9 alpha.",
+  "width": 640,
+  "height": 360,
+  "fps": 30,
+  "seed": 5,
+  "background": "transparent",
+  "libraries": [],
+  "assets": [
+    "blender/speaker.py"
+  ],
+  "requires": [
+    "blender-eevee"
+  ],
+  "renders": [
+    {
+      "id": "alpha",
+      "kind": "blender",
+      "scene": "blender/speaker.py",
+      "frames": 30,
+      "engine": "eevee",
+      "samples": 16,
+      "transparent": true,
+      "output": "png8",
+      "trust": "sandboxed",
+      "params": {
+        "shot": "turntable"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "alpha",
+      "src": "scenes/alpha.html",
+      "frames": 30
+    }
+  ],
+  "output": {
+    "default": {
+      "codec": "prores_ks",
+      "profile": "4444",
+      "pix_fmt": "yuva444p10le"
+    },
+    "webm": {
+      "codec": "libvpx-vp9",
+      "pix_fmt": "yuva420p"
+    }
+  }
+}

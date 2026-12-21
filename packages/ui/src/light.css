@@ -1,0 +1,22 @@
+/*
+ * Light theme: hand-written overrides of the generated dark Wonder tokens (Wonder has no variable modes), applied when
+ * the document root has data-theme="light". Same token names, so every primitive follows. Not generated: the token
+ * drift check covers generated/ only.
+ */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --accent-blue-text: #2447d1;
+  --border-default: #0f172a1f;
+  --border-strong: #0f172a38;
+  --effect-drop-shadow: #0f172a33;
+  --status-error: #dc2626;
+  --status-success: #059669;
+  --status-error-glow: #dc262614;
+  --status-success-glow: #05966914;
+  --surface-card: #ffffff;
+  --surface-ground: #f1f3f7;
+  --surface-hover: #e7eaf1;
+  --surface-raised: #f8f9fc;
+  --text-primary: #111827;
+  --text-secondary: #5b6472;
+}

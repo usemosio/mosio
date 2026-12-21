@@ -1,0 +1,12 @@
+{
+  "mosio": 0,
+  "name": "agent-mini",
+  "description": "Agent runtime fixture: two short scenes with text-only semantic ids, no external assets (CSS animations only).",
+  "width": 1080, "height": 1920, "fps": 30, "seed": 3,
+  "background": "#0b1626",
+  "scenes": [
+    { "id": "hook", "src": "scenes/01-hook.html", "frames": 90 },
+    { "id": "cta",  "src": "scenes/02-cta.html",  "frames": 60 }
+  ],
+  "transitions": [ { "from": "hook", "to": "cta", "kind": "crossfade", "frames": 10 } ]
+}

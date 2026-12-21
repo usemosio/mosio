@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8">
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; } html, body { width: 1280px; height: 720px; overflow: hidden; background: #0b1020; color: #f8fafc; font-family: sans-serif; }
+.t { position: absolute; left: 80px; font-size: 48px; font-weight: 700; opacity: 0; }
+</style></head><body>
+<div class="t" data-mosio-id="craft/flash" style="top:200px">Seven words that vanish far too soon</div>
+<div class="t" data-mosio-id="craft/ok" style="top:400px">Read me</div>
+<script>
+const tl = gsap.timeline({ paused: true });
+// the opening stays empty past the 0.5 s grace period: the first line fades in at 0.6 s
+tl.fromTo('[data-mosio-id="craft/flash"]', { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "power1.out" }, 0.6);
+// legible for about half a second; seven words need 2.64 s
+tl.to('[data-mosio-id="craft/flash"]', { opacity: 0, duration: 0.12, ease: "power1.in" }, 1.3);
+// the clean line lands at 1.6 s and holds to the end of the scene (nothing else changes after 1.9 s)
+tl.fromTo('[data-mosio-id="craft/ok"]', { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power1.out" }, 1.6);
+__mosio.timeline(tl);
+</script>
+</body></html>

@@ -1,0 +1,13 @@
+{
+  "mosio": 1,
+  "name": "time-points",
+  "description": "Named time points: three boxes appear at __mosio.at(...) times (two through a GSAP timeline, one through plain onSeek code).",
+  "width": 320,
+  "height": 180,
+  "fps": 30,
+  "seed": 1,
+  "background": "#101820",
+  "libraries": ["gsap@3.15.1"],
+  "scenes": [{ "id": "points", "src": "scenes/points.html", "frames": 90 }],
+  "output": { "default": { "codec": "h264", "crf": 28, "preset": "ultrafast", "pix_fmt": "yuv420p", "gop_frames": 30 } }
+}

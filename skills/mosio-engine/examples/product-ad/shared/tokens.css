@@ -1,0 +1,18 @@
+/* Theme tokens read by the primitives (names are fixed by primitives/shared/tokens.css). */
+:root {
+  --bg: #f4efe6;
+  --main: #1f6f5c;
+  --accent: #d9531e;
+  --text: #1d1a16;
+  --text-on-accent: #fffaf2;
+  --surface: color-mix(in srgb, var(--text) 8%, var(--bg));
+  --text-dim: color-mix(in srgb, var(--text) 68%, var(--bg));
+  --font-display: "Inter", sans-serif;
+  --font-body: "Inter", sans-serif;
+  --w: 1920px;
+  --h: 1080px;
+  --fs-display: 128px;
+  --fs-body: 48px;
+  --margin: 144px;
+  --radius: 16px;
+}

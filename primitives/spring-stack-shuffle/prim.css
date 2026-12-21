@@ -1,0 +1,110 @@
+/* spring-stack-shuffle: converted, see primitive.json source */
+.mp-c-spring-stack-shuffle { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-spring-stack-shuffle .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-spring-stack-shuffle .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-spring-stack-shuffle *,
+.mp-c-spring-stack-shuffle *::before,
+.mp-c-spring-stack-shuffle *::after {
+            box-sizing: border-box;
+          }
+.mp-c-spring-stack-shuffle .mp-cr {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            container-type: size;
+            isolation: isolate;
+            background: var(--bg, var(--bg));
+            color: var(--fg, var(--text));
+            font-family: var(--font-body, Inter, system-ui, sans-serif);
+            pointer-events: none;
+          }
+.mp-c-spring-stack-shuffle .sss-clip {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+          }
+.mp-c-spring-stack-shuffle .sss-stage {
+            position: absolute;
+            inset: 0;
+            will-change: transform, opacity;
+          }
+.mp-c-spring-stack-shuffle .sss-card {
+            position: absolute;
+            left: 50%;
+            top: 58%;
+            width: 46cqw;
+            height: 42cqh;
+            margin-left: -23cqw;
+            margin-top: -21cqh;
+            border: 0.16cqmin solid var(--border, var(--surface));
+            border-radius: var(--radius, 2.2cqmin);
+            background: var(--surface, var(--bg));
+            box-shadow: 0 2.2cqh 6cqh color-mix(in srgb, var(--bg, var(--bg)) 55%, transparent);
+            overflow: hidden;
+            will-change: transform, opacity;
+          }
+.mp-c-spring-stack-shuffle .sss-ring {
+            position: absolute;
+            inset: 0;
+            border: 0.4cqmin solid var(--sss-accent, var(--main));
+            border-radius: inherit;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 3;
+          }
+.mp-c-spring-stack-shuffle .sss-veil {
+            position: absolute;
+            inset: 0;
+            background: var(--bg, var(--bg));
+            border-radius: inherit;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 2;
+          }
+.mp-c-spring-stack-shuffle .sss-slot {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            border-radius: inherit;
+          }
+.mp-c-spring-stack-shuffle .sss-slot > img,
+.mp-c-spring-stack-shuffle .sss-slot > video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+          }
+.mp-c-spring-stack-shuffle .sss-default {
+            position: absolute;
+            inset: 0;
+            padding: var(--space-3, 3.2cqmin);
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-2, 2cqmin);
+          }
+.mp-c-spring-stack-shuffle .sss-chip {
+            align-self: flex-start;
+            padding: 0.9cqmin 1.8cqmin;
+            border: 0.14cqmin solid var(--border, var(--surface));
+            border-radius: 999cqmin;
+            color: var(--muted, var(--text-dim));
+            font-family: var(--font-mono, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+            font-size: min(1.7cqw, 3cqh);
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            line-height: 1;
+          }
+.mp-c-spring-stack-shuffle .sss-bar {
+            width: 46%;
+            height: 8%;
+            border-radius: 999cqmin;
+            background: color-mix(in srgb, var(--fg, var(--text)) 22%, var(--surface, var(--bg)));
+          }
+.mp-c-spring-stack-shuffle .sss-line {
+            width: 84%;
+            height: 5%;
+            border-radius: 999cqmin;
+            background: color-mix(in srgb, var(--muted, var(--text-dim)) 34%, var(--surface, var(--bg)));
+          }
+.mp-c-spring-stack-shuffle .sss-line + .sss-line {
+            width: 70%;
+          }

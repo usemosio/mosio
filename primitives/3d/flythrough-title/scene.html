@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>flythrough-title</title>
+<script type="importmap">{"imports":{"three":"/_lib/three@0.187.0/build/three.module.js","three/addons/":"/_lib/three@0.187.0/examples/jsm/"}}</script>
+<link rel="stylesheet" href="/shared/tokens.css">
+<link rel="stylesheet" href="/shared/prim.css">
+<style>html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); } canvas#c { position: absolute; inset: 0; display: block; }</style>
+</head>
+<body>
+<canvas id="c" data-mosio-id="flythrough-title/canvas"></canvas>
+<script type="module">
+import * as THREE from "three";
+import { createStage } from "/_lib/mosio-three@0.1.0/mosio-three.js";
+import { createKit } from "/shared/mosio-kit-3d.js";
+import { buildProduct } from "/shared/demo-product.js";
+const K = createKit(THREE);
+const PATH = [[3.0, 0.4, 3.8], [1.8, 0.5, 2.6], [0.2, 0.7, 2.6], [-1.4, 0.7, 3.0], [-0.3, 0.9, 3.8]];
+await createStage({
+  THREE, canvas: document.getElementById("c"), backend: "webgl", shadows: true, background: K.tokens().get("bg"), fov: 32,
+  async setup(ctx) {
+    const tokens = K.tokens();
+    await ctx.roomEnvironment(0.2);
+    K.floor(ctx, { radius: 6, color: "bg", tokens });
+    K.lights.rim(ctx, { target: [0, 0.4, 0], size: 0.9, tokens });      // two coloured edge lights, dim key
+    const product = buildProduct(K, ctx, { tokens });
+    ctx.scene.add(product);
+    const title = await K.text3d(ctx, { text: "ORBIT", font: "/assets/fonts/inter-extrabold.typeface.json", size: 0.5, depth: 0.13,
+      material: K.materials(tokens).metal("text", { roughness: 0.28 }), id: "title/text" });
+    title.position.set(0, 1.15, -1.4);
+    ctx.scene.add(title);
+    const cam = K.camera(ctx.camera)
+      .followPath({ points: PATH, lookPoints: [[0, 0.4, 0], [0, 0.55, -0.4], [0, 0.9, -1.1], [0, 1.1, -1.4]], start: 0, end: 4.2, ease: "power2.inOut", fov: [34, 28] })
+      .pushIn({ from: PATH[PATH.length - 1], target: [0, 1.1, -1.4], amount: 0.3, start: 4.2, end: 6, ease: "power2.out" });
+    ctx.tracks = K.tracks(cam, K.appear(title, { start: 1.2, end: 2.1, rise: 0.25, scaleFrom: 0.8, ease: "back.out(1.6)" }), K.turntable(product, { dps: 25 }));
+  },
+  update(t, f, ctx) { ctx.tracks.at(t); },
+});
+</script>
+</body></html>

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="per-word-rise/scene">
+    <div class="mp-center"><p class="mp-display" style="font-size:calc(var(--fs-display)*0.7)" data-mosio-id="per-word-rise/text">Every word arrives right when it is read</p></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.perWordRise(tl, '[data-mosio-id="per-word-rise/text"]', { at: 0.2, duration: 2.4, exit: true });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

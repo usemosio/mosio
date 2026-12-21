@@ -1,0 +1,1224 @@
+[
+ {
+  "fn": "changeSetFromCoreDiff",
+  "args": [
+   {
+    "from": "r1",
+    "to": "r2",
+    "changes": [
+     {
+      "file": "scenes/a.html",
+      "kind": "element_changed",
+      "id": "x/y"
+     }
+    ]
+   },
+   {
+    "project_id": "/p/one",
+    "name": "meta",
+    "description": "",
+    "format_version": 0,
+    "revision_id": "abc123",
+    "dirty": false,
+    "composition": {
+     "width": 640,
+     "height": 360,
+     "rate": {
+      "num": 24,
+      "den": 1
+     },
+     "total_frames": 84,
+     "background": "#000000",
+     "seed": 0,
+     "libraries": []
+    },
+    "scenes": [
+     {
+      "id": "a",
+      "src": "scenes/a.html",
+      "frames": 24,
+      "start_frame": 0,
+      "title": "Intro",
+      "role": "intro"
+     },
+     {
+      "id": "b",
+      "src": "scenes/b.html",
+      "frames": 24,
+      "start_frame": 18
+     },
+     {
+      "id": "c",
+      "src": "scenes/c.html",
+      "frames": 24,
+      "start_frame": 12,
+      "role": "x"
+     },
+     {
+      "id": "d",
+      "src": "scenes/d.html",
+      "frames": 24,
+      "start_frame": 36
+     },
+     {
+      "id": "e",
+      "src": "scenes/e.html",
+      "frames": 24,
+      "start_frame": 60,
+      "title": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "role": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    ],
+    "transitions": [
+     {
+      "from": "a",
+      "to": "b",
+      "kind": "wipe-left",
+      "frames": 6,
+      "start_frame": 18
+     },
+     {
+      "from": "b",
+      "to": "c",
+      "kind": "push-left",
+      "frames": 30,
+      "start_frame": 12
+     }
+    ],
+    "audio": [],
+    "assets": [],
+    "seq": 7
+   }
+  ],
+  "out": {
+   "from": "r1",
+   "to": "r2",
+   "changes": [
+    {
+     "file": "scenes/a.html",
+     "kind": "element_changed",
+     "id": "x/y"
+    }
+   ],
+   "affected_scenes": [
+    "a"
+   ],
+   "changed_ranges": [
+    {
+     "start": 0,
+     "end": 24
+    }
+   ],
+   "whole_project": false
+  }
+ },
+ {
+  "fn": "changeSetFromCoreDiff",
+  "args": [
+   {
+    "from": "r1",
+    "to": "r2",
+    "changes": [
+     {
+      "file": "scenes/e.html",
+      "kind": "element_changed",
+      "id": "x/y"
+     },
+     {
+      "file": "scenes/a.html",
+      "kind": "bytes_changed",
+      "id": "x/y"
+     },
+     {
+      "file": "scenes/b.html",
+      "kind": "element_changed",
+      "id": "x/y"
+     }
+    ]
+   },
+   {
+    "project_id": "/p/one",
+    "name": "meta",
+    "description": "",
+    "format_version": 0,
+    "revision_id": "abc123",
+    "dirty": false,
+    "composition": {
+     "width": 640,
+     "height": 360,
+     "rate": {
+      "num": 24,
+      "den": 1
+     },
+     "total_frames": 84,
+     "background": "#000000",
+     "seed": 0,
+     "libraries": []
+    },
+    "scenes": [
+     {
+      "id": "a",
+      "src": "scenes/a.html",
+      "frames": 24,
+      "start_frame": 0,
+      "title": "Intro",
+      "role": "intro"
+     },
+     {
+      "id": "b",
+      "src": "scenes/b.html",
+      "frames": 24,
+      "start_frame": 18
+     },
+     {
+      "id": "c",
+      "src": "scenes/c.html",
+      "frames": 24,
+      "start_frame": 12,
+      "role": "x"
+     },
+     {
+      "id": "d",
+      "src": "scenes/d.html",
+      "frames": 24,
+      "start_frame": 36
+     },
+     {
+      "id": "e",
+      "src": "scenes/e.html",
+      "frames": 24,
+      "start_frame": 60,
+      "title": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "role": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    ],
+    "transitions": [
+     {
+      "from": "a",
+      "to": "b",
+      "kind": "wipe-left",
+      "frames": 6,
+      "start_frame": 18
+     },
+     {
+      "from": "b",
+      "to": "c",
+      "kind": "push-left",
+      "frames": 30,
+      "start_frame": 12
+     }
+    ],
+    "audio": [],
+    "assets": [],
+    "seq": 7
+   }
+  ],
+  "out": {
+   "from": "r1",
+   "to": "r2",
+   "changes": [
+    {
+     "file": "scenes/e.html",
+     "kind": "element_changed",
+     "id": "x/y"
+    },
+    {
+     "file": "scenes/a.html",
+     "kind": "bytes_changed",
+     "id": "x/y"
+    },
+    {
+     "file": "scenes/b.html",
+     "kind": "element_changed",
+     "id": "x/y"
+    }
+   ],
+   "affected_scenes": [
+    "e",
+    "a",
+    "b"
+   ],
+   "changed_ranges": [
+    {
+     "start": 0,
+     "end": 42
+    },
+    {
+     "start": 60,
+     "end": 84
+    }
+   ],
+   "whole_project": false
+  }
+ },
+ {
+  "fn": "changeSetFromCoreDiff",
+  "args": [
+   {
+    "from": "r1",
+    "to": "r2",
+    "changes": [
+     {
+      "file": "scenes/d.html",
+      "kind": "element_changed",
+      "id": "x/y"
+     },
+     {
+      "file": "scenes/e.html",
+      "kind": "bytes_changed",
+      "id": "x/y"
+     }
+    ]
+   },
+   {
+    "project_id": "/p/one",
+    "name": "meta",
+    "description": "",
+    "format_version": 0,
+    "revision_id": "abc123",
+    "dirty": false,
+    "composition": {
+     "width": 640,
+     "height": 360,
+     "rate": {
+      "num": 24,
+      "den": 1
+     },
+     "total_frames": 84,
+     "background": "#000000",
+     "seed": 0,
+     "libraries": []
+    },
+    "scenes": [
+     {
+      "id": "a",
+      "src": "scenes/a.html",
+      "frames": 24,
+      "start_frame": 0,
+      "title": "Intro",
+      "role": "intro"
+     },
+     {
+      "id": "b",
+      "src": "scenes/b.html",
+      "frames": 24,
+      "start_frame": 18
+     },
+     {
+      "id": "c",
+      "src": "scenes/c.html",
+      "frames": 24,
+      "start_frame": 12,
+      "role": "x"
+     },
+     {
+      "id": "d",
+      "src": "scenes/d.html",
+      "frames": 24,
+      "start_frame": 36
+     },
+     {
+      "id": "e",
+      "src": "scenes/e.html",
+      "frames": 24,
+      "start_frame": 60,
+      "title": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "role": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    ],
+    "transitions": [
+     {
+      "from": "a",
+      "to": "b",
+      "kind": "wipe-left",
+      "frames": 6,
+      "start_frame": 18
+     },
+     {
+      "from": "b",
+      "to": "c",
+      "kind": "push-left",
+      "frames": 30,
+      "start_frame": 12
+     }
+    ],
+    "audio": [],
+    "assets": [],
+    "seq": 7
+   }
+  ],
+  "out": {
+   "from": "r1",
+   "to": "r2",
+   "changes": [
+    {
+     "file": "scenes/d.html",
+     "kind": "element_changed",
+     "id": "x/y"
+    },
+    {
+     "file": "scenes/e.html",
+     "kind": "bytes_changed",
+     "id": "x/y"
+    }
+   ],
+   "affected_scenes": [
+    "d",
+    "e"
+   ],
+   "changed_ranges": [
+    {
+     "start": 36,
+     "end": 84
+    }
+   ],
+   "whole_project": false
+  }
+ },
+ {
+  "fn": "changeSetFromCoreDiff",
+  "args": [
+   {
+    "from": "r1",
+    "to": "r2",
+    "changes": [
+     {
+      "file": "mosio.json",
+      "kind": "element_changed",
+      "id": "x/y"
+     }
+    ]
+   },
+   {
+    "project_id": "/p/one",
+    "name": "meta",
+    "description": "",
+    "format_version": 0,
+    "revision_id": "abc123",
+    "dirty": false,
+    "composition": {
+     "width": 640,
+     "height": 360,
+     "rate": {
+      "num": 24,
+      "den": 1
+     },
+     "total_frames": 84,
+     "background": "#000000",
+     "seed": 0,
+     "libraries": []
+    },
+    "scenes": [
+     {
+      "id": "a",
+      "src": "scenes/a.html",
+      "frames": 24,
+      "start_frame": 0,
+      "title": "Intro",
+      "role": "intro"
+     },
+     {
+      "id": "b",
+      "src": "scenes/b.html",
+      "frames": 24,
+      "start_frame": 18
+     },
+     {
+      "id": "c",
+      "src": "scenes/c.html",
+      "frames": 24,
+      "start_frame": 12,
+      "role": "x"
+     },
+     {
+      "id": "d",
+      "src": "scenes/d.html",
+      "frames": 24,
+      "start_frame": 36
+     },
+     {
+      "id": "e",
+      "src": "scenes/e.html",
+      "frames": 24,
+      "start_frame": 60,
+      "title": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "role": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    ],
+    "transitions": [
+     {
+      "from": "a",
+      "to": "b",
+      "kind": "wipe-left",
+      "frames": 6,
+      "start_frame": 18
+     },
+     {
+      "from": "b",
+      "to": "c",
+      "kind": "push-left",
+      "frames": 30,
+      "start_frame": 12
+     }
+    ],
+    "audio": [],
+    "assets": [],
+    "seq": 7
+   }
+  ],
+  "out": {
+   "from": "r1",
+   "to": "r2",
+   "changes": [
+    {
+     "file": "mosio.json",
+     "kind": "element_changed",
+     "id": "x/y"
+    }
+   ],
+   "affected_scenes": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e"
+   ],
+   "changed_ranges": [
+    {
+     "start": 0,
+     "end": 84
+    }
+   ],
+   "whole_project": true
+  }
+ },
+ {
+  "fn": "changeSetFromCoreDiff",
+  "args": [
+   {
+    "from": "r1",
+    "to": "r2",
+    "changes": [
+     {
+      "file": "review/notes.json",
+      "kind": "element_changed",
+      "id": "x/y"
+     },
+     {
+      "file": "review/n1.png",
+      "kind": "bytes_changed",
+      "id": "x/y"
+     }
+    ]
+   },
+   {
+    "project_id": "/p/one",
+    "name": "meta",
+    "description": "",
+    "format_version": 0,
+    "revision_id": "abc123",
+    "dirty": false,
+    "composition": {
+     "width": 640,
+     "height": 360,
+     "rate": {
+      "num": 24,
+      "den": 1
+     },
+     "total_frames": 84,
+     "background": "#000000",
+     "seed": 0,
+     "libraries": []
+    },
+    "scenes": [
+     {
+      "id": "a",
+      "src": "scenes/a.html",
+      "frames": 24,
+      "start_frame": 0,
+      "title": "Intro",
+      "role": "intro"
+     },
+     {
+      "id": "b",
+      "src": "scenes/b.html",
+      "frames": 24,
+      "start_frame": 18
+     },
+     {
+      "id": "c",
+      "src": "scenes/c.html",
+      "frames": 24,
+      "start_frame": 12,
+      "role": "x"
+     },
+     {
+      "id": "d",
+      "src": "scenes/d.html",
+      "frames": 24,
+      "start_frame": 36
+     },
+     {
+      "id": "e",
+      "src": "scenes/e.html",
+      "frames": 24,
+      "start_frame": 60,
+      "title": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "role": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    ],
+    "transitions": [
+     {
+      "from": "a",
+      "to": "b",
+      "kind": "wipe-left",
+      "frames": 6,
+      "start_frame": 18
+     },
+     {
+      "from": "b",
+      "to": "c",
+      "kind": "push-left",
+      "frames": 30,
+      "start_frame": 12
+     }
+    ],
+    "audio": [],
+    "assets": [],
+    "seq": 7
+   }
+  ],
+  "out": {
+   "from": "r1",
+   "to": "r2",
+   "changes": [
+    {
+     "file": "review/notes.json",
+     "kind": "element_changed",
+     "id": "x/y"
+    },
+    {
+     "file": "review/n1.png",
+     "kind": "bytes_changed",
+     "id": "x/y"
+    }
+   ],
+   "affected_scenes": [],
+   "changed_ranges": [],
+   "whole_project": false
+  }
+ },
+ {
+  "fn": "changeSetFromCoreDiff",
+  "args": [
+   {
+    "from": "r1",
+    "to": "r2",
+    "changes": [
+     {
+      "file": "shared/x.css",
+      "kind": "element_changed",
+      "id": "x/y"
+     },
+     {
+      "file": "scenes/c.html",
+      "kind": "bytes_changed",
+      "id": "x/y"
+     }
+    ]
+   },
+   {
+    "project_id": "/p/one",
+    "name": "meta",
+    "description": "",
+    "format_version": 0,
+    "revision_id": "abc123",
+    "dirty": false,
+    "composition": {
+     "width": 640,
+     "height": 360,
+     "rate": {
+      "num": 24,
+      "den": 1
+     },
+     "total_frames": 84,
+     "background": "#000000",
+     "seed": 0,
+     "libraries": []
+    },
+    "scenes": [
+     {
+      "id": "a",
+      "src": "scenes/a.html",
+      "frames": 24,
+      "start_frame": 0,
+      "title": "Intro",
+      "role": "intro"
+     },
+     {
+      "id": "b",
+      "src": "scenes/b.html",
+      "frames": 24,
+      "start_frame": 18
+     },
+     {
+      "id": "c",
+      "src": "scenes/c.html",
+      "frames": 24,
+      "start_frame": 12,
+      "role": "x"
+     },
+     {
+      "id": "d",
+      "src": "scenes/d.html",
+      "frames": 24,
+      "start_frame": 36
+     },
+     {
+      "id": "e",
+      "src": "scenes/e.html",
+      "frames": 24,
+      "start_frame": 60,
+      "title": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "role": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    ],
+    "transitions": [
+     {
+      "from": "a",
+      "to": "b",
+      "kind": "wipe-left",
+      "frames": 6,
+      "start_frame": 18
+     },
+     {
+      "from": "b",
+      "to": "c",
+      "kind": "push-left",
+      "frames": 30,
+      "start_frame": 12
+     }
+    ],
+    "audio": [],
+    "assets": [],
+    "seq": 7
+   }
+  ],
+  "out": {
+   "from": "r1",
+   "to": "r2",
+   "changes": [
+    {
+     "file": "shared/x.css",
+     "kind": "element_changed",
+     "id": "x/y"
+    },
+    {
+     "file": "scenes/c.html",
+     "kind": "bytes_changed",
+     "id": "x/y"
+    }
+   ],
+   "affected_scenes": [
+    "c",
+    "a",
+    "b",
+    "d",
+    "e"
+   ],
+   "changed_ranges": [
+    {
+     "start": 0,
+     "end": 84
+    }
+   ],
+   "whole_project": true
+  }
+ },
+ {
+  "fn": "changeSetFromCoreDiff",
+  "args": [
+   {
+    "from": "r1",
+    "to": "r2",
+    "changes": [
+     {
+      "file": "shared/x.css",
+      "kind": "element_changed",
+      "id": "x/y"
+     }
+    ]
+   },
+   {
+    "project_id": "/p/one",
+    "name": "meta",
+    "description": "",
+    "format_version": 0,
+    "revision_id": "abc123",
+    "dirty": false,
+    "composition": {
+     "width": 640,
+     "height": 360,
+     "rate": {
+      "num": 24,
+      "den": 1
+     },
+     "total_frames": 84,
+     "background": "#000000",
+     "seed": 0,
+     "libraries": []
+    },
+    "scenes": [
+     {
+      "id": "a",
+      "src": "scenes/a.html",
+      "frames": 24,
+      "start_frame": 0,
+      "title": "Intro",
+      "role": "intro"
+     },
+     {
+      "id": "b",
+      "src": "scenes/b.html",
+      "frames": 24,
+      "start_frame": 18
+     },
+     {
+      "id": "c",
+      "src": "scenes/c.html",
+      "frames": 24,
+      "start_frame": 12,
+      "role": "x"
+     },
+     {
+      "id": "d",
+      "src": "scenes/d.html",
+      "frames": 24,
+      "start_frame": 36
+     },
+     {
+      "id": "e",
+      "src": "scenes/e.html",
+      "frames": 24,
+      "start_frame": 60,
+      "title": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "role": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    ],
+    "transitions": [
+     {
+      "from": "a",
+      "to": "b",
+      "kind": "wipe-left",
+      "frames": 6,
+      "start_frame": 18
+     },
+     {
+      "from": "b",
+      "to": "c",
+      "kind": "push-left",
+      "frames": 30,
+      "start_frame": 12
+     }
+    ],
+    "audio": [],
+    "assets": [],
+    "seq": 7
+   },
+   {
+    "a": [
+     "/shared/x.css"
+    ],
+    "c": [
+     "shared/x.css",
+     "other"
+    ]
+   }
+  ],
+  "out": {
+   "from": "r1",
+   "to": "r2",
+   "changes": [
+    {
+     "file": "shared/x.css",
+     "kind": "element_changed",
+     "id": "x/y"
+    }
+   ],
+   "affected_scenes": [
+    "a",
+    "c"
+   ],
+   "changed_ranges": [
+    {
+     "start": 0,
+     "end": 36
+    }
+   ],
+   "whole_project": false
+  }
+ },
+ {
+  "fn": "changeSetFromCoreDiff",
+  "args": [
+   {
+    "from": "r1",
+    "to": "r2",
+    "changes": [
+     {
+      "file": "shared/x.css",
+      "kind": "element_changed",
+      "id": "x/y"
+     },
+     {
+      "file": "shared/z.css",
+      "kind": "bytes_changed",
+      "id": "x/y"
+     },
+     {
+      "file": "scenes/b.html",
+      "kind": "element_changed",
+      "id": "x/y"
+     }
+    ]
+   },
+   {
+    "project_id": "/p/one",
+    "name": "meta",
+    "description": "",
+    "format_version": 0,
+    "revision_id": "abc123",
+    "dirty": false,
+    "composition": {
+     "width": 640,
+     "height": 360,
+     "rate": {
+      "num": 24,
+      "den": 1
+     },
+     "total_frames": 84,
+     "background": "#000000",
+     "seed": 0,
+     "libraries": []
+    },
+    "scenes": [
+     {
+      "id": "a",
+      "src": "scenes/a.html",
+      "frames": 24,
+      "start_frame": 0,
+      "title": "Intro",
+      "role": "intro"
+     },
+     {
+      "id": "b",
+      "src": "scenes/b.html",
+      "frames": 24,
+      "start_frame": 18
+     },
+     {
+      "id": "c",
+      "src": "scenes/c.html",
+      "frames": 24,
+      "start_frame": 12,
+      "role": "x"
+     },
+     {
+      "id": "d",
+      "src": "scenes/d.html",
+      "frames": 24,
+      "start_frame": 36
+     },
+     {
+      "id": "e",
+      "src": "scenes/e.html",
+      "frames": 24,
+      "start_frame": 60,
+      "title": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "role": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    ],
+    "transitions": [
+     {
+      "from": "a",
+      "to": "b",
+      "kind": "wipe-left",
+      "frames": 6,
+      "start_frame": 18
+     },
+     {
+      "from": "b",
+      "to": "c",
+      "kind": "push-left",
+      "frames": 30,
+      "start_frame": 12
+     }
+    ],
+    "audio": [],
+    "assets": [],
+    "seq": 7
+   },
+   {
+    "a": [
+     "shared/x.css"
+    ],
+    "c": [
+     "shared/x.css"
+    ]
+   }
+  ],
+  "out": {
+   "from": "r1",
+   "to": "r2",
+   "changes": [
+    {
+     "file": "shared/x.css",
+     "kind": "element_changed",
+     "id": "x/y"
+    },
+    {
+     "file": "shared/z.css",
+     "kind": "bytes_changed",
+     "id": "x/y"
+    },
+    {
+     "file": "scenes/b.html",
+     "kind": "element_changed",
+     "id": "x/y"
+    }
+   ],
+   "affected_scenes": [
+    "a",
+    "c",
+    "b",
+    "d",
+    "e"
+   ],
+   "changed_ranges": [
+    {
+     "start": 0,
+     "end": 84
+    }
+   ],
+   "whole_project": true
+  }
+ },
+ {
+  "fn": "changeSetFromCoreDiff",
+  "args": [
+   {
+    "from": "r1",
+    "to": "r2",
+    "changes": []
+   },
+   {
+    "project_id": "/p/one",
+    "name": "meta",
+    "description": "",
+    "format_version": 0,
+    "revision_id": "abc123",
+    "dirty": false,
+    "composition": {
+     "width": 640,
+     "height": 360,
+     "rate": {
+      "num": 24,
+      "den": 1
+     },
+     "total_frames": 84,
+     "background": "#000000",
+     "seed": 0,
+     "libraries": []
+    },
+    "scenes": [
+     {
+      "id": "a",
+      "src": "scenes/a.html",
+      "frames": 24,
+      "start_frame": 0,
+      "title": "Intro",
+      "role": "intro"
+     },
+     {
+      "id": "b",
+      "src": "scenes/b.html",
+      "frames": 24,
+      "start_frame": 18
+     },
+     {
+      "id": "c",
+      "src": "scenes/c.html",
+      "frames": 24,
+      "start_frame": 12,
+      "role": "x"
+     },
+     {
+      "id": "d",
+      "src": "scenes/d.html",
+      "frames": 24,
+      "start_frame": 36
+     },
+     {
+      "id": "e",
+      "src": "scenes/e.html",
+      "frames": 24,
+      "start_frame": 60,
+      "title": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "role": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    ],
+    "transitions": [
+     {
+      "from": "a",
+      "to": "b",
+      "kind": "wipe-left",
+      "frames": 6,
+      "start_frame": 18
+     },
+     {
+      "from": "b",
+      "to": "c",
+      "kind": "push-left",
+      "frames": 30,
+      "start_frame": 12
+     }
+    ],
+    "audio": [],
+    "assets": [],
+    "seq": 7
+   }
+  ],
+  "out": {
+   "from": "r1",
+   "to": "r2",
+   "changes": [],
+   "affected_scenes": [],
+   "changed_ranges": [],
+   "whole_project": false
+  }
+ },
+ {
+  "fn": "changeSetFromCoreDiff",
+  "args": [
+   {
+    "from": "r1",
+    "to": "r2",
+    "changes": [
+     {
+      "file": "scenes/a.html",
+      "kind": "element_changed",
+      "id": "x/y"
+     }
+    ]
+   },
+   {
+    "project_id": "/p/two",
+    "name": "ntsc",
+    "description": "d",
+    "format_version": 1,
+    "revision_id": null,
+    "dirty": null,
+    "composition": {
+     "width": 1920,
+     "height": 1080,
+     "rate": {
+      "num": 30000,
+      "den": 1001
+     },
+     "total_frames": 135,
+     "background": "#112233",
+     "seed": 42,
+     "libraries": [
+      "gsap"
+     ]
+    },
+    "scenes": [
+     {
+      "id": "a",
+      "src": "scenes/a.html",
+      "frames": 90,
+      "start_frame": 0
+     },
+     {
+      "id": "b",
+      "src": "scenes/b.html",
+      "frames": 60,
+      "start_frame": 75
+     }
+    ],
+    "transitions": [
+     {
+      "from": "a",
+      "to": "b",
+      "kind": "crossfade",
+      "frames": 15,
+      "start_frame": 75
+     }
+    ],
+    "audio": [
+     {
+      "id": "m",
+      "src": "assets/m.wav",
+      "start_frame": 10,
+      "gain_db": -6
+     },
+     {
+      "id": "n",
+      "src": "assets/n.mp3",
+      "start_frame": 0,
+      "gain_db": 0
+     }
+    ],
+    "assets": [
+     {
+      "path": "shared/x.css",
+      "kind": "style",
+      "declared_as": "shared"
+     },
+     {
+      "path": "shared/y.js",
+      "kind": "script",
+      "declared_as": "shared"
+     },
+     {
+      "path": "assets/logo.png",
+      "kind": "image",
+      "declared_as": "asset"
+     },
+     {
+      "path": "assets/clip.mp4",
+      "kind": "video",
+      "declared_as": "asset"
+     },
+     {
+      "path": "assets/f.woff2",
+      "kind": "font",
+      "declared_as": "asset"
+     }
+    ],
+    "seq": 0
+   }
+  ],
+  "out": {
+   "from": "r1",
+   "to": "r2",
+   "changes": [
+    {
+     "file": "scenes/a.html",
+     "kind": "element_changed",
+     "id": "x/y"
+    }
+   ],
+   "affected_scenes": [
+    "a"
+   ],
+   "changed_ranges": [
+    {
+     "start": 0,
+     "end": 90
+    }
+   ],
+   "whole_project": false
+  }
+ }
+]

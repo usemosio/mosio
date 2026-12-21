@@ -1,0 +1,131 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "flash-sale-burst",
+  "title": "Flash sale burst",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "Two headline words stamp in, a big percent pops with a shake, two crossed ribbons run their text in opposite directions, then a deadline label and stamp land.",
+  "api": "MosioPrims.flashSaleBurst(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds its own markup.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "word_1": {
+      "type": "string",
+      "default": "Flash",
+      "description": "First headline word.",
+      "maxLength": 12
+    },
+    "word_2": {
+      "type": "string",
+      "default": "Sale!",
+      "description": "Second headline word.",
+      "maxLength": 12
+    },
+    "percent": {
+      "type": "integer",
+      "default": 50,
+      "description": "Discount percent (1 to 99), written as N%.",
+      "min": 1,
+      "max": 99
+    },
+    "percent_suffix": {
+      "type": "string",
+      "default": "OFF",
+      "description": "Word after the percent; \"\" hides it.",
+      "maxLength": 8
+    },
+    "ribbon_1": {
+      "type": "string",
+      "default": "SEMUA MENU DISKON",
+      "description": "Text repeated on the first ribbon.",
+      "maxLength": 28
+    },
+    "ribbon_2": {
+      "type": "string",
+      "default": "SAMPAI MINGGU",
+      "description": "Text repeated on the second ribbon.",
+      "maxLength": 28
+    },
+    "deadline_label": {
+      "type": "string",
+      "default": "Berakhir",
+      "description": "Label above the deadline; \"\" hides it.",
+      "maxLength": 16
+    },
+    "deadline": {
+      "type": "string",
+      "default": "Minggu, 23.59 WIB",
+      "description": "Deadline stamp text.",
+      "maxLength": 28
+    }
+  },
+  "timing": {
+    "natural_s": 5.6,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "accent",
+    "surface",
+    "text-on-accent",
+    "font-display"
+  ],
+  "use_when": [
+    "a time-limited sale announcement",
+    "a loud promo beat"
+  ],
+  "avoid_when": [
+    "calm education or storytelling videos",
+    "more than one discount"
+  ],
+  "pairs_with": [
+    "price-drop",
+    "voucher-ticket",
+    "confetti-burst"
+  ],
+  "usage": "MosioPrims.flashSaleBurst(tl, '[data-mosio-id=\"shop/root\"]', { at: 0.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 204,
+    "frames": [
+      50,
+      100,
+      168
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

@@ -1,0 +1,294 @@
+[
+ {
+  "fn": "findingFromCore",
+  "args": [
+   {
+    "code": "E_X",
+    "severity": "error",
+    "detail": "d",
+    "fix": "f",
+    "scene": "a",
+    "id": "a/t",
+    "frame": 3,
+    "evidence_image": "e.png",
+    "source": "s"
+   }
+  ],
+  "out": {
+   "code": "E_X",
+   "severity": "error",
+   "detail": "d",
+   "fix": "f",
+   "scene_id": "a",
+   "element_id": "a/t",
+   "frame": 3,
+   "evidence_image": "e.png",
+   "source": "s"
+  }
+ },
+ {
+  "fn": "findingFromCore",
+  "args": [
+   {
+    "message": "only message"
+   }
+  ],
+  "out": {
+   "code": "E_INTERNAL",
+   "severity": "warning",
+   "detail": "only message"
+  }
+ },
+ {
+  "fn": "findingFromCore",
+  "args": [
+   {
+    "code": "W_Y",
+    "severity": "bogus",
+    "message": "m",
+    "detail": ""
+   }
+  ],
+  "out": {
+   "code": "W_Y",
+   "severity": "warning",
+   "detail": ""
+  }
+ },
+ {
+  "fn": "findingFromCore",
+  "args": [
+   {
+    "code": 5,
+    "severity": "info",
+    "frame": "3",
+    "fix": "",
+    "scene": ""
+   }
+  ],
+  "out": {
+   "code": "E_INTERNAL",
+   "severity": "info",
+   "detail": ""
+  }
+ },
+ {
+  "fn": "findingFromCore",
+  "args": [
+   {}
+  ],
+  "out": {
+   "code": "E_INTERNAL",
+   "severity": "warning",
+   "detail": ""
+  }
+ },
+ {
+  "fn": "findingFromCore",
+  "args": [
+   {
+    "code": "E_Z",
+    "severity": "warning",
+    "detail": "dd",
+    "message": "mm",
+    "frame": 0
+   }
+  ],
+  "out": {
+   "code": "E_Z",
+   "severity": "warning",
+   "detail": "dd",
+   "frame": 0
+  }
+ },
+ {
+  "fn": "boxFromCore",
+  "args": [
+   {
+    "id": "a/b",
+    "rect": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "visible": true,
+    "text": "hi",
+    "text_overflow": true
+   }
+  ],
+  "out": {
+   "id": "a/b",
+   "rect": {
+    "x": 1,
+    "y": 2,
+    "width": 3,
+    "height": 4
+   },
+   "visible": true,
+   "text": "hi",
+   "text_overflow": true
+  }
+ },
+ {
+  "fn": "boxFromCore",
+  "args": [
+   {
+    "id": "a/b",
+    "rect": [
+     1.5,
+     2,
+     3,
+     4
+    ],
+    "visible": false
+   }
+  ],
+  "out": {
+   "id": "a/b",
+   "rect": {
+    "x": 1.5,
+    "y": 2,
+    "width": 3,
+    "height": 4
+   },
+   "visible": false
+  }
+ },
+ {
+  "fn": "boxFromCore",
+  "args": [
+   {
+    "id": "a/b",
+    "rect": {
+     "x": 1,
+     "y": 2,
+     "width": 3,
+     "height": 4
+    }
+   }
+  ],
+  "out": {
+   "id": "a/b",
+   "rect": {
+    "x": 1,
+    "y": 2,
+    "width": 3,
+    "height": 4
+   },
+   "visible": true
+  }
+ },
+ {
+  "fn": "boxFromCore",
+  "args": [
+   {
+    "id": "a/b",
+    "rect": {
+     "left": 1,
+     "top": 2,
+     "w": 3,
+     "h": 4
+    },
+    "text": 5,
+    "text_overflow": "x"
+   }
+  ],
+  "out": {
+   "id": "a/b",
+   "rect": {
+    "x": 1,
+    "y": 2,
+    "width": 3,
+    "height": 4
+   },
+   "visible": true
+  }
+ },
+ {
+  "fn": "boxFromCore",
+  "args": [
+   {
+    "id": "a/b",
+    "rect": {
+     "x": 1,
+     "y": 2,
+     "width": 3
+    }
+   }
+  ],
+  "err": "E_BAD_RESPONSE: element box a/b rect is not numeric"
+ },
+ {
+  "fn": "boxFromCore",
+  "args": [
+   {
+    "id": "a/b",
+    "rect": [
+     1,
+     2,
+     3
+    ]
+   }
+  ],
+  "err": "E_BAD_RESPONSE: element box a/b rect is not numeric"
+ },
+ {
+  "fn": "boxFromCore",
+  "args": [
+   {
+    "id": 7,
+    "rect": "nope"
+   }
+  ],
+  "err": "E_BAD_RESPONSE: element box 7 has no usable rect"
+ },
+ {
+  "fn": "boxFromCore",
+  "args": [
+   {
+    "rect": null
+   }
+  ],
+  "err": "E_BAD_RESPONSE: element box undefined has no usable rect"
+ },
+ {
+  "fn": "boxFromCore",
+  "args": [
+   {
+    "id": "z"
+   }
+  ],
+  "err": "E_BAD_RESPONSE: element box z has no usable rect"
+ },
+ {
+  "fn": "boxFromCore",
+  "args": [
+   {
+    "id": "z",
+    "rect": {
+     "x": "1",
+     "y": 2,
+     "width": 3,
+     "height": 4
+    }
+   }
+  ],
+  "err": "E_BAD_RESPONSE: element box z rect is not numeric"
+ },
+ {
+  "fn": "boxFromCore",
+  "args": [
+   {
+    "id": "z",
+    "rect": [
+     1,
+     2,
+     3,
+     "4"
+    ]
+   }
+  ],
+  "err": "E_BAD_RESPONSE: element box z rect is not numeric"
+ }
+]

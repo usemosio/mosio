@@ -1,0 +1,53 @@
+/* svg-stroke-trace: converted, see primitive.json source */
+.mp-c-svg-stroke-trace { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-svg-stroke-trace .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-svg-stroke-trace .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-svg-stroke-trace *,
+.mp-c-svg-stroke-trace *::before,
+.mp-c-svg-stroke-trace *::after {
+            box-sizing: border-box;
+          }
+.mp-c-svg-stroke-trace .mp-cr {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            container-type: size;
+            isolation: isolate;
+            pointer-events: none;
+          }
+.mp-c-svg-stroke-trace .sst-clip {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+          }
+.mp-c-svg-stroke-trace .sst-stage {
+            width: 88cqw;
+            height: 70cqh;
+            opacity: 0;
+            will-change: transform, opacity;
+          }
+.mp-c-svg-stroke-trace .sst-svg {
+            display: block;
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+          }
+.mp-c-svg-stroke-trace .sst-fill,
+.mp-c-svg-stroke-trace .sst-stroke {
+            stroke-linecap: round;
+            stroke-linejoin: round;
+          }
+.mp-c-svg-stroke-trace .sst-fill {
+            fill: var(--sst-accent);
+            stroke: none;
+            opacity: 0;
+          }
+.mp-c-svg-stroke-trace .sst-stroke {
+            fill: none;
+            stroke: var(--sst-accent);
+            filter: drop-shadow(
+              0 0 1.8cqmin color-mix(in srgb, var(--sst-accent) 34%, transparent)
+            );
+          }

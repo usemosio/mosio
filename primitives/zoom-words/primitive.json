@@ -1,0 +1,150 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "zoom-words",
+  "title": "Zoom Words",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "Huge words fade into a long line while the camera rides the write head.",
+  "api": "MosioPrims.zoomWords(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "font_size": {
+      "description": "Type size in pixels, before the camera zoom.",
+      "type": "number",
+      "default": 64,
+      "min": 12,
+      "max": 160
+    },
+    "zoom": {
+      "description": "Camera zoom on the whole line.",
+      "type": "number",
+      "default": 2.2,
+      "min": 1,
+      "max": 4
+    },
+    "color": {
+      "description": "Text color.",
+      "type": "string",
+      "default": "var(--text-dim)"
+    },
+    "font_weight": {
+      "description": "Weight of the text.",
+      "type": "string",
+      "default": "400",
+      "enum": [
+        "400",
+        "500",
+        "600",
+        "700"
+      ]
+    },
+    "word_gap": {
+      "description": "Frames per word across the whole phrase (30 fps).",
+      "type": "number",
+      "default": 12,
+      "min": 4,
+      "max": 24
+    },
+    "anchor": {
+      "description": "Horizontal position of the write head, 0 left to 1 right.",
+      "type": "number",
+      "default": 0.5,
+      "min": 0.2,
+      "max": 0.9
+    },
+    "blur": {
+      "description": "Starting defocus as a fraction of the zoomed font size.",
+      "type": "number",
+      "default": 0.04,
+      "min": 0,
+      "max": 0.3
+    },
+    "blur_frames": {
+      "description": "Frames the defocus takes to sharpen (30 fps).",
+      "type": "number",
+      "default": 60,
+      "min": 10,
+      "max": 120
+    },
+    "text": {
+      "description": "Phrase written word by word while the camera follows.",
+      "type": "string",
+      "default": "Still piecing together tools"
+    }
+  },
+  "timing": {
+    "natural_s": 2.5,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "text",
+    "text-dim"
+  ],
+  "use_when": [
+    "An intro should open uncomfortably close: huge words appear one by one while the camera tracks the growing line off-frame.",
+    "The shot starts slightly defocused and sharpens while the reveal runs."
+  ],
+  "avoid_when": [
+    "The whole phrase must fit the frame at rest: use per-word-crossfade or word-stream.",
+    "You need character-by-character typing with a caret: use typewriter."
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "letter-cascade",
+    "fade"
+  ],
+  "usage": "MosioPrims.zoomWords(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      14,
+      45,
+      77
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/Remocn/remocn",
+    "path": "registry/remocn/zoom-words/index.tsx",
+    "licence": "MIT",
+    "commit": "126221ae00ba86eb40b65731b125ff398687d3b7",
+    "author": "Remocn",
+    "catalogue_item": "blocks/components/zoom-words",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

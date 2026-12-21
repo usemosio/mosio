@@ -1,0 +1,42 @@
+{
+  "mosio": 0,
+  "name": "inspect-mark-card",
+  "description": "Mark-in-card fixture (9:16): a barcode (a row of bars) that runs past its label's right border must be reported as W_MARK_OUTSIDE_CARD; a barcode that fits, a label that clips (overflow hidden), and full-bleed layers (a backdrop bigger than the card, a layer behind it, a glow) must not. A barcode with no data-mosio-id of its own is still reported (under the nearest ancestor ID).",
+  "width": 720,
+  "height": 1280,
+  "fps": 30,
+  "seed": 5,
+  "background": "#0b1020",
+  "libraries": [],
+  "shared": [],
+  "assets": [],
+  "scenes": [
+    {
+      "id": "overrun",
+      "src": "scenes/overrun.html",
+      "frames": 30
+    },
+    {
+      "id": "inside",
+      "src": "scenes/inside.html",
+      "frames": 30
+    },
+    {
+      "id": "clips",
+      "src": "scenes/clips.html",
+      "frames": 30
+    },
+    {
+      "id": "fullbleed",
+      "src": "scenes/fullbleed.html",
+      "frames": 30
+    },
+    {
+      "id": "anon",
+      "src": "scenes/anon.html",
+      "frames": 30
+    }
+  ],
+  "transitions": [],
+  "audio": []
+}

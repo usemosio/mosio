@@ -1,0 +1,11 @@
+{
+  "media_id": "upl_00000000-0000-4000-8000-000000000003",
+  "status": "ready",
+  "transcript": {
+    "language": "id",
+    "model": "whisper-test",
+    "word_count": 6,
+    "dropped": 2,
+    "phrases": [{ "start": 0, "end": 1, "text": "Halo semua." }, { "start": 1.2, "end": 2.4, "text": "Ini contoh." }]
+  }
+}

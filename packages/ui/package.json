@@ -1,0 +1,47 @@
+{
+  "name": "@mosio/ui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Shared Mosio Studio primitives, Wonder design tokens (generated) and the Feather icon subset",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "sideEffects": [
+    "./src/styles.css",
+    "./src/generated/*.css"
+  ],
+  "files": [
+    "dist",
+    "src",
+    "wonder"
+  ],
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./icons": {
+      "source": "./src/icons.ts",
+      "types": "./dist/icons.d.ts",
+      "default": "./dist/icons.js"
+    },
+    "./styles.css": "./src/styles.css",
+    "./tokens.json": "./src/generated/tokens.json"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "tokens": "node --experimental-strip-types scripts/tokens.ts",
+    "tokens:check": "node --experimental-strip-types scripts/tokens.ts --check"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.9.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "cmdk": "1.1.1",
+    "tailwind-merge": "3.7.0"
+  }
+}

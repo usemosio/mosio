@@ -1,0 +1,1 @@
+{ "kind": "correctness", "checks": { "determinism_runs": 3, "random_order": true, "box_left_px_at_frame": { "0": 0, "30": 180, "45": 270 } } }

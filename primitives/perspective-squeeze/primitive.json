@@ -1,0 +1,120 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "perspective-squeeze",
+  "title": "Perspective Squeeze",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "Two lines of heavy type endlessly trade height while corner-pinned perspective bends the flat stack into receding planes.",
+  "api": "MosioPrims.perspectiveSqueeze(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "fill": {
+      "description": "Text color.",
+      "type": "string",
+      "default": "var(--text)"
+    },
+    "upper_font": {
+      "description": "CSS font-family of the upper line. Anton is loaded.",
+      "type": "string",
+      "default": "Anton, Impact, 'Arial Narrow', sans-serif"
+    },
+    "lower_font": {
+      "description": "CSS font-family of the lower line.",
+      "type": "string",
+      "default": "Anton, Impact, 'Arial Narrow', sans-serif"
+    },
+    "line_gap": {
+      "description": "Gap between the two lines inside the block, in stage pixels (1920×1080 stage).",
+      "type": "number",
+      "default": 50,
+      "min": 0,
+      "max": 200
+    },
+    "upper_text": {
+      "description": "Top line, set large.",
+      "type": "string",
+      "default": "STUDIO"
+    },
+    "lower_text": {
+      "description": "Bottom line.",
+      "type": "string",
+      "default": "BEST"
+    }
+  },
+  "timing": {
+    "natural_s": 7.5,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "text"
+  ],
+  "use_when": [
+    "A looping hold (an outro, a background title, a stream screen) needs constant, hypnotic typographic motion.",
+    "You want an editorial poster feel: heavy condensed type crushed and stretched like a print layout come alive.",
+    "Two short words can share the frame: both lines are forced to the same width."
+  ],
+  "avoid_when": [
+    "You need an entrance or a reveal: the type is fully visible from the first frame; use kinetic-warp.",
+    "The copy must stay easily readable throughout: lines spend most of the loop crushed to a third of their height.",
+    "You only need the vertical stretch without the perspective bend."
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "letter-cascade",
+    "fade"
+  ],
+  "usage": "MosioPrims.perspectiveSqueeze(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 240,
+    "frames": [
+      36,
+      120,
+      204
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/Remocn/remocn",
+    "path": "registry/remocn/perspective-squeeze/index.tsx",
+    "licence": "MIT",
+    "commit": "126221ae00ba86eb40b65731b125ff398687d3b7",
+    "author": "Remocn",
+    "catalogue_item": "blocks/components/perspective-squeeze",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

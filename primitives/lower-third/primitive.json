@@ -1,0 +1,102 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "lower-third",
+  "title": "Lower third",
+  "kind": "structure",
+  "version": "0.1.0",
+  "summary": "Name bar and caption in the lower-left corner: bar grows, text slides in.",
+  "api": "MosioPrims.lowerThird(tl, target, vars)",
+  "target": "The lower-third element holding the parts.",
+  "parts": [
+    {
+      "name": "name",
+      "required": true,
+      "description": "main line"
+    },
+    {
+      "name": "role",
+      "required": false,
+      "description": "secondary line"
+    },
+    {
+      "name": "bar",
+      "required": false,
+      "description": "accent bar"
+    }
+  ],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "stagger": {
+      "type": "number",
+      "default": 0.1,
+      "min": 0,
+      "max": 0.25,
+      "description": "Seconds between name and role."
+    }
+  },
+  "timing": {
+    "natural_s": 0.6,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out",
+  "tokens": [
+    "accent",
+    "text",
+    "text-dim"
+  ],
+  "use_when": [
+    "naming a speaker, place or product over footage",
+    "a label that stays 3-6 seconds"
+  ],
+  "avoid_when": [
+    "full-screen text scenes",
+    "vertical 9:16 layouts where the bottom is covered by platform UI (raise --margin)"
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "fade",
+    "cursor-click"
+  ],
+  "usage": "MosioPrims.lowerThird(tl, '#speaker', { at: 0.5, duration: 4, exit: true })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      12,
+      45,
+      73
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

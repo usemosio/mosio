@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/shared/brand.css">
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+<style>
+  #end { position: absolute; left: 0; top: 560px; width: 1080px; text-align: center; }
+  #big { font-size: 96px; line-height: 1.05; text-shadow: 0 8px 30px #000a; }
+  #big em { font-style: normal; color: var(--amber); }
+  #cta { display: inline-block; margin-top: 40px; font-size: 38px; padding: 20px 40px; border-radius: 999px; background: #fafafa; color: #0a0a0f; }
+  #veil { position: absolute; inset: 0; background: #0a0a0f; opacity: 0; }
+</style></head>
+<body>
+  <div id="veil" data-mosio-id="outro/veil"></div>
+  <div id="end" data-mosio-id="outro/end">
+    <div id="big" data-mosio-id="outro/big">Edit one thing.<br><em>Render one thing.</em></div>
+    <div id="cta" data-mosio-id="outro/cta">mosio render</div>
+  </div>
+<script>
+const tl = gsap.timeline({ paused: true });
+tl.to('#veil', { opacity: 0.35, duration: 0.8, ease: "none" }, 0);
+tl.fromTo('#big', { opacity: 0, y: 60 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 0.4);
+tl.fromTo('#cta', { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(2)" }, 1.1);
+tl.to('#veil', { opacity: 1, duration: 0.9, ease: "power1.in" }, 6.1);
+__mosio.timeline(tl);
+</script></body></html>

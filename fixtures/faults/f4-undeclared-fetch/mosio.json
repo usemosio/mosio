@@ -1,0 +1,3 @@
+{ "mosio": 0, "name": "fault-f4-undeclared-fetch", "description": "Reads a remote URL at render time (the render gate refuses it). Its data file is declared, as mosio fix declares every file under data/.",
+  "width": 640, "height": 360, "fps": 30, "seed": 0, "background": "#000000", "libraries": [], "shared": [], "assets": ["data/secret.json"],
+  "scenes": [ { "id": "s", "src": "scenes/s.html", "frames": 30 } ], "transitions": [], "audio": [] }

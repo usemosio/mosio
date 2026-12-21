@@ -1,0 +1,208 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "neon-flicker-text",
+  "title": "Neon Flicker Text",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "Lights a word tube by tube like a neon sign, with a mains hum that never quite settles and a dying flicker on the way out.",
+  "api": "MosioPrims.neonFlickerText(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "font_size": {
+      "description": "Text size in pixels.",
+      "type": "number",
+      "default": 96,
+      "min": 24,
+      "max": 260
+    },
+    "color": {
+      "description": "Text color.",
+      "type": "string",
+      "default": "var(--text)"
+    },
+    "font_weight": {
+      "description": "Weight of the text.",
+      "type": "number",
+      "default": 700,
+      "min": 100,
+      "max": 900
+    },
+    "font": {
+      "description": "Typeface.",
+      "type": "string",
+      "default": "geist",
+      "enum": [
+        "geist",
+        "poppins",
+        "playfair",
+        "grotesk"
+      ]
+    },
+    "mode": {
+      "description": "What one animated unit is.",
+      "type": "string",
+      "default": "chars",
+      "enum": [
+        "chars",
+        "words",
+        "lines"
+      ]
+    },
+    "order": {
+      "description": "Order the units arrive in.",
+      "type": "string",
+      "default": "start",
+      "enum": [
+        "start",
+        "end",
+        "center",
+        "edges",
+        "random"
+      ]
+    },
+    "stagger_frames": {
+      "description": "Frames (30 per second) between one unit and the next.",
+      "type": "number",
+      "default": 4,
+      "min": 0,
+      "max": 20
+    },
+    "duration_frames": {
+      "description": "Frames one unit takes to arrive.",
+      "type": "number",
+      "default": 24,
+      "min": 1,
+      "max": 90
+    },
+    "delay_frames": {
+      "description": "Frames before the first unit starts.",
+      "type": "number",
+      "default": 6,
+      "min": 0,
+      "max": 120
+    },
+    "item_exit": {
+      "description": "Play an exit at the end of the clip.",
+      "type": "boolean",
+      "default": true
+    },
+    "glow_color": {
+      "description": "Colour of the glow around each lit tube.",
+      "type": "string",
+      "default": "var(--accent)"
+    },
+    "glow_size": {
+      "description": "Reach of the glow in pixels.",
+      "type": "number",
+      "default": 26,
+      "min": 0,
+      "max": 120
+    },
+    "off_level": {
+      "description": "Brightness of an unlit tube between strikes (0 to 1).",
+      "type": "number",
+      "default": 0.14,
+      "min": 0,
+      "max": 0.6
+    },
+    "hum": {
+      "description": "Depth of the slow brightness wobble once lit.",
+      "type": "number",
+      "default": 0.12,
+      "min": 0,
+      "max": 0.6
+    },
+    "buzz": {
+      "description": "Chance per beat that a lit tube stutters.",
+      "type": "number",
+      "default": 0.06,
+      "min": 0,
+      "max": 0.5
+    },
+    "flicker_on_exit": {
+      "description": "Let the tubes die in stutters when the exit plays.",
+      "type": "boolean",
+      "default": true
+    },
+    "text": {
+      "description": "The text. A line break starts a new line.",
+      "type": "string",
+      "default": "Open late."
+    }
+  },
+  "timing": {
+    "natural_s": 5,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "text",
+    "accent"
+  ],
+  "use_when": [
+    "A word or short phrase should read as a neon sign: nightlife, retro, arcade, a late-night offer.",
+    "You want per-letter ignition with a living hum while it holds."
+  ],
+  "avoid_when": [
+    "The sign must be one connected glass tube drawn along a path: use neon-sign.",
+    "The tone is calm or corporate."
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "letter-cascade",
+    "fade"
+  ],
+  "usage": "MosioPrims.neonFlickerText(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 165,
+    "frames": [
+      25,
+      83,
+      140
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/riaz37/remotion-ui",
+    "path": "apps/web/registry/bases/default/primitives/neon-flicker-text.tsx",
+    "licence": "MIT",
+    "commit": "0aecaca2b61a167992e1205d10e4da16d8a71331",
+    "author": "RemotionUI",
+    "catalogue_item": "blocks/components/neon-flicker-text",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "menu-price-board",
+  "title": "Menu price board",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "A menu board: kicker and title, then two to eight rows with dotted leaders slide in one by one, followed by a note, a footer and a light sweep along the prices.",
+  "api": "MosioPrims.menuPriceBoard(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds its own markup.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "kicker": {
+      "type": "string",
+      "default": "Dari dapur kami,",
+      "description": "Small line above the title; \"\" hides it.",
+      "maxLength": 24
+    },
+    "title": {
+      "type": "string",
+      "default": "Menu Hari Ini",
+      "description": "Board title.",
+      "maxLength": 28
+    },
+    "items": {
+      "type": "object[]",
+      "default": [
+        {
+          "name": "Nasi Ayam Bakar",
+          "price": 25000,
+          "note": "sambal matah, lalapan"
+        },
+        {
+          "name": "Soto Betawi",
+          "price": 28000,
+          "note": "kuah santan gurih"
+        },
+        {
+          "name": "Mie Goreng Jawa",
+          "price": 22000,
+          "note": "pakai telur bebek"
+        },
+        {
+          "name": "Es Teh Serai",
+          "price": 8000,
+          "note": "segar, tidak terlalu manis"
+        }
+      ],
+      "description": "2 to 8 rows, each { name (up to 24 chars), price (whole rupiah), note (up to 32 chars, shown for up to 5 rows) }."
+    },
+    "note": {
+      "type": "string",
+      "default": "favorit!",
+      "description": "Hand-written style note; \"\" hides it.",
+      "maxLength": 16
+    },
+    "footer_name": {
+      "type": "string",
+      "default": "Dapur Mama Ika",
+      "description": "Footer shop name; \"\" hides it.",
+      "maxLength": 28
+    },
+    "footer_line": {
+      "type": "string",
+      "default": "Buka setiap hari 10.00–21.00",
+      "description": "Footer line; \"\" hides it.",
+      "maxLength": 40
+    },
+    "footer_button": {
+      "type": "string",
+      "default": "Pesan: 0812-3456-7890",
+      "description": "Footer pill; \"\" hides it.",
+      "maxLength": 28
+    }
+  },
+  "timing": {
+    "natural_s": 6.5,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "accent",
+    "surface",
+    "text-on-accent",
+    "font-display"
+  ],
+  "use_when": [
+    "a menu or price list",
+    "a daily special board"
+  ],
+  "avoid_when": [
+    "more than eight rows",
+    "prices that are not whole rupiah"
+  ],
+  "pairs_with": [
+    "price-drop",
+    "cta-lockup",
+    "pop"
+  ],
+  "usage": "MosioPrims.menuPriceBoard(tl, '[data-mosio-id=\"shop/root\"]', { at: 0.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 231,
+    "frames": [
+      58,
+      117,
+      195
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

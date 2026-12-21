@@ -1,0 +1,46 @@
+{
+  "mosio": 1,
+  "name": "bscene-exploded",
+  "description": "Declarative Blender scene: exploded view with a camera crane (EEVEE).",
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "seed": 7,
+  "background": "#07080c",
+  "libraries": [],
+  "assets": [
+    "assets/speaker.glb",
+    "blender/exploded.blender.json"
+  ],
+  "requires": [
+    "blender-eevee"
+  ],
+  "renders": [
+    {
+      "id": "hero",
+      "kind": "blender",
+      "scene": "blender/exploded.blender.json",
+      "frames": 120,
+      "proxy": {
+        "scale": 0.25,
+        "samples": 4
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "shot",
+      "src": "scenes/shot.html",
+      "frames": 120
+    }
+  ],
+  "output": {
+    "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+    }
+  }
+}

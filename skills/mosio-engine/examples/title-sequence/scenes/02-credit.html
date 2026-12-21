@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/brand.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <style>
+    body { background: var(--ink); color: var(--paper); }
+    .line { position: absolute; left: var(--margin); top: 250px; width: 1632px; font: 800 210px/1.04 "Inter Display"; letter-spacing: -0.03em; }
+    .next { position: absolute; left: var(--margin); top: 830px; font: 300 64px/1.2 "Inter"; color: var(--paper); }
+    .next b { font-weight: 400; color: #f0825a; }
+    .rule { position: absolute; left: var(--margin); top: 770px; width: 560px; height: 6px; background: #f0825a; transform-origin: left center; }
+  </style>
+</head>
+<body>
+  <div class="scene" data-mosio-id="credit/scene">
+    <p class="line" data-mosio-id="credit/line">
+      <span class="mask"><span data-mosio-id="credit/l1">Filmed over</span></span>
+      <span class="mask"><span data-mosio-id="credit/l2">one harvest</span></span>
+    </p>
+    <div class="rule" data-mosio-id="credit/rule"></div>
+    <p class="next" data-mosio-id="credit/next">Coming this <b>autumn</b></p>
+  </div>
+  <script>
+    const T = { first: 0.5, second: 0.6, next: 0.9 };
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('[data-mosio-id="credit/l1"]', { yPercent: 115 }, { yPercent: 0, duration: 0.8, ease: 'expo.out' }, T.first);
+    tl.fromTo('[data-mosio-id="credit/l2"]', { yPercent: 115 }, { yPercent: 0, duration: 0.8, ease: 'expo.out' }, T.second);
+    tl.fromTo('[data-mosio-id="credit/next"]', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' }, T.next);
+    // the last moving part: the rule keeps drawing until just before the end
+    tl.fromTo('[data-mosio-id="credit/rule"]', { scaleX: 0.1 }, { scaleX: 1, duration: 1.9, ease: 'sine.inOut' }, 1.5);
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

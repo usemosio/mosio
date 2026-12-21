@@ -1,0 +1,136 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "type-wall",
+  "title": "Type Wall",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "Rows of one word fill the frame, run in alternating directions at different speeds in heavy, narrow and outline faces, with an accent band through the middle.",
+  "api": "MosioPrims.typeWall(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "color": {
+      "description": "Color of the rows.",
+      "type": "string",
+      "default": "var(--text)"
+    },
+    "accent": {
+      "description": "Color of the middle band.",
+      "type": "string",
+      "default": "var(--accent)"
+    },
+    "accent_text": {
+      "description": "Text color on the band.",
+      "type": "string",
+      "default": "var(--bg)"
+    },
+    "font_size": {
+      "description": "Height of one row in reference pixels (720 high stage).",
+      "type": "number",
+      "default": 64,
+      "min": 24,
+      "max": 180
+    },
+    "seed": {
+      "description": "Changes each row's speed and starting point.",
+      "type": "number",
+      "default": 7,
+      "min": 0,
+      "max": 99
+    },
+    "speed": {
+      "description": "Playback speed multiplier.",
+      "type": "number",
+      "default": 1,
+      "min": 0.25,
+      "max": 4
+    },
+    "text": {
+      "description": "The word repeated along every row.",
+      "type": "string",
+      "default": "MOTION"
+    },
+    "separator": {
+      "description": "Mark between repeats.",
+      "type": "string",
+      "default": "·"
+    }
+  },
+  "timing": {
+    "natural_s": 5,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "bg",
+    "text",
+    "accent"
+  ],
+  "use_when": [
+    "A loud full-screen beat for one word, such as a section title, a manifesto word or a transition card.",
+    "A busy, graphic backdrop behind a short overlay that should read as pure energy.",
+    "Kinetic poster typography should run for as long as the scene needs."
+  ],
+  "avoid_when": [
+    "One strip of scrolling text is enough, as a ticker or a separator: use infinite-marquee.",
+    "The rows should recede in perspective rather than fill the frame flat: use perspective-marquee.",
+    "A single word should stay readable at the center with quieter repeats: use echo-stack."
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "letter-cascade",
+    "fade"
+  ],
+  "usage": "MosioPrims.typeWall(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 165,
+    "frames": [
+      25,
+      83,
+      140
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/Remocn/remocn",
+    "path": "registry/remocn/type-wall/index.tsx",
+    "licence": "MIT",
+    "commit": "126221ae00ba86eb40b65731b125ff398687d3b7",
+    "author": "Remocn",
+    "catalogue_item": "blocks/components/type-wall",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

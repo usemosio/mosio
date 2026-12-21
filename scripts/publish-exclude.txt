@@ -1,0 +1,19 @@
+# Paths kept out of the public tree that scripts/publish-fresh.sh builds (one per line; a trailing / is a directory).
+# They stay in this repository. Keep this list short and give the reason next to each entry.
+
+# notes for coding agents working in this repository
+CLAUDE.md
+# review-bot config that points at paths outside this repository
+.coderabbit.yaml
+# the hosted render service: image, Cloud Build and Workflows files, its benchmarks and design notes
+deploy/cloudrun/
+docs/deploy/
+.github/workflows/cloudrun-image.yml
+.github/workflows/gpu-image.yml
+fixtures/cloudrun-gpu/
+scripts/hpbench/
+# internal design records
+docs/design/
+# Depot-only CI (the public repository runs on GitHub-hosted runners)
+.depot/
+.github/workflows/mac-bench.yml

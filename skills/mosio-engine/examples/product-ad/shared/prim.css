@@ -1,0 +1,61 @@
+/* Layout for the primitives' markup. Colours and sizes come only from the theme tokens (tokens.css). */
+@font-face { font-family: "Inter"; font-weight: 400; src: url("/assets/fonts/Inter-Regular.otf") format("opentype"); }
+@font-face { font-family: "Inter"; font-weight: 700; src: url("/assets/fonts/Inter-Bold.otf") format("opentype"); }
+@font-face { font-family: "Inter"; font-weight: 800; src: url("/assets/fonts/Inter-ExtraBold.otf") format("opentype"); }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: var(--w); height: var(--h); overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--font-body); }
+.mp-scene { position: absolute; inset: 0; overflow: hidden; }
+.mp-layer { position: absolute; inset: 0; overflow: hidden; background: var(--bg); }
+.mp-center { position: absolute; inset: var(--margin); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: calc(var(--fs-body) * 0.5); }
+.mp-center.is-centered { align-items: center; text-align: center; }
+.mp-display { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-display); line-height: 1.05; letter-spacing: -0.02em; }
+.mp-body { font-size: var(--fs-body); font-weight: 700; line-height: 1.25; }
+.mp-dim { color: var(--text-dim); font-weight: 400; }
+.mp-accent, .acc { color: var(--accent); }
+.mp-main { color: var(--main); }
+.mp-big { font-family: var(--font-display); font-weight: 800; font-size: calc(var(--fs-display) * 1.6); line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+/* split text: each word sits in a mask; chars are inline-block so they can move */
+.mp-m { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.12em; margin-bottom: -0.12em; }
+.mp-w { display: inline-block; white-space: nowrap; }
+.mp-c { display: inline-block; }
+.mp-card { background: var(--surface); border-radius: var(--radius); padding: calc(var(--fs-body) * 0.8); }
+.mp-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* title-card */
+.mp-eyebrow { font-size: calc(var(--fs-body) * 0.6); font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--main); }
+.mp-rule { width: calc(var(--fs-display) * 1.6); height: calc(var(--fs-display) * 0.07); background: var(--accent); border-radius: 99px; transform-origin: left center; }
+/* lower-third */
+.mp-lower-third { position: absolute; left: var(--margin); bottom: var(--margin); display: flex; gap: calc(var(--fs-body) * 0.4); align-items: stretch; }
+.mp-lower-third [data-mp="bar"] { width: calc(var(--fs-body) * 0.16); background: var(--accent); border-radius: 99px; transform-origin: top center; }
+.mp-lower-third [data-mp="name"] { font-family: var(--font-display); font-weight: 800; font-size: calc(var(--fs-body) * 1.15); line-height: 1.1; }
+.mp-lower-third [data-mp="role"] { font-size: calc(var(--fs-body) * 0.7); color: var(--text-dim); }
+/* cta-lockup */
+.mp-button { display: inline-block; background: var(--accent); color: var(--text-on-accent); font-weight: 800; font-size: var(--fs-body); padding: 0.5em 1.4em; border-radius: 999px; }
+/* cursor-click */
+.mp-cursor-layer { position: absolute; inset: 0; pointer-events: none; }
+.mp-cursor { position: absolute; left: 0; top: 0; width: calc(var(--fs-body) * 0.9); height: calc(var(--fs-body) * 0.9); }
+.mp-cursor svg { width: 100%; height: 100%; display: block; fill: var(--text); stroke: var(--bg); stroke-width: 1.5; stroke-linejoin: round; }
+.mp-ripple { position: absolute; width: calc(var(--fs-body) * 1.4); height: calc(var(--fs-body) * 1.4); margin: calc(var(--fs-body) * -0.7) 0 0 calc(var(--fs-body) * -0.7); border-radius: 50%; border: 3px solid var(--main); }
+/* bar-chart-reveal: columns; each bar has --v (0-100, share of the tallest) */
+.mp-bars { display: flex; align-items: flex-end; gap: calc(var(--fs-body) * 0.6); height: calc(var(--h) * 0.5); width: 100%; }
+.mp-bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: calc(var(--fs-body) * 0.2); }
+.mp-bar [data-mp="value"] { font-weight: 800; font-size: calc(var(--fs-body) * 0.8); font-variant-numeric: tabular-nums; }
+.mp-bar [data-mp="fill"] { width: 100%; height: calc(var(--v) * 0.8%); background: var(--main); border-radius: var(--radius) var(--radius) 0 0; transform-origin: bottom center; }
+.mp-bar.is-hot [data-mp="fill"] { background: var(--accent); }
+.mp-bar [data-mp="label"] { font-size: calc(var(--fs-body) * 0.6); color: var(--text-dim); }
+/* stat-counter */
+.mp-stat { display: flex; flex-direction: column; gap: calc(var(--fs-body) * 0.3); }
+.mp-stat [data-mp="figure"] { display: flex; align-items: baseline; gap: 0.06em; color: var(--accent); }
+.mp-stat [data-mp="unit"] { font-size: 0.5em; color: var(--main); }
+.mp-stat [data-mp="label"] { font-size: var(--fs-body); font-weight: 700; }
+/* transitions: dip overlay is created by the primitive */
+.mp-dip { position: absolute; inset: 0; z-index: 999; pointer-events: none; }
+/* highlight-sweep and underline-draw: the marker and the line are backgrounds of the text element, sized by the primitive */
+.mp-hl { background-image: linear-gradient(color-mix(in srgb, var(--mp-tone, var(--accent)) 62%, transparent), color-mix(in srgb, var(--mp-tone, var(--accent)) 62%, transparent)); background-repeat: no-repeat; background-position: 0% 88%; background-size: 0% 58%; padding: 0 0.1em; border-radius: 0.1em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.mp-ul { background-image: linear-gradient(var(--mp-tone, var(--main)), var(--mp-tone, var(--main))); background-repeat: no-repeat; background-position: 0% 100%; background-size: 0% 0.09em; padding-bottom: 0.1em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+/* word-swap: the words share one grid cell; the slot is as wide as the widest word and clips the moving words */
+.mp-slot { display: inline-grid; overflow: hidden; vertical-align: top; padding: 0 0.06em 0.12em; margin: 0 -0.06em -0.12em; }
+.mp-slot > [data-mp="word"] { grid-area: 1 / 1; white-space: nowrap; display: inline-block; }
+/* typewriter: a caret takes no room; its bar hangs off a zero-size box that sits between two letters */
+.mp-caret { display: inline-block; width: 0; height: 0; position: relative; vertical-align: baseline; }
+.mp-caret::after { content: ""; position: absolute; left: 0.04em; bottom: -0.18em; width: 0.09em; height: 0.98em; border-radius: 0.04em; background: var(--mp-tone, var(--accent)); }
+.mp-fx { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }

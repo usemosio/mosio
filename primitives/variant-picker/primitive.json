@@ -1,0 +1,149 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "variant-picker",
+  "title": "Variant picker",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "A product card where a cursor picks a colour and then a size: the ring moves, the drawn tee changes tone and the chosen names swap in.",
+  "api": "MosioPrims.variantPicker(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds its own markup.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "product": {
+      "type": "string",
+      "default": "Kaos Polos",
+      "description": "Product name.",
+      "maxLength": 28
+    },
+    "price": {
+      "type": "integer",
+      "default": 89000,
+      "description": "Price in whole rupiah.",
+      "min": 0,
+      "max": 1000000000
+    },
+    "colors": {
+      "type": "object[]",
+      "default": [
+        {
+          "name": "Biru",
+          "tone": "--main"
+        },
+        {
+          "name": "Oranye",
+          "tone": "--accent"
+        },
+        {
+          "name": "Putih",
+          "tone": "--text"
+        }
+      ],
+      "description": "2 to 5 colours, each { name (up to 16 chars), tone (a theme token: --main, --accent, --text, --text-dim or --surface) }."
+    },
+    "color_pick": {
+      "type": "integer",
+      "default": 3,
+      "description": "Colour to pick, counted from 1 (at most the number of colours).",
+      "min": 1,
+      "max": 5
+    },
+    "sizes": {
+      "type": "string[]",
+      "default": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "description": "2 to 5 size labels (up to 6 characters each)."
+    },
+    "size_pick": {
+      "type": "integer",
+      "default": 3,
+      "description": "Size to pick, counted from 1 (at most the number of sizes).",
+      "min": 1,
+      "max": 5
+    },
+    "color_label": {
+      "type": "string",
+      "default": "Warna",
+      "description": "Label of the colour row.",
+      "maxLength": 16
+    },
+    "size_label": {
+      "type": "string",
+      "default": "Ukuran",
+      "description": "Label of the size row.",
+      "maxLength": 16
+    }
+  },
+  "timing": {
+    "natural_s": 5.0,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "accent",
+    "surface",
+    "text-on-accent",
+    "font-display"
+  ],
+  "use_when": [
+    "showing that a product comes in colours and sizes",
+    "an online-shop how-to (how to order)"
+  ],
+  "avoid_when": [
+    "products with one variant",
+    "real product photos (this draws a generic tee)"
+  ],
+  "pairs_with": [
+    "cursor-click",
+    "price-drop",
+    "pop"
+  ],
+  "usage": "MosioPrims.variantPicker(tl, '[data-mosio-id=\"shop/root\"]', { at: 0.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 186,
+    "frames": [
+      45,
+      90,
+      150
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

@@ -1,0 +1,110 @@
+{
+  "mosio": 1,
+  "name": "speaker-qris",
+  "description": "Speaker QRIS teardown: Blender EEVEE hero shot + Three.js exploded casing, PCB, speaker components, labels and HTML typography.",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "seed": 21,
+  "background": "#0b0d12",
+  "libraries": [
+    "three@0.187.0",
+    "mosio-three@0.1.0"
+  ],
+  "shared": [
+    "shared/studio.js",
+    "shared/showcase.css"
+  ],
+  "assets": [
+    "assets/speaker.glb",
+    "assets/fonts/Inter-Regular.otf",
+    "assets/fonts/Inter-Bold.otf",
+    "assets/fonts/InterDisplay-Bold.otf",
+    "blender/speaker.py"
+  ],
+  "requires": [
+    "webgl2",
+    "blender-eevee"
+  ],
+  "renders": [
+    {
+      "id": "hero",
+      "kind": "blender",
+      "scene": "blender/speaker.py",
+      "frames": 90,
+      "engine": "eevee",
+      "samples": 12,
+      "trust": "sandboxed",
+      "params": {
+        "shot": "turntable",
+        "lens": 50
+      },
+      "proxy": {
+        "scale": 0.25,
+        "samples": 4
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "hero",
+      "src": "scenes/01-hero.html",
+      "frames": 90
+    },
+    {
+      "id": "teardown",
+      "src": "scenes/02-teardown.html",
+      "frames": 210
+    },
+    {
+      "id": "pcb",
+      "src": "scenes/03-pcb.html",
+      "frames": 180
+    },
+    {
+      "id": "driver",
+      "src": "scenes/04-driver.html",
+      "frames": 150
+    },
+    {
+      "id": "cta",
+      "src": "scenes/05-cta.html",
+      "frames": 120
+    }
+  ],
+  "transitions": [
+    {
+      "from": "hero",
+      "to": "teardown",
+      "kind": "crossfade",
+      "frames": 15
+    },
+    {
+      "from": "teardown",
+      "to": "pcb",
+      "kind": "crossfade",
+      "frames": 15
+    },
+    {
+      "from": "pcb",
+      "to": "driver",
+      "kind": "crossfade",
+      "frames": 15
+    },
+    {
+      "from": "driver",
+      "to": "cta",
+      "kind": "crossfade",
+      "frames": 15
+    }
+  ],
+  "output": {
+    "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+    }
+  }
+}

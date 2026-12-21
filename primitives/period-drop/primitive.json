@@ -1,0 +1,132 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "period-drop",
+  "title": "Period Drop",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "A word rises out of its line, then a colored dot falls from above the frame, bounces with squash and stretch, and settles as the period.",
+  "api": "MosioPrims.periodDrop(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "color": {
+      "description": "Color of the word.",
+      "type": "string",
+      "default": "var(--text)"
+    },
+    "dot_color": {
+      "description": "Color of the falling period.",
+      "type": "string",
+      "default": "var(--accent)"
+    },
+    "font_size": {
+      "description": "Text size in reference pixels (720 high stage); long words shrink to fit.",
+      "type": "number",
+      "default": 160,
+      "min": 60,
+      "max": 280
+    },
+    "font_weight": {
+      "description": "Font weight, 100 to 900.",
+      "type": "number",
+      "default": 800,
+      "min": 100,
+      "max": 900
+    },
+    "dot_size": {
+      "description": "Dot diameter in em.",
+      "type": "number",
+      "default": 0.2,
+      "min": 0.08,
+      "max": 0.5
+    },
+    "speed": {
+      "description": "Playback speed multiplier.",
+      "type": "number",
+      "default": 1,
+      "min": 0.25,
+      "max": 4
+    },
+    "text": {
+      "description": "Word that rises, then gets its period.",
+      "type": "string",
+      "default": "studio"
+    }
+  },
+  "timing": {
+    "natural_s": 2.5,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "text",
+    "accent"
+  ],
+  "use_when": [
+    "An end card or a logo lockup should land with one physical, memorable beat.",
+    "A brand word should finish with a colored period, as in a wordmark.",
+    "A statement needs a full stop that the viewer actually sees arrive."
+  ],
+  "avoid_when": [
+    "The lockup is a row of brand marks rather than a word: use logo-enter.",
+    "The word should only rise out of its line, with no accent: use mask-reveal-up.",
+    "The ending should be quiet, without any bounce: use soft-blur-in."
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "letter-cascade",
+    "fade"
+  ],
+  "usage": "MosioPrims.periodDrop(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      14,
+      45,
+      77
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/Remocn/remocn",
+    "path": "registry/remocn/period-drop/index.tsx",
+    "licence": "MIT",
+    "commit": "126221ae00ba86eb40b65731b125ff398687d3b7",
+    "author": "Remocn",
+    "catalogue_item": "blocks/components/period-drop",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

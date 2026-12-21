@@ -1,0 +1,106 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "payment-methods-row",
+  "title": "Payment methods row",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "A heading rises and two to six generic payment chips pop in a row, each with a line glyph that draws itself.",
+  "api": "MosioPrims.paymentMethodsRow(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds its own markup.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "heading": {
+      "type": "string",
+      "default": "Bayar pakai apa saja",
+      "description": "Heading; \"\" hides it.",
+      "maxLength": 40
+    },
+    "methods": {
+      "type": "string[]",
+      "default": [
+        "Transfer bank",
+        "Kode QR",
+        "E-wallet",
+        "COD",
+        "Kartu"
+      ],
+      "description": "2 to 6 method names (up to 16 characters each). Glyphs are generic shapes, never brand logos."
+    },
+    "stagger": {
+      "type": "number",
+      "default": 0.14,
+      "description": "Seconds between chips.",
+      "min": 0.06,
+      "max": 0.4
+    }
+  },
+  "timing": {
+    "natural_s": 2.4,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "accent",
+    "surface",
+    "text-on-accent",
+    "font-display"
+  ],
+  "use_when": [
+    "telling customers how they can pay",
+    "a shop or checkout how-to"
+  ],
+  "avoid_when": [
+    "real bank or wallet logos (use your own artwork)",
+    "more than six methods"
+  ],
+  "pairs_with": [
+    "qr-pay-scan",
+    "price-drop",
+    "pop"
+  ],
+  "usage": "MosioPrims.paymentMethodsRow(tl, '[data-mosio-id=\"shop/root\"]', { at: 0.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 108,
+    "frames": [
+      21,
+      43,
+      72
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

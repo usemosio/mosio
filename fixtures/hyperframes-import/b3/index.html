@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="./gsap.min.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: #0B0D12; }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; font-family: "Inter", sans-serif; color: #fff; background: linear-gradient(135deg, #0B0D12 0%, #1A2233 100%); }
+      .abs { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+      .orb { position: absolute; border-radius: 50%; }
+      #orb1 { left: 1000px; top: -300px; width: 1100px; height: 1100px; background: radial-gradient(circle, rgba(120,200,255,0.22) 0%, rgba(120,200,255,0) 65%); }
+      #orb2 { left: -400px; top: 500px; width: 1100px; height: 1100px; background: radial-gradient(circle, rgba(70,110,200,0.28) 0%, rgba(70,110,200,0) 65%); }
+      #halo { left: 410px; top: -10px; width: 1100px; height: 1100px; background: radial-gradient(circle, rgba(120,200,255,0.32) 0%, rgba(120,200,255,0.08) 40%, rgba(120,200,255,0) 70%); }
+      #vig { background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 55%, rgba(4,6,10,0.55) 100%); }
+      #floor { left: 560px; top: 690px; width: 800px; height: 150px; border-radius: 50%; background: radial-gradient(ellipse, rgba(120,200,255,0.28) 0%, rgba(120,200,255,0) 70%); }
+      #pw { left: 460px; top: 10px; width: 1000px; height: 1000px; }
+      #prod { width: 1000px; height: 1000px; display: block; }
+      #ring { left: 510px; top: 70px; width: 900px; height: 900px; border-radius: 50%; border: 2px solid rgba(120,200,255,0.8); }
+      .eyebrow { position: absolute; left: 0; width: 1920px; text-align: center; top: 826px; font-size: 24px; font-weight: 600; letter-spacing: 0.5em; color: #78C8FF; text-indent: 0.5em; }
+      .title { position: absolute; left: 0; width: 1920px; text-align: center; top: 866px; font-size: 104px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+      .row { position: absolute; left: 1040px; width: 780px; height: 130px; display: flex; align-items: center; gap: 28px; }
+      .row .dot { width: 14px; height: 14px; border-radius: 50%; background: #78C8FF; box-shadow: 0 0 24px 4px rgba(120,200,255,0.7); flex: none; }
+      .row .t { font-size: 72px; font-weight: 400; letter-spacing: -0.02em; white-space: nowrap; color: rgba(255,255,255,0.92); }
+      .row .t b { font-weight: 800; color: #78C8FF; }
+      .rule { position: absolute; left: 1040px; width: 0; height: 2px; background: linear-gradient(90deg, rgba(120,200,255,0.7), rgba(120,200,255,0)); }
+      #price { position: absolute; left: 1000px; top: 440px; width: 840px; display: flex; align-items: baseline; gap: 22px; white-space: nowrap; }
+      #price .p { font-size: 170px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+      #price .a { font-size: 46px; font-weight: 600; color: #78C8FF; }
+      #cta-line { left: 1030px; top: 410px; }
+      #lg { position: absolute; left: 510px; top: 420px; width: 900px; height: 240px; display: block; }
+      #lring { left: 560px; top: 240px; width: 800px; height: 600px; background: radial-gradient(ellipse, rgba(120,200,255,0.30) 0%, rgba(120,200,255,0) 65%); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="15" data-width="1920" data-height="1080">
+      <div id="bg" class="abs clip" data-start="0" data-duration="15" data-track-index="0">
+        <div id="orb1" class="orb"></div>
+        <div id="orb2" class="orb"></div>
+        <div id="vig" class="abs"></div>
+      </div>
+
+      <div id="stage" class="abs clip" data-start="0" data-duration="13.9" data-track-index="1">
+        <div id="halo" class="orb"></div>
+        <div id="floor" class="orb"></div>
+        <div id="ring" class="orb"></div>
+        <div id="pw" class="abs"><img id="prod" src="assets/product-aurora-buds.png" /></div>
+      </div>
+
+      <div id="intro" class="abs clip" data-start="0" data-duration="4.9" data-track-index="2">
+        <div id="eyebrow" class="eyebrow">INTRODUCING</div>
+        <div id="title" class="title">Aurora Buds</div>
+      </div>
+
+      <div id="feat" class="abs clip" data-start="4.6" data-duration="7.2" data-track-index="2">
+        <div id="r1" class="row" style="top:300px"><span class="dot"></span><span class="t"><b>Adaptive</b> ANC</span></div>
+        <div id="r2" class="row" style="top:475px"><span class="dot"></span><span class="t"><b>40h</b> battery</span></div>
+        <div id="r3" class="row" style="top:650px"><span class="dot"></span><span class="t"><b>IPX5</b> sweat-proof</span></div>
+        <div id="rule1" class="rule" style="top:440px"></div>
+        <div id="rule2" class="rule" style="top:615px"></div>
+      </div>
+
+      <div id="offer" class="abs clip" data-start="11.3" data-duration="2.6" data-track-index="2">
+        <div id="price"><span class="p">$149</span><span class="a">— Available now</span></div>
+      </div>
+
+      <div id="end" class="abs clip" data-start="13.3" data-duration="1.7" data-track-index="3">
+        <div id="lring" class="orb"></div>
+        <img id="lg" src="assets/logo-aurora.png" />
+      </div>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      // ambient
+      tl.fromTo("#orb1", { x: 0, y: 0 }, { x: -140, y: 90, duration: 15, ease: "sine.inOut" }, 0);
+      tl.fromTo("#orb2", { x: 0, y: 0 }, { x: 160, y: -80, duration: 15, ease: "sine.inOut" }, 0);
+      // 1 reveal
+      tl.fromTo("#halo", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 2.2, ease: "power2.out" }, 0.2);
+      tl.fromTo("#ring", { opacity: 0.9, scale: 0.5 }, { opacity: 0, scale: 1.7, duration: 1.8, ease: "power2.out" }, 0.5);
+      tl.fromTo("#pw", { opacity: 0, y: 70, scale: 0.86 }, { opacity: 1, y: 0, scale: 1, duration: 1.8, ease: "power3.out" }, 0.5);
+      tl.fromTo("#prod", { filter: "blur(22px)" }, { filter: "blur(0px)", duration: 1.3, ease: "power2.out" }, 0.5);
+      tl.fromTo("#floor", { opacity: 0, scaleX: 0.5 }, { opacity: 1, scaleX: 1, duration: 1.6, ease: "power2.out" }, 0.8);
+      tl.fromTo("#eyebrow", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.8, ease: "power3.out" }, 1.9);
+      tl.fromTo("#title", { opacity: 0, y: 30, filter: "blur(12px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1.0, ease: "power3.out" }, 2.1);
+      // gentle float during reveal
+      tl.to("#pw", { y: -14, duration: 1.6, ease: "sine.inOut" }, 2.4);
+      tl.to("#pw", { y: 0, duration: 1.0, ease: "sine.inOut" }, 4.0);
+      tl.to("#eyebrow", { opacity: 0, y: -14, duration: 0.5, ease: "power2.in" }, 4.1);
+      tl.to("#title", { opacity: 0, y: -24, filter: "blur(10px)", duration: 0.6, ease: "power2.in" }, 4.1);
+      // 2 features: product glides left
+      tl.to("#pw", { x: -420, scale: 0.92, duration: 1.3, ease: "power3.inOut" }, 4.4);
+      tl.to("#halo", { x: -420, duration: 1.3, ease: "power3.inOut" }, 4.4);
+      tl.to("#floor", { x: -420, scaleX: 0.9, duration: 1.3, ease: "power3.inOut" }, 4.4);
+      const rows = [["#r1", 5.4], ["#r2", 7.2], ["#r3", 9.0]];
+      rows.forEach(([id, t], i) => {
+        tl.fromTo(id, { opacity: 0, x: 70, filter: "blur(10px)" }, { opacity: 1, x: 0, filter: "blur(0px)", duration: 0.9, ease: "power3.out" }, t);
+        if (i < 2) tl.to(id, { opacity: 0.4, duration: 0.6, ease: "power2.out" }, t + 1.7);
+      });
+      tl.fromTo("#rule1", { width: 0 }, { width: 700, duration: 1.0, ease: "power3.out" }, 7.0);
+      tl.fromTo("#rule2", { width: 0 }, { width: 700, duration: 1.0, ease: "power3.out" }, 8.8);
+      tl.to("#pw", { y: -12, duration: 3, ease: "sine.inOut" }, 6.0);
+      tl.to("#pw", { y: 0, duration: 2.2, ease: "sine.inOut" }, 9.0);
+      tl.to(["#r1", "#r2", "#r3", "#rule1", "#rule2"], { opacity: 0, x: -30, duration: 0.6, ease: "power2.in" }, 11.0);
+      // 3 price + CTA
+      tl.fromTo("#price .p", { opacity: 0, y: 50, scale: 0.9, filter: "blur(14px)" }, { opacity: 1, y: 0, scale: 1, filter: "blur(0px)", duration: 1.0, ease: "power3.out" }, 11.5);
+      tl.fromTo("#price .a", { opacity: 0, x: -24 }, { opacity: 1, x: 0, duration: 0.8, ease: "power3.out" }, 12.1);
+      tl.to("#pw", { scale: 0.98, duration: 1.8, ease: "sine.inOut" }, 11.4);
+      tl.to("#price", { opacity: 0, y: -20, duration: 0.5, ease: "power2.in" }, 13.3);
+      // 4 end on logo
+      tl.to(["#pw", "#halo", "#floor"], { opacity: 0, duration: 0.7, ease: "power2.in" }, 13.1);
+      tl.fromTo("#lring", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 1.2, ease: "power2.out" }, 13.4);
+      tl.fromTo("#lg", { opacity: 0, scale: 0.92, filter: "blur(12px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.9, ease: "power3.out" }, 13.5);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

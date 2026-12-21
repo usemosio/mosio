@@ -1,0 +1,120 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "focus-box",
+  "title": "Focus box",
+  "kind": "structure",
+  "version": "0.1.0",
+  "summary": "A rounded outline grows around an element and the rest of the frame dims; the box follows the element.",
+  "api": "MosioPrims.focusBox(tl, target, vars)",
+  "target": "A full-frame layer holding the box.",
+  "parts": [
+    {
+      "name": "box",
+      "required": true,
+      "description": "the outline; its box-shadow dims the rest of the frame"
+    }
+  ],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "on": {
+      "type": "selector|null",
+      "default": null,
+      "description": "Required. The element to frame. Aimed like cursor-click `press`: its box is measured once the page's fonts have loaded, on the timeline the scene script built."
+    },
+    "pad": {
+      "type": "number",
+      "default": 0.35,
+      "min": 0,
+      "max": 3,
+      "description": "Space between the element and the outline, in units of --fs-body."
+    },
+    "dim": {
+      "type": "number",
+      "default": 0.6,
+      "min": 0,
+      "max": 0.9,
+      "description": "How much the rest of the frame darkens toward --bg (0 = not at all)."
+    },
+    "tone": {
+      "type": "string",
+      "default": "accent",
+      "enum": [
+        "accent",
+        "main",
+        "text"
+      ],
+      "description": "Theme colour of the outline."
+    },
+    "follow": {
+      "type": "boolean",
+      "default": true,
+      "description": "Re-measure the element on every frame of the slot (at most 3600 frames) and move the box with it. false = measure once at `at`."
+    }
+  },
+  "timing": {
+    "natural_s": 0.5,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out",
+  "tokens": [
+    "accent",
+    "main",
+    "text",
+    "bg"
+  ],
+  "use_when": [
+    "drawing the eye to one control, row or number in a busy screen",
+    "a step-by-step walkthrough (one focus-box per step)"
+  ],
+  "avoid_when": [
+    "the whole frame is the point (nothing to dim)",
+    "an element that moves fast: the box keeps up frame by frame, but a fast-moving outline is hard to read"
+  ],
+  "pairs_with": [
+    "arrow-draw",
+    "cursor-click",
+    "zoom-to"
+  ],
+  "usage": "MosioPrims.focusBox(tl, '.focus-layer', { at: 2, on: '.pricing-row', duration: 3, exit: true })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      10,
+      45,
+      66
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

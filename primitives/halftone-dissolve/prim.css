@@ -1,0 +1,74 @@
+/* halftone-dissolve: converted, see primitive.json source */
+.mp-c-halftone-dissolve { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-halftone-dissolve .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-halftone-dissolve .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-halftone-dissolve *,
+.mp-c-halftone-dissolve *::before,
+.mp-c-halftone-dissolve *::after {
+            box-sizing: border-box;
+          }
+.mp-c-halftone-dissolve .mp-cr {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            container-type: size;
+            isolation: isolate;
+            color: var(--fg, var(--text));
+            font-family: var(--font-display, "Inter", system-ui, sans-serif);
+            pointer-events: none;
+          }
+.mp-c-halftone-dissolve .htd-clip {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            background: var(--bg, transparent);
+          }
+.mp-c-halftone-dissolve .htd-stage {
+            position: absolute;
+            inset: 0;
+            will-change: transform, opacity;
+          }
+.mp-c-halftone-dissolve .htd-scene {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+          }
+.mp-c-halftone-dissolve .htd-scene > img,
+.mp-c-halftone-dissolve .htd-scene > video {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+          }
+.mp-c-halftone-dissolve .htd-scene-b {
+            will-change: clip-path;
+            
+            background: var(--bg, transparent);
+          }
+.mp-c-halftone-dissolve .htd-ink {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+          }
+.mp-c-halftone-dissolve .htd-tile {
+            display: grid;
+            place-items: center;
+            width: 46cqmin;
+            height: 46cqmin;
+            border: 0.18cqmin solid
+              color-mix(in srgb, var(--htd-tile-tint) 46%, var(--border, var(--surface)));
+            border-radius: var(--radius, 3cqmin);
+            background: color-mix(in srgb, var(--surface, var(--bg)) 88%, var(--htd-tile-tint));
+            box-shadow: 0 3cqh 9cqh color-mix(in srgb, var(--bg, var(--bg)) 35%, transparent);
+          }
+.mp-c-halftone-dissolve .htd-tile-glyph {
+            color: var(--htd-tile-tint);
+            font-size: 22cqmin;
+            font-weight: 600;
+            line-height: 1;
+            letter-spacing: 0.02em;
+          }

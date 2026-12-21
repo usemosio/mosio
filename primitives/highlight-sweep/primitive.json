@@ -1,0 +1,111 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "highlight-sweep",
+  "title": "Highlight sweep",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "A marker stripe grows behind chosen words, one after another.",
+  "api": "MosioPrims.highlightSweep(tl, target, vars)",
+  "target": "Inline elements (span) that wrap the words to mark; the stripe is their background.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "tone": {
+      "type": "string",
+      "default": "accent",
+      "enum": [
+        "accent",
+        "main"
+      ],
+      "description": "Theme colour of the stripe."
+    },
+    "from": {
+      "type": "string",
+      "default": "left",
+      "enum": [
+        "left",
+        "right"
+      ],
+      "description": "Side the stripe starts from."
+    },
+    "height_pct": {
+      "type": "number",
+      "default": 58,
+      "min": 20,
+      "max": 100,
+      "description": "Stripe height, percent of the line."
+    },
+    "stagger": {
+      "type": "number",
+      "default": 0.25,
+      "min": 0,
+      "max": 1,
+      "description": "Seconds between targets."
+    }
+  },
+  "timing": {
+    "natural_s": 0.6,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "move power2.inOut in, launch power2.in out",
+  "tokens": [
+    "accent",
+    "main",
+    "text"
+  ],
+  "use_when": [
+    "pointing at the key phrase of a sentence the viewer already reads",
+    "two or three marked phrases that arrive in order"
+  ],
+  "avoid_when": [
+    "more than three marked phrases in one sentence",
+    "text that must stay readable on a bright theme without a dark text colour"
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "fade",
+    "underline-draw"
+  ],
+  "usage": "MosioPrims.highlightSweep(tl, '.mark', { at: 1, tone: 'accent' })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      16,
+      30,
+      75
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

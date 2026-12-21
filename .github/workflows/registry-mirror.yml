@@ -1,0 +1,57 @@
+name: registry-mirror
+
+# Keeps the GitHub mirror of mosio.me/r/ (usemosio/registry, path r/) in step with what mosio.me serves, so the CLI's
+# @mosio and @gfonts registries work where mosio.me is blocked but GitHub is not (agent sandboxes). The mirror is
+# produced from the published output by scripts/sync-registry-mirror.sh. Run it after the registry is published:
+# trigger it by hand, with `gh workflow run registry-mirror.yml`, or with a repository_dispatch of type
+# `registry-published`. It also runs every 6 hours.
+#
+# Secret: REGISTRY_MIRROR_TOKEN, a fine-grained token (or deploy key token) with Contents: read and write on
+# usemosio/registry only. Without it the job stops with a clear message and changes nothing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      src:
+        description: "Published registry base URL (or leave for mosio.me)"
+        default: "https://mosio.me/r/"
+  repository_dispatch:
+    types: [registry-published]
+  schedule:
+    - cron: "17 */6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: registry-mirror
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    if: github.repository == 'usemosio/mosio'
+    steps:
+      - uses: actions/checkout@v4
+      # A scheduled run without the secret (a new repository before a maintainer adds it) skips the sync with a notice;
+      # a run started by hand or by a dispatch still fails.
+      - name: Check the token
+        id: token
+        env:
+          REGISTRY_MIRROR_TOKEN: ${{ secrets.REGISTRY_MIRROR_TOKEN }}
+        run: |
+          if [ -n "$REGISTRY_MIRROR_TOKEN" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "ok=false" >> "$GITHUB_OUTPUT"
+          msg="secret REGISTRY_MIRROR_TOKEN is not set (write access to usemosio/registry)"
+          if [ "${{ github.event_name }}" = schedule ]; then echo "::notice::$msg: sync skipped"; exit 0; fi
+          echo "::error::$msg"; exit 1
+      - name: Check out the mirror
+        if: steps.token.outputs.ok == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: usemosio/registry
+          token: ${{ secrets.REGISTRY_MIRROR_TOKEN }}
+          path: mirror
+      - name: Sync
+        if: steps.token.outputs.ok == 'true'
+        run: scripts/sync-registry-mirror.sh "${{ inputs.src || 'https://mosio.me/r/' }}" mirror --push

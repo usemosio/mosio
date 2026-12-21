@@ -1,0 +1,7 @@
+{
+  "kind": "correctness",
+  "checks": {
+    "corner_alpha": 0,
+    "object_alpha_min": 250
+  }
+}

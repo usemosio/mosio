@@ -1,0 +1,3 @@
+{ "mosio": 0, "name": "w7-vartime", "description": "W7 variable frame time: some frames burn up to ~200 ms of CPU in JS. Output must not depend on how long a frame took (virtual time).",
+  "width": 640, "height": 360, "fps": 30, "seed": 3, "background": "#000000", "libraries": [], "shared": [], "assets": [],
+  "scenes": [ { "id": "vt", "src": "scenes/vt.html", "frames": 90 } ], "transitions": [], "audio": [] }

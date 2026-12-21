@@ -1,0 +1,23 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 640px; height: 360px; background: #0b1220; overflow: hidden; font-family: sans-serif; }
+  #cell { position: absolute; left: 190px; top: 70px; width: 260px; height: 220px; border-radius: 50%; background: #3d6ea8; box-shadow: 0 0 0 6px #8fb4e3 inset; }
+  #nucleus { position: absolute; left: 285px; top: 140px; width: 70px; height: 70px; border-radius: 50%; background: #e9c46a; }
+  #dna { position: absolute; left: 305px; top: 160px; width: 30px; height: 30px; background: #e63946; border-radius: 6px; }
+</style>
+</head>
+<body>
+<div id="cell" data-mosio-id="cell"></div>
+<div id="nucleus" data-mosio-id="nucleus"></div>
+<div id="dna" data-mosio-id="dna"></div>
+<script type="application/mosio-camera">
+{ "shots": [
+    { "shot": "zoom-through", "to": "nucleus", "at": 0.2, "dur": 1.8 },
+    { "shot": "shake", "at": 2, "preset": "bump" }
+  ] }
+</script>
+</body>
+</html>

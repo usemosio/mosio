@@ -1,0 +1,83 @@
+{
+  "schema": "mosio.blender-scene/1",
+  "description": "Exploded view: the parts fly apart radially while a camera crane lifts from below the floor line to above the product. EEVEE, CPU.",
+  "models": [
+    {
+      "id": "speaker",
+      "src": "assets/speaker.glb",
+      "fit": {
+        "size": 1.8,
+        "align": "center"
+      },
+      "position": [
+        0,
+        0,
+        1.2
+      ],
+      "materials": {
+        "plastic_white": {
+          "preset": "glossy_white"
+        },
+        "plastic_grey": {
+          "preset": "matte_white"
+        },
+        "pcb_green": {
+          "roughness": 0.4
+        },
+        "brand_red": {
+          "roughness": 0.25
+        }
+      }
+    }
+  ],
+  "ground": {
+    "preset": "matte_dark",
+    "size": 30,
+    "z": 0
+  },
+  "lighting": {
+    "rig": "softbox",
+    "target": "speaker"
+  },
+  "world": {
+    "kind": "gradient",
+    "horizon": "#232a38",
+    "zenith": "#07080c",
+    "strength": 0.7
+  },
+  "camera": {
+    "lens_mm": 50,
+    "look_at": "speaker",
+    "dof": {
+      "focus": "speaker",
+      "f_stop": 6.3
+    },
+    "path": {
+      "kind": "crane",
+      "azimuth_deg": [
+        22,
+        32
+      ],
+      "height": [
+        -0.4,
+        2.6
+      ],
+      "ease": "ease_in_out",
+      "distance": 9.0
+    }
+  },
+  "animations": [
+    {
+      "kind": "exploded",
+      "model": "speaker",
+      "factor": 1.6,
+      "t0_s": 0.5,
+      "t1_s": 3.0,
+      "ease": "ease_in_out"
+    }
+  ],
+  "render": {
+    "engine": "eevee",
+    "samples": 16
+  }
+}

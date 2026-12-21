@@ -1,0 +1,18 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>hero</title><link rel="stylesheet" href="/shared/showcase.css">
+<style>
+  img.r { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+  .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8,10,14,.82) 0%, rgba(8,10,14,.35) 45%, rgba(8,10,14,0) 70%); }
+  .kicker, .title, .sub { animation: rise .9s cubic-bezier(.2,.8,.2,1) both; }
+  .title { animation-delay: .15s; } .sub { animation-delay: .35s; top: 330px; }
+  .chip { position: absolute; left: 112px; top: 440px; font: 700 20px/1 Inter; color: #0b0d12; background: #ffd23f; padding: 10px 14px; animation: rise .7s ease-out .6s both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+</style></head><body>
+<img class="r" data-mosio-render="hero" data-mosio-id="hero/render" alt="">
+<div class="shade"></div>
+<div class="kicker" data-mosio-id="hero/kicker">Teardown</div>
+<div class="title" data-mosio-id="hero/title">RIUH S1<br>Speaker QRIS</div>
+<div class="sub" data-mosio-id="hero/sub">Apa yang bikin kotak kecil ini bisa bilang “pembayaran diterima”?</div>
+<div class="chip" data-mosio-id="hero/chip">Rendered in Blender EEVEE</div>
+<div class="foot" data-mosio-id="hero/foot">Original procedural model · decorative QR pattern, not a payment code</div>
+</body></html>

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/shared/brand.css">
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+<style>
+  #block { position: absolute; left: 80px; top: 230px; width: 920px; }
+  #head { margin-top: 26px; font-size: 112px; line-height: 1.0; text-shadow: 0 8px 30px #0008; }
+  #head span { display: inline-block; opacity: 0; }
+  #rule { margin-top: 34px; height: 8px; width: 0; border-radius: 4px; background: var(--amber); }
+</style></head>
+<body>
+  <div class="scrim-top" data-mosio-id="intro/scrim"></div>
+  <div id="block" data-mosio-id="intro/block">
+    <div class="chip" id="chip" data-mosio-id="intro/chip">MOSIO · HYBRID</div>
+    <div id="head" data-mosio-id="intro/head"><span>One</span> <span>timeline.</span><br><span>Every</span> <span>layer.</span></div>
+    <div id="rule" data-mosio-id="intro/rule"></div>
+  </div>
+<script>
+const tl = gsap.timeline({ paused: true });
+tl.from('.scrim-top', { opacity: 0, duration: 0.5, ease: "none" }, 0);
+tl.fromTo('#chip', { opacity: 0, x: -50 }, { opacity: 1, x: 0, duration: 0.45, ease: "power3.out" }, 0.2);
+tl.fromTo('#head span', { opacity: 0, y: 80 }, { opacity: 1, y: 0, duration: 0.6, stagger: 0.14, ease: "power3.out" }, 0.45);
+tl.to('#rule', { width: 420, duration: 0.9, ease: "power3.inOut" }, 1.1);
+__mosio.timeline(tl);
+</script></body></html>

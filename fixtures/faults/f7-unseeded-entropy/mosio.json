@@ -1,0 +1,3 @@
+{ "mosio": 0, "name": "fault-f7-unseeded-entropy", "description": "Uses the random UUID of a blob URL (URL.createObjectURL) for visuals; Mosio cannot seed it.",
+  "width": 640, "height": 360, "fps": 30, "seed": 0, "background": "#000000", "libraries": [], "shared": [], "assets": [],
+  "scenes": [ { "id": "s", "src": "scenes/s.html", "frames": 30 } ], "transitions": [], "audio": [] }

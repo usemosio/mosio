@@ -1,0 +1,62 @@
+/* beat-pulse-background: converted, see primitive.json source */
+.mp-c-beat-pulse-background { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-beat-pulse-background .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-beat-pulse-background .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-beat-pulse-background *,
+.mp-c-beat-pulse-background *::before,
+.mp-c-beat-pulse-background *::after {
+            box-sizing: border-box;
+          }
+.mp-c-beat-pulse-background .mp-cr {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            container-type: size;
+            isolation: isolate;
+            pointer-events: none;
+          }
+.mp-c-beat-pulse-background .bpb-clip,
+.mp-c-beat-pulse-background .bpb-base,
+.mp-c-beat-pulse-background .bpb-pulse,
+.mp-c-beat-pulse-background .bpb-vignette {
+            position: absolute;
+            inset: 0;
+          }
+.mp-c-beat-pulse-background .bpb-clip {
+            overflow: hidden;
+          }
+.mp-c-beat-pulse-background .bpb-base {
+            background:
+              radial-gradient(
+                ellipse at 50% 42%,
+                color-mix(in srgb, var(--bpb-accent) 10%, var(--bg, var(--bg))) 0%,
+                var(--bg, var(--bg)) 70%
+              ),
+              var(--bg, var(--bg));
+          }
+.mp-c-beat-pulse-background .bpb-pulse {
+            background:
+              radial-gradient(
+                ellipse at 24% 30%,
+                color-mix(in srgb, var(--bpb-accent) 74%, transparent) 0%,
+                color-mix(in srgb, var(--bpb-accent) 28%, transparent) 34%,
+                transparent 66%
+              ),
+              radial-gradient(
+                ellipse at 76% 68%,
+                color-mix(in srgb, var(--bpb-accent) 60%, var(--accent-2, var(--main))) 0%,
+                color-mix(in srgb, var(--bpb-accent) 20%, transparent) 38%,
+                transparent 70%
+              );
+            filter: saturate(var(--bpb-saturation, 1));
+            mix-blend-mode: screen;
+            opacity: 0.2;
+            will-change: opacity, filter;
+          }
+.mp-c-beat-pulse-background .bpb-vignette {
+            background: radial-gradient(
+              ellipse at center,
+              transparent 34%,
+              color-mix(in srgb, var(--bg, var(--bg)) 58%, transparent) 100%
+            );
+          }

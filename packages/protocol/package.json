@@ -1,0 +1,28 @@
+{
+  "name": "@mosio/protocol",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Versioned, validated contracts shared by the Mosio Rust Core, runtimes, SDK, Player and Studio",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "src",
+    "schema"
+  ],
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./schema.json": "./schema/mosio-protocol.schema.json"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

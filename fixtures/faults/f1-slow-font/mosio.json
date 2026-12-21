@@ -1,0 +1,3 @@
+{ "mosio": 0, "name": "fault-f1-slow-font", "description": "Declared font whose delivery the test harness delays beyond the barrier timeout.",
+  "width": 640, "height": 360, "fps": 30, "seed": 0, "background": "#000000", "libraries": [], "shared": [], "assets": ["assets/fonts/Inter-Bold.otf"],
+  "scenes": [ { "id": "s", "src": "scenes/s.html", "frames": 30 } ], "transitions": [], "audio": [] }

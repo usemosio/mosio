@@ -1,0 +1,11 @@
+<!doctype html><html><head><meta charset="utf-8"><style>* { margin: 0; padding: 0; } html, body { width: 320px; height: 180px; overflow: hidden; background: #102030; }</style></head>
+<body><canvas width="320" height="180" data-mosio-id="slow/canvas"></canvas>
+<script>
+  // A heavy frame (tens of ms of CPU per seek), so replaying to a late frame takes seconds: the replay reports progress.
+  const c = document.querySelector("canvas").getContext("2d");
+  __mosio.onSeek((t, f) => {
+    let x = 0; for (let i = 0; i < 2e7; i++) x += Math.sqrt(i);
+    c.fillStyle = "#102030"; c.fillRect(0, 0, 320, 180);
+    c.fillStyle = "#38bdf8"; c.fillRect((f * 3) % 280, 70, 40, 40 + (x > 0 ? 0 : 1));
+  });
+</script></body></html>

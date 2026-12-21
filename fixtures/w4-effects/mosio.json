@@ -1,0 +1,21 @@
+{
+  "mosio": 0,
+  "name": "w4-effects",
+  "description": "W4: effects stress + silent-loss audit. 7 scenes x 3 s, 1280x720, hard cuts. Every effect must render or be reported; none may be silently dropped.",
+  "width": 1280, "height": 720, "fps": 30, "seed": 4,
+  "background": "#101010",
+  "libraries": ["gsap@3.15.1"],
+  "shared": [],
+  "assets": ["assets/fonts/Inter-Bold.otf", "assets/img/product-1.png"],
+  "scenes": [
+    { "id": "filters", "src": "scenes/01-filters.html",  "frames": 90 },
+    { "id": "css3d",   "src": "scenes/02-css3d.html",    "frames": 90 },
+    { "id": "svgfx",   "src": "scenes/03-svgfilter.html","frames": 90 },
+    { "id": "masks",   "src": "scenes/04-masks.html",    "frames": 90 },
+    { "id": "canvas",  "src": "scenes/05-canvas2d.html", "frames": 90 },
+    { "id": "webgl",   "src": "scenes/06-webgl.html",    "frames": 90 },
+    { "id": "webgpu",  "src": "scenes/07-webgpu.html",   "frames": 90 }
+  ],
+  "transitions": [],
+  "audio": []
+}

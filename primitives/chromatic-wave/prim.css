@@ -1,0 +1,14 @@
+/* chromatic-wave: converted, see primitive.json source */
+.mp-c-chromatic-wave { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-chromatic-wave .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-chromatic-wave .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-chromatic-wave .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          pointer-events: none;
+        }
+.mp-c-chromatic-wave .cw-stage { position: absolute; inset: 0; }
+.mp-c-chromatic-wave .cw-svg { display: block; width: 100%; height: 100%; }
+.mp-c-chromatic-wave .cw-pass { mix-blend-mode: screen; }

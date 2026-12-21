@@ -1,0 +1,60 @@
+/* char-slam-explode: converted, see primitive.json source */
+.mp-c-char-slam-explode { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-char-slam-explode .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-char-slam-explode .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-char-slam-explode *,
+.mp-c-char-slam-explode *::before,
+.mp-c-char-slam-explode *::after {
+            box-sizing: border-box;
+          }
+.mp-c-char-slam-explode .mp-cr {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            container-type: size;
+            isolation: isolate;
+            color: var(--fg, var(--text));
+            font-family: var(--font-display, Inter, system-ui, sans-serif);
+            pointer-events: none;
+          }
+.mp-c-char-slam-explode .cse-clip,
+.mp-c-char-slam-explode .cse-stage {
+            position: absolute;
+            inset: 0;
+            width: 100cqw;
+            height: 100cqh;
+          }
+.mp-c-char-slam-explode .cse-clip {
+            overflow: hidden;
+          }
+.mp-c-char-slam-explode .cse-stage {
+            display: grid;
+            place-items: center;
+            will-change: transform;
+          }
+.mp-c-char-slam-explode .cse-headline {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 60cqw;
+            min-height: 32cqh;
+            color: var(--cse-accent, var(--main));
+            font-size: var(--cse-font-size, min(10cqw, 27cqh));
+            font-weight: 900;
+            line-height: 0.9;
+            letter-spacing: -0.045em;
+            text-align: center;
+            text-shadow:
+              0 0 2.8cqh color-mix(in srgb, var(--cse-accent, var(--main)) 28%, transparent),
+              0 1.2cqh 4.5cqh color-mix(in srgb, var(--bg) 58%, transparent);
+            white-space: nowrap;
+            transform-origin: 50% 50%;
+            will-change: transform, opacity;
+          }
+.mp-c-char-slam-explode .cse-glyph {
+            display: inline-block;
+            flex: 0 0 auto;
+            white-space: pre;
+            transform-origin: 50% 55%;
+            will-change: transform;
+          }

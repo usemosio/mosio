@@ -1,0 +1,24 @@
+/* blur-out-up: converted, see primitive.json source */
+.mp-c-blur-out-up { --mpc-u: calc(var(--w) / 1920);  }
+.mp-c-blur-out-up {
+    color: var(--mpc-word-color, var(--text));
+    font-family: Inter, system-ui, sans-serif;
+    font-weight: 900;
+    letter-spacing: -0.04em;
+  }
+.mp-c-blur-out-up {
+    display: inline-flex;
+    gap: calc(12 * var(--mpc-u));
+    font-size: calc(56 * var(--mpc-u));
+    line-height: 1;
+  }
+.mp-c-blur-out-up span {
+    display: inline-block;
+    transform: translate(
+        calc(var(--mpc-word-x, 0px) + var(--mpc-word-y, 0px) * var(--mpc-word-axis-x, 0)),
+        calc(var(--mpc-word-y, 0px) * var(--mpc-word-axis-y, 1))
+      )
+      scale(var(--mpc-word-scale, 1));
+    filter: blur(calc(var(--mpc-word-blur, 0px) * var(--mpc-word-blur-scale, 1)));
+    will-change: transform, filter, opacity;
+  }

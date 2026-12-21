@@ -1,0 +1,47 @@
+<!doctype html><html><head><meta charset="utf-8">
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; } html, body { width: 1280px; height: 720px; overflow: hidden; background: #0b1020; color: #f8fafc; font-family: sans-serif; }
+.box { position: absolute; width: 80px; height: 80px; background: #38bdf8; border-radius: 8px; }
+.t { position: absolute; left: 80px; font-size: 36px; font-weight: 700; white-space: nowrap; }
+.row { position: absolute; left: 80px; top: 360px; width: 600px; height: 100px; }
+.row .box { top: 10px; }
+.btn { position: absolute; left: 900px; top: 560px; width: 200px; height: 56px; background: #f43f5e; border-radius: 28px; font: 700 24px sans-serif; display: flex; align-items: center; justify-content: center; }
+.layer { position: absolute; inset: 0; }
+.cursor { position: absolute; width: 32px; height: 32px; background: #fff; clip-path: polygon(12.5% 8.3%, 12.5% 79%, 33% 60%, 48% 92%, 60% 86%, 46% 55%, 75% 54%); }
+</style></head><body>
+<div class="box" data-mosio-id="physics/streak" style="left:0;top:40px"></div>
+<div class="t" data-mosio-id="physics/drift" style="top:160px;opacity:0">Words drifting across the screen</div>
+<div class="t" data-mosio-id="physics/bounce" style="top:260px;opacity:0">Launch day</div>
+<div class="row" data-mosio-id="physics/row">
+  <div class="box" data-mosio-id="physics/row-a" style="left:0"></div>
+  <div class="box" data-mosio-id="physics/row-b" style="left:160px"></div>
+  <div class="box" data-mosio-id="physics/row-c" style="left:320px"></div>
+</div>
+<div class="btn" data-mosio-id="physics/subscribe">Subscribe</div>
+<div class="layer" data-mosio-id="physics/layer"><div class="cursor" data-mp="cursor" data-mosio-id="physics/cursor"></div></div>
+<script>
+const tl = gsap.timeline({ paused: true });
+const $ = (id) => '[data-mosio-id="physics/' + id + '"]';
+// 1100 px in 9 frames (about 122 px per frame, limit 64) with no blur
+tl.fromTo($("streak"), { x: 0 }, { x: 1100, duration: 0.3, ease: "none" }, 0.2);
+// a five-word line legible for 3.6 s while it drifts 100 px/s the whole time
+tl.fromTo($("drift"), { opacity: 0 }, { opacity: 1, duration: 0.1, ease: "none" }, 0);
+tl.fromTo($("drift"), { x: 0 }, { x: 380, duration: 3.8, ease: "none" }, 0);
+tl.to($("drift"), { opacity: 0, duration: 0.1, ease: "none" }, 3.7);
+// back.out written as a function, so the static lint cannot see it: overshoots about 10 %
+const backOut = (p) => 1 + 2.70158 * Math.pow(p - 1, 3) + 1.70158 * Math.pow(p - 1, 2);
+tl.fromTo($("bounce"), { y: 80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: backOut }, 0.5);
+// two items rise from below, the third slides in from the left, in the same beat
+tl.fromTo($("row-a"), { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 1.0);
+tl.fromTo($("row-b"), { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 1.05);
+tl.fromTo($("row-c"), { x: -120, opacity: 0 }, { x: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 1.1);
+// the click point was taken before the button moved: the tip presses 50 px right of its right edge (1100)
+const cur = $("cursor");
+gsap.set(cur, { transformOrigin: "12.5% 8.3%", xPercent: -12.5, yPercent: -8.3, left: 200, top: 650 });
+tl.fromTo(cur, { left: 200, top: 650 }, { left: 1150, top: 588, duration: 0.8, ease: "power2.inOut", immediateRender: false }, 2.6);
+tl.fromTo(cur, { scale: 1 }, { scale: 0.85, duration: 0.1, ease: "power2.in", yoyo: true, repeat: 1, immediateRender: false }, 3.5);
+tl.fromTo($("subscribe"), { scale: 1 }, { scale: 0.95, duration: 0.1, ease: "power2.in", yoyo: true, repeat: 1, immediateRender: false }, 3.5);
+__mosio.timeline(tl);
+</script>
+</body></html>

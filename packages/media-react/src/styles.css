@@ -1,0 +1,54 @@
+/*
+ * Mosio media components. Tokens are the Wonder file "Penguin" design tokens (read 2026-11-24 via Wonder MCP), under
+ * the same semantic names as @mosio/player-react/src/styles.css. When both packages are in one
+ * workspace, import @mosio/player-react/styles.css instead and delete the duplicated @theme block below
+ * (docs/media/INTEGRATION.md): the extra status tokens here come from the same Wonder file.
+ */
+@source "./";
+
+@theme {
+  --color-surface-ground: #0a0a0f;
+  --color-surface-raised: #12121a;
+  --color-surface-card: #1a1a24;
+  --color-surface-hover: #22222e;
+  --color-border-default: #ffffff14;
+  --color-border-strong: #ffffff26;
+  --color-text-primary: #fafafa;
+  --color-text-secondary: #a1a1aa;
+  --color-text-on-accent: #ffffff;
+  --color-accent-blue: #3361f5;
+  --color-accent-blue-glow: #3361f52e;
+  --color-accent-blue-edge: #3361f580;
+  --color-accent-blue-text: #8aa4ff;
+  --color-accent-amber: #f59e0b;
+  --color-accent-amber-glow: #f59e0b26;
+  --color-accent-amber-glow-strong: #f59e0b40;
+  --color-accent-amber-edge: #f59e0b4d;
+  --color-status-success: #34d399;
+  --color-status-success-glow: #34d39924;
+  --color-status-error: #f87171;
+  --color-status-error-glow: #f8717124;
+  --color-scene-ground: #0b1626;
+  --color-scene-ink: #f4f7fb;
+  --color-scene-highlight: #2f6feb;
+  --color-effect-drop-shadow: #0000004d;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-display: "Space Grotesk", "Inter", sans-serif;
+}
+
+@layer components {
+  /* footage clip fill from the design: 40 px frames separated by 2 px card-coloured gaps */
+  .mosio-film-stripes {
+    background-image: repeating-linear-gradient(90deg, var(--color-surface-hover) 0px, var(--color-surface-hover) 40px, var(--color-surface-card) 40px, var(--color-surface-card) 42px);
+  }
+  .mosio-ruler {
+    background-image: repeating-linear-gradient(90deg, var(--color-border-strong) 0px, var(--color-border-strong) 1px, #0000 1px, #0000 var(--mosio-tick, 21px));
+    background-size: 100% 6px;
+    background-repeat: no-repeat;
+    background-position: bottom;
+  }
+  .mosio-hatch {
+    background-image: repeating-linear-gradient(45deg, var(--color-border-strong) 0px, var(--color-border-strong) 1px, transparent 1px, transparent 7px);
+  }
+}

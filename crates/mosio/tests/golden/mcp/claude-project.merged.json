@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "mosio": {
+      "args": [
+        "mcp"
+      ],
+      "command": "/opt/mosio/bin/mosio",
+      "type": "stdio"
+    }
+  }
+}

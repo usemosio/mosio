@@ -1,0 +1,28 @@
+/* comic-text: converted, see primitive.json source */
+.mp-c-comic-text { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-comic-text .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-comic-text .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-comic-text .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          pointer-events: none;
+        }
+.mp-c-comic-text .cmt-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.mp-c-comic-text .cmt-pop { display: inline-block; opacity: 0; will-change: transform, opacity; }
+.mp-c-comic-text .cmt-text {
+          display: inline-block;
+          font-family: "Bangers", "Comic Sans MS", Impact, sans-serif;
+          font-weight: 900;
+          text-transform: uppercase;
+          text-align: center;
+          white-space: pre;
+          line-height: 1.1;
+          transform: skewX(-10deg);
+          background-repeat: repeat;
+          -webkit-background-clip: text;
+          background-clip: text;
+          color: transparent;
+          -webkit-text-fill-color: transparent;
+        }

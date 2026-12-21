@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="split-screen/scene">
+    <div class="mp-layer" style="background:var(--main)" data-mosio-id="split-screen/a"><div class="mp-center" style="color:var(--text-on-accent)"><h1 class="mp-display">Scene A</h1><p class="mp-body">Doors</p></div></div><div class="mp-layer" style="background:var(--accent)" data-mosio-id="split-screen/b"><div class="mp-center" style="color:var(--text-on-accent)"><h1 class="mp-display">Scene B</h1><p class="mp-body">Slit</p></div></div><div class="mp-layer" style="background:var(--surface)" data-mosio-id="split-screen/c"><div class="mp-center" style="color:var(--text)"><h1 class="mp-display">Scene C</h1><p class="mp-body">Done</p></div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.splitScreen(tl, null, { from: '[data-mosio-id="split-screen/a"]', to: '[data-mosio-id="split-screen/b"]', axis: 'vertical', style: 'doors', at: 0.5 });
+    MosioPrims.splitScreen(tl, null, { from: '[data-mosio-id="split-screen/b"]', to: '[data-mosio-id="split-screen/c"]', axis: 'horizontal', style: 'slit', at: 2 });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

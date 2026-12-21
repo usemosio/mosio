@@ -1,0 +1,18 @@
+# my codex config
+model = "gpt-5"
+
+[mcp_servers.context7]
+command = "npx"
+args = ["-y", "@upstash/context7-mcp"]
+
+[mcp_servers.mosio]
+command = "/opt/mosio/bin/mosio"
+args = ["mcp"]
+startup_timeout_sec = 30
+tool_timeout_sec = 900
+
+[mcp_servers.mosio.env]
+MOSIO_HOME = "/opt/mosio/.mosio-home"
+
+[profiles.fast]
+model = "mini"

@@ -1,0 +1,82 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "grid-pixelate-wipe",
+  "title": "Grid Pixelate Wipe",
+  "kind": "transition",
+  "version": "0.1.0",
+  "summary": "Transition effect where the screen dissolves into a grid of squares that fade out with staggered timing — use between scenes.",
+  "api": "MosioPrims.gridPixelateWipe(tl, target, vars)",
+  "target": "One element: empty (it gets the default markup) or holding the item's own markup.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the root out at the end of the slot, lasting 0.6 x the entrance."
+    }
+  },
+  "timing": {
+    "natural_s": 1.8,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = fade over 0.6 x entrance."
+  },
+  "eases": "as authored for the item (GSAP eases, no linear)",
+  "tokens": [],
+  "use_when": [
+    "moving between two scenes with a visible treatment",
+    "a beat that needs a stronger cut than a fade"
+  ],
+  "avoid_when": [
+    "scenes that already change by another transition",
+    "more than once every few seconds"
+  ],
+  "pairs_with": [
+    "iris",
+    "shape-wipe",
+    "whip-pan"
+  ],
+  "usage": "MosioPrims.gridPixelateWipe(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3, duration: 3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      12,
+      45,
+      73
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Apache-2.0; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/heygen-com/hyperframes",
+    "path": "registry/components/grid-pixelate-wipe",
+    "licence": "Apache-2.0",
+    "commit": "1071ff35a7ba803decfc1a6f8fcf810009e83018",
+    "changes": "Converted to the engine primitive format: frame-clock plan, theme tokens, namespaced CSS, seeded/determinism rules."
+  }
+}

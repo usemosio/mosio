@@ -1,0 +1,7 @@
+@font-face { font-family: "Inter"; font-weight: 700; src: url("/assets/fonts/Inter-Bold.otf") format("opentype"); }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+/* transparent page: footage and native layers show through (hybrid HTML layer) */
+html, body { width: 1080px; height: 1920px; overflow: hidden; background: transparent; font-family: "Inter", sans-serif; font-weight: 700; color: #fafafa; }
+:root { --ground: #0a0a0f; --card: #1a1a24; --blue: #3361f5; --blue-text: #8aa4ff; --amber: #f59e0b; --muted: #a1a1aa; }
+.chip { display: inline-block; font-size: 30px; letter-spacing: 0.16em; padding: 10px 20px; border-radius: 10px; background: var(--blue); }
+.scrim-top { position: absolute; left: 0; top: 0; width: 1080px; height: 820px; background: linear-gradient(#0a0a0fd9, #0a0a0f00); }

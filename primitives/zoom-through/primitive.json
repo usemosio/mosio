@@ -1,0 +1,101 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "zoom-through",
+  "title": "Zoom through",
+  "kind": "transition",
+  "version": "0.2.0",
+  "summary": "The outgoing layer rushes toward the viewer and fades; the next settles from slightly small.",
+  "api": "MosioPrims.zoomThrough(tl, target, vars)",
+  "target": "Not used: pass null. Layers are `from` and `to` in vars.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "from": {
+      "type": "selector|null",
+      "default": null,
+      "description": "Outgoing layer (a full-frame element). Needed for modes between and out."
+    },
+    "to": {
+      "type": "selector|null",
+      "default": null,
+      "description": "Incoming layer. Needed for modes between and in."
+    },
+    "mode": {
+      "type": "string",
+      "default": "between",
+      "enum": [
+        "between",
+        "out",
+        "in"
+      ],
+      "description": "between = swap two layers in one scene; out = leave a scene (ends hidden/covered); in = start a scene (from hidden/covered). Out then in cover a hard cut between two scenes. Across a cut use fade: false, or the frame dips to the background for about 0.3 s."
+    },
+    "zoom": {
+      "type": "number",
+      "default": 2.2,
+      "min": 1.2,
+      "max": 5,
+      "description": "Final scale of the outgoing layer."
+    },
+    "fade": {
+      "type": "boolean",
+      "default": true,
+      "description": "Modes out and in only (between always fades). true: the outgoing layer fades as it zooms and the incoming fades in. false: the layer stays opaque, so `out` then `in` across a hard cut goes from the zoomed frame straight to the arriving one with no dip to the background (put a solid background behind the incoming layer)."
+    }
+  },
+  "timing": {
+    "natural_s": 0.8,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "move/land/launch per layer",
+  "tokens": [],
+  "use_when": [
+    "moving into a detail, product or interface",
+    "energetic ads"
+  ],
+  "avoid_when": [
+    "calm explainers",
+    "scenes that end on text that must stay readable"
+  ],
+  "pairs_with": [
+    "iris",
+    "blur-swap"
+  ],
+  "usage": "MosioPrims.zoomThrough(tl, null, { from: '#a', to: '#b', at: 3.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      10,
+      32,
+      70
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

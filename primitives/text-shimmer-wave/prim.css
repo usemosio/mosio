@@ -1,0 +1,22 @@
+/* text-shimmer-wave: converted, see primitive.json source */
+.mp-c-text-shimmer-wave { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-text-shimmer-wave .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-text-shimmer-wave .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-text-shimmer-wave .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          color: var(--color, var(--text-dim));
+          font-family: var(--font-display, "Geist", system-ui, sans-serif);
+          pointer-events: none;
+        }
+.mp-c-text-shimmer-wave .tsw-stage {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+.mp-c-text-shimmer-wave .tsw-line { position: relative; display: inline-block; perspective: 500px; white-space: pre; line-height: 1.2; letter-spacing: -0.02em; text-align: center; }
+.mp-c-text-shimmer-wave .tsw-ch { display: inline-block; white-space: pre; transform-style: preserve-3d; }

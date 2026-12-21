@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="confetti-burst/scene">
+    <div style="position:absolute;left:60%;top:55%;width:0;height:0;display:grid;place-items:center"><div class="mp-button" style="white-space:nowrap" data-mosio-id="confetti-burst/button">Subscribe</div></div>
+    <canvas class="mp-fx" data-mosio-id="confetti-burst/fx"></canvas>
+    <div class="mp-cursor-layer" data-mosio-id="confetti-burst/layer"><div class="mp-ripple" data-mp="ripple" data-mosio-id="confetti-burst/ripple"></div><div class="mp-cursor" data-mp="cursor" data-mosio-id="confetti-burst/cursor"><svg viewBox="0 0 24 24"><path d="M3 2 L3 19 L8 14.5 L11.5 22 L14.5 20.6 L11 13.2 L18 13 Z"/></svg></div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // burst on click: cursor-click lands its click at 1.27 s with these settings, the burst starts there at the button
+    MosioPrims.cursorClick(tl, '[data-mosio-id="confetti-burst/layer"]', { at: 0.2, duration: 2.4, exit: true, from: [15, 85], to: [60, 55], press: '[data-mosio-id="confetti-burst/button"]' });
+    MosioPrims.confettiBurst(tl, '[data-mosio-id="confetti-burst/fx"]', { at: 1.27, origin: [60, 55], count: 240 });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

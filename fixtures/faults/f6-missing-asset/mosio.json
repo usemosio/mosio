@@ -1,0 +1,3 @@
+{ "mosio": 0, "name": "fault-f6-missing-asset", "description": "References a declared asset that does not exist in the project.",
+  "width": 640, "height": 360, "fps": 30, "seed": 0, "background": "#000000", "libraries": [], "shared": [], "assets": ["assets/img/does-not-exist.png"],
+  "scenes": [ { "id": "s", "src": "scenes/s.html", "frames": 30 } ], "transitions": [], "audio": [] }

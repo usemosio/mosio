@@ -1,0 +1,74 @@
+{
+  "schema": "mosio.primitive3d/1",
+  "id": "product-turntable",
+  "title": "Product turntable",
+  "kind": "3d",
+  "version": "0.1.0",
+  "summary": "A product rises out of the floor and turns once under a studio 3-point rig while the camera eases around it.",
+  "api": "createKit(THREE) from /shared/mosio-kit-3d.js",
+  "helpers": [
+    "lights.studio",
+    "floor",
+    "revealFromBelow",
+    "turntable",
+    "camera.orbit",
+    "materials"
+  ],
+  "requires": [
+    "webgl2"
+  ],
+  "libraries": [
+    "three@0.187.0",
+    "mosio-three@0.1.0"
+  ],
+  "shared": [
+    "shared/tokens.css",
+    "shared/prim.css",
+    "shared/mosio-kit-3d.js",
+    "shared/demo-product.js"
+  ],
+  "assets": [
+    "assets/fonts/Inter-Regular.otf",
+    "assets/fonts/Inter-Bold.otf",
+    "assets/fonts/Inter-ExtraBold.otf",
+    "assets/fonts/inter-extrabold.typeface.json"
+  ],
+  "tokens": [
+    "bg",
+    "main",
+    "accent",
+    "text",
+    "surface",
+    "text-dim"
+  ],
+  "use_when": [
+    "hero shot of one product",
+    "a clean reveal before feature scenes"
+  ],
+  "avoid_when": [
+    "products that need labels pointing at inner parts (use exploded-view)"
+  ],
+  "pairs_with": [
+    "hybrid-lower-third",
+    "exploded-view"
+  ],
+  "usage": "const cam = K.camera(ctx.camera).orbit({ target: [0,0.6,0], radius: [4.4,3.7], azimuth: [-20,0], elevation: [16,9], start: 0, end: 5 });\nK.lights.studio(ctx, { target: [0,0.6,0], size: 1.2 });\nctx.tracks = K.tracks(cam, K.turntable(product, { start: 0.3, end: 5, turns: 1, ease: 'power1.inOut' }));",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 150,
+    "frames": [
+      20,
+      70,
+      130
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.5,
+      "outlier_share": 0.01
+    }
+  },
+  "licence": "Own work; three.js (MIT) and GSAP are pinned project libraries; Inter is SIL OFL 1.1."
+}

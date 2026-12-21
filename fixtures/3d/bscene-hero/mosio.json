@@ -1,0 +1,46 @@
+{
+  "mosio": 1,
+  "name": "bscene-hero",
+  "description": "Declarative Blender scene: product hero turntable (EEVEE).",
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "seed": 7,
+  "background": "#07080c",
+  "libraries": [],
+  "assets": [
+    "assets/speaker.glb",
+    "blender/hero.blender.json"
+  ],
+  "requires": [
+    "blender-eevee"
+  ],
+  "renders": [
+    {
+      "id": "hero",
+      "kind": "blender",
+      "scene": "blender/hero.blender.json",
+      "frames": 90,
+      "proxy": {
+        "scale": 0.25,
+        "samples": 4
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "shot",
+      "src": "scenes/shot.html",
+      "frames": 90
+    }
+  ],
+  "output": {
+    "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+    }
+  }
+}

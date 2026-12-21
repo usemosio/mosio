@@ -1,0 +1,18 @@
+{
+  "schema": "mosio.blender-scene/1",
+  "models": [
+    {
+      "id": "speaker",
+      "src": "../outside.glb"
+    }
+  ],
+  "lighting": {
+    "target": "ghost"
+  },
+  "animations": [
+    {
+      "kind": "turntable",
+      "model": "speaker"
+    }
+  ]
+}

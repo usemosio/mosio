@@ -1,0 +1,94 @@
+/* @mosio/ui-3d styles. Patterns follow Penguin's "Inspector Panel" (Studio Master Direct): 296 px panel on
+   surface/raised, 44 px tab row with a 2 px accent/blue underline, 14 px body padding, 16 px field gaps,
+   12 px secondary labels, 13 px primary values, 8 px-radius surface/card inputs. */
+/* Tokens (--surface-*, --text-*, --accent-*, --status-*, --font-*, ...) are not defined here: consumers must also load
+   `@mosio/ui/styles.css` (Wonder tokens, same variable names). */
+
+.m3d { font-family: var(--font-body); color: var(--text-primary); font-size: 13px; line-height: 1.45; box-sizing: border-box; }
+.m3d *, .m3d *::before, .m3d *::after { box-sizing: border-box; }
+
+.m3d-panel { display: flex; flex-direction: column; width: 296px; background: var(--surface-raised); border-left: 1px solid var(--border-default); min-height: 0; }
+.m3d-tabs { display: flex; align-items: flex-end; height: 44px; padding: 0 6px; border-bottom: 1px solid var(--border-default); flex-shrink: 0; }
+.m3d-tab { display: flex; align-items: center; gap: 5px; height: 44px; padding: 0 8px; border: 0; border-bottom: 2px solid transparent; background: none;
+  color: var(--text-secondary); font: 400 13px var(--font-body); cursor: pointer; }
+.m3d-tab[aria-selected="true"] { color: var(--text-primary); font-weight: 500; border-bottom-color: var(--accent-blue); }
+.m3d-badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--accent-amber); color: var(--surface-ground); font: 700 10px/16px var(--font-body); text-align: center; }
+.m3d-body { display: flex; flex-direction: column; gap: 16px; padding: 14px; overflow: auto; min-height: 0; flex: 1; }
+
+.m3d-header { display: flex; align-items: center; gap: 8px; }
+.m3d-typebadge { width: 26px; height: 26px; display: grid; place-items: center; background: var(--surface-card); border: 1px solid var(--border-default); border-radius: 6px; color: var(--text-primary); flex-shrink: 0; }
+.m3d-header-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.m3d-name { font-weight: 500; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m3d-sub { color: var(--text-secondary); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.m3d-field { display: flex; flex-direction: column; gap: 6px; }
+.m3d-row { display: flex; align-items: center; gap: 8px; }
+.m3d-label { color: var(--text-secondary); font-size: 12px; flex: 1; }
+.m3d-value { font-size: 12px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.m3d-box { background: var(--surface-card); border: 1px solid var(--border-default); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.m3d-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.m3d-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.m3d-num { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; background: var(--surface-card); border: 1px solid var(--border-default); border-radius: 8px; min-width: 0; }
+.m3d-num > span:first-child { color: var(--text-secondary); font-size: 12px; }
+.m3d-num > span:last-child { font-size: 12.5px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m3d-num.axis-x > span:first-child { color: #f87171; } .m3d-num.axis-y > span:first-child { color: #34d399; } .m3d-num.axis-z > span:first-child { color: #8aa4ff; }
+
+.m3d-select { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--border-default); border-radius: 8px; background: none; color: var(--text-primary); font: 400 12px var(--font-body); cursor: pointer; }
+.m3d-seg { display: flex; padding: 2px; gap: 2px; background: var(--surface-card); border: 1px solid var(--border-default); border-radius: 8px; }
+.m3d-seg button { flex: 1; height: 26px; border: 0; border-radius: 6px; background: none; color: var(--text-secondary); font: 400 12px var(--font-body); cursor: pointer; }
+.m3d-seg button[aria-pressed="true"] { background: var(--surface-hover); color: var(--text-primary); font-weight: 500; }
+.m3d-seg button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.m3d-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 600; background: var(--scene-highlight); color: var(--text-on-accent); }
+.m3d-tag { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; border-radius: 999px; font-size: 11px; border: 1px solid var(--border-default); color: var(--text-secondary); white-space: nowrap; }
+.m3d-tag.ok { color: var(--status-success); background: var(--status-success-glow); border-color: transparent; }
+.m3d-tag.warn { color: var(--accent-amber); background: var(--accent-amber-glow); border-color: transparent; }
+.m3d-tag.err { color: var(--status-error); background: var(--status-error-glow); border-color: transparent; }
+.m3d-tag.info { color: var(--accent-blue-text); background: var(--accent-blue-glow); border-color: transparent; }
+.m3d-dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; flex-shrink: 0; }
+.m3d-swatch { width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--border-strong); flex-shrink: 0; }
+
+.m3d-locked { display: flex; align-items: flex-start; gap: 8px; padding: 10px; border: 1px dashed var(--border-strong); border-radius: 8px; }
+.m3d-locked .m3d-title { font-size: 12px; font-weight: 500; }
+.m3d-locked .m3d-note { font-size: 12px; color: var(--text-secondary); line-height: 1.4; }
+.m3d-link { color: var(--accent-blue-text); cursor: pointer; background: none; border: 0; padding: 0; font: inherit; }
+
+.m3d-slider { position: relative; height: 4px; border-radius: 999px; background: var(--surface-hover); }
+.m3d-slider > i { position: absolute; left: 0; top: 0; height: 100%; border-radius: 999px; background: var(--accent-blue); }
+.m3d-slider > b { position: absolute; top: -4px; width: 12px; height: 12px; border-radius: 999px; background: var(--text-primary); }
+
+/* object tree (follows Penguin's scene list rows) */
+.m3d-tree { display: flex; flex-direction: column; padding: 4px 0; }
+.m3d-node { display: flex; align-items: center; gap: 6px; height: 28px; padding-right: 8px; border-radius: 6px; cursor: pointer; color: var(--text-primary); background: none; border: 0; font: 400 12.5px var(--font-body); width: 100%; text-align: left; }
+.m3d-node:hover { background: var(--surface-hover); }
+.m3d-node[aria-selected="true"] { background: var(--accent-blue-glow); box-shadow: inset 2px 0 0 var(--accent-blue); }
+.m3d-node .twisty { width: 14px; color: var(--text-secondary); flex-shrink: 0; text-align: center; }
+.m3d-node .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m3d-node .meta { color: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.m3d-node.hidden .nm { color: var(--text-secondary); text-decoration: line-through; }
+.m3d-node .eye { color: var(--text-secondary); width: 14px; flex-shrink: 0; }
+
+/* cards */
+.m3d-card { background: var(--surface-card); border: 1px solid var(--border-default); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.m3d-card h4 { margin: 0; font-size: 13px; font-weight: 500; }
+.m3d-kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12px; }
+.m3d-kv dt { color: var(--text-secondary); } .m3d-kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m3d-progress { height: 6px; border-radius: 999px; background: var(--surface-hover); overflow: hidden; }
+.m3d-progress > i { display: block; height: 100%; background: var(--accent-blue); border-radius: 999px; }
+.m3d-frames { display: grid; grid-template-columns: repeat(auto-fill, minmax(6px, 1fr)); gap: 2px; }
+.m3d-frames > i { height: 10px; border-radius: 2px; background: var(--surface-hover); }
+.m3d-frames > i.done { background: var(--accent-blue); } .m3d-frames > i.reused { background: var(--status-success); } .m3d-frames > i.active { background: var(--accent-amber); }
+.m3d-overlay { width: 300px; display: flex; flex-direction: column; gap: 8px; padding: 14px; background: var(--surface-card); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: 0 10px 15px var(--effect-drop-shadow); }
+.m3d-overlay .kick { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.m3d-overlay .ttl { font-size: 14px; font-weight: 500; }
+.m3d-overlay .bd { font-size: 12px; color: var(--text-secondary); line-height: 1.45; }
+.m3d-btn { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 8px; border: 0; background: var(--accent-blue); color: var(--text-on-accent); font: 600 12px var(--font-body); cursor: pointer; }
+.m3d-btn.ghost { background: none; color: var(--text-secondary); font-weight: 400; padding: 0 10px; }
+.m3d-thumb { aspect-ratio: 16 / 9; border-radius: 8px; background: var(--scene-ground); overflow: hidden; display: grid; place-items: center; }
+.m3d-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.m3d-mono { font-family: var(--font-mono); font-size: 11.5px; }
+
+/* editable transform (TransformInspector with onEdit) */
+.m3d-num input { all: unset; flex: 1; min-width: 0; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.m3d-num:focus-within { border-color: var(--accent-blue-edge); }
+.m3d-num input:disabled { opacity: 0.5; cursor: progress; }

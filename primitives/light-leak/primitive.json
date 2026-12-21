@@ -1,0 +1,119 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "light-leak",
+  "title": "Light Leak",
+  "kind": "transition",
+  "version": "0.1.0",
+  "summary": "A warm analog light leak drifts across the frame, blows out at the cut and cools off on the next scene.",
+  "api": "MosioPrims.lightLeak(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "origin": {
+      "description": "Edge the leak drifts in from.",
+      "type": "string",
+      "default": "left",
+      "enum": [
+        "left",
+        "right",
+        "top",
+        "bottom"
+      ]
+    },
+    "intensity": {
+      "description": "Strength of the leak and the blow-out, 0 to 1.",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 1
+    },
+    "leak_color": {
+      "description": "Color that leads the leak.",
+      "type": "string",
+      "default": "var(--accent)"
+    },
+    "blowout_color": {
+      "description": "Tint the frame blows out to at the cut.",
+      "type": "string",
+      "default": "var(--text)"
+    }
+  },
+  "timing": {
+    "natural_s": 0.6667,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "bg",
+    "text",
+    "accent",
+    "main"
+  ],
+  "use_when": [
+    "The video has a film, lifestyle or nostalgic look and the cut should feel like light hitting the negative.",
+    "A warm, soft cut between two scenes that would otherwise hard-cut, such as a montage of shots.",
+    "The palette should match a brand: the leak takes any colours."
+  ],
+  "avoid_when": [
+    "The video is a crisp UI or data piece where a warm burn looks out of place: use fade-through.",
+    "The cut should feel like a camera move rather than light: use whip-pan.",
+    "Both scenes are very bright: the blow-out loses contrast."
+  ],
+  "pairs_with": [
+    "iris",
+    "shape-wipe",
+    "whip-pan"
+  ],
+  "usage": "MosioPrims.lightLeak(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 36,
+    "frames": [
+      5,
+      18,
+      31
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/Remocn/remocn",
+    "path": "registry/remocn/light-leak/index.tsx",
+    "licence": "MIT",
+    "commit": "126221ae00ba86eb40b65731b125ff398687d3b7",
+    "author": "Remocn",
+    "catalogue_item": "blocks/components/light-leak",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

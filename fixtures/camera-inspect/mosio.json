@@ -1,0 +1,56 @@
+{
+  "mosio": 1,
+  "name": "camera-inspect",
+  "description": "Camera readability checks of mosio inspect: one clean scene (good) and one scene per W_CAMERA_* check.",
+  "width": 640,
+  "height": 360,
+  "fps": 30,
+  "seed": 3,
+  "background": "#101828",
+  "scenes": [
+    {
+      "id": "good",
+      "src": "scenes/good.html",
+      "frames": 150
+    },
+    {
+      "id": "read",
+      "src": "scenes/read.html",
+      "frames": 150
+    },
+    {
+      "id": "cut",
+      "src": "scenes/cut.html",
+      "frames": 150
+    },
+    {
+      "id": "speed",
+      "src": "scenes/speed.html",
+      "frames": 90
+    },
+    {
+      "id": "behind",
+      "src": "scenes/behind.html",
+      "frames": 150
+    },
+    {
+      "id": "shake",
+      "src": "scenes/shake.html",
+      "frames": 180
+    },
+    {
+      "id": "edges",
+      "src": "scenes/edges.html",
+      "frames": 120
+    }
+  ],
+  "output": {
+    "default": {
+      "codec": "h264",
+      "crf": 28,
+      "preset": "ultrafast",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 30
+    }
+  }
+}

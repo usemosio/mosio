@@ -1,0 +1,8 @@
+{
+  "mosio": 0, "name": "f2-blender-escape",
+  "description": "A hostile Blender scene script under trust=sandboxed: writes, secret reads and network must all be blocked.",
+  "width": 64, "height": 64, "fps": 30, "seed": 1, "libraries": [],
+  "assets": ["blender/escape.py"],
+  "renders": [{ "id": "escape", "kind": "blender", "scene": "blender/escape.py", "frames": 1, "engine": "cycles", "samples": 1, "trust": "sandboxed" }],
+  "scenes": [{ "id": "s", "src": "scenes/s.html", "frames": 1 }]
+}

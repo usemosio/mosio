@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<style>@font-face { font-family: "Inter"; font-weight: 700; src: url("/assets/fonts/Inter-Bold.otf") format("opentype"); }
+* { margin: 0; padding: 0; box-sizing: border-box; } html, body { width: 1280px; height: 720px; overflow: hidden; background: #101010; color: #fff; font-family: "Inter", sans-serif; }
+.label { position: absolute; left: 24px; top: 18px; font-weight: 700; font-size: 26px; opacity: .8; }</style>
+</head><body>
+<canvas width="1280" height="720" data-mosio-id="webgl/c"></canvas><div class="label" id="lbl">WebGL fragment shader</div>
+<script>
+  const cv = document.querySelector("canvas");
+  const gl = cv.getContext("webgl", { preserveDrawingBuffer: true, antialias: false });
+  if (!gl) { document.getElementById("lbl").textContent = "NO WEBGL (must be reported, not hidden)"; }
+  else {
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const p = gl.createProgram();
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, "attribute vec2 a; void main(){ gl_Position = vec4(a,0.,1.); }"));
+    gl.attachShader(p, sh(gl.FRAGMENT_SHADER, "precision mediump float; uniform float u_t; uniform vec2 u_r; void main(){ vec2 uv = gl_FragCoord.xy / u_r; float v = sin(uv.x*12.+u_t*3.)+sin(uv.y*9.-u_t*2.)+sin((uv.x+uv.y)*7.+u_t); gl_FragColor = vec4(.5+.5*sin(v), .5+.5*sin(v+2.), .5+.5*sin(v+4.), 1.); }"));
+    gl.linkProgram(p); gl.useProgram(p);
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(p, "a"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const ut = gl.getUniformLocation(p, "u_t"), ur = gl.getUniformLocation(p, "u_r");
+    __mosio.onSeek(t => { gl.uniform1f(ut, t); gl.uniform2f(ur, 1280, 720); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); });
+  }
+</script>
+</body></html>

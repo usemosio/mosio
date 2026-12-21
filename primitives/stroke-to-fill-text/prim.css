@@ -1,0 +1,19 @@
+/* stroke-to-fill-text: converted, see primitive.json source */
+.mp-c-stroke-to-fill-text { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-stroke-to-fill-text .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-stroke-to-fill-text .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-stroke-to-fill-text .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          pointer-events: none;
+        }
+.mp-c-stroke-to-fill-text .mp-cr { color: var(--text); }
+.mp-c-stroke-to-fill-text .stf-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.mp-c-stroke-to-fill-text .stf-text { display: inline-flex; flex-direction: column; align-items: center; text-align: center; max-width: 90%; line-height: 1.15; }
+.mp-c-stroke-to-fill-text .stf-line { display: block; white-space: normal; }
+.mp-c-stroke-to-fill-text .stf-word { display: inline-block; white-space: nowrap; }
+.mp-c-stroke-to-fill-text .stf-unit { display: inline-block; white-space: pre; }
+.mp-c-stroke-to-fill-text .stf-unit { position: relative; }
+.mp-c-stroke-to-fill-text .stf-fill { position: absolute; left: 0; top: 0; display: inline-block; }

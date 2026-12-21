@@ -1,0 +1,1 @@
+{ "kind": "correctness", "checks": { "corner_alpha": 0, "square_alpha_8bit": [124, 131] } }

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="hook/scene">
+    <div class="mp-layer"><svg class="mp-media" data-mosio-id="hook/image" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice"><rect width="160" height="90" fill="var(--surface)"/><circle cx="46" cy="52" r="30" fill="var(--main)" fill-opacity="0.22"/><rect x="96" y="14" width="46" height="56" rx="6" fill="var(--accent)" fill-opacity="0.2"/></svg></div>
+    <div class="mp-center">
+      <div data-mosio-id="hook/card" style="display:flex;flex-direction:column;gap:24px;align-items:flex-start">
+        <div class="mp-eyebrow" data-mp="eyebrow" data-mosio-id="hook/eyebrow">Product launch</div>
+        <div class="mp-rule" data-mp="rule" data-mosio-id="hook/rule"></div>
+        <h1 class="mp-display" data-mp="title" data-mosio-id="hook/title">Ship your video in <em class="acc">minutes</em></h1>
+        <p class="mp-body mp-dim" data-mp="subtitle" data-mosio-id="hook/subtitle">Write it once, change one word, render only that</p>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.kenBurns(tl, '[data-mosio-id="hook/image"]', { at: 0, duration: 5 });
+    MosioPrims.titleCard(tl, '[data-mosio-id="hook/card"]', { at: 0.3, duration: 4.2 });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

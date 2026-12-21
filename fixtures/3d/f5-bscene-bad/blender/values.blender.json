@@ -1,0 +1,22 @@
+{
+  "schema": "mosio.blender-scene/1",
+  "models": [
+    {
+      "id": "speaker",
+      "src": "assets/speaker.glb",
+      "materials": {
+        "no_such_material": {
+          "preset": "gold"
+        }
+      }
+    }
+  ],
+  "camera": {
+    "lens_mm": 2,
+    "path": {
+      "kind": "orbit",
+      "ease": "bouncy",
+      "t1_s": 99
+    }
+  }
+}

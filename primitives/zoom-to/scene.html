@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="zoom-to/scene">
+    <div class="mp-layer" style="display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:calc(var(--fs-body) * 0.6);padding:var(--margin)" data-mosio-id="zoom-to/board">
+      <div class="mp-card" data-mosio-id="zoom-to/tile-1"></div><div class="mp-card" data-mosio-id="zoom-to/tile-2"></div><div class="mp-card" data-mosio-id="zoom-to/tile-3"></div><div class="mp-card" data-mosio-id="zoom-to/tile-4"></div>
+      <div class="mp-card" data-mosio-id="zoom-to/tile-5"></div><div class="mp-card" style="display:flex;flex-direction:column;justify-content:center;gap:calc(var(--fs-body) * 0.15)" data-mosio-id="zoom-to/target"><div class="mp-accent" style="font-weight:800;font-size:calc(var(--fs-body) * 0.9)" data-mosio-id="zoom-to/figure">+38%</div><div class="mp-dim" style="font-size:calc(var(--fs-body) * 0.5)" data-mosio-id="zoom-to/caption">weekly sign-ups</div></div><div class="mp-card" data-mosio-id="zoom-to/tile-7"></div><div class="mp-card" data-mosio-id="zoom-to/tile-8"></div>
+      <div class="mp-card" data-mosio-id="zoom-to/tile-9"></div><div class="mp-card" data-mosio-id="zoom-to/tile-10"></div><div class="mp-card" data-mosio-id="zoom-to/tile-11"></div><div class="mp-card" data-mosio-id="zoom-to/tile-12"></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.zoomTo(tl, '[data-mosio-id="zoom-to/board"]', { at: 0.3, duration: 2.6, on: '[data-mosio-id="zoom-to/target"]', fill: 0.6 });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

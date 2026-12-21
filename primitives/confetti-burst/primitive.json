@@ -1,0 +1,161 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "confetti-burst",
+  "title": "Confetti burst",
+  "kind": "particles",
+  "version": "0.1.0",
+  "summary": "A one-shot burst of confetti from a point: rectangles, discs and streamers that flutter and settle. Time it to a click or a result.",
+  "api": "MosioPrims.confettiBurst(tl, canvasOrContainer, vars)",
+  "target": "A <canvas class=\"mp-fx\"> (sized by CSS) or any positioned container, in which a full-size canvas is created.",
+  "parts": [],
+  "vars": {
+    "seed": {
+      "type": "integer",
+      "default": 1,
+      "description": "Seed of the particle hash. Same seed, same particles; change it for another arrangement."
+    },
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (scene time)."
+    },
+    "count": {
+      "type": "integer",
+      "default": 220,
+      "min": 1,
+      "max": 4000,
+      "description": "Particles. Hard cap 4000 for this preset; `mosio check` warns when the effects of one scene add up to more than 2000 (W_PARTICLES_BUDGET)."
+    },
+    "colors": {
+      "type": "string[]",
+      "default": [
+        "--accent",
+        "--main",
+        "--text"
+      ],
+      "description": "Theme token names (1 to 8), for example --accent. Never colour literals: the effect follows the theme."
+    },
+    "origin": {
+      "type": "number[2]",
+      "default": [
+        50,
+        72
+      ],
+      "description": "Emitter position [x, y], percent of the canvas."
+    },
+    "angle": {
+      "type": "number",
+      "default": -90,
+      "min": -360,
+      "max": 360,
+      "description": "Direction of the cone in degrees (-90 = up, 0 = right, 90 = down)."
+    },
+    "spread": {
+      "type": "number",
+      "default": 80,
+      "min": 0,
+      "max": 360,
+      "description": "Cone width, degrees."
+    },
+    "speed": {
+      "type": "number",
+      "default": 1500,
+      "min": 0,
+      "max": 5000,
+      "description": "Launch speed, px/s at 1080p."
+    },
+    "gravity": {
+      "type": "number",
+      "default": 1500,
+      "min": -5000,
+      "max": 5000,
+      "description": "Gravity, px/s squared at 1080p (negative = rises)."
+    },
+    "drag": {
+      "type": "number",
+      "default": 1.7,
+      "min": 0,
+      "max": 20,
+      "description": "Air drag, 1/s. Higher stops fast particles sooner; terminal speed = gravity / drag."
+    },
+    "wind": {
+      "type": "number",
+      "default": 0,
+      "min": -3000,
+      "max": 3000,
+      "description": "Ambient wind, px/s at 1080p (positive = to the right). Particles drift toward it."
+    },
+    "life": {
+      "type": "number",
+      "default": 3.4,
+      "min": 0.1,
+      "max": 120,
+      "description": "Life of one particle, seconds."
+    },
+    "life_var": {
+      "type": "number",
+      "default": 0.25,
+      "min": 0,
+      "max": 0.9,
+      "description": "Random life variation, 0 to 0.9 (0.25 = life +/- 25 %)."
+    },
+    "size": {
+      "type": "number",
+      "default": 18,
+      "min": 0.5,
+      "max": 400,
+      "description": "Piece size, px at 1080p."
+    },
+    "emit_s": {
+      "type": "number",
+      "default": 0.08,
+      "min": 0,
+      "max": 60,
+      "description": "Seconds over which the burst is born (0 = all on one frame)."
+    }
+  },
+  "timing": {
+    "natural_s": 3.7,
+    "elastic": true,
+    "rule": "Closed form: the state of every particle at time t is computed from (seed, vars, t) alone, so any frame renders on its own, in any order. `at` and `duration` are scene seconds; the timeline is extended to cover the effect."
+  },
+  "eases": "none: motion is ballistic (gravity, drag, wind), not eased",
+  "tokens": [
+    "accent",
+    "main",
+    "text"
+  ],
+  "use_when": [
+    "a win, a sign-up, a milestone or a launch moment",
+    "a burst on a click: set `at` to the click time of cursor-click and `origin` to the button"
+  ],
+  "avoid_when": [
+    "serious or sensitive topics",
+    "more than one burst per scene beat"
+  ],
+  "pairs_with": [
+    "cursor-click",
+    "pop",
+    "stat-counter"
+  ],
+  "usage": "MosioPrims.confettiBurst(tl, '.fx', { at: 1.27, origin: [60, 55], count: 240 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 120,
+    "frames": [
+      40,
+      62,
+      100
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work (a closed-form particle model); no third-party code."
+}

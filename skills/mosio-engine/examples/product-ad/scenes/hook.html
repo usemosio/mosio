@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="hook/scene">
+    <div style="position:absolute;right:-300px;top:220px;width:820px;height:820px;border-radius:50%;background:var(--main)" data-mosio-id="hook/disc"></div>
+    <div class="mp-center">
+      <div class="mp-eyebrow" data-mosio-id="hook/eyebrow">Brew Club</div>
+      <h1 class="mp-display" style="font-size:calc(var(--fs-display)*1.5)" data-mosio-id="hook/title">Stale coffee, <em class="acc">again?</em></h1>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.splitReveal(tl, '[data-mosio-id="hook/title"]', { at: 0.1, duration: 2.4 });
+    // the one live part under the held headline: a slow drift of the disc
+    tl.fromTo('[data-mosio-id="hook/disc"]', { y: 40 }, { y: -30, duration: 2.6, ease: 'sine.inOut' }, 0);
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

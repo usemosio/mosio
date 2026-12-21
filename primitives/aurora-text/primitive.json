@@ -1,0 +1,137 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "aurora-text",
+  "title": "Aurora Text",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "Four-colour gradient text whose colours drift slowly through the letters, magenta to violet to blue to cyan by default, set after a plain lead-in word.",
+  "api": "MosioPrims.auroraText(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "font_size": {
+      "description": "Maximum text size in pixels. Longer text shrinks to fit the frame.",
+      "type": "number",
+      "default": 96,
+      "min": 12,
+      "max": 260
+    },
+    "color_1": {
+      "description": "First gradient colour (also closes the loop).",
+      "type": "string",
+      "default": "var(--accent)"
+    },
+    "color_2": {
+      "description": "Second gradient colour.",
+      "type": "string",
+      "default": "var(--main)"
+    },
+    "color_3": {
+      "description": "Third gradient colour.",
+      "type": "string",
+      "default": "var(--main)"
+    },
+    "color_4": {
+      "description": "Fourth gradient colour.",
+      "type": "string",
+      "default": "var(--main)"
+    },
+    "text_color": {
+      "description": "Colour of the plain lead-in text.",
+      "type": "string",
+      "default": "var(--bg)"
+    },
+    "speed": {
+      "description": "The drift takes 10 / speed seconds for one pass (source default speed 1 takes 10 s, so 2 fits the block).",
+      "type": "number",
+      "default": 2,
+      "min": 0.25,
+      "max": 6
+    },
+    "text_before": {
+      "description": "Plain text before the aurora word. Leave empty to show only the aurora word.",
+      "type": "string",
+      "default": "Ship"
+    },
+    "text": {
+      "description": "The word or phrase filled with the drifting gradient.",
+      "type": "string",
+      "default": "beautiful"
+    }
+  },
+  "timing": {
+    "natural_s": 5,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "bg",
+    "accent",
+    "main"
+  ],
+  "use_when": [
+    "One emphasised word in a headline should glow with a slowly drifting aurora of colour.",
+    "A hero line needs a soft, premium colour movement without any entrance animation."
+  ],
+  "avoid_when": [
+    "The colour should flow quickly in two tones: use animated-gradient-text.",
+    "The gradient should sweep once across the text: use text-shimmer."
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "letter-cascade",
+    "fade"
+  ],
+  "usage": "MosioPrims.auroraText(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 165,
+    "frames": [
+      25,
+      83,
+      140
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/magicuidesign/magicui",
+    "path": "apps/www/registry/magicui/aurora-text.tsx",
+    "licence": "MIT",
+    "commit": "166367b4e31a27f166fd6c2b71d7be290fe0c1bc",
+    "author": "Magic UI",
+    "catalogue_item": "blocks/components/aurora-text",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

@@ -1,0 +1,148 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "scroll-menu-phone",
+  "title": "Scroll menu phone",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "A drawn phone shows a menu that scrolls with momentum; a touch taps an item, it expands to price and button, the button is tapped and a cart badge shows 1.",
+  "api": "MosioPrims.scrollMenuPhone(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds its own markup.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "title": {
+      "type": "string",
+      "default": "Warung Sambal Rina",
+      "description": "Shop name in the phone header.",
+      "maxLength": 28
+    },
+    "caption": {
+      "type": "string",
+      "default": "Pesan dari meja, tanpa antre",
+      "description": "Caption beside the phone; \"\" hides it.",
+      "maxLength": 40
+    },
+    "items": {
+      "type": "object[]",
+      "default": [
+        {
+          "name": "Nasi ayam geprek",
+          "desc": "Sambal bawang, lalapan",
+          "price": 22000
+        },
+        {
+          "name": "Nasi ayam bakar",
+          "desc": "Bumbu kecap, sambal terasi",
+          "price": 25000
+        },
+        {
+          "name": "Mie goreng jawa",
+          "desc": "Telur, sayur, kerupuk",
+          "price": 18000
+        },
+        {
+          "name": "Soto ayam",
+          "desc": "Kuah bening, soun",
+          "price": 20000
+        },
+        {
+          "name": "Gado-gado",
+          "desc": "Bumbu kacang, lontong",
+          "price": 17000
+        },
+        {
+          "name": "Tempe mendoan",
+          "desc": "5 potong, sambal kecap",
+          "price": 10000
+        },
+        {
+          "name": "Es teh manis",
+          "desc": "Gelas besar",
+          "price": 5000
+        }
+      ],
+      "description": "3 to 12 menu rows, each { name (up to 24 chars), desc (up to 32 chars), price (whole rupiah) }."
+    },
+    "tap_item": {
+      "type": "integer",
+      "default": 6,
+      "description": "Row to tap, counted from 1 (at most the number of rows).",
+      "min": 1,
+      "max": 12
+    },
+    "button": {
+      "type": "string",
+      "default": "Tambah",
+      "description": "Label of the button in the expanded row.",
+      "maxLength": 12
+    }
+  },
+  "timing": {
+    "natural_s": 5.6,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "accent",
+    "surface",
+    "text-on-accent",
+    "font-display"
+  ],
+  "use_when": [
+    "showing how easy it is to order from a menu",
+    "an app or QR-menu walkthrough"
+  ],
+  "avoid_when": [
+    "a real app screenshot",
+    "fewer than three rows"
+  ],
+  "pairs_with": [
+    "device-frame",
+    "cursor-click",
+    "pop"
+  ],
+  "usage": "MosioPrims.scrollMenuPhone(tl, '[data-mosio-id=\"shop/root\"]', { at: 0.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 204,
+    "frames": [
+      50,
+      100,
+      168
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

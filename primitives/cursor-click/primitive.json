@@ -1,0 +1,132 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "cursor-click",
+  "title": "Cursor click",
+  "kind": "structure",
+  "version": "0.1.0",
+  "summary": "A pointer glides to a spot, presses, and a ripple marks the click.",
+  "api": "MosioPrims.cursorClick(tl, target, vars)",
+  "target": "A full-frame layer holding the cursor.",
+  "parts": [
+    {
+      "name": "cursor",
+      "required": true,
+      "description": "the pointer"
+    },
+    {
+      "name": "ripple",
+      "required": false,
+      "description": "click ring"
+    }
+  ],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "from": {
+      "type": "array",
+      "default": [
+        15,
+        85
+      ],
+      "description": "[x, y] start, percent of the layer."
+    },
+    "to": {
+      "type": "array|null",
+      "default": null,
+      "description": "[x, y] click point, percent of the layer. Only used when there is no `press`."
+    },
+    "press": {
+      "type": "selector|null",
+      "default": null,
+      "description": "The element to press. The click point is its centre (see press_at), measured once the page's fonts have loaded, at the moment of the click, so it follows transforms, percentages and grid. The element also dips when pressed."
+    },
+    "travel_s": {
+      "type": "number",
+      "default": 0.9,
+      "min": 0.3,
+      "max": 3,
+      "description": "Travel time, seconds."
+    },
+    "press_at": {
+      "type": "array",
+      "default": [
+        0.5,
+        0.5
+      ],
+      "description": "[fx, fy] click point inside the press element, as fractions of its box."
+    },
+    "hotspot": {
+      "type": "array",
+      "default": [
+        0.125,
+        0.083
+      ],
+      "description": "[fx, fy] tip of the cursor, as fractions of the cursor box; the tip lands on the click point."
+    }
+  },
+  "timing": {
+    "natural_s": 1.35,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out",
+  "tokens": [
+    "text",
+    "bg",
+    "main",
+    "accent"
+  ],
+  "use_when": [
+    "product demos and tutorials: showing where to click",
+    "pairs with a button that reacts"
+  ],
+  "avoid_when": [
+    "the click target is not an element in the scene: with no `press` selector the click point falls back to `to`, a percent of the layer, which does not follow the layout",
+    "more than 2 clicks in a scene"
+  ],
+  "pairs_with": [
+    "pop",
+    "cta-lockup",
+    "lower-third"
+  ],
+  "usage": "MosioPrims.cursorClick(tl, '.cursor-layer', { at: 1.6, press: '.subscribe-button' })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      14,
+      34,
+      46
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

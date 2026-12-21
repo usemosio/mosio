@@ -1,0 +1,101 @@
+{
+  "mosio": 0,
+  "name": "b1-blender",
+  "description": "Blender EEVEE and Cycles renders of the procedural speaker, shown by HTML scenes; one scene adds an HTML overlay.",
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "seed": 5,
+  "background": "#0b0d12",
+  "libraries": [],
+  "assets": [
+    "blender/speaker.py",
+    "assets/fonts/Inter-Bold.otf",
+    "assets/fonts/Inter-Regular.otf"
+  ],
+  "requires": [
+    "blender-eevee",
+    "blender-cycles"
+  ],
+  "renders": [
+    {
+      "id": "eevee",
+      "kind": "blender",
+      "scene": "blender/speaker.py",
+      "frames": 60,
+      "engine": "eevee",
+      "samples": 16,
+      "trust": "sandboxed",
+      "params": {
+        "shot": "turntable"
+      },
+      "proxy": {
+        "scale": 0.25,
+        "samples": 4
+      },
+      "glb_proxy": true
+    },
+    {
+      "id": "cycles",
+      "kind": "blender",
+      "scene": "blender/speaker.py",
+      "frames": 24,
+      "engine": "cycles",
+      "samples": 24,
+      "trust": "sandboxed",
+      "params": {
+        "shot": "turntable"
+      },
+      "proxy": {
+        "scale": 0.25,
+        "samples": 4
+      }
+    },
+    {
+      "id": "reveal",
+      "kind": "blender",
+      "scene": "blender/speaker.py",
+      "frames": 75,
+      "engine": "eevee",
+      "samples": 16,
+      "trust": "sandboxed",
+      "params": {
+        "shot": "reveal"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "b1-eevee",
+      "src": "scenes/eevee.html",
+      "frames": 60
+    },
+    {
+      "id": "b2-cycles",
+      "src": "scenes/cycles.html",
+      "frames": 24
+    },
+    {
+      "id": "b4-overlay",
+      "src": "scenes/overlay.html",
+      "frames": 75
+    }
+  ],
+  "transitions": [
+    {
+      "from": "b1-eevee",
+      "to": "b2-cycles",
+      "kind": "crossfade",
+      "frames": 8
+    }
+  ],
+  "output": {
+    "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+    }
+  }
+}

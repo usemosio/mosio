@@ -1,0 +1,1 @@
+{ "kind": "fault", "expect_error": { "code": "E_ASSET_MISSING", "asset": "assets/img/does-not-exist.png" }, "expect_frames": 0, "note": "should be caught by `mosio check` before any render" }

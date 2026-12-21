@@ -1,0 +1,16 @@
+{
+  "mosio": 0,
+  "name": "nm-speed",
+  "description": "Regression: footage with audio at 1/2 and 1/4 speed (the 29.97 sync clip: a white flash and a 1 kHz beep at every source second). Must render; beeps land every 2 s and every 4 s of output.",
+  "width": 640,
+  "height": 360,
+  "fps": 30,
+  "background": "#000000",
+  "assets": ["assets/ntsc-2997.mp4"],
+  "scenes": [],
+  "tracks": [ { "id": "v", "kind": "video", "clips": [
+    { "id": "half", "src": "assets/ntsc-2997.mp4", "start": 0, "frames": 240, "source_in": "1", "speed": "1/2", "fit": "cover" },
+    { "id": "quarter", "src": "assets/ntsc-2997.mp4", "start": 240, "frames": 480, "source_in": "10", "speed": "1/4", "fit": "cover" }
+  ] } ],
+  "output": { "default": { "codec": "h264", "crf": 30, "preset": "ultrafast", "pix_fmt": "yuv420p", "gop_frames": 60 } }
+}

@@ -1,0 +1,133 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "animated-gradient-text",
+  "title": "Animated Gradient Text",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "Text filled with a wide three-colour gradient that drifts slowly from one end to the other and back, so the colours flow through the letters.",
+  "api": "MosioPrims.animatedGradientText(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "font_size": {
+      "description": "Maximum text size in pixels. Longer text shrinks to fit the frame.",
+      "type": "number",
+      "default": 130,
+      "min": 12,
+      "max": 320
+    },
+    "color_from": {
+      "description": "Gradient colour at 30 %.",
+      "type": "string",
+      "default": "var(--accent)"
+    },
+    "color_via": {
+      "description": "Gradient colour at 50 %.",
+      "type": "string",
+      "default": "var(--accent)"
+    },
+    "color_to": {
+      "description": "Gradient colour at 80 %.",
+      "type": "string",
+      "default": "var(--accent)"
+    },
+    "leg": {
+      "description": "Seconds for the gradient to drift from one end to the other.",
+      "type": "number",
+      "default": 3,
+      "min": 0.5,
+      "max": 10
+    },
+    "font_weight": {
+      "description": "Weight of the text.",
+      "type": "string",
+      "default": "700",
+      "enum": [
+        "300",
+        "400",
+        "500",
+        "600",
+        "700",
+        "900"
+      ]
+    },
+    "text": {
+      "description": "Text filled with the gradient.",
+      "type": "string",
+      "default": "Hello, world!"
+    }
+  },
+  "timing": {
+    "natural_s": 6,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "accent"
+  ],
+  "use_when": [
+    "A headline or tagline should shimmer with moving colour, not a single sweep.",
+    "A calm, always-alive colour flow on a hero word."
+  ],
+  "avoid_when": [
+    "One quick highlight pass over plain text: use text-shimmer or shimmer-sweep.",
+    "The text must hold a single brand colour."
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "letter-cascade",
+    "fade"
+  ],
+  "usage": "MosioPrims.animatedGradientText(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 195,
+    "frames": [
+      29,
+      98,
+      166
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/codse/animata",
+    "path": "animata/text/animated-gradient-text.tsx",
+    "licence": "MIT",
+    "commit": "25c27e5a874c60a56dcc1609df3b2c4f5f8456f8",
+    "author": "Animata",
+    "catalogue_item": "blocks/components/animated-gradient-text",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

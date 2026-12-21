@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="cta/scene">
+    <div class="mp-center is-centered"><div data-mosio-id="cta/root" style="display:flex;flex-direction:column;align-items:center;gap:30px"><h1 class="mp-display" data-mp="headline" data-mosio-id="cta/headline">Start free today</h1><div class="mp-button" data-mp="button" data-mosio-id="cta/button">Get started</div><p class="mp-body mp-dim" data-mp="sub" data-mosio-id="cta/sub">example.com/start</p></div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.dipToColor(tl, null, { mode: 'in', color: 'accent', id: 'cta-dip', at: 0 });
+    MosioPrims.ctaLockup(tl, '[data-mosio-id="cta/root"]', { at: 0.5, duration: 3.5 });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "mosio": 1,
+  "name": "camera",
+  "description": "The built-in camera: earth-zoom from a globe to a city, a tour with hold auto (and parallax layers), and a zoom-through into a cell's nucleus with a short shake.",
+  "width": 640,
+  "height": 360,
+  "fps": 30,
+  "seed": 5,
+  "background": "#0b1220",
+  "libraries": ["gsap@3.15.1"],
+  "scenes": [
+    { "id": "earth", "src": "scenes/earth.html", "frames": 100 },
+    { "id": "tour", "src": "scenes/tour.html", "frames": 240 },
+    { "id": "through", "src": "scenes/through.html", "frames": 90 }
+  ],
+  "output": { "default": { "codec": "h264", "crf": 28, "preset": "ultrafast", "pix_fmt": "yuv420p", "gop_frames": 30 } }
+}

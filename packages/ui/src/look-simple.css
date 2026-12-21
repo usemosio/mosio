@@ -1,0 +1,64 @@
+/*
+ * The simple Studio's look, from the Wonder design "Mosio Studio (Simple)" (tokens studio/*): warm neutral
+ * greys with soft contrast, one blue, amber only for open notes, green only for done; 9 px controls, 13 px surfaces,
+ * a 64 px top bar. Applied over the @mosio/ui variables when the document root has data-look="simple" (the panel
+ * workspace behind ?layout=classic keeps the Penguin tokens). Hand-kept like light.css: an override of the generated
+ * tokens for one look, not a token set of its own.
+ */
+:root[data-look="simple"] {
+  --layout-top-bar: 64px;
+  --radius-lg: 9px;
+  --radius-xl: 13px;
+  --surface-ground: #17181b; /* studio/app: the workspace */
+  --surface-raised: #131416; /* studio/quiet: top bar, rails */
+  --surface-card: #1b1c20; /* studio/panel: cards, popups */
+  --surface-hover: #282a30; /* studio/raised: hover, the current row */
+  --border-default: #292b30; /* studio/divider */
+  --border-strong: #34363d; /* studio/border */
+  --text-primary: #f3f4f6; /* studio/ink */
+  --text-secondary: #aeb2bd; /* studio/muted */
+  --accent-blue: #375de1; /* studio/blue */
+  --accent-blue-text: #a9bcff; /* studio/link */
+  --accent-blue-glow: #293553; /* studio/select */
+  --accent-blue-edge: #375de1a6;
+  --accent-amber: #f0bd66; /* studio/amber */
+  --accent-amber-glow: #f0bd6626;
+  --accent-amber-edge: #f0bd664d;
+  --status-success: #80d3ad; /* studio/green */
+  --status-success-glow: #80d3ad1f;
+}
+:root[data-look="simple"][data-theme="light"] {
+  --surface-ground: #f4f5f7; /* studio/paper */
+  --surface-raised: #ffffff; /* studio/lightbar */
+  --surface-card: #ffffff;
+  --surface-hover: #eceef2;
+  --border-default: #d7dae0; /* studio/lightline */
+  --border-strong: #c3c7cf;
+  --text-primary: #20232b; /* studio/lightink */
+  --text-secondary: #545a68; /* studio/lightmuted */
+  --accent-blue-text: #2546b8; /* studio/lightlink */
+  --accent-blue-glow: #e5ebff; /* studio/lightselect */
+  --accent-amber: #85530d; /* studio/lightamber */
+  --accent-amber-glow: #85530d1a;
+  --status-success: #236b4f; /* studio/lightgreen */
+  --status-success-glow: #236b4f1a;
+}
+/* the review layout (Studio's .rv): the design's deeper dark palette; the light theme keeps the tokens above */
+:root:not([data-theme="light"]) .rv {
+  --surface-ground: #0a0a0b;
+  --surface-raised: #0a0a0b;
+  --surface-card: #18181b;
+  --surface-hover: #222226;
+  --border-default: #232327;
+  --border-strong: #2e2e34;
+  --text-primary: #ececef;
+  --text-secondary: #8b8b93;
+  --accent-blue: #2f6bff;
+  --accent-blue-text: #9db6ff;
+  --accent-blue-glow: rgb(47 107 255 / 0.16);
+  --accent-blue-edge: rgb(47 107 255 / 0.65);
+}
+/* the frame in the review stage draws no drop shadow */
+.rv-stage .rv-frame {
+  --effect-drop-shadow: transparent;
+}

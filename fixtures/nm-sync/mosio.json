@@ -1,0 +1,13 @@
+{
+  "mosio": 0,
+  "name": "nm-sync",
+  "description": "NM benchmark 5: 29.97 fps footage (white flash + 1 kHz beep at every source second) for 5 minutes in a 30 fps project. Drift between flash frames and beep onsets in the output must stay within one frame and not grow.",
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "background": "#000000",
+  "assets": ["assets/ntsc-2997.mp4"],
+  "scenes": [],
+  "tracks": [ { "id": "v", "kind": "video", "clips": [ { "id": "ntsc", "src": "assets/ntsc-2997.mp4", "start": 0, "frames": 8991 } ] } ],
+  "output": { "default": { "codec": "h264", "crf": 30, "preset": "ultrafast", "pix_fmt": "yuv420p", "gop_frames": 60, "threads": 2 } }
+}

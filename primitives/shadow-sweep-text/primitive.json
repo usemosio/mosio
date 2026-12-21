@@ -1,0 +1,147 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "shadow-sweep-text",
+  "title": "Shadow Sweep Text",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "A rising line is uncovered and removed by two dense dark shadow sweeps.",
+  "api": "MosioPrims.shadowSweepText(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "font_size": {
+      "description": "Maximum text size in pixels. Longer text shrinks to fit the frame.",
+      "type": "number",
+      "default": 96,
+      "min": 12,
+      "max": 180
+    },
+    "color": {
+      "description": "Text color.",
+      "type": "string",
+      "default": "var(--text-dim)"
+    },
+    "font_weight": {
+      "description": "Weight of the text.",
+      "type": "string",
+      "default": "700",
+      "enum": [
+        "400",
+        "600",
+        "700",
+        "900"
+      ]
+    },
+    "background_color": {
+      "description": "Color of the field behind the text.",
+      "type": "string",
+      "default": "var(--bg)"
+    },
+    "shadow_color": {
+      "description": "Color of the sweeping shadow. Match it to the background.",
+      "type": "string",
+      "default": "var(--bg)"
+    },
+    "shadow_softness": {
+      "description": "Width of the soft edge in pixels.",
+      "type": "number",
+      "default": 130,
+      "min": 0,
+      "max": 280
+    },
+    "rise": {
+      "description": "How far below its place the text starts.",
+      "type": "number",
+      "default": 96,
+      "min": 0,
+      "max": 300
+    },
+    "drift_left": {
+      "description": "How far right of its place the text starts.",
+      "type": "number",
+      "default": 16,
+      "min": 0,
+      "max": 120
+    },
+    "text": {
+      "description": "Short statement revealed and removed by the shadow.",
+      "type": "string",
+      "default": "are abandoned"
+    }
+  },
+  "timing": {
+    "natural_s": 1.234,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "bg",
+    "text",
+    "text-dim"
+  ],
+  "use_when": [
+    "A short statement should emerge through a dense shadow instead of fading or clipping into view.",
+    "The text rises on a subtle diagonal while the reveal travels across the line, then the shadow takes it away."
+  ],
+  "avoid_when": [
+    "The text should stay visible after entering: use mask-reveal-up for a one-way reveal.",
+    "Each word needs its own entrance timing: use per-word-crossfade or centered-word-build."
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "letter-cascade",
+    "fade"
+  ],
+  "usage": "MosioPrims.shadowSweepText(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 53,
+    "frames": [
+      8,
+      27,
+      45
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/Remocn/remocn",
+    "path": "registry/remocn/shadow-sweep-text/index.tsx",
+    "licence": "MIT",
+    "commit": "126221ae00ba86eb40b65731b125ff398687d3b7",
+    "author": "Remocn",
+    "catalogue_item": "blocks/components/shadow-sweep-text",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

@@ -1,0 +1,18 @@
+/* shadow-sweep-text: converted, see primitive.json source */
+.mp-c-shadow-sweep-text { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-shadow-sweep-text .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-shadow-sweep-text .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-shadow-sweep-text .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          color: var(--color, var(--text-dim));
+          background: var(--bg, var(--bg));
+          font-family: Arial, Helvetica, sans-serif;
+          pointer-events: none;
+        }
+.mp-c-shadow-sweep-text .sst-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.mp-c-shadow-sweep-text .sst-box { position: relative; display: inline-block; }
+.mp-c-shadow-sweep-text .sst-text { display: inline-block; line-height: 1; white-space: nowrap; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.mp-c-shadow-sweep-text .sst-field { position: absolute; top: 50%; opacity: 0; pointer-events: none; transform: translate(-50%, -50%); }

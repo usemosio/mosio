@@ -1,0 +1,22 @@
+{
+  "mosio": 0,
+  "name": "nm-footage",
+  "description": "NM benchmark 1: native footage only (two clips of one camera file, crossfade). Windows that are one untouched clip on the source keyframe grid are stream-copied; the crossfade is composited.",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "background": "#000000",
+  "assets": ["assets/cam-a.mp4"],
+  "scenes": [],
+  "tracks": [
+    {
+      "id": "v1",
+      "kind": "video",
+      "clips": [
+        { "id": "a1", "src": "assets/cam-a.mp4", "start": 0, "frames": 150 },
+        { "id": "a2", "src": "assets/cam-a.mp4", "start": 135, "frames": 165, "source_in": "4.5", "transition": { "kind": "crossfade", "frames": 15 } }
+      ]
+    }
+  ],
+  "output": { "default": { "codec": "h264", "crf": 18, "preset": "medium", "pix_fmt": "yuv420p", "gop_frames": 60 } }
+}

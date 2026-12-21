@@ -1,0 +1,31 @@
+/* rgb-glitch-text: converted, see primitive.json source */
+.mp-c-rgb-glitch-text { --mpc-u: calc(var(--w) / 1920);  }
+.mp-c-rgb-glitch-text {
+    color: var(--mpc-glitch-ink, var(--text));
+    font-family: Inter, system-ui, sans-serif;
+    font-weight: 900;
+    letter-spacing: -0.04em;
+  }
+.mp-c-rgb-glitch-text {
+    position: relative;
+    width: calc(420 * var(--mpc-u));
+    height: calc(82 * var(--mpc-u));
+    font-size: calc(72 * var(--mpc-u));
+    line-height: 1;
+  }
+.mp-c-rgb-glitch-text span,
+.mp-c-rgb-glitch-text strong {
+    position: absolute;
+    inset: 0;
+  }
+.mp-c-rgb-glitch-text span:first-child {
+    color: var(--accent);
+    transform: translateX(calc(var(--mpc-glitch-red, 0px) * var(--mpc-glitch-reach, 1)));
+  }
+.mp-c-rgb-glitch-text span:nth-child(2) {
+    color: var(--main);
+    transform: translateX(calc(var(--mpc-glitch-blue, 0px) * var(--mpc-glitch-reach, 1)));
+  }
+.mp-c-rgb-glitch-text strong {
+    color: var(--mpc-glitch-ink, var(--text));
+  }

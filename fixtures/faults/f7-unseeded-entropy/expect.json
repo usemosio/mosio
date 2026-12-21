@@ -1,0 +1,1 @@
+{ "kind": "fault", "expect_error": { "code": "E_NONDETERMINISTIC", "detail": "determinism canary: same frame differs across pages" }, "expect_cacheable": false }

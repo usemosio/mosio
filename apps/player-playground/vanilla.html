@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mosio Player — vanilla</title>
+    <style>
+      body { margin: 0; background: #0a0a0f; color: #fafafa; font: 13px Inter, system-ui, sans-serif; }
+      main { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px; }
+      mosio-player { height: 520px; border: 1px solid #ffffff26; border-radius: 8px; overflow: hidden; }
+      #core { height: 360px; position: relative; border: 1px solid #ffffff26; border-radius: 8px; overflow: hidden; grid-column: span 2; }
+      .row { display: flex; gap: 8px; align-items: center; grid-column: span 2; }
+      button { background: #1a1a24; color: #fafafa; border: 1px solid #ffffff26; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+      code { color: #8aa4ff; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="row"><b>No React on this page.</b> Two <code>&lt;mosio-player&gt;</code> elements (independent instances) + the core <code>Player</code> API driven by plain buttons.</div>
+      <mosio-player id="wc1" project="mock:ac-16c" provider="live-html" controls loop></mosio-player>
+      <mosio-player id="wc2" project="mock:promo-landscape" provider="exact-frame" controls></mosio-player>
+      <div class="row">
+        <button id="play">play/pause</button><button id="back">◀ frame</button><button id="fwd">frame ▶</button>
+        <button id="exact">exact</button><button id="live">live</button><span id="tc">—</span><span id="log"></span>
+      </div>
+      <div id="core"></div>
+    </main>
+    <script type="module" src="/src/vanilla.ts"></script>
+  </body>
+</html>

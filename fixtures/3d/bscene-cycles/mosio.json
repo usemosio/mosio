@@ -1,0 +1,46 @@
+{
+  "mosio": 1,
+  "name": "bscene-cycles",
+  "description": "Declarative Blender scene: Cycles beauty shot (CPU, denoised).",
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "seed": 7,
+  "background": "#07080c",
+  "libraries": [],
+  "assets": [
+    "assets/speaker.glb",
+    "blender/beauty.blender.json"
+  ],
+  "requires": [
+    "blender-cycles"
+  ],
+  "renders": [
+    {
+      "id": "hero",
+      "kind": "blender",
+      "scene": "blender/beauty.blender.json",
+      "frames": 24,
+      "proxy": {
+        "scale": 0.25,
+        "samples": 4
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "shot",
+      "src": "scenes/shot.html",
+      "frames": 24
+    }
+  ],
+  "output": {
+    "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+    }
+  }
+}

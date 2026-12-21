@@ -1,0 +1,9 @@
+{
+  "name": "@mosio/media",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Native media contract for Player/Studio: typed results of the Core's `mosio media` commands, clip time math (parity-tested with the Rust Core), a MediaClient interface with HTTP (live Core bridge) and mock implementations.",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" }
+}

@@ -1,0 +1,131 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "product-grid-reveal",
+  "title": "Product grid reveal",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "A grid of four to nine product tiles flips in one after another, then one tile is promoted: the rest dim, it grows and a badge lands on it.",
+  "api": "MosioPrims.productGridReveal(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds its own markup.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "title": {
+      "type": "string",
+      "default": "Kue basah favorit",
+      "description": "Title above the grid; \"\" hides it.",
+      "maxLength": 40
+    },
+    "products": {
+      "type": "object[]",
+      "default": [
+        {
+          "name": "Kue lapis",
+          "price": 3000
+        },
+        {
+          "name": "Klepon",
+          "price": 2500
+        },
+        {
+          "name": "Dadar gulung",
+          "price": 3500
+        },
+        {
+          "name": "Lemper ayam",
+          "price": 4000
+        },
+        {
+          "name": "Bika ambon",
+          "price": 6000
+        },
+        {
+          "name": "Onde-onde",
+          "price": 2500
+        }
+      ],
+      "description": "4 to 9 products, each { name (up to 20 chars), price (whole rupiah) }."
+    },
+    "highlight": {
+      "type": "integer",
+      "default": 5,
+      "description": "Tile to promote, counted from 1; 0 promotes none.",
+      "min": 0,
+      "max": 9
+    },
+    "badge": {
+      "type": "string",
+      "default": "Terlaris",
+      "description": "Badge text on the promoted tile; \"\" hides it.",
+      "maxLength": 16
+    }
+  },
+  "timing": {
+    "natural_s": 3.8,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "accent",
+    "surface",
+    "text-on-accent",
+    "font-display"
+  ],
+  "use_when": [
+    "a menu or range of small products",
+    "promoting the best seller out of a set"
+  ],
+  "avoid_when": [
+    "one hero product",
+    "prices that are not whole rupiah"
+  ],
+  "pairs_with": [
+    "price-drop",
+    "bundle-builder",
+    "pop"
+  ],
+  "usage": "MosioPrims.productGridReveal(tl, '[data-mosio-id=\"shop/root\"]', { at: 0.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 150,
+    "frames": [
+      34,
+      68,
+      114
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

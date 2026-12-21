@@ -1,0 +1,44 @@
+{
+  "mosio": 0,
+  "name": "t5-webgpu",
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "seed": 11,
+  "background": "#0b0d12",
+  "libraries": [
+    "three@0.187.0",
+    "mosio-three@0.1.0"
+  ],
+  "assets": [
+    "assets/speaker.glb"
+  ],
+  "scenes": [
+    {
+      "id": "webgpu",
+      "src": "scenes/webgpu.html",
+      "frames": 60
+    },
+    {
+      "id": "webgl-twin",
+      "src": "scenes/webgl-twin.html",
+      "frames": 60
+    }
+  ],
+  "output": {
+    "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+    }
+  },
+  "renderer": {
+    "webgpu": "swiftshader"
+  },
+  "requires": [
+    "webgpu",
+    "webgl2"
+  ]
+}

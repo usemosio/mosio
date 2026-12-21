@@ -1,0 +1,8 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<script>
+// computed URLs make the scene opaque, so the page policy allows any project path: the server itself must refuse
+const h = __mosio.delayFrame("probe");
+const paths = ["/.mosio/renders/r/k/out/leak", ["", "assets", "leak.txt"].join("/"), ["", "assets", "dirlink", "secret.txt"].join("/")];
+Promise.all(paths.map((p) => fetch(p).then((r) => r.ok ? r.text().then((t) => __mosio.fail("E_LEAK", p + " served " + t.length + " bytes")) : null, () => null)))
+  .finally(() => h.done());
+</script></body></html>

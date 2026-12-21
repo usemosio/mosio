@@ -1,0 +1,49 @@
+/* outline-draw: converted, see primitive.json source */
+.mp-c-outline-draw { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-outline-draw .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-outline-draw .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-outline-draw @property --od-progress {
+            syntax: "<number>";
+            inherits: false;
+            initial-value: 0;
+          }
+.mp-c-outline-draw *,
+.mp-c-outline-draw *::before,
+.mp-c-outline-draw *::after {
+            box-sizing: border-box;
+          }
+.mp-c-outline-draw .mp-cr {
+            position: absolute;
+            inset: 0;
+            container-type: size;
+            isolation: isolate;
+            overflow: hidden;
+            pointer-events: none;
+          }
+.mp-c-outline-draw .od-clip {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+          }
+.mp-c-outline-draw .od-outline {
+            --od-progress: 0;
+            --od-thickness: 6;
+            --od-radius: 24;
+            --od-seam-overlap: 0.5deg;
+            position: absolute;
+            inset: var(--space-8, 8cqmin);
+            border: calc(var(--od-thickness) * 0.1cqw) solid transparent;
+            border-radius: calc(var(--od-radius) * 0.1cqmin);
+            background: conic-gradient(
+              from -90deg,
+              var(--accent, var(--main)) 0deg calc(var(--od-progress) * 3.6deg),
+              transparent calc(var(--od-progress) * 3.6deg + var(--od-seam-overlap)) 360deg
+            );
+            background-clip: border-box;
+            background-origin: border-box;
+            mask:
+              linear-gradient(var(--fg, var(--text)) 0 0) padding-box,
+              linear-gradient(var(--fg, var(--text)) 0 0) border-box;
+            mask-composite: exclude;
+            will-change: opacity;
+          }

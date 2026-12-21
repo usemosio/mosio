@@ -1,0 +1,13 @@
+{
+  "error": "invalid_input",
+  "message": "Data yang dikirim tidak valid.",
+  "details": [
+    {
+      "code": "invalid_value",
+      "path": [
+        "color"
+      ],
+      "message": "Invalid option: expected one of \"yellow\"|\"blue\"|\"green\"|\"pink\"|\"purple\"|\"gray\""
+    }
+  ]
+}

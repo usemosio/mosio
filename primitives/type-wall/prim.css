@@ -1,0 +1,15 @@
+/* type-wall: converted, see primitive.json source */
+.mp-c-type-wall { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-type-wall .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-type-wall .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-type-wall .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          pointer-events: none;
+        }
+.mp-c-type-wall .tw-stage { position: absolute; inset: 0; overflow: hidden; font-family: Inter, system-ui, sans-serif; }
+.mp-c-type-wall .tw-row { position: absolute; left: 0; right: 0; }
+.mp-c-type-wall .tw-band { position: absolute; inset: 0; transform-origin: 50% 50%; }
+.mp-c-type-wall .tw-strip { position: absolute; left: 0; top: 0; width: max-content; height: 100%; display: flex; align-items: center; white-space: pre; line-height: 1; }

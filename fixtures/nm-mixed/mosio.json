@@ -1,0 +1,20 @@
+{
+  "mosio": 0,
+  "name": "nm-mixed",
+  "description": "NM benchmark 7: video and stills mixed. Photo background (JPEG without colour tags), footage picture-in-picture with crop and rotation, RGBA badge at half opacity fading in.",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "background": "#101418",
+  "assets": ["assets/photo.jpg", "assets/cam-a.mp4", "assets/badge.png"],
+  "scenes": [],
+  "tracks": [
+    { "id": "bg", "kind": "video", "z": -10, "clips": [ { "id": "photo", "src": "assets/photo.jpg", "start": 0, "frames": 180, "fit": "cover" } ] },
+    { "id": "pip", "kind": "video", "z": 0, "clips": [
+        { "id": "cam", "src": "assets/cam-a.mp4", "start": 15, "frames": 150, "source_in": "2", "crop": { "left": 240, "right": 240, "top": 0, "bottom": 0 },
+          "transform": { "x": -420, "y": 40, "scale": 0.55, "rotation": -4 }, "fade_in": 10, "fade_out": 10, "audio": false } ] },
+    { "id": "logo", "kind": "video", "z": 5, "clips": [
+        { "id": "badge", "src": "assets/badge.png", "start": 30, "frames": 150, "fit": "none", "transform": { "x": 560, "y": -200, "scale": 0.5, "rotation": 12 }, "opacity": 0.85, "fade_in": 20 } ] }
+  ],
+  "output": { "default": { "codec": "h264", "crf": 18, "preset": "medium", "pix_fmt": "yuv420p", "gop_frames": 60 } }
+}

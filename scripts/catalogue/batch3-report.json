@@ -1,0 +1,79 @@
+{
+ "batch": 3,
+ "name": "remocn typography, UI and data",
+ "converted": [
+  "caption-bounce-in",
+  "caption-cube",
+  "caption-dim-progress",
+  "caption-drop",
+  "caption-handwrite",
+  "caption-karaoke",
+  "caption-knockout",
+  "caption-outline",
+  "caption-redact",
+  "caption-scramble",
+  "caption-slot",
+  "caption-stamp",
+  "caption-weight",
+  "chromatic-wave",
+  "echo-stack",
+  "gradient-scale-cut-text",
+  "inline-word-roll",
+  "period-drop",
+  "perspective-squeeze",
+  "ring-text",
+  "rolodex-flip",
+  "shadow-sweep-text",
+  "terminal-simulator",
+  "type-wall",
+  "zoom-words"
+ ],
+ "skipped_duplicate": [],
+ "rejected": [
+  {
+   "id": "glyph-anatomy",
+   "reason": "script does math on hex colour strings (colours are theme tokens here)"
+  },
+  {
+   "id": "infinite-marquee",
+   "reason": "endless repeat or infinite CSS animation"
+  },
+  {
+   "id": "outline-trace",
+   "reason": "script does math on hex colour strings (colours are theme tokens here)"
+  },
+  {
+   "id": "polaroid",
+   "reason": "script does math on hex colour strings (colours are theme tokens here)"
+  },
+  {
+   "id": "selection-snap",
+   "reason": "script does math on hex colour strings (colours are theme tokens here)"
+  },
+  {
+   "id": "type-repeater",
+   "reason": "script does math on hex colour strings (colours are theme tokens here)"
+  },
+  {
+   "id": "caret-swap",
+   "reason": "validation: contrast: blank in every still"
+  },
+  {
+   "id": "handwrite",
+   "reason": "validation: contrast: content is practically invisible (99.8th percentile contrast ratio 1.21)"
+  },
+  {
+   "id": "squeeze-in",
+   "reason": "validation: contrast: blank in every still"
+  },
+  {
+   "id": "word-push",
+   "reason": "validation: contrast: blank in every still"
+  }
+ ],
+ "excluded": [],
+ "deferred": [],
+ "sources": {
+  "https://github.com/Remocn/remocn": 29
+ }
+}

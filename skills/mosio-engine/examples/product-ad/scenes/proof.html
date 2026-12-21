@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="proof/scene">
+    <div class="mp-center">
+      <div class="mp-big mp-accent" style="font-size:calc(var(--fs-display)*2.2)" data-mosio-id="proof/figure"><span data-mosio-id="proof/value">5</span><span class="mp-main" style="font-size:0.45em" data-mosio-id="proof/unit"> days</span></div>
+      <p class="mp-body" data-mosio-id="proof/label">Roaster to your door</p>
+      <div class="mp-rule" data-mosio-id="proof/rule"></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.countUp(tl, '[data-mosio-id="proof/value"]', { at: 0.4, duration: 2.4, from: 0 });
+    MosioPrims.rise(tl, '[data-mosio-id="proof/label"]', { at: 1.1, duration: 1.9 });
+    tl.fromTo('[data-mosio-id="proof/rule"]', { scaleX: 0.1 }, { scaleX: 1, duration: 1.8, ease: 'sine.inOut' }, 1.2);
+    // a dip to the dark token covers the hard cut to the next scene (cta runs the matching "in")
+    MosioPrims.dipToColor(tl, null, { mode: 'out', at: 2.6, duration: 0.6, color: 'main' });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

@@ -1,0 +1,6770 @@
+[
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "b1-blender",
+    "description": "Blender EEVEE and Cycles renders of the procedural speaker, shown by HTML scenes; one scene adds an HTML overlay.",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "seed": 5,
+    "background": "#0b0d12",
+    "libraries": [],
+    "assets": [
+     "blender/speaker.py",
+     "assets/fonts/Inter-Bold.otf",
+     "assets/fonts/Inter-Regular.otf"
+    ],
+    "requires": [
+     "blender-eevee",
+     "blender-cycles"
+    ],
+    "renders": [
+     {
+      "id": "eevee",
+      "kind": "blender",
+      "scene": "blender/speaker.py",
+      "frames": 60,
+      "engine": "eevee",
+      "samples": 16,
+      "trust": "sandboxed",
+      "params": {
+       "shot": "turntable"
+      },
+      "proxy": {
+       "scale": 0.25,
+       "samples": 4
+      },
+      "glb_proxy": true
+     },
+     {
+      "id": "cycles",
+      "kind": "blender",
+      "scene": "blender/speaker.py",
+      "frames": 24,
+      "engine": "cycles",
+      "samples": 24,
+      "trust": "sandboxed",
+      "params": {
+       "shot": "turntable"
+      },
+      "proxy": {
+       "scale": 0.25,
+       "samples": 4
+      }
+     },
+     {
+      "id": "reveal",
+      "kind": "blender",
+      "scene": "blender/speaker.py",
+      "frames": 75,
+      "engine": "eevee",
+      "samples": 16,
+      "trust": "sandboxed",
+      "params": {
+       "shot": "reveal"
+      }
+     }
+    ],
+    "scenes": [
+     {
+      "id": "b1-eevee",
+      "src": "scenes/eevee.html",
+      "frames": 60
+     },
+     {
+      "id": "b2-cycles",
+      "src": "scenes/cycles.html",
+      "frames": 24
+     },
+     {
+      "id": "b4-overlay",
+      "src": "scenes/overlay.html",
+      "frames": 75
+     }
+    ],
+    "transitions": [
+     {
+      "from": "b1-eevee",
+      "to": "b2-cycles",
+      "kind": "crossfade",
+      "frames": 8
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "b1-blender",
+   "description": "Blender EEVEE and Cycles renders of the procedural speaker, shown by HTML scenes; one scene adds an HTML overlay.",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "seed": 5,
+   "background": "#0b0d12",
+   "libraries": [],
+   "assets": [
+    "blender/speaker.py",
+    "assets/fonts/Inter-Bold.otf",
+    "assets/fonts/Inter-Regular.otf"
+   ],
+   "requires": [
+    "blender-eevee",
+    "blender-cycles"
+   ],
+   "renders": [
+    {
+     "id": "eevee",
+     "kind": "blender",
+     "scene": "blender/speaker.py",
+     "frames": 60,
+     "engine": "eevee",
+     "samples": 16,
+     "trust": "sandboxed",
+     "params": {
+      "shot": "turntable"
+     },
+     "proxy": {
+      "scale": 0.25,
+      "samples": 4
+     },
+     "glb_proxy": true
+    },
+    {
+     "id": "cycles",
+     "kind": "blender",
+     "scene": "blender/speaker.py",
+     "frames": 24,
+     "engine": "cycles",
+     "samples": 24,
+     "trust": "sandboxed",
+     "params": {
+      "shot": "turntable"
+     },
+     "proxy": {
+      "scale": 0.25,
+      "samples": 4
+     }
+    },
+    {
+     "id": "reveal",
+     "kind": "blender",
+     "scene": "blender/speaker.py",
+     "frames": 75,
+     "engine": "eevee",
+     "samples": 16,
+     "trust": "sandboxed",
+     "params": {
+      "shot": "reveal"
+     }
+    }
+   ],
+   "scenes": [
+    {
+     "id": "b1-eevee",
+     "src": "scenes/eevee.html",
+     "frames": 60
+    },
+    {
+     "id": "b2-cycles",
+     "src": "scenes/cycles.html",
+     "frames": 24
+    },
+    {
+     "id": "b4-overlay",
+     "src": "scenes/overlay.html",
+     "frames": 75
+    }
+   ],
+   "transitions": [
+    {
+     "from": "b1-eevee",
+     "to": "b2-cycles",
+     "kind": "crossfade",
+     "frames": 8
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "b3-alpha",
+    "description": "Transparent Blender output (straight-alpha PNG) through a transparent scene into ProRes 4444 / VP9 alpha.",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "seed": 5,
+    "background": "transparent",
+    "libraries": [],
+    "assets": [
+     "blender/speaker.py"
+    ],
+    "requires": [
+     "blender-eevee"
+    ],
+    "renders": [
+     {
+      "id": "alpha",
+      "kind": "blender",
+      "scene": "blender/speaker.py",
+      "frames": 30,
+      "engine": "eevee",
+      "samples": 16,
+      "transparent": true,
+      "output": "png8",
+      "trust": "sandboxed",
+      "params": {
+       "shot": "turntable"
+      }
+     }
+    ],
+    "scenes": [
+     {
+      "id": "alpha",
+      "src": "scenes/alpha.html",
+      "frames": 30
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "prores_ks",
+      "profile": "4444",
+      "pix_fmt": "yuva444p10le"
+     },
+     "webm": {
+      "codec": "libvpx-vp9",
+      "pix_fmt": "yuva420p"
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "b3-alpha",
+   "description": "Transparent Blender output (straight-alpha PNG) through a transparent scene into ProRes 4444 / VP9 alpha.",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "seed": 5,
+   "background": "transparent",
+   "libraries": [],
+   "assets": [
+    "blender/speaker.py"
+   ],
+   "requires": [
+    "blender-eevee"
+   ],
+   "renders": [
+    {
+     "id": "alpha",
+     "kind": "blender",
+     "scene": "blender/speaker.py",
+     "frames": 30,
+     "engine": "eevee",
+     "samples": 16,
+     "transparent": true,
+     "output": "png8",
+     "trust": "sandboxed",
+     "params": {
+      "shot": "turntable"
+     }
+    }
+   ],
+   "scenes": [
+    {
+     "id": "alpha",
+     "src": "scenes/alpha.html",
+     "frames": 30
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "prores_ks",
+     "profile": "4444",
+     "pix_fmt": "yuva444p10le"
+    },
+    "webm": {
+     "codec": "libvpx-vp9",
+     "pix_fmt": "yuva420p"
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "bscene-cycles",
+    "description": "Declarative Blender scene: Cycles beauty shot (CPU, denoised).",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "seed": 7,
+    "background": "#07080c",
+    "libraries": [],
+    "assets": [
+     "assets/speaker.glb",
+     "blender/beauty.blender.json"
+    ],
+    "requires": [
+     "blender-cycles"
+    ],
+    "renders": [
+     {
+      "id": "hero",
+      "kind": "blender",
+      "scene": "blender/beauty.blender.json",
+      "frames": 24,
+      "proxy": {
+       "scale": 0.25,
+       "samples": 4
+      }
+     }
+    ],
+    "scenes": [
+     {
+      "id": "shot",
+      "src": "scenes/shot.html",
+      "frames": 24
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 1,
+   "name": "bscene-cycles",
+   "description": "Declarative Blender scene: Cycles beauty shot (CPU, denoised).",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "seed": 7,
+   "background": "#07080c",
+   "libraries": [],
+   "assets": [
+    "assets/speaker.glb",
+    "blender/beauty.blender.json"
+   ],
+   "requires": [
+    "blender-cycles"
+   ],
+   "renders": [
+    {
+     "id": "hero",
+     "kind": "blender",
+     "scene": "blender/beauty.blender.json",
+     "frames": 24,
+     "proxy": {
+      "scale": 0.25,
+      "samples": 4
+     }
+    }
+   ],
+   "scenes": [
+    {
+     "id": "shot",
+     "src": "scenes/shot.html",
+     "frames": 24
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "bscene-exploded",
+    "description": "Declarative Blender scene: exploded view with a camera crane (EEVEE).",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "seed": 7,
+    "background": "#07080c",
+    "libraries": [],
+    "assets": [
+     "assets/speaker.glb",
+     "blender/exploded.blender.json"
+    ],
+    "requires": [
+     "blender-eevee"
+    ],
+    "renders": [
+     {
+      "id": "hero",
+      "kind": "blender",
+      "scene": "blender/exploded.blender.json",
+      "frames": 120,
+      "proxy": {
+       "scale": 0.25,
+       "samples": 4
+      }
+     }
+    ],
+    "scenes": [
+     {
+      "id": "shot",
+      "src": "scenes/shot.html",
+      "frames": 120
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 1,
+   "name": "bscene-exploded",
+   "description": "Declarative Blender scene: exploded view with a camera crane (EEVEE).",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "seed": 7,
+   "background": "#07080c",
+   "libraries": [],
+   "assets": [
+    "assets/speaker.glb",
+    "blender/exploded.blender.json"
+   ],
+   "requires": [
+    "blender-eevee"
+   ],
+   "renders": [
+    {
+     "id": "hero",
+     "kind": "blender",
+     "scene": "blender/exploded.blender.json",
+     "frames": 120,
+     "proxy": {
+      "scale": 0.25,
+      "samples": 4
+     }
+    }
+   ],
+   "scenes": [
+    {
+     "id": "shot",
+     "src": "scenes/shot.html",
+     "frames": 120
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "bscene-hero",
+    "description": "Declarative Blender scene: product hero turntable (EEVEE).",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "seed": 7,
+    "background": "#07080c",
+    "libraries": [],
+    "assets": [
+     "assets/speaker.glb",
+     "blender/hero.blender.json"
+    ],
+    "requires": [
+     "blender-eevee"
+    ],
+    "renders": [
+     {
+      "id": "hero",
+      "kind": "blender",
+      "scene": "blender/hero.blender.json",
+      "frames": 90,
+      "proxy": {
+       "scale": 0.25,
+       "samples": 4
+      }
+     }
+    ],
+    "scenes": [
+     {
+      "id": "shot",
+      "src": "scenes/shot.html",
+      "frames": 90
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 1,
+   "name": "bscene-hero",
+   "description": "Declarative Blender scene: product hero turntable (EEVEE).",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "seed": 7,
+   "background": "#07080c",
+   "libraries": [],
+   "assets": [
+    "assets/speaker.glb",
+    "blender/hero.blender.json"
+   ],
+   "requires": [
+    "blender-eevee"
+   ],
+   "renders": [
+    {
+     "id": "hero",
+     "kind": "blender",
+     "scene": "blender/hero.blender.json",
+     "frames": 90,
+     "proxy": {
+      "scale": 0.25,
+      "samples": 4
+     }
+    }
+   ],
+   "scenes": [
+    {
+     "id": "shot",
+     "src": "scenes/shot.html",
+     "frames": 90
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "f1-missing-texture",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "seed": 11,
+    "background": "#0b0d12",
+    "libraries": [
+     "three@0.187.0",
+     "mosio-three@0.1.0"
+    ],
+    "assets": [
+     "assets/broken.gltf",
+     "assets/missing-label.png"
+    ],
+    "scenes": [
+     {
+      "id": "broken",
+      "src": "scenes/broken.html",
+      "frames": 10
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "f1-missing-texture",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "seed": 11,
+   "background": "#0b0d12",
+   "libraries": [
+    "three@0.187.0",
+    "mosio-three@0.1.0"
+   ],
+   "assets": [
+    "assets/broken.gltf",
+    "assets/missing-label.png"
+   ],
+   "scenes": [
+    {
+     "id": "broken",
+     "src": "scenes/broken.html",
+     "frames": 10
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "f2-blender-escape",
+    "description": "A hostile Blender scene script under trust=sandboxed: writes, secret reads and network must all be blocked.",
+    "width": 64,
+    "height": 64,
+    "fps": 30,
+    "seed": 1,
+    "libraries": [],
+    "assets": [
+     "blender/escape.py"
+    ],
+    "renders": [
+     {
+      "id": "escape",
+      "kind": "blender",
+      "scene": "blender/escape.py",
+      "frames": 1,
+      "engine": "cycles",
+      "samples": 1,
+      "trust": "sandboxed"
+     }
+    ],
+    "scenes": [
+     {
+      "id": "s",
+      "src": "scenes/s.html",
+      "frames": 1
+     }
+    ]
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "f2-blender-escape",
+   "description": "A hostile Blender scene script under trust=sandboxed: writes, secret reads and network must all be blocked.",
+   "width": 64,
+   "height": 64,
+   "fps": 30,
+   "seed": 1,
+   "libraries": [],
+   "assets": [
+    "blender/escape.py"
+   ],
+   "renders": [
+    {
+     "id": "escape",
+     "kind": "blender",
+     "scene": "blender/escape.py",
+     "frames": 1,
+     "engine": "cycles",
+     "samples": 1,
+     "trust": "sandboxed"
+    }
+   ],
+   "scenes": [
+    {
+     "id": "s",
+     "src": "scenes/s.html",
+     "frames": 1
+    }
+   ],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "f3-blender-symlink",
+    "description": "Adversarial: a scene script plants a symlink to a host file in out/, writes fake host state, and forges frame events. The host must refuse and touch nothing outside out/.",
+    "width": 64,
+    "height": 64,
+    "fps": 30,
+    "seed": 1,
+    "libraries": [],
+    "assets": [
+     "blender/hostile.py"
+    ],
+    "renders": [
+     {
+      "id": "hostile",
+      "kind": "blender",
+      "scene": "blender/hostile.py",
+      "frames": 2,
+      "engine": "cycles",
+      "samples": 1,
+      "trust": "sandboxed",
+      "params": {
+       "target": "/tmp/mosio-f3-canary.txt"
+      }
+     }
+    ],
+    "scenes": [
+     {
+      "id": "s",
+      "src": "scenes/s.html",
+      "frames": 2
+     }
+    ]
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "f3-blender-symlink",
+   "description": "Adversarial: a scene script plants a symlink to a host file in out/, writes fake host state, and forges frame events. The host must refuse and touch nothing outside out/.",
+   "width": 64,
+   "height": 64,
+   "fps": 30,
+   "seed": 1,
+   "libraries": [],
+   "assets": [
+    "blender/hostile.py"
+   ],
+   "renders": [
+    {
+     "id": "hostile",
+     "kind": "blender",
+     "scene": "blender/hostile.py",
+     "frames": 2,
+     "engine": "cycles",
+     "samples": 1,
+     "trust": "sandboxed",
+     "params": {
+      "target": "/tmp/mosio-f3-canary.txt"
+     }
+    }
+   ],
+   "scenes": [
+    {
+     "id": "s",
+     "src": "scenes/s.html",
+     "frames": 2
+    }
+   ],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "f4-route-leak",
+    "description": "Adversarial: an opaque scene requests planted symlinks and Mosio state through the asset origin (/.mosio/..., symlinked asset). Nothing may be served.",
+    "width": 64,
+    "height": 64,
+    "fps": 30,
+    "seed": 1,
+    "libraries": [],
+    "scenes": [
+     {
+      "id": "s",
+      "src": "scenes/s.html",
+      "frames": 1
+     }
+    ]
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "f4-route-leak",
+   "description": "Adversarial: an opaque scene requests planted symlinks and Mosio state through the asset origin (/.mosio/..., symlinked asset). Nothing may be served.",
+   "width": 64,
+   "height": 64,
+   "fps": 30,
+   "seed": 1,
+   "libraries": [],
+   "scenes": [
+    {
+     "id": "s",
+     "src": "scenes/s.html",
+     "frames": 1
+    }
+   ],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "f5-bscene-bad",
+    "description": "Invalid declarative scenes: every problem is reported with a typed code and a fix.",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "seed": 1,
+    "background": "#000000",
+    "libraries": [],
+    "assets": [
+     "blender/script.blender.json",
+     "blender/values.blender.json",
+     "blender/refs.blender.json",
+     "assets/speaker.glb"
+    ],
+    "requires": [
+     "blender-eevee"
+    ],
+    "renders": [
+     {
+      "id": "script",
+      "kind": "blender",
+      "scene": "blender/script.blender.json",
+      "frames": 30
+     },
+     {
+      "id": "values",
+      "kind": "blender",
+      "scene": "blender/values.blender.json",
+      "frames": 30
+     },
+     {
+      "id": "refs",
+      "kind": "blender",
+      "scene": "blender/refs.blender.json",
+      "frames": 30
+     }
+    ],
+    "scenes": [
+     {
+      "id": "shot",
+      "src": "scenes/shot.html",
+      "frames": 30
+     }
+    ]
+   }
+  ],
+  "out": {
+   "mosio": 1,
+   "name": "f5-bscene-bad",
+   "description": "Invalid declarative scenes: every problem is reported with a typed code and a fix.",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "seed": 1,
+   "background": "#000000",
+   "libraries": [],
+   "assets": [
+    "blender/script.blender.json",
+    "blender/values.blender.json",
+    "blender/refs.blender.json",
+    "assets/speaker.glb"
+   ],
+   "requires": [
+    "blender-eevee"
+   ],
+   "renders": [
+    {
+     "id": "script",
+     "kind": "blender",
+     "scene": "blender/script.blender.json",
+     "frames": 30
+    },
+    {
+     "id": "values",
+     "kind": "blender",
+     "scene": "blender/values.blender.json",
+     "frames": 30
+    },
+    {
+     "id": "refs",
+     "kind": "blender",
+     "scene": "blender/refs.blender.json",
+     "frames": 30
+    }
+   ],
+   "scenes": [
+    {
+     "id": "shot",
+     "src": "scenes/shot.html",
+     "frames": 30
+    }
+   ],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "t1-turntable",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "seed": 11,
+    "background": "#0b0d12",
+    "libraries": [
+     "three@0.187.0",
+     "mosio-three@0.1.0"
+    ],
+    "assets": [
+     "assets/speaker.glb"
+    ],
+    "scenes": [
+     {
+      "id": "turntable",
+      "src": "scenes/turntable.html",
+      "frames": 120
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "t1-turntable",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "seed": 11,
+   "background": "#0b0d12",
+   "libraries": [
+    "three@0.187.0",
+    "mosio-three@0.1.0"
+   ],
+   "assets": [
+    "assets/speaker.glb"
+   ],
+   "scenes": [
+    {
+     "id": "turntable",
+     "src": "scenes/turntable.html",
+     "frames": 120
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "t2-exploded",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "seed": 11,
+    "background": "#0b0d12",
+    "libraries": [
+     "three@0.187.0",
+     "mosio-three@0.1.0"
+    ],
+    "assets": [
+     "assets/speaker.glb"
+    ],
+    "scenes": [
+     {
+      "id": "exploded",
+      "src": "scenes/exploded.html",
+      "frames": 150
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "t2-exploded",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "seed": 11,
+   "background": "#0b0d12",
+   "libraries": [
+    "three@0.187.0",
+    "mosio-three@0.1.0"
+   ],
+   "assets": [
+    "assets/speaker.glb"
+   ],
+   "scenes": [
+    {
+     "id": "exploded",
+     "src": "scenes/exploded.html",
+     "frames": 150
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "t3-clip-tweak",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "seed": 5,
+    "background": "#0b0d12",
+    "libraries": [
+     "three@0.187.0",
+     "mosio-three@0.1.0"
+    ],
+    "assets": [],
+    "scenes": [
+     {
+      "id": "tweak",
+      "src": "scenes/tweak.html",
+      "frames": 45
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "t3-clip-tweak",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "seed": 5,
+   "background": "#0b0d12",
+   "libraries": [
+    "three@0.187.0",
+    "mosio-three@0.1.0"
+   ],
+   "assets": [],
+   "scenes": [
+    {
+     "id": "tweak",
+     "src": "scenes/tweak.html",
+     "frames": 45
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "t3-clips",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "seed": 11,
+    "background": "#0b0d12",
+    "libraries": [
+     "three@0.187.0",
+     "mosio-three@0.1.0"
+    ],
+    "assets": [
+     "assets/speaker.glb"
+    ],
+    "scenes": [
+     {
+      "id": "clips",
+      "src": "scenes/clips.html",
+      "frames": 180
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "t3-clips",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "seed": 11,
+   "background": "#0b0d12",
+   "libraries": [
+    "three@0.187.0",
+    "mosio-three@0.1.0"
+   ],
+   "assets": [
+    "assets/speaker.glb"
+   ],
+   "scenes": [
+    {
+     "id": "clips",
+     "src": "scenes/clips.html",
+     "frames": 180
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "t4-html",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "seed": 11,
+    "background": "#0b0d12",
+    "libraries": [
+     "three@0.187.0",
+     "mosio-three@0.1.0"
+    ],
+    "assets": [
+     "assets/speaker.glb",
+     "assets/fonts/Inter-Bold.otf",
+     "assets/fonts/Inter-Regular.otf"
+    ],
+    "scenes": [
+     {
+      "id": "labels",
+      "src": "scenes/labels.html",
+      "frames": 150
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "t4-html",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "seed": 11,
+   "background": "#0b0d12",
+   "libraries": [
+    "three@0.187.0",
+    "mosio-three@0.1.0"
+   ],
+   "assets": [
+    "assets/speaker.glb",
+    "assets/fonts/Inter-Bold.otf",
+    "assets/fonts/Inter-Regular.otf"
+   ],
+   "scenes": [
+    {
+     "id": "labels",
+     "src": "scenes/labels.html",
+     "frames": 150
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "t5-webgpu",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "seed": 11,
+    "background": "#0b0d12",
+    "libraries": [
+     "three@0.187.0",
+     "mosio-three@0.1.0"
+    ],
+    "assets": [
+     "assets/speaker.glb"
+    ],
+    "scenes": [
+     {
+      "id": "webgpu",
+      "src": "scenes/webgpu.html",
+      "frames": 60
+     },
+     {
+      "id": "webgl-twin",
+      "src": "scenes/webgl-twin.html",
+      "frames": 60
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    },
+    "renderer": {
+     "webgpu": "swiftshader"
+    },
+    "requires": [
+     "webgpu",
+     "webgl2"
+    ]
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "t5-webgpu",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "seed": 11,
+   "background": "#0b0d12",
+   "libraries": [
+    "three@0.187.0",
+    "mosio-three@0.1.0"
+   ],
+   "assets": [
+    "assets/speaker.glb"
+   ],
+   "scenes": [
+    {
+     "id": "webgpu",
+     "src": "scenes/webgpu.html",
+     "frames": 60
+    },
+    {
+     "id": "webgl-twin",
+     "src": "scenes/webgl-twin.html",
+     "frames": 60
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "renderer": {
+    "webgpu": "swiftshader"
+   },
+   "requires": [
+    "webgpu",
+    "webgl2"
+   ],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "camera",
+    "description": "The built-in camera: earth-zoom from a globe to a city, a tour with hold auto (and parallax layers), and a zoom-through into a cell's nucleus with a short shake.",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "seed": 5,
+    "background": "#0b1220",
+    "libraries": [
+     "gsap@3.15.1"
+    ],
+    "scenes": [
+     {
+      "id": "earth",
+      "src": "scenes/earth.html",
+      "frames": 100
+     },
+     {
+      "id": "tour",
+      "src": "scenes/tour.html",
+      "frames": 240
+     },
+     {
+      "id": "through",
+      "src": "scenes/through.html",
+      "frames": 90
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 28,
+      "preset": "ultrafast",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 30
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 1,
+   "name": "camera",
+   "description": "The built-in camera: earth-zoom from a globe to a city, a tour with hold auto (and parallax layers), and a zoom-through into a cell's nucleus with a short shake.",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "seed": 5,
+   "background": "#0b1220",
+   "libraries": [
+    "gsap@3.15.1"
+   ],
+   "scenes": [
+    {
+     "id": "earth",
+     "src": "scenes/earth.html",
+     "frames": 100
+    },
+    {
+     "id": "tour",
+     "src": "scenes/tour.html",
+     "frames": 240
+    },
+    {
+     "id": "through",
+     "src": "scenes/through.html",
+     "frames": 90
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 28,
+     "preset": "ultrafast",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 30
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "camera-inspect",
+    "description": "Camera readability checks of mosio inspect: one clean scene (good) and one scene per W_CAMERA_* check.",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "seed": 3,
+    "background": "#101828",
+    "scenes": [
+     {
+      "id": "good",
+      "src": "scenes/good.html",
+      "frames": 150
+     },
+     {
+      "id": "read",
+      "src": "scenes/read.html",
+      "frames": 150
+     },
+     {
+      "id": "cut",
+      "src": "scenes/cut.html",
+      "frames": 150
+     },
+     {
+      "id": "speed",
+      "src": "scenes/speed.html",
+      "frames": 90
+     },
+     {
+      "id": "behind",
+      "src": "scenes/behind.html",
+      "frames": 150
+     },
+     {
+      "id": "shake",
+      "src": "scenes/shake.html",
+      "frames": 180
+     },
+     {
+      "id": "edges",
+      "src": "scenes/edges.html",
+      "frames": 120
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 28,
+      "preset": "ultrafast",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 30
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 1,
+   "name": "camera-inspect",
+   "description": "Camera readability checks of mosio inspect: one clean scene (good) and one scene per W_CAMERA_* check.",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "seed": 3,
+   "background": "#101828",
+   "scenes": [
+    {
+     "id": "good",
+     "src": "scenes/good.html",
+     "frames": 150
+    },
+    {
+     "id": "read",
+     "src": "scenes/read.html",
+     "frames": 150
+    },
+    {
+     "id": "cut",
+     "src": "scenes/cut.html",
+     "frames": 150
+    },
+    {
+     "id": "speed",
+     "src": "scenes/speed.html",
+     "frames": 90
+    },
+    {
+     "id": "behind",
+     "src": "scenes/behind.html",
+     "frames": 150
+    },
+    {
+     "id": "shake",
+     "src": "scenes/shake.html",
+     "frames": 180
+    },
+    {
+     "id": "edges",
+     "src": "scenes/edges.html",
+     "frames": 120
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 28,
+     "preset": "ultrafast",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 30
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "camera-inspect-vertical",
+    "description": "Camera safe-zone check of mosio inspect in a 9:16 film: a clean tour (good) and text parked in the top band (safe).",
+    "width": 360,
+    "height": 640,
+    "fps": 30,
+    "seed": 3,
+    "background": "#101828",
+    "scenes": [
+     {
+      "id": "good",
+      "src": "scenes/good.html",
+      "frames": 150
+     },
+     {
+      "id": "safe",
+      "src": "scenes/safe.html",
+      "frames": 120
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 28,
+      "preset": "ultrafast",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 30
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 1,
+   "name": "camera-inspect-vertical",
+   "description": "Camera safe-zone check of mosio inspect in a 9:16 film: a clean tour (good) and text parked in the top band (safe).",
+   "width": 360,
+   "height": 640,
+   "fps": 30,
+   "seed": 3,
+   "background": "#101828",
+   "scenes": [
+    {
+     "id": "good",
+     "src": "scenes/good.html",
+     "frames": 150
+    },
+    {
+     "id": "safe",
+     "src": "scenes/safe.html",
+     "frames": 120
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 28,
+     "preset": "ultrafast",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 30
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "cloudrun-gpu",
+    "description": "GPU image check: three.js on renderer.webgl gpu, a music bed ducked under a voice. Cloud Run job input.",
+    "width": 360,
+    "height": 640,
+    "fps": 30,
+    "seed": 7,
+    "background": "#0b0d12",
+    "libraries": [
+     "three@0.187.0",
+     "mosio-three@0.1.0"
+    ],
+    "assets": [
+     "audio/music.wav",
+     "audio/vo.wav"
+    ],
+    "scenes": [
+     {
+      "id": "cube",
+      "src": "scenes/cube.html",
+      "frames": 45
+     }
+    ],
+    "tracks": [
+     {
+      "id": "music",
+      "kind": "audio",
+      "duck": {
+       "under": "vo"
+      },
+      "clips": [
+       {
+        "id": "bed",
+        "src": "audio/music.wav",
+        "start": 0,
+        "frames": 45
+       }
+      ]
+     },
+     {
+      "id": "vo",
+      "kind": "audio",
+      "clips": [
+       {
+        "id": "line",
+        "src": "audio/vo.wav",
+        "start": 12,
+        "frames": 18
+       }
+      ]
+     }
+    ],
+    "renderer": {
+     "webgl": "gpu"
+    }
+   }
+  ],
+  "out": {
+   "mosio": 1,
+   "name": "cloudrun-gpu",
+   "description": "GPU image check: three.js on renderer.webgl gpu, a music bed ducked under a voice. Cloud Run job input.",
+   "width": 360,
+   "height": 640,
+   "fps": 30,
+   "seed": 7,
+   "background": "#0b0d12",
+   "libraries": [
+    "three@0.187.0",
+    "mosio-three@0.1.0"
+   ],
+   "assets": [
+    "audio/music.wav",
+    "audio/vo.wav"
+   ],
+   "scenes": [
+    {
+     "id": "cube",
+     "src": "scenes/cube.html",
+     "frames": 45
+    }
+   ],
+   "tracks": [
+    {
+     "id": "music",
+     "kind": "audio",
+     "duck": {
+      "under": "vo"
+     },
+     "clips": [
+      {
+       "id": "bed",
+       "src": "audio/music.wav",
+       "start": 0,
+       "frames": 45
+      }
+     ]
+    },
+    {
+     "id": "vo",
+     "kind": "audio",
+     "clips": [
+      {
+       "id": "line",
+       "src": "audio/vo.wav",
+       "start": 12,
+       "frames": 18
+      }
+     ]
+    }
+   ],
+   "renderer": {
+    "webgl": "gpu"
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "direct-seek",
+    "description": "Single frames that seek straight to the frame: pure (no seek field, --direct), meta (\"seek\": \"direct\"), clock (\"seek\": \"direct\" but stateful, so it replays), slow (heavy frames: a long replay reports progress on stderr).",
+    "width": 320,
+    "height": 180,
+    "fps": 30,
+    "seed": 0,
+    "background": "#102030",
+    "libraries": [],
+    "shared": [],
+    "assets": [],
+    "scenes": [
+     {
+      "id": "pure",
+      "src": "scenes/pure.html",
+      "frames": 300
+     },
+     {
+      "id": "meta",
+      "src": "scenes/meta.html",
+      "frames": 300,
+      "seek": "direct"
+     },
+     {
+      "id": "clock",
+      "src": "scenes/clock.html",
+      "frames": 60,
+      "seek": "direct"
+     },
+     {
+      "id": "slow",
+      "src": "scenes/slow.html",
+      "frames": 200
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "direct-seek",
+   "description": "Single frames that seek straight to the frame: pure (no seek field, --direct), meta (\"seek\": \"direct\"), clock (\"seek\": \"direct\" but stateful, so it replays), slow (heavy frames: a long replay reports progress on stderr).",
+   "width": 320,
+   "height": 180,
+   "fps": 30,
+   "seed": 0,
+   "background": "#102030",
+   "libraries": [],
+   "shared": [],
+   "assets": [],
+   "scenes": [
+    {
+     "id": "pure",
+     "src": "scenes/pure.html",
+     "frames": 300
+    },
+    {
+     "id": "meta",
+     "src": "scenes/meta.html",
+     "frames": 300,
+     "seek": "direct"
+    },
+    {
+     "id": "clock",
+     "src": "scenes/clock.html",
+     "frames": 60,
+     "seek": "direct"
+    },
+    {
+     "id": "slow",
+     "src": "scenes/slow.html",
+     "frames": 200
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "direct-seek-media",
+    "description": "media frame with a scene that seeks straight to the frame (\"seek\": \"direct\"): one scene frame instead of the scene's whole run.",
+    "width": 320,
+    "height": 180,
+    "fps": 30,
+    "seed": 0,
+    "background": "#000000",
+    "libraries": [],
+    "shared": [],
+    "assets": [
+     "assets/dot.png"
+    ],
+    "scenes": [
+     {
+      "id": "pure",
+      "src": "scenes/pure.html",
+      "frames": 300,
+      "seek": "direct"
+     }
+    ],
+    "html_layer": {
+     "z": 0
+    },
+    "tracks": [
+     {
+      "id": "badge",
+      "kind": "video",
+      "z": 1,
+      "clips": [
+       {
+        "id": "dot",
+        "src": "assets/dot.png",
+        "start": 0,
+        "frames": 300,
+        "fit": "none"
+       }
+      ]
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "direct-seek-media",
+   "description": "media frame with a scene that seeks straight to the frame (\"seek\": \"direct\"): one scene frame instead of the scene's whole run.",
+   "width": 320,
+   "height": 180,
+   "fps": 30,
+   "seed": 0,
+   "background": "#000000",
+   "libraries": [],
+   "shared": [],
+   "assets": [
+    "assets/dot.png"
+   ],
+   "scenes": [
+    {
+     "id": "pure",
+     "src": "scenes/pure.html",
+     "frames": 300,
+     "seek": "direct"
+    }
+   ],
+   "html_layer": {
+    "z": 0
+   },
+   "tracks": [
+    {
+     "id": "badge",
+     "kind": "video",
+     "z": 1,
+     "clips": [
+      {
+       "id": "dot",
+       "src": "assets/dot.png",
+       "start": 0,
+       "frames": 300,
+       "fit": "none"
+      }
+     ]
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "fault-f1-slow-font",
+    "description": "Declared font whose delivery the test harness delays beyond the barrier timeout.",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "seed": 0,
+    "background": "#000000",
+    "libraries": [],
+    "shared": [],
+    "assets": [
+     "assets/fonts/Inter-Bold.otf"
+    ],
+    "scenes": [
+     {
+      "id": "s",
+      "src": "scenes/s.html",
+      "frames": 30
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "fault-f1-slow-font",
+   "description": "Declared font whose delivery the test harness delays beyond the barrier timeout.",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "seed": 0,
+   "background": "#000000",
+   "libraries": [],
+   "shared": [],
+   "assets": [
+    "assets/fonts/Inter-Bold.otf"
+   ],
+   "scenes": [
+    {
+     "id": "s",
+     "src": "scenes/s.html",
+     "frames": 30
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "fault-f2-never-resolving-handle",
+    "description": "A delayFrame handle that is never released.",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "seed": 0,
+    "background": "#000000",
+    "libraries": [],
+    "shared": [],
+    "assets": [],
+    "scenes": [
+     {
+      "id": "s",
+      "src": "scenes/s.html",
+      "frames": 30
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "fault-f2-never-resolving-handle",
+   "description": "A delayFrame handle that is never released.",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "seed": 0,
+   "background": "#000000",
+   "libraries": [],
+   "shared": [],
+   "assets": [],
+   "scenes": [
+    {
+     "id": "s",
+     "src": "scenes/s.html",
+     "frames": 30
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "fault-f3-broken-image",
+    "description": "A declared image whose bytes are truncated (decode fails).",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "seed": 0,
+    "background": "#000000",
+    "libraries": [],
+    "shared": [],
+    "assets": [
+     "assets/img/broken.png"
+    ],
+    "scenes": [
+     {
+      "id": "s",
+      "src": "scenes/s.html",
+      "frames": 30
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "fault-f3-broken-image",
+   "description": "A declared image whose bytes are truncated (decode fails).",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "seed": 0,
+   "background": "#000000",
+   "libraries": [],
+   "shared": [],
+   "assets": [
+    "assets/img/broken.png"
+   ],
+   "scenes": [
+    {
+     "id": "s",
+     "src": "scenes/s.html",
+     "frames": 30
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "fault-f4-undeclared-fetch",
+    "description": "Reads a remote URL and an undeclared project file at render time.",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "seed": 0,
+    "background": "#000000",
+    "libraries": [],
+    "shared": [],
+    "assets": [],
+    "scenes": [
+     {
+      "id": "s",
+      "src": "scenes/s.html",
+      "frames": 30
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "fault-f4-undeclared-fetch",
+   "description": "Reads a remote URL and an undeclared project file at render time.",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "seed": 0,
+   "background": "#000000",
+   "libraries": [],
+   "shared": [],
+   "assets": [],
+   "scenes": [
+    {
+     "id": "s",
+     "src": "scenes/s.html",
+     "frames": 30
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "fault-f5-script-error",
+    "description": "The scene script throws during load.",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "seed": 0,
+    "background": "#000000",
+    "libraries": [],
+    "shared": [],
+    "assets": [],
+    "scenes": [
+     {
+      "id": "s",
+      "src": "scenes/s.html",
+      "frames": 30
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "fault-f5-script-error",
+   "description": "The scene script throws during load.",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "seed": 0,
+   "background": "#000000",
+   "libraries": [],
+   "shared": [],
+   "assets": [],
+   "scenes": [
+    {
+     "id": "s",
+     "src": "scenes/s.html",
+     "frames": 30
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "fault-f6-missing-asset",
+    "description": "References a declared asset that does not exist in the project.",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "seed": 0,
+    "background": "#000000",
+    "libraries": [],
+    "shared": [],
+    "assets": [
+     "assets/img/does-not-exist.png"
+    ],
+    "scenes": [
+     {
+      "id": "s",
+      "src": "scenes/s.html",
+      "frames": 30
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "fault-f6-missing-asset",
+   "description": "References a declared asset that does not exist in the project.",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "seed": 0,
+   "background": "#000000",
+   "libraries": [],
+   "shared": [],
+   "assets": [
+    "assets/img/does-not-exist.png"
+   ],
+   "scenes": [
+    {
+     "id": "s",
+     "src": "scenes/s.html",
+     "frames": 30
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "fault-f7-unseeded-entropy",
+    "description": "Uses the random UUID of a blob URL (URL.createObjectURL) for visuals; Mosio cannot seed it.",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "seed": 0,
+    "background": "#000000",
+    "libraries": [],
+    "shared": [],
+    "assets": [],
+    "scenes": [
+     {
+      "id": "s",
+      "src": "scenes/s.html",
+      "frames": 30
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "fault-f7-unseeded-entropy",
+   "description": "Uses the random UUID of a blob URL (URL.createObjectURL) for visuals; Mosio cannot seed it.",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "seed": 0,
+   "background": "#000000",
+   "libraries": [],
+   "shared": [],
+   "assets": [],
+   "scenes": [
+    {
+     "id": "s",
+     "src": "scenes/s.html",
+     "frames": 30
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "fault-f8-shared-syntax-error",
+    "description": "A shared module has a syntax error; the error names the file.",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "seed": 0,
+    "background": "#000000",
+    "libraries": [],
+    "shared": [
+     "shared/broken.js"
+    ],
+    "assets": [],
+    "scenes": [
+     {
+      "id": "s",
+      "src": "scenes/s.html",
+      "frames": 30
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "fault-f8-shared-syntax-error",
+   "description": "A shared module has a syntax error; the error names the file.",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "seed": 0,
+   "background": "#000000",
+   "libraries": [],
+   "shared": [
+    "shared/broken.js"
+   ],
+   "assets": [],
+   "scenes": [
+    {
+     "id": "s",
+     "src": "scenes/s.html",
+     "frames": 30
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "fault-f9-camera-unknown-target",
+    "description": "The scene's camera aims at an id no element has.",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "seed": 0,
+    "background": "#000000",
+    "libraries": [],
+    "shared": [],
+    "assets": [],
+    "scenes": [
+     {
+      "id": "s",
+      "src": "scenes/s.html",
+      "frames": 30
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "fault-f9-camera-unknown-target",
+   "description": "The scene's camera aims at an id no element has.",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "seed": 0,
+   "background": "#000000",
+   "libraries": [],
+   "shared": [],
+   "assets": [],
+   "scenes": [
+    {
+     "id": "s",
+     "src": "scenes/s.html",
+     "frames": 30
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "gl-readback",
+    "description": "A plain WebGL canvas drawn from onSeek (no adapter), shown through the runtime's readback present and through the compositor. On SwiftShader both must give the same bytes on every frame, and the frames must change (scripts/gl-readback-check.sh).",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "seed": 2,
+    "background": "#202020",
+    "libraries": [],
+    "shared": [],
+    "assets": [],
+    "scenes": [
+     {
+      "id": "readback",
+      "src": "scenes/readback.html",
+      "frames": 30
+     },
+     {
+      "id": "compositor",
+      "src": "scenes/compositor.html",
+      "frames": 30
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "gl-readback",
+   "description": "A plain WebGL canvas drawn from onSeek (no adapter), shown through the runtime's readback present and through the compositor. On SwiftShader both must give the same bytes on every frame, and the frames must change (scripts/gl-readback-check.sh).",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "seed": 2,
+   "background": "#202020",
+   "libraries": [],
+   "shared": [],
+   "assets": [],
+   "scenes": [
+    {
+     "id": "readback",
+     "src": "scenes/readback.html",
+     "frames": 30
+    },
+    {
+     "id": "compositor",
+     "src": "scenes/compositor.html",
+     "frames": 30
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "gsap-frame0",
+    "description": "A paused GSAP timeline whose tl.set at 0 must show in frame 0, fresh or reached by seeking back.",
+    "width": 320,
+    "height": 180,
+    "fps": 30,
+    "seed": 0,
+    "background": "#102030",
+    "libraries": [
+     "gsap@3.15.1"
+    ],
+    "shared": [],
+    "assets": [],
+    "scenes": [
+     {
+      "id": "s",
+      "src": "scenes/s.html",
+      "frames": 30
+     },
+     {
+      "id": "sets",
+      "src": "scenes/sets.html",
+      "frames": 10
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "gsap-frame0",
+   "description": "A paused GSAP timeline whose tl.set at 0 must show in frame 0, fresh or reached by seeking back.",
+   "width": 320,
+   "height": 180,
+   "fps": 30,
+   "seed": 0,
+   "background": "#102030",
+   "libraries": [
+    "gsap@3.15.1"
+   ],
+   "shared": [],
+   "assets": [],
+   "scenes": [
+    {
+     "id": "s",
+     "src": "scenes/s.html",
+     "frames": 30
+    },
+    {
+     "id": "sets",
+     "src": "scenes/sets.html",
+     "frames": 10
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "inspect-card",
+    "description": "Text-in-card fixture (9:16): a glass card with a three-line title that hangs out below it must be reported as E_TEXT_OUTSIDE_CARD; a title that fits and a card that clips its text (covered by E_TEXT_CLIPPED instead) must not.",
+    "width": 720,
+    "height": 1280,
+    "fps": 30,
+    "seed": 5,
+    "background": "#0b1020",
+    "libraries": [],
+    "shared": [],
+    "assets": [],
+    "scenes": [
+     {
+      "id": "hangs",
+      "src": "scenes/hangs.html",
+      "frames": 30
+     },
+     {
+      "id": "fits",
+      "src": "scenes/fits.html",
+      "frames": 30
+     },
+     {
+      "id": "clips",
+      "src": "scenes/clips.html",
+      "frames": 30
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "inspect-card",
+   "description": "Text-in-card fixture (9:16): a glass card with a three-line title that hangs out below it must be reported as E_TEXT_OUTSIDE_CARD; a title that fits and a card that clips its text (covered by E_TEXT_CLIPPED instead) must not.",
+   "width": 720,
+   "height": 1280,
+   "fps": 30,
+   "seed": 5,
+   "background": "#0b1020",
+   "libraries": [],
+   "shared": [],
+   "assets": [],
+   "scenes": [
+    {
+     "id": "hangs",
+     "src": "scenes/hangs.html",
+     "frames": 30
+    },
+    {
+     "id": "fits",
+     "src": "scenes/fits.html",
+     "frames": 30
+    },
+    {
+     "id": "clips",
+     "src": "scenes/clips.html",
+     "frames": 30
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "inspect-craft",
+    "description": "Craft-check fixture: a film that opens on an empty frame and stays empty past the 0.5 s grace period, shows a seven-word line for about half a second, then stands still for more than 3 s, runs 20 s and has no sound. The second scene is the clean control: its line holds long enough and something moves on every frame.",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "seed": 7,
+    "background": "#0b1020",
+    "libraries": [
+     "gsap@3.15.1"
+    ],
+    "shared": [],
+    "assets": [],
+    "scenes": [
+     {
+      "id": "craft",
+      "src": "scenes/craft.html",
+      "frames": 300
+     },
+     {
+      "id": "calm",
+      "src": "scenes/calm.html",
+      "frames": 300
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "inspect-craft",
+   "description": "Craft-check fixture: a film that opens on an empty frame and stays empty past the 0.5 s grace period, shows a seven-word line for about half a second, then stands still for more than 3 s, runs 20 s and has no sound. The second scene is the clean control: its line holds long enough and something moves on every frame.",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "seed": 7,
+   "background": "#0b1020",
+   "libraries": [
+    "gsap@3.15.1"
+   ],
+   "shared": [],
+   "assets": [],
+   "scenes": [
+    {
+     "id": "craft",
+     "src": "scenes/craft.html",
+     "frames": 300
+    },
+    {
+     "id": "calm",
+     "src": "scenes/calm.html",
+     "frames": 300
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "inspect-defects",
+    "description": "Seeded-defect fixture: 10 scenes, one known defect each, plus one clean line per scene (false-positive check). Inspection must detect >= 9 with the right code (and ID where given) and must not report the clean lines.",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "seed": 11,
+    "background": "#0b1020",
+    "libraries": [],
+    "shared": [],
+    "assets": [
+     "assets/fonts/Inter-Bold.otf",
+     "assets/img/broken.png"
+    ],
+    "scenes": [
+     {
+      "id": "overflow",
+      "src": "scenes/01-overflow.html",
+      "frames": 30
+     },
+     {
+      "id": "clipped",
+      "src": "scenes/02-clipped.html",
+      "frames": 30
+     },
+     {
+      "id": "offcanvas",
+      "src": "scenes/03-offcanvas.html",
+      "frames": 30
+     },
+     {
+      "id": "covered",
+      "src": "scenes/04-covered.html",
+      "frames": 30
+     },
+     {
+      "id": "contrast",
+      "src": "scenes/05-contrast.html",
+      "frames": 30
+     },
+     {
+      "id": "fontfallback",
+      "src": "scenes/06-fontfallback.html",
+      "frames": 30
+     },
+     {
+      "id": "console",
+      "src": "scenes/07-console.html",
+      "frames": 30
+     },
+     {
+      "id": "undeclared",
+      "src": "scenes/08-undeclared.html",
+      "frames": 30
+     },
+     {
+      "id": "brokenimage",
+      "src": "scenes/09-brokenimage.html",
+      "frames": 30
+     },
+     {
+      "id": "entropy",
+      "src": "scenes/10-entropy.html",
+      "frames": 30
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "inspect-defects",
+   "description": "Seeded-defect fixture: 10 scenes, one known defect each, plus one clean line per scene (false-positive check). Inspection must detect >= 9 with the right code (and ID where given) and must not report the clean lines.",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "seed": 11,
+   "background": "#0b1020",
+   "libraries": [],
+   "shared": [],
+   "assets": [
+    "assets/fonts/Inter-Bold.otf",
+    "assets/img/broken.png"
+   ],
+   "scenes": [
+    {
+     "id": "overflow",
+     "src": "scenes/01-overflow.html",
+     "frames": 30
+    },
+    {
+     "id": "clipped",
+     "src": "scenes/02-clipped.html",
+     "frames": 30
+    },
+    {
+     "id": "offcanvas",
+     "src": "scenes/03-offcanvas.html",
+     "frames": 30
+    },
+    {
+     "id": "covered",
+     "src": "scenes/04-covered.html",
+     "frames": 30
+    },
+    {
+     "id": "contrast",
+     "src": "scenes/05-contrast.html",
+     "frames": 30
+    },
+    {
+     "id": "fontfallback",
+     "src": "scenes/06-fontfallback.html",
+     "frames": 30
+    },
+    {
+     "id": "console",
+     "src": "scenes/07-console.html",
+     "frames": 30
+    },
+    {
+     "id": "undeclared",
+     "src": "scenes/08-undeclared.html",
+     "frames": 30
+    },
+    {
+     "id": "brokenimage",
+     "src": "scenes/09-brokenimage.html",
+     "frames": 30
+    },
+    {
+     "id": "entropy",
+     "src": "scenes/10-entropy.html",
+     "frames": 30
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "inspect-mark-card",
+    "description": "Mark-in-card fixture (9:16): a barcode (a row of bars) that runs past its label's right border must be reported as W_MARK_OUTSIDE_CARD; a barcode that fits, a label that clips (overflow hidden), and full-bleed layers (a backdrop bigger than the card, a layer behind it, a glow) must not. A barcode with no data-mosio-id of its own is still reported (under the nearest ancestor ID).",
+    "width": 720,
+    "height": 1280,
+    "fps": 30,
+    "seed": 5,
+    "background": "#0b1020",
+    "libraries": [],
+    "shared": [],
+    "assets": [],
+    "scenes": [
+     {
+      "id": "overrun",
+      "src": "scenes/overrun.html",
+      "frames": 30
+     },
+     {
+      "id": "inside",
+      "src": "scenes/inside.html",
+      "frames": 30
+     },
+     {
+      "id": "clips",
+      "src": "scenes/clips.html",
+      "frames": 30
+     },
+     {
+      "id": "fullbleed",
+      "src": "scenes/fullbleed.html",
+      "frames": 30
+     },
+     {
+      "id": "anon",
+      "src": "scenes/anon.html",
+      "frames": 30
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "inspect-mark-card",
+   "description": "Mark-in-card fixture (9:16): a barcode (a row of bars) that runs past its label's right border must be reported as W_MARK_OUTSIDE_CARD; a barcode that fits, a label that clips (overflow hidden), and full-bleed layers (a backdrop bigger than the card, a layer behind it, a glow) must not. A barcode with no data-mosio-id of its own is still reported (under the nearest ancestor ID).",
+   "width": 720,
+   "height": 1280,
+   "fps": 30,
+   "seed": 5,
+   "background": "#0b1020",
+   "libraries": [],
+   "shared": [],
+   "assets": [],
+   "scenes": [
+    {
+     "id": "overrun",
+     "src": "scenes/overrun.html",
+     "frames": 30
+    },
+    {
+     "id": "inside",
+     "src": "scenes/inside.html",
+     "frames": 30
+    },
+    {
+     "id": "clips",
+     "src": "scenes/clips.html",
+     "frames": 30
+    },
+    {
+     "id": "fullbleed",
+     "src": "scenes/fullbleed.html",
+     "frames": 30
+    },
+    {
+     "id": "anon",
+     "src": "scenes/anon.html",
+     "frames": 30
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "inspect-motion",
+    "description": "Motion-check fixture: one element that is visible for exactly one frame, one that jumps position inside the scene, a smooth mover that must not be flagged, and a long static scene that exceeds the motion frame cap.",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "seed": 5,
+    "background": "#0b1020",
+    "libraries": [
+     "gsap@3.15.1"
+    ],
+    "shared": [],
+    "assets": [],
+    "scenes": [
+     {
+      "id": "motion",
+      "src": "scenes/motion.html",
+      "frames": 60
+     },
+     {
+      "id": "long",
+      "src": "scenes/long.html",
+      "frames": 1500
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "inspect-motion",
+   "description": "Motion-check fixture: one element that is visible for exactly one frame, one that jumps position inside the scene, a smooth mover that must not be flagged, and a long static scene that exceeds the motion frame cap.",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "seed": 5,
+   "background": "#0b1020",
+   "libraries": [
+    "gsap@3.15.1"
+   ],
+   "shared": [],
+   "assets": [],
+   "scenes": [
+    {
+     "id": "motion",
+     "src": "scenes/motion.html",
+     "frames": 60
+    },
+    {
+     "id": "long",
+     "src": "scenes/long.html",
+     "frames": 1500
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "inspect-physics",
+    "description": "Motion-physics fixture. The first scene has one seeded defect per check: a box that streaks across the frame with no blur, a line that drifts the whole time it is legible, a title that bounces past its place (with a function ease, so only the measured check can see it), a row whose items enter from two sides in the same beat, and a cursor whose tip presses beside the Subscribe button. The second scene is the clean control: the same moves blurred, settled, eased without overshoot, from one side, and on target.",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "seed": 7,
+    "background": "#0b1020",
+    "libraries": [
+     "gsap@3.15.1"
+    ],
+    "shared": [],
+    "assets": [],
+    "scenes": [
+     {
+      "id": "physics",
+      "src": "scenes/physics.html",
+      "frames": 150
+     },
+     {
+      "id": "calm",
+      "src": "scenes/calm.html",
+      "frames": 150
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "inspect-physics",
+   "description": "Motion-physics fixture. The first scene has one seeded defect per check: a box that streaks across the frame with no blur, a line that drifts the whole time it is legible, a title that bounces past its place (with a function ease, so only the measured check can see it), a row whose items enter from two sides in the same beat, and a cursor whose tip presses beside the Subscribe button. The second scene is the clean control: the same moves blurred, settled, eased without overshoot, from one side, and on target.",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "seed": 7,
+   "background": "#0b1020",
+   "libraries": [
+    "gsap@3.15.1"
+   ],
+   "shared": [],
+   "assets": [],
+   "scenes": [
+    {
+     "id": "physics",
+     "src": "scenes/physics.html",
+     "frames": 150
+    },
+    {
+     "id": "calm",
+     "src": "scenes/calm.html",
+     "frames": 150
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "nm-audio",
+    "description": "NM benchmark 3: multi-track audio. Music bed (two overlapping clips = automatic equal-power crossfade, fades), voiceover (mono 22.05 kHz, resampled and duplicated to stereo), room tone (AAC 44.1 kHz), the camera clip's own audio muted, track gain and a soloable effects track.",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "background": "#0b1626",
+    "assets": [
+     "assets/music.wav",
+     "assets/voiceover.wav",
+     "assets/room.m4a",
+     "assets/cam-a.mp4",
+     "assets/photo.jpg"
+    ],
+    "scenes": [],
+    "tracks": [
+     {
+      "id": "picture",
+      "kind": "video",
+      "clips": [
+       {
+        "id": "still",
+        "src": "assets/photo.jpg",
+        "start": 0,
+        "frames": 600,
+        "fit": "cover"
+       },
+       {
+        "id": "cam",
+        "src": "assets/cam-a.mp4",
+        "start": 450,
+        "frames": 150,
+        "fit": "contain",
+        "mute": true
+       }
+      ]
+     },
+     {
+      "id": "music",
+      "kind": "audio",
+      "gain_db": -6,
+      "clips": [
+       {
+        "id": "music-1",
+        "src": "assets/music.wav",
+        "start": 0,
+        "frames": 330,
+        "fade_in": 30
+       },
+       {
+        "id": "music-2",
+        "src": "assets/music.wav",
+        "start": 300,
+        "frames": 300,
+        "source_in": "8",
+        "fade_out": 45
+       }
+      ]
+     },
+     {
+      "id": "vo",
+      "kind": "audio",
+      "clips": [
+       {
+        "id": "vo",
+        "src": "assets/voiceover.wav",
+        "start": 15,
+        "frames": 585
+       }
+      ]
+     },
+     {
+      "id": "fx",
+      "kind": "audio",
+      "gain_db": -3,
+      "clips": [
+       {
+        "id": "room",
+        "src": "assets/room.m4a",
+        "start": 0,
+        "frames": 600,
+        "gain_db": -12
+       }
+      ]
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 23,
+      "preset": "veryfast",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "nm-audio",
+   "description": "NM benchmark 3: multi-track audio. Music bed (two overlapping clips = automatic equal-power crossfade, fades), voiceover (mono 22.05 kHz, resampled and duplicated to stereo), room tone (AAC 44.1 kHz), the camera clip's own audio muted, track gain and a soloable effects track.",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "background": "#0b1626",
+   "assets": [
+    "assets/music.wav",
+    "assets/voiceover.wav",
+    "assets/room.m4a",
+    "assets/cam-a.mp4",
+    "assets/photo.jpg"
+   ],
+   "scenes": [],
+   "tracks": [
+    {
+     "id": "picture",
+     "kind": "video",
+     "clips": [
+      {
+       "id": "still",
+       "src": "assets/photo.jpg",
+       "start": 0,
+       "frames": 600,
+       "fit": "cover"
+      },
+      {
+       "id": "cam",
+       "src": "assets/cam-a.mp4",
+       "start": 450,
+       "frames": 150,
+       "fit": "contain",
+       "mute": true
+      }
+     ]
+    },
+    {
+     "id": "music",
+     "kind": "audio",
+     "gain_db": -6,
+     "clips": [
+      {
+       "id": "music-1",
+       "src": "assets/music.wav",
+       "start": 0,
+       "frames": 330,
+       "fade_in": 30
+      },
+      {
+       "id": "music-2",
+       "src": "assets/music.wav",
+       "start": 300,
+       "frames": 300,
+       "source_in": "8",
+       "fade_out": 45
+      }
+     ]
+    },
+    {
+     "id": "vo",
+     "kind": "audio",
+     "clips": [
+      {
+       "id": "vo",
+       "src": "assets/voiceover.wav",
+       "start": 15,
+       "frames": 585
+      }
+     ]
+    },
+    {
+     "id": "fx",
+     "kind": "audio",
+     "gain_db": -3,
+     "clips": [
+      {
+       "id": "room",
+       "src": "assets/room.m4a",
+       "start": 0,
+       "frames": 600,
+       "gain_db": -12
+      }
+     ]
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 23,
+     "preset": "veryfast",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "nm-entropy",
+    "description": "Negative control: a hybrid HTML layer that draws from the random UUID of a blob URL (URL.createObjectURL, not seeded by Mosio) over a still. The hybrid scene run must fail the determinism canary (E_NONDETERMINISTIC) and leave no cache entry.",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "background": "#000000",
+    "assets": [
+     "assets/photo.jpg"
+    ],
+    "scenes": [
+     {
+      "id": "s",
+      "src": "scenes/s.html",
+      "frames": 30
+     }
+    ],
+    "tracks": [
+     {
+      "id": "bg",
+      "kind": "video",
+      "z": -1,
+      "clips": [
+       {
+        "id": "photo",
+        "src": "assets/photo.jpg",
+        "start": 0,
+        "frames": 30,
+        "fit": "cover"
+       }
+      ]
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 23,
+      "preset": "veryfast",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 30
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "nm-entropy",
+   "description": "Negative control: a hybrid HTML layer that draws from the random UUID of a blob URL (URL.createObjectURL, not seeded by Mosio) over a still. The hybrid scene run must fail the determinism canary (E_NONDETERMINISTIC) and leave no cache entry.",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "background": "#000000",
+   "assets": [
+    "assets/photo.jpg"
+   ],
+   "scenes": [
+    {
+     "id": "s",
+     "src": "scenes/s.html",
+     "frames": 30
+    }
+   ],
+   "tracks": [
+    {
+     "id": "bg",
+     "kind": "video",
+     "z": -1,
+     "clips": [
+      {
+       "id": "photo",
+       "src": "assets/photo.jpg",
+       "start": 0,
+       "frames": 30,
+       "fit": "cover"
+      }
+     ]
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 23,
+     "preset": "veryfast",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 30
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "nm-external",
+    "description": "NM benchmark 6: an external-renderer RGBA frame sequence (24 fps, straight alpha, mosio.render-artifact/1) over footage in a 30 fps portrait project.",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "background": "#000000",
+    "assets": [
+     "assets/phone.mp4",
+     "assets/cube/artifact.json"
+    ],
+    "scenes": [],
+    "tracks": [
+     {
+      "id": "footage",
+      "kind": "video",
+      "z": -1,
+      "clips": [
+       {
+        "id": "phone",
+        "src": "assets/phone.mp4",
+        "start": 0,
+        "frames": 120,
+        "fit": "cover",
+        "audio": false
+       }
+      ]
+     },
+     {
+      "id": "render3d",
+      "kind": "video",
+      "z": 1,
+      "clips": [
+       {
+        "id": "cube",
+        "src": "assets/cube/artifact.json",
+        "start": 0,
+        "frames": 120,
+        "fit": "none",
+        "speed": "1",
+        "transform": {
+         "x": 0,
+         "y": -420,
+         "scale": 1.4
+        }
+       }
+      ]
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "nm-external",
+   "description": "NM benchmark 6: an external-renderer RGBA frame sequence (24 fps, straight alpha, mosio.render-artifact/1) over footage in a 30 fps portrait project.",
+   "width": 1080,
+   "height": 1920,
+   "fps": 30,
+   "background": "#000000",
+   "assets": [
+    "assets/phone.mp4",
+    "assets/cube/artifact.json"
+   ],
+   "scenes": [],
+   "tracks": [
+    {
+     "id": "footage",
+     "kind": "video",
+     "z": -1,
+     "clips": [
+      {
+       "id": "phone",
+       "src": "assets/phone.mp4",
+       "start": 0,
+       "frames": 120,
+       "fit": "cover",
+       "audio": false
+      }
+     ]
+    },
+    {
+     "id": "render3d",
+     "kind": "video",
+     "z": 1,
+     "clips": [
+      {
+       "id": "cube",
+       "src": "assets/cube/artifact.json",
+       "start": 0,
+       "frames": 120,
+       "fit": "none",
+       "speed": "1",
+       "transform": {
+        "x": 0,
+        "y": -420,
+        "scale": 1.4
+       }
+      }
+     ]
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "nm-footage",
+    "description": "NM benchmark 1: native footage only (two clips of one camera file, crossfade). Windows that are one untouched clip on the source keyframe grid are stream-copied; the crossfade is composited.",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "background": "#000000",
+    "assets": [
+     "assets/cam-a.mp4"
+    ],
+    "scenes": [],
+    "tracks": [
+     {
+      "id": "v1",
+      "kind": "video",
+      "clips": [
+       {
+        "id": "a1",
+        "src": "assets/cam-a.mp4",
+        "start": 0,
+        "frames": 150
+       },
+       {
+        "id": "a2",
+        "src": "assets/cam-a.mp4",
+        "start": 135,
+        "frames": 165,
+        "source_in": "4.5",
+        "transition": {
+         "kind": "crossfade",
+         "frames": 15
+        }
+       }
+      ]
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "nm-footage",
+   "description": "NM benchmark 1: native footage only (two clips of one camera file, crossfade). Windows that are one untouched clip on the source keyframe grid are stream-copied; the crossfade is composited.",
+   "width": 1920,
+   "height": 1080,
+   "fps": 30,
+   "background": "#000000",
+   "assets": [
+    "assets/cam-a.mp4"
+   ],
+   "scenes": [],
+   "tracks": [
+    {
+     "id": "v1",
+     "kind": "video",
+     "clips": [
+      {
+       "id": "a1",
+       "src": "assets/cam-a.mp4",
+       "start": 0,
+       "frames": 150
+      },
+      {
+       "id": "a2",
+       "src": "assets/cam-a.mp4",
+       "start": 135,
+       "frames": 165,
+       "source_in": "4.5",
+       "transition": {
+        "kind": "crossfade",
+        "frames": 15
+       }
+      }
+     ]
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "nm-footage-chromium",
+    "description": "Comparison baseline: the same 10 s of camera footage played by Chromium's <video> element in an HTML scene and captured as screenshots (the M0-M6 Core path).",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "background": "#000000",
+    "assets": [
+     "assets/cam-a.mp4"
+    ],
+    "scenes": [
+     {
+      "id": "clip",
+      "src": "scenes/clip.html",
+      "frames": 300
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "nm-footage-chromium",
+   "description": "Comparison baseline: the same 10 s of camera footage played by Chromium's <video> element in an HTML scene and captured as screenshots (the M0-M6 Core path).",
+   "width": 1920,
+   "height": 1080,
+   "fps": 30,
+   "background": "#000000",
+   "assets": [
+    "assets/cam-a.mp4"
+   ],
+   "scenes": [
+    {
+     "id": "clip",
+     "src": "scenes/clip.html",
+     "frames": 300
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "nm-footage-native",
+    "description": "Comparison: the same 10 s of camera footage as one native clip (decoded by FFmpeg, composited, encoded). Run with MOSIO_NO_STREAM_COPY=1 to force decode+encode for an equal-work comparison with the Chromium path.",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "background": "#000000",
+    "assets": [
+     "assets/cam-a.mp4"
+    ],
+    "scenes": [],
+    "tracks": [
+     {
+      "id": "v",
+      "kind": "video",
+      "clips": [
+       {
+        "id": "cam",
+        "src": "assets/cam-a.mp4",
+        "start": 0,
+        "frames": 300,
+        "audio": false
+       }
+      ]
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "nm-footage-native",
+   "description": "Comparison: the same 10 s of camera footage as one native clip (decoded by FFmpeg, composited, encoded). Run with MOSIO_NO_STREAM_COPY=1 to force decode+encode for an equal-work comparison with the Chromium path.",
+   "width": 1920,
+   "height": 1080,
+   "fps": 30,
+   "background": "#000000",
+   "assets": [
+    "assets/cam-a.mp4"
+   ],
+   "scenes": [],
+   "tracks": [
+    {
+     "id": "v",
+     "kind": "video",
+     "clips": [
+      {
+       "id": "cam",
+       "src": "assets/cam-a.mp4",
+       "start": 0,
+       "frames": 300,
+       "audio": false
+      }
+     ]
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "nm-hybrid-demo",
+    "description": "End-to-end hybrid demo (22 s, 1080x1920): native footage (VFR phone clip with rotation metadata, landscape camera cover-cropped, 0.5x slow motion), three transparent HTML/GSAP scenes with crossfades, an external-renderer 3D sequence (24 fps, straight alpha), a VP9 alpha lower third, libass captions timed to an espeak-ng voiceover, a music bed, clip crossfade and wipe.",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "seed": 5,
+    "background": "#0a0a0f",
+    "libraries": [
+     "gsap@3.15.1"
+    ],
+    "shared": [
+     "shared/brand.css"
+    ],
+    "assets": [
+     "assets/phone.mp4",
+     "assets/cam-a.mp4",
+     "assets/lowerthird.webm",
+     "assets/cube/artifact.json",
+     "assets/badge.png",
+     "assets/captions.srt",
+     "assets/voiceover.wav",
+     "assets/music.wav",
+     "assets/fonts/Inter-Bold.otf"
+    ],
+    "scenes": [
+     {
+      "id": "intro",
+      "src": "scenes/01-intro.html",
+      "frames": 165
+     },
+     {
+      "id": "middle",
+      "src": "scenes/02-middle.html",
+      "frames": 315
+     },
+     {
+      "id": "outro",
+      "src": "scenes/03-outro.html",
+      "frames": 210
+     }
+    ],
+    "transitions": [
+     {
+      "from": "intro",
+      "to": "middle",
+      "kind": "crossfade",
+      "frames": 15
+     },
+     {
+      "from": "middle",
+      "to": "outro",
+      "kind": "crossfade",
+      "frames": 15
+     }
+    ],
+    "html_layer": {
+     "z": 0
+    },
+    "tracks": [
+     {
+      "id": "footage",
+      "kind": "video",
+      "z": -10,
+      "clips": [
+       {
+        "id": "phone",
+        "src": "assets/phone.mp4",
+        "start": 0,
+        "frames": 270,
+        "fit": "cover",
+        "gain_db": -12
+       },
+       {
+        "id": "cam",
+        "src": "assets/cam-a.mp4",
+        "start": 255,
+        "frames": 225,
+        "source_in": "0.5",
+        "fit": "cover",
+        "audio": false,
+        "transition": {
+         "kind": "crossfade",
+         "frames": 15
+        }
+       },
+       {
+        "id": "cam-slow",
+        "src": "assets/cam-a.mp4",
+        "start": 465,
+        "frames": 195,
+        "source_in": "9",
+        "speed": "1/2",
+        "fit": "cover",
+        "audio": false,
+        "transition": {
+         "kind": "wipe-left",
+         "frames": 15
+        },
+        "fade_out": 20
+       }
+      ]
+     },
+     {
+      "id": "gfx",
+      "kind": "video",
+      "z": 3,
+      "clips": [
+       {
+        "id": "lower",
+        "src": "assets/lowerthird.webm",
+        "start": 75,
+        "frames": 120,
+        "fit": "none",
+        "transform": {
+         "x": -10,
+         "y": 520
+        }
+       }
+      ]
+     },
+     {
+      "id": "render3d",
+      "kind": "video",
+      "z": 5,
+      "clips": [
+       {
+        "id": "cube",
+        "src": "assets/cube/artifact.json",
+        "start": 240,
+        "frames": 210,
+        "fit": "none",
+        "transform": {
+         "x": 0,
+         "y": -80,
+         "scale": 1.5
+        },
+        "fade_in": 12,
+        "fade_out": 12
+       }
+      ]
+     },
+     {
+      "id": "vo",
+      "kind": "audio",
+      "clips": [
+       {
+        "id": "voiceover",
+        "src": "assets/voiceover.wav",
+        "start": 0,
+        "frames": 617
+       }
+      ]
+     },
+     {
+      "id": "music",
+      "kind": "audio",
+      "gain_db": -16,
+      "clips": [
+       {
+        "id": "bed",
+        "src": "assets/music.wav",
+        "start": 0,
+        "frames": 660,
+        "fade_in": 20,
+        "fade_out": 60
+       }
+      ]
+     }
+    ],
+    "captions": [
+     {
+      "id": "cc",
+      "src": "assets/captions.srt",
+      "z": 100,
+      "fonts": [
+       "assets/fonts/Inter-Bold.otf"
+      ],
+      "style": {
+       "font": "Inter",
+       "size_px": 54,
+       "color": "#FAFAFA",
+       "outline_color": "#0A0A0F",
+       "outline_px": 4,
+       "margin_v_px": 170,
+       "bold": true
+      }
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "nm-hybrid-demo",
+   "description": "End-to-end hybrid demo (22 s, 1080x1920): native footage (VFR phone clip with rotation metadata, landscape camera cover-cropped, 0.5x slow motion), three transparent HTML/GSAP scenes with crossfades, an external-renderer 3D sequence (24 fps, straight alpha), a VP9 alpha lower third, libass captions timed to an espeak-ng voiceover, a music bed, clip crossfade and wipe.",
+   "width": 1080,
+   "height": 1920,
+   "fps": 30,
+   "seed": 5,
+   "background": "#0a0a0f",
+   "libraries": [
+    "gsap@3.15.1"
+   ],
+   "shared": [
+    "shared/brand.css"
+   ],
+   "assets": [
+    "assets/phone.mp4",
+    "assets/cam-a.mp4",
+    "assets/lowerthird.webm",
+    "assets/cube/artifact.json",
+    "assets/badge.png",
+    "assets/captions.srt",
+    "assets/voiceover.wav",
+    "assets/music.wav",
+    "assets/fonts/Inter-Bold.otf"
+   ],
+   "scenes": [
+    {
+     "id": "intro",
+     "src": "scenes/01-intro.html",
+     "frames": 165
+    },
+    {
+     "id": "middle",
+     "src": "scenes/02-middle.html",
+     "frames": 315
+    },
+    {
+     "id": "outro",
+     "src": "scenes/03-outro.html",
+     "frames": 210
+    }
+   ],
+   "transitions": [
+    {
+     "from": "intro",
+     "to": "middle",
+     "kind": "crossfade",
+     "frames": 15
+    },
+    {
+     "from": "middle",
+     "to": "outro",
+     "kind": "crossfade",
+     "frames": 15
+    }
+   ],
+   "html_layer": {
+    "z": 0
+   },
+   "tracks": [
+    {
+     "id": "footage",
+     "kind": "video",
+     "z": -10,
+     "clips": [
+      {
+       "id": "phone",
+       "src": "assets/phone.mp4",
+       "start": 0,
+       "frames": 270,
+       "fit": "cover",
+       "gain_db": -12
+      },
+      {
+       "id": "cam",
+       "src": "assets/cam-a.mp4",
+       "start": 255,
+       "frames": 225,
+       "source_in": "0.5",
+       "fit": "cover",
+       "audio": false,
+       "transition": {
+        "kind": "crossfade",
+        "frames": 15
+       }
+      },
+      {
+       "id": "cam-slow",
+       "src": "assets/cam-a.mp4",
+       "start": 465,
+       "frames": 195,
+       "source_in": "9",
+       "speed": "1/2",
+       "fit": "cover",
+       "audio": false,
+       "transition": {
+        "kind": "wipe-left",
+        "frames": 15
+       },
+       "fade_out": 20
+      }
+     ]
+    },
+    {
+     "id": "gfx",
+     "kind": "video",
+     "z": 3,
+     "clips": [
+      {
+       "id": "lower",
+       "src": "assets/lowerthird.webm",
+       "start": 75,
+       "frames": 120,
+       "fit": "none",
+       "transform": {
+        "x": -10,
+        "y": 520
+       }
+      }
+     ]
+    },
+    {
+     "id": "render3d",
+     "kind": "video",
+     "z": 5,
+     "clips": [
+      {
+       "id": "cube",
+       "src": "assets/cube/artifact.json",
+       "start": 240,
+       "frames": 210,
+       "fit": "none",
+       "transform": {
+        "x": 0,
+        "y": -80,
+        "scale": 1.5
+       },
+       "fade_in": 12,
+       "fade_out": 12
+      }
+     ]
+    },
+    {
+     "id": "vo",
+     "kind": "audio",
+     "clips": [
+      {
+       "id": "voiceover",
+       "src": "assets/voiceover.wav",
+       "start": 0,
+       "frames": 617
+      }
+     ]
+    },
+    {
+     "id": "music",
+     "kind": "audio",
+     "gain_db": -16,
+     "clips": [
+      {
+       "id": "bed",
+       "src": "assets/music.wav",
+       "start": 0,
+       "frames": 660,
+       "fade_in": 20,
+       "fade_out": 60
+      }
+     ]
+    }
+   ],
+   "captions": [
+    {
+     "id": "cc",
+     "src": "assets/captions.srt",
+     "z": 100,
+     "fonts": [
+      "assets/fonts/Inter-Bold.otf"
+     ],
+     "style": {
+      "font": "Inter",
+      "size_px": 54,
+      "color": "#FAFAFA",
+      "outline_color": "#0A0A0F",
+      "outline_px": 4,
+      "margin_v_px": 170,
+      "bold": true
+     }
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "nm-mixed",
+    "description": "NM benchmark 7: video and stills mixed. Photo background (JPEG without colour tags), footage picture-in-picture with crop and rotation, RGBA badge at half opacity fading in.",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "background": "#101418",
+    "assets": [
+     "assets/photo.jpg",
+     "assets/cam-a.mp4",
+     "assets/badge.png"
+    ],
+    "scenes": [],
+    "tracks": [
+     {
+      "id": "bg",
+      "kind": "video",
+      "z": -10,
+      "clips": [
+       {
+        "id": "photo",
+        "src": "assets/photo.jpg",
+        "start": 0,
+        "frames": 180,
+        "fit": "cover"
+       }
+      ]
+     },
+     {
+      "id": "pip",
+      "kind": "video",
+      "z": 0,
+      "clips": [
+       {
+        "id": "cam",
+        "src": "assets/cam-a.mp4",
+        "start": 15,
+        "frames": 150,
+        "source_in": "2",
+        "crop": {
+         "left": 240,
+         "right": 240,
+         "top": 0,
+         "bottom": 0
+        },
+        "transform": {
+         "x": -420,
+         "y": 40,
+         "scale": 0.55,
+         "rotation": -4
+        },
+        "fade_in": 10,
+        "fade_out": 10,
+        "audio": false
+       }
+      ]
+     },
+     {
+      "id": "logo",
+      "kind": "video",
+      "z": 5,
+      "clips": [
+       {
+        "id": "badge",
+        "src": "assets/badge.png",
+        "start": 30,
+        "frames": 150,
+        "fit": "none",
+        "transform": {
+         "x": 560,
+         "y": -200,
+         "scale": 0.5,
+         "rotation": 12
+        },
+        "opacity": 0.85,
+        "fade_in": 20
+       }
+      ]
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "nm-mixed",
+   "description": "NM benchmark 7: video and stills mixed. Photo background (JPEG without colour tags), footage picture-in-picture with crop and rotation, RGBA badge at half opacity fading in.",
+   "width": 1920,
+   "height": 1080,
+   "fps": 30,
+   "background": "#101418",
+   "assets": [
+    "assets/photo.jpg",
+    "assets/cam-a.mp4",
+    "assets/badge.png"
+   ],
+   "scenes": [],
+   "tracks": [
+    {
+     "id": "bg",
+     "kind": "video",
+     "z": -10,
+     "clips": [
+      {
+       "id": "photo",
+       "src": "assets/photo.jpg",
+       "start": 0,
+       "frames": 180,
+       "fit": "cover"
+      }
+     ]
+    },
+    {
+     "id": "pip",
+     "kind": "video",
+     "z": 0,
+     "clips": [
+      {
+       "id": "cam",
+       "src": "assets/cam-a.mp4",
+       "start": 15,
+       "frames": 150,
+       "source_in": "2",
+       "crop": {
+        "left": 240,
+        "right": 240,
+        "top": 0,
+        "bottom": 0
+       },
+       "transform": {
+        "x": -420,
+        "y": 40,
+        "scale": 0.55,
+        "rotation": -4
+       },
+       "fade_in": 10,
+       "fade_out": 10,
+       "audio": false
+      }
+     ]
+    },
+    {
+     "id": "logo",
+     "kind": "video",
+     "z": 5,
+     "clips": [
+      {
+       "id": "badge",
+       "src": "assets/badge.png",
+       "start": 30,
+       "frames": 150,
+       "fit": "none",
+       "transform": {
+        "x": 560,
+        "y": -200,
+        "scale": 0.5,
+        "rotation": 12
+       },
+       "opacity": 0.85,
+       "fade_in": 20
+      }
+     ]
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "nm-overlay",
+    "description": "NM benchmarks 2 and 4: smartphone footage (VFR, rotation metadata, portrait 1080x1920) under a transparent HTML/GSAP overlay rendered by Chromium, plus a VP9 alpha lower third decoded natively.",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "seed": 3,
+    "background": "#000000",
+    "libraries": [
+     "gsap@3.15.1"
+    ],
+    "assets": [
+     "assets/phone.mp4",
+     "assets/lowerthird.webm",
+     "assets/fonts/Inter-Bold.otf"
+    ],
+    "scenes": [
+     {
+      "id": "title",
+      "src": "scenes/title.html",
+      "frames": 240
+     }
+    ],
+    "html_layer": {
+     "z": 0
+    },
+    "tracks": [
+     {
+      "id": "footage",
+      "kind": "video",
+      "z": -1,
+      "clips": [
+       {
+        "id": "phone",
+        "src": "assets/phone.mp4",
+        "start": 0,
+        "frames": 240,
+        "fit": "cover"
+       }
+      ]
+     },
+     {
+      "id": "gfx",
+      "kind": "video",
+      "z": 1,
+      "clips": [
+       {
+        "id": "lower",
+        "src": "assets/lowerthird.webm",
+        "start": 120,
+        "frames": 120,
+        "fit": "none",
+        "transform": {
+         "x": -10,
+         "y": 620
+        }
+       }
+      ]
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "nm-overlay",
+   "description": "NM benchmarks 2 and 4: smartphone footage (VFR, rotation metadata, portrait 1080x1920) under a transparent HTML/GSAP overlay rendered by Chromium, plus a VP9 alpha lower third decoded natively.",
+   "width": 1080,
+   "height": 1920,
+   "fps": 30,
+   "seed": 3,
+   "background": "#000000",
+   "libraries": [
+    "gsap@3.15.1"
+   ],
+   "assets": [
+    "assets/phone.mp4",
+    "assets/lowerthird.webm",
+    "assets/fonts/Inter-Bold.otf"
+   ],
+   "scenes": [
+    {
+     "id": "title",
+     "src": "scenes/title.html",
+     "frames": 240
+    }
+   ],
+   "html_layer": {
+    "z": 0
+   },
+   "tracks": [
+    {
+     "id": "footage",
+     "kind": "video",
+     "z": -1,
+     "clips": [
+      {
+       "id": "phone",
+       "src": "assets/phone.mp4",
+       "start": 0,
+       "frames": 240,
+       "fit": "cover"
+      }
+     ]
+    },
+    {
+     "id": "gfx",
+     "kind": "video",
+     "z": 1,
+     "clips": [
+      {
+       "id": "lower",
+       "src": "assets/lowerthird.webm",
+       "start": 120,
+       "frames": 120,
+       "fit": "none",
+       "transform": {
+        "x": -10,
+        "y": 620
+       }
+      }
+     ]
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "nm-speed",
+    "description": "Regression: footage with audio at 1/2 and 1/4 speed (the 29.97 sync clip: a white flash and a 1 kHz beep at every source second). Must render; beeps land every 2 s and every 4 s of output.",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "background": "#000000",
+    "assets": [
+     "assets/ntsc-2997.mp4"
+    ],
+    "scenes": [],
+    "tracks": [
+     {
+      "id": "v",
+      "kind": "video",
+      "clips": [
+       {
+        "id": "half",
+        "src": "assets/ntsc-2997.mp4",
+        "start": 0,
+        "frames": 240,
+        "source_in": "1",
+        "speed": "1/2",
+        "fit": "cover"
+       },
+       {
+        "id": "quarter",
+        "src": "assets/ntsc-2997.mp4",
+        "start": 240,
+        "frames": 480,
+        "source_in": "10",
+        "speed": "1/4",
+        "fit": "cover"
+       }
+      ]
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 30,
+      "preset": "ultrafast",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "nm-speed",
+   "description": "Regression: footage with audio at 1/2 and 1/4 speed (the 29.97 sync clip: a white flash and a 1 kHz beep at every source second). Must render; beeps land every 2 s and every 4 s of output.",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "background": "#000000",
+   "assets": [
+    "assets/ntsc-2997.mp4"
+   ],
+   "scenes": [],
+   "tracks": [
+    {
+     "id": "v",
+     "kind": "video",
+     "clips": [
+      {
+       "id": "half",
+       "src": "assets/ntsc-2997.mp4",
+       "start": 0,
+       "frames": 240,
+       "source_in": "1",
+       "speed": "1/2",
+       "fit": "cover"
+      },
+      {
+       "id": "quarter",
+       "src": "assets/ntsc-2997.mp4",
+       "start": 240,
+       "frames": 480,
+       "source_in": "10",
+       "speed": "1/4",
+       "fit": "cover"
+      }
+     ]
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 30,
+     "preset": "ultrafast",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "nm-sync",
+    "description": "NM benchmark 5: 29.97 fps footage (white flash + 1 kHz beep at every source second) for 5 minutes in a 30 fps project. Drift between flash frames and beep onsets in the output must stay within one frame and not grow.",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "background": "#000000",
+    "assets": [
+     "assets/ntsc-2997.mp4"
+    ],
+    "scenes": [],
+    "tracks": [
+     {
+      "id": "v",
+      "kind": "video",
+      "clips": [
+       {
+        "id": "ntsc",
+        "src": "assets/ntsc-2997.mp4",
+        "start": 0,
+        "frames": 8991
+       }
+      ]
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 30,
+      "preset": "ultrafast",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60,
+      "threads": 2
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "nm-sync",
+   "description": "NM benchmark 5: 29.97 fps footage (white flash + 1 kHz beep at every source second) for 5 minutes in a 30 fps project. Drift between flash frames and beep onsets in the output must stay within one frame and not grow.",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "background": "#000000",
+   "assets": [
+    "assets/ntsc-2997.mp4"
+   ],
+   "scenes": [],
+   "tracks": [
+    {
+     "id": "v",
+     "kind": "video",
+     "clips": [
+      {
+       "id": "ntsc",
+       "src": "assets/ntsc-2997.mp4",
+       "start": 0,
+       "frames": 8991
+      }
+     ]
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 30,
+     "preset": "ultrafast",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60,
+     "threads": 2
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "time-points",
+    "description": "Named time points: three boxes appear at __mosio.at(...) times (two through a GSAP timeline, one through plain onSeek code).",
+    "width": 320,
+    "height": 180,
+    "fps": 30,
+    "seed": 1,
+    "background": "#101820",
+    "libraries": [
+     "gsap@3.15.1"
+    ],
+    "scenes": [
+     {
+      "id": "points",
+      "src": "scenes/points.html",
+      "frames": 90
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 28,
+      "preset": "ultrafast",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 30
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 1,
+   "name": "time-points",
+   "description": "Named time points: three boxes appear at __mosio.at(...) times (two through a GSAP timeline, one through plain onSeek code).",
+   "width": 320,
+   "height": 180,
+   "fps": 30,
+   "seed": 1,
+   "background": "#101820",
+   "libraries": [
+    "gsap@3.15.1"
+   ],
+   "scenes": [
+    {
+     "id": "points",
+     "src": "scenes/points.html",
+     "frames": 90
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 28,
+     "preset": "ultrafast",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 30
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "w1-kinetic",
+    "description": "W1: 10 s 1080x1920 kinetic typography, 19 GSAP fromTo tweens (19 GSAP tweens).",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "seed": 1,
+    "background": "#0f172a",
+    "libraries": [
+     "gsap@3.15.1"
+    ],
+    "shared": [],
+    "assets": [
+     "assets/fonts/Inter-ExtraBold.otf"
+    ],
+    "scenes": [
+     {
+      "id": "main",
+      "src": "scenes/main.html",
+      "frames": 300
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "w1-kinetic",
+   "description": "W1: 10 s 1080x1920 kinetic typography, 19 GSAP fromTo tweens (19 GSAP tweens).",
+   "width": 1080,
+   "height": 1920,
+   "fps": 30,
+   "seed": 1,
+   "background": "#0f172a",
+   "libraries": [
+    "gsap@3.15.1"
+   ],
+   "shared": [],
+   "assets": [
+    "assets/fonts/Inter-ExtraBold.otf"
+   ],
+   "scenes": [
+    {
+     "id": "main",
+     "src": "scenes/main.html",
+     "frames": 300
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "w3-promo",
+    "description": "W3: 60 s 1920x1080 product promo, 6 scenes, web fonts, 8 images, one 1080p video clip, music + VO, crossfades. Each scene uses a different animation system: CSS @keyframes, WAAPI, GSAP (optional adapter), <video>, plain JS rAF + canvas with async data, CSS transitions.",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "seed": 7,
+    "background": "#0b1020",
+    "libraries": [
+     "gsap@3.15.1"
+    ],
+    "shared": [
+     "shared/brand.css"
+    ],
+    "assets": [
+     "assets/fonts/Inter-Regular.otf",
+     "assets/fonts/Inter-Bold.otf",
+     "assets/fonts/Inter-ExtraBold.otf",
+     "assets/fonts/InterDisplay-Bold.otf",
+     "assets/img/hook-bg.png",
+     "assets/img/product-1.png",
+     "assets/img/product-2.png",
+     "assets/img/product-3.png",
+     "assets/img/feature-1.png",
+     "assets/img/feature-2.png",
+     "assets/img/logo.png",
+     "assets/img/cta-bg.png",
+     "assets/video/demo.webm",
+     "assets/video/demo-h264.mp4",
+     "assets/img/product-2-alt.png",
+     "assets/audio/music.wav",
+     "assets/audio/vo.wav",
+     "data/sales.json"
+    ],
+    "scenes": [
+     {
+      "id": "hook",
+      "src": "scenes/01-hook.html",
+      "frames": 315
+     },
+     {
+      "id": "product",
+      "src": "scenes/02-product.html",
+      "frames": 315
+     },
+     {
+      "id": "features",
+      "src": "scenes/03-features.html",
+      "frames": 315
+     },
+     {
+      "id": "demo",
+      "src": "scenes/04-demo.html",
+      "frames": 315
+     },
+     {
+      "id": "chart",
+      "src": "scenes/05-chart.html",
+      "frames": 315
+     },
+     {
+      "id": "cta",
+      "src": "scenes/06-cta.html",
+      "frames": 300
+     }
+    ],
+    "transitions": [
+     {
+      "from": "hook",
+      "to": "product",
+      "kind": "crossfade",
+      "frames": 15
+     },
+     {
+      "from": "product",
+      "to": "features",
+      "kind": "crossfade",
+      "frames": 15
+     },
+     {
+      "from": "features",
+      "to": "demo",
+      "kind": "wipe-left",
+      "frames": 15
+     },
+     {
+      "from": "demo",
+      "to": "chart",
+      "kind": "crossfade",
+      "frames": 15
+     },
+     {
+      "from": "chart",
+      "to": "cta",
+      "kind": "crossfade",
+      "frames": 15
+     }
+    ],
+    "audio": [
+     {
+      "id": "music",
+      "src": "assets/audio/music.wav",
+      "start_frame": 0,
+      "gain_db": -10
+     },
+     {
+      "id": "vo",
+      "src": "assets/audio/vo.wav",
+      "start_frame": 0,
+      "gain_db": 0
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     },
+     "4k": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60,
+      "scale": 2,
+      "note": "W5 = this project rendered at 3840x2160 (device scale factor 2)"
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "w3-promo",
+   "description": "W3: 60 s 1920x1080 product promo, 6 scenes, web fonts, 8 images, one 1080p video clip, music + VO, crossfades. Each scene uses a different animation system: CSS @keyframes, WAAPI, GSAP (optional adapter), <video>, plain JS rAF + canvas with async data, CSS transitions.",
+   "width": 1920,
+   "height": 1080,
+   "fps": 30,
+   "seed": 7,
+   "background": "#0b1020",
+   "libraries": [
+    "gsap@3.15.1"
+   ],
+   "shared": [
+    "shared/brand.css"
+   ],
+   "assets": [
+    "assets/fonts/Inter-Regular.otf",
+    "assets/fonts/Inter-Bold.otf",
+    "assets/fonts/Inter-ExtraBold.otf",
+    "assets/fonts/InterDisplay-Bold.otf",
+    "assets/img/hook-bg.png",
+    "assets/img/product-1.png",
+    "assets/img/product-2.png",
+    "assets/img/product-3.png",
+    "assets/img/feature-1.png",
+    "assets/img/feature-2.png",
+    "assets/img/logo.png",
+    "assets/img/cta-bg.png",
+    "assets/video/demo.webm",
+    "assets/video/demo-h264.mp4",
+    "assets/img/product-2-alt.png",
+    "assets/audio/music.wav",
+    "assets/audio/vo.wav",
+    "data/sales.json"
+   ],
+   "scenes": [
+    {
+     "id": "hook",
+     "src": "scenes/01-hook.html",
+     "frames": 315
+    },
+    {
+     "id": "product",
+     "src": "scenes/02-product.html",
+     "frames": 315
+    },
+    {
+     "id": "features",
+     "src": "scenes/03-features.html",
+     "frames": 315
+    },
+    {
+     "id": "demo",
+     "src": "scenes/04-demo.html",
+     "frames": 315
+    },
+    {
+     "id": "chart",
+     "src": "scenes/05-chart.html",
+     "frames": 315
+    },
+    {
+     "id": "cta",
+     "src": "scenes/06-cta.html",
+     "frames": 300
+    }
+   ],
+   "transitions": [
+    {
+     "from": "hook",
+     "to": "product",
+     "kind": "crossfade",
+     "frames": 15
+    },
+    {
+     "from": "product",
+     "to": "features",
+     "kind": "crossfade",
+     "frames": 15
+    },
+    {
+     "from": "features",
+     "to": "demo",
+     "kind": "wipe-left",
+     "frames": 15
+    },
+    {
+     "from": "demo",
+     "to": "chart",
+     "kind": "crossfade",
+     "frames": 15
+    },
+    {
+     "from": "chart",
+     "to": "cta",
+     "kind": "crossfade",
+     "frames": 15
+    }
+   ],
+   "audio": [
+    {
+     "id": "music",
+     "src": "assets/audio/music.wav",
+     "start_frame": 0,
+     "gain_db": -10
+    },
+    {
+     "id": "vo",
+     "src": "assets/audio/vo.wav",
+     "start_frame": 0,
+     "gain_db": 0
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    },
+    "4k": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60,
+     "scale": 2,
+     "note": "W5 = this project rendered at 3840x2160 (device scale factor 2)"
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "w4-effects",
+    "description": "W4: effects stress + silent-loss audit. 7 scenes x 3 s, 1280x720, hard cuts. Every effect must render or be reported; none may be silently dropped.",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "seed": 4,
+    "background": "#101010",
+    "libraries": [
+     "gsap@3.15.1"
+    ],
+    "shared": [],
+    "assets": [
+     "assets/fonts/Inter-Bold.otf",
+     "assets/img/product-1.png"
+    ],
+    "scenes": [
+     {
+      "id": "filters",
+      "src": "scenes/01-filters.html",
+      "frames": 90
+     },
+     {
+      "id": "css3d",
+      "src": "scenes/02-css3d.html",
+      "frames": 90
+     },
+     {
+      "id": "svgfx",
+      "src": "scenes/03-svgfilter.html",
+      "frames": 90
+     },
+     {
+      "id": "masks",
+      "src": "scenes/04-masks.html",
+      "frames": 90
+     },
+     {
+      "id": "canvas",
+      "src": "scenes/05-canvas2d.html",
+      "frames": 90
+     },
+     {
+      "id": "webgl",
+      "src": "scenes/06-webgl.html",
+      "frames": 90
+     },
+     {
+      "id": "webgpu",
+      "src": "scenes/07-webgpu.html",
+      "frames": 90
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "w4-effects",
+   "description": "W4: effects stress + silent-loss audit. 7 scenes x 3 s, 1280x720, hard cuts. Every effect must render or be reported; none may be silently dropped.",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "seed": 4,
+   "background": "#101010",
+   "libraries": [
+    "gsap@3.15.1"
+   ],
+   "shared": [],
+   "assets": [
+    "assets/fonts/Inter-Bold.otf",
+    "assets/img/product-1.png"
+   ],
+   "scenes": [
+    {
+     "id": "filters",
+     "src": "scenes/01-filters.html",
+     "frames": 90
+    },
+    {
+     "id": "css3d",
+     "src": "scenes/02-css3d.html",
+     "frames": 90
+    },
+    {
+     "id": "svgfx",
+     "src": "scenes/03-svgfilter.html",
+     "frames": 90
+    },
+    {
+     "id": "masks",
+     "src": "scenes/04-masks.html",
+     "frames": 90
+    },
+    {
+     "id": "canvas",
+     "src": "scenes/05-canvas2d.html",
+     "frames": 90
+    },
+    {
+     "id": "webgl",
+     "src": "scenes/06-webgl.html",
+     "frames": 90
+    },
+    {
+     "id": "webgpu",
+     "src": "scenes/07-webgpu.html",
+     "frames": 90
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "w7-alpha",
+    "description": "W7 alpha: transparent background, a half-transparent moving square. Alpha must survive in ProRes 4444 / VP9 alpha and must never be inferred for yuv420p.",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "seed": 0,
+    "background": "transparent",
+    "libraries": [],
+    "shared": [],
+    "assets": [],
+    "scenes": [
+     {
+      "id": "alpha",
+      "src": "scenes/alpha.html",
+      "frames": 60
+     }
+    ],
+    "transitions": [],
+    "audio": [],
+    "output": {
+     "default": {
+      "codec": "prores_ks",
+      "profile": "4444",
+      "pix_fmt": "yuva444p10le"
+     },
+     "webm": {
+      "codec": "libvpx-vp9",
+      "pix_fmt": "yuva420p"
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "w7-alpha",
+   "description": "W7 alpha: transparent background, a half-transparent moving square. Alpha must survive in ProRes 4444 / VP9 alpha and must never be inferred for yuv420p.",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "seed": 0,
+   "background": "transparent",
+   "libraries": [],
+   "shared": [],
+   "assets": [],
+   "scenes": [
+    {
+     "id": "alpha",
+     "src": "scenes/alpha.html",
+     "frames": 60
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "output": {
+    "default": {
+     "codec": "prores_ks",
+     "profile": "4444",
+     "pix_fmt": "yuva444p10le"
+    },
+    "webm": {
+     "codec": "libvpx-vp9",
+     "pix_fmt": "yuva420p"
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "w7-avsync",
+    "description": "W7 A/V sync: a full-frame white flash on frames 0,30,60,... and a 1 kHz beep starting at each whole second. Measured offset must be <= 1 frame.",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "seed": 0,
+    "background": "#000000",
+    "libraries": [],
+    "shared": [],
+    "assets": [
+     "assets/audio/beep-1hz.wav"
+    ],
+    "scenes": [
+     {
+      "id": "sync",
+      "src": "scenes/sync.html",
+      "frames": 300
+     }
+    ],
+    "transitions": [],
+    "audio": [
+     {
+      "id": "beep",
+      "src": "assets/audio/beep-1hz.wav",
+      "start_frame": 0,
+      "gain_db": 0
+     }
+    ]
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "w7-avsync",
+   "description": "W7 A/V sync: a full-frame white flash on frames 0,30,60,... and a 1 kHz beep starting at each whole second. Measured offset must be <= 1 frame.",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "seed": 0,
+   "background": "#000000",
+   "libraries": [],
+   "shared": [],
+   "assets": [
+    "assets/audio/beep-1hz.wav"
+   ],
+   "scenes": [
+    {
+     "id": "sync",
+     "src": "scenes/sync.html",
+     "frames": 300
+    }
+   ],
+   "transitions": [],
+   "audio": [
+    {
+     "id": "beep",
+     "src": "assets/audio/beep-1hz.wav",
+     "start_frame": 0,
+     "gain_db": 0
+    }
+   ],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "w7-colorbars",
+    "description": "W7 colour: 75% bars with known sRGB values; decoded BT.709 limited-range output must round-trip within tolerance.",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "seed": 0,
+    "background": "#000000",
+    "libraries": [],
+    "shared": [],
+    "assets": [],
+    "scenes": [
+     {
+      "id": "bars",
+      "src": "scenes/bars.html",
+      "frames": 30
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "w7-colorbars",
+   "description": "W7 colour: 75% bars with known sRGB values; decoded BT.709 limited-range output must round-trip within tolerance.",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "seed": 0,
+   "background": "#000000",
+   "libraries": [],
+   "shared": [],
+   "assets": [],
+   "scenes": [
+    {
+     "id": "bars",
+     "src": "scenes/bars.html",
+     "frames": 30
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "w7-entropy",
+    "description": "W7 entropy and clocks: Math.random, crypto.getRandomValues, crypto.randomUUID, Date, performance.now, requestAnimationFrame and __mosio.spring (direct and as a GSAP ease). Two renders must be identical, and live preview must show the same values as the render.",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "seed": 11,
+    "background": "#000000",
+    "libraries": [
+     "gsap@3.15.1"
+    ],
+    "shared": [],
+    "assets": [],
+    "scenes": [
+     {
+      "id": "e",
+      "src": "scenes/e.html",
+      "frames": 60
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "w7-entropy",
+   "description": "W7 entropy and clocks: Math.random, crypto.getRandomValues, crypto.randomUUID, Date, performance.now, requestAnimationFrame and __mosio.spring (direct and as a GSAP ease). Two renders must be identical, and live preview must show the same values as the render.",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "seed": 11,
+   "background": "#000000",
+   "libraries": [
+    "gsap@3.15.1"
+   ],
+   "shared": [],
+   "assets": [],
+   "scenes": [
+    {
+     "id": "e",
+     "src": "scenes/e.html",
+     "frames": 60
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "w7-fontfallback",
+    "description": "W7 font fallback trap: text requests a family that is neither declared nor installed. Inspection must report E_FONT_FALLBACK with the requested vs used family.",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "seed": 0,
+    "background": "#ffffff",
+    "libraries": [],
+    "shared": [],
+    "assets": [
+     "assets/fonts/Inter-Bold.otf"
+    ],
+    "scenes": [
+     {
+      "id": "ff",
+      "src": "scenes/ff.html",
+      "frames": 30
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "w7-fontfallback",
+   "description": "W7 font fallback trap: text requests a family that is neither declared nor installed. Inspection must report E_FONT_FALLBACK with the requested vs used family.",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "seed": 0,
+   "background": "#ffffff",
+   "libraries": [],
+   "shared": [],
+   "assets": [
+    "assets/fonts/Inter-Bold.otf"
+   ],
+   "scenes": [
+    {
+     "id": "ff",
+     "src": "scenes/ff.html",
+     "frames": 30
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "w7-vartime",
+    "description": "W7 variable frame time: some frames burn up to ~200 ms of CPU in JS. Output must not depend on how long a frame took (virtual time).",
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "seed": 3,
+    "background": "#000000",
+    "libraries": [],
+    "shared": [],
+    "assets": [],
+    "scenes": [
+     {
+      "id": "vt",
+      "src": "scenes/vt.html",
+      "frames": 90
+     }
+    ],
+    "transitions": [],
+    "audio": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "w7-vartime",
+   "description": "W7 variable frame time: some frames burn up to ~200 ms of CPU in JS. Output must not depend on how long a frame took (virtual time).",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "seed": 3,
+   "background": "#000000",
+   "libraries": [],
+   "shared": [],
+   "assets": [],
+   "scenes": [
+    {
+     "id": "vt",
+     "src": "scenes/vt.html",
+     "frames": 90
+    }
+   ],
+   "transitions": [],
+   "audio": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "word-captions-916",
+    "description": "Word-by-word captions on vertical footage (3.3 s, 1080x1920): the word-highlight caption preset driven by a JSON word list, highlighted active word with a pop, two lines of up to three words, kept clear of the platform UI.",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "seed": 1,
+    "background": "#000000",
+    "assets": [
+     "assets/phone.mp4",
+     "captions/words.json",
+     "assets/fonts/Inter-Bold.otf"
+    ],
+    "scenes": [],
+    "tracks": [
+     {
+      "id": "footage",
+      "kind": "video",
+      "z": -1,
+      "clips": [
+       {
+        "id": "phone",
+        "src": "assets/phone.mp4",
+        "start": 0,
+        "frames": 100,
+        "fit": "cover",
+        "audio": false
+       }
+      ]
+     }
+    ],
+    "captions": [
+     {
+      "id": "words",
+      "src": "captions/words.json",
+      "fonts": [
+       "assets/fonts/Inter-Bold.otf"
+      ],
+      "style": {
+       "preset": "word-highlight",
+       "font": "Inter",
+       "size_px": 76,
+       "color": "#FFFFFF",
+       "highlight_color": "#FFD400",
+       "outline_color": "#000000",
+       "outline_px": 5,
+       "pop": true,
+       "max_words_per_line": 3,
+       "max_lines": 2,
+       "position": "bottom",
+       "safe_area": true
+      }
+     }
+    ],
+    "output": {
+     "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "word-captions-916",
+   "description": "Word-by-word captions on vertical footage (3.3 s, 1080x1920): the word-highlight caption preset driven by a JSON word list, highlighted active word with a pop, two lines of up to three words, kept clear of the platform UI.",
+   "width": 1080,
+   "height": 1920,
+   "fps": 30,
+   "seed": 1,
+   "background": "#000000",
+   "assets": [
+    "assets/phone.mp4",
+    "captions/words.json",
+    "assets/fonts/Inter-Bold.otf"
+   ],
+   "scenes": [],
+   "tracks": [
+    {
+     "id": "footage",
+     "kind": "video",
+     "z": -1,
+     "clips": [
+      {
+       "id": "phone",
+       "src": "assets/phone.mp4",
+       "start": 0,
+       "frames": 100,
+       "fit": "cover",
+       "audio": false
+      }
+     ]
+    }
+   ],
+   "captions": [
+    {
+     "id": "words",
+     "src": "captions/words.json",
+     "fonts": [
+      "assets/fonts/Inter-Bold.otf"
+     ],
+     "style": {
+      "preset": "word-highlight",
+      "font": "Inter",
+      "size_px": 76,
+      "color": "#FFFFFF",
+      "highlight_color": "#FFD400",
+      "outline_color": "#000000",
+      "outline_px": 5,
+      "pop": true,
+      "max_words_per_line": 3,
+      "max_lines": 2,
+      "position": "bottom",
+      "safe_area": true
+     }
+    }
+   ],
+   "output": {
+    "default": {
+     "codec": "h264",
+     "crf": 18,
+     "preset": "medium",
+     "pix_fmt": "yuv420p",
+     "gop_frames": 60
+    }
+   },
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "ntsc",
+    "width": 1920,
+    "height": 1080,
+    "fps": "30000/1001",
+    "scenes": [
+     {
+      "id": "a",
+      "src": "scenes/a.html",
+      "frames": 90
+     },
+     {
+      "id": "b",
+      "src": "scenes/b.html",
+      "frames": 60
+     }
+    ],
+    "transitions": [
+     {
+      "from": "a",
+      "to": "b",
+      "kind": "crossfade",
+      "frames": 15
+     }
+    ],
+    "audio": [
+     {
+      "id": "m",
+      "src": "assets/m.wav",
+      "start_frame": 10,
+      "gain_db": -6
+     },
+     {
+      "id": "n",
+      "src": "assets/n.mp3"
+     }
+    ],
+    "assets": [
+     "assets/logo.png",
+     {
+      "path": "assets/clip.mp4",
+      "role": "footage",
+      "sha256": "ab"
+     },
+     {
+      "path": "assets/f.woff2"
+     }
+    ],
+    "shared": [
+     "shared/x.css",
+     "shared/y.js"
+    ],
+    "libraries": [
+     "gsap"
+    ],
+    "background": "#112233",
+    "seed": 42,
+    "description": "d"
+   }
+  ],
+  "out": {
+   "mosio": 1,
+   "name": "ntsc",
+   "width": 1920,
+   "height": 1080,
+   "fps": 29.97002997002997,
+   "scenes": [
+    {
+     "id": "a",
+     "src": "scenes/a.html",
+     "frames": 90
+    },
+    {
+     "id": "b",
+     "src": "scenes/b.html",
+     "frames": 60
+    }
+   ],
+   "transitions": [
+    {
+     "from": "a",
+     "to": "b",
+     "kind": "crossfade",
+     "frames": 15
+    }
+   ],
+   "audio": [
+    {
+     "id": "m",
+     "src": "assets/m.wav",
+     "start_frame": 10,
+     "gain_db": -6
+    },
+    {
+     "id": "n",
+     "src": "assets/n.mp3"
+    }
+   ],
+   "assets": [
+    "assets/logo.png",
+    "assets/clip.mp4",
+    "assets/f.woff2"
+   ],
+   "shared": [
+    "shared/x.css",
+    "shared/y.js"
+   ],
+   "libraries": [
+    "gsap"
+   ],
+   "background": "#112233",
+   "seed": 42,
+   "description": "d",
+   "rate": {
+    "num": 30000,
+    "den": 1001
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "objfps",
+    "width": 100,
+    "height": 50,
+    "fps": {
+     "num": 60,
+     "den": 2
+    },
+    "scenes": [
+     {
+      "id": "s1",
+      "src": "scenes/s1.html",
+      "frames": 30
+     }
+    ]
+   }
+  ],
+  "out": {
+   "mosio": 1,
+   "name": "objfps",
+   "width": 100,
+   "height": 50,
+   "fps": 30,
+   "scenes": [
+    {
+     "id": "s1",
+     "src": "scenes/s1.html",
+     "frames": 30
+    }
+   ],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "tracks",
+    "width": 640,
+    "height": 360,
+    "fps": 24,
+    "scenes": [
+     {
+      "id": "a",
+      "src": "scenes/a.html",
+      "frames": 24
+     }
+    ],
+    "tracks": [
+     {
+      "id": "v1",
+      "clips": [
+       {
+        "start": 0,
+        "frames": 100
+       },
+       {
+        "start": 90,
+        "frames": 50
+       }
+      ]
+     },
+     {
+      "id": "v2",
+      "clips": []
+     }
+    ]
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "tracks",
+   "width": 640,
+   "height": 360,
+   "fps": 24,
+   "scenes": [
+    {
+     "id": "a",
+     "src": "scenes/a.html",
+     "frames": 24
+    }
+   ],
+   "tracks": [
+    {
+     "id": "v1",
+     "clips": [
+      {
+       "start": 0,
+       "frames": 100
+      },
+      {
+       "start": 90,
+       "frames": 50
+      }
+     ]
+    },
+    {
+     "id": "v2",
+     "clips": []
+    }
+   ],
+   "rate": {
+    "num": 24,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "meta",
+    "width": 640,
+    "height": 360,
+    "fps": 24,
+    "scenes": [
+     {
+      "id": "a",
+      "src": "scenes/a.html",
+      "frames": 24
+     },
+     {
+      "id": "b",
+      "src": "scenes/b.html",
+      "frames": 24
+     },
+     {
+      "id": "c",
+      "src": "scenes/c.html",
+      "frames": 24
+     },
+     {
+      "id": "d",
+      "src": "scenes/d.html",
+      "frames": 24
+     },
+     {
+      "id": "e",
+      "src": "scenes/e.html",
+      "frames": 24
+     }
+    ],
+    "transitions": [
+     {
+      "from": "a",
+      "to": "b",
+      "kind": "wipe-left",
+      "frames": 6
+     },
+     {
+      "from": "b",
+      "to": "c",
+      "kind": "push-left",
+      "frames": 30
+     }
+    ],
+    "extensions": {
+     "mosio.scenes": {
+      "scenes": {
+       "a": {
+        "title": "Intro",
+        "role": "intro"
+       },
+       "b": {
+        "title": " padded ",
+        "role": "Bad Role"
+       },
+       "c": {
+        "title": "",
+        "role": "x"
+       },
+       "d": {
+        "title": "tab\there",
+        "role": 5
+       },
+       "e": {
+        "title": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+        "role": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       }
+      }
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "meta",
+   "width": 640,
+   "height": 360,
+   "fps": 24,
+   "scenes": [
+    {
+     "id": "a",
+     "src": "scenes/a.html",
+     "frames": 24
+    },
+    {
+     "id": "b",
+     "src": "scenes/b.html",
+     "frames": 24
+    },
+    {
+     "id": "c",
+     "src": "scenes/c.html",
+     "frames": 24
+    },
+    {
+     "id": "d",
+     "src": "scenes/d.html",
+     "frames": 24
+    },
+    {
+     "id": "e",
+     "src": "scenes/e.html",
+     "frames": 24
+    }
+   ],
+   "transitions": [
+    {
+     "from": "a",
+     "to": "b",
+     "kind": "wipe-left",
+     "frames": 6
+    },
+    {
+     "from": "b",
+     "to": "c",
+     "kind": "push-left",
+     "frames": 30
+    }
+   ],
+   "extensions": {
+    "mosio.scenes": {
+     "scenes": {
+      "a": {
+       "title": "Intro",
+       "role": "intro"
+      },
+      "b": {
+       "title": " padded ",
+       "role": "Bad Role"
+      },
+      "c": {
+       "title": "",
+       "role": "x"
+      },
+      "d": {
+       "title": "tab\there",
+       "role": 5
+      },
+      "e": {
+       "title": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+       "role": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+     }
+    }
+   },
+   "rate": {
+    "num": 24,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "meta2",
+    "width": 2,
+    "height": 2,
+    "fps": 1,
+    "scenes": [
+     {
+      "id": "a",
+      "src": "a",
+      "frames": 1
+     },
+     {
+      "id": "b",
+      "src": "b",
+      "frames": 1
+     }
+    ],
+    "extensions": {
+     "mosio.scenes": {
+      "scenes": {
+       "a": {
+        "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+       },
+       "b": {
+        "role": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "title": "ok"
+       }
+      }
+     }
+    }
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "meta2",
+   "width": 2,
+   "height": 2,
+   "fps": 1,
+   "scenes": [
+    {
+     "id": "a",
+     "src": "a",
+     "frames": 1
+    },
+    {
+     "id": "b",
+     "src": "b",
+     "frames": 1
+    }
+   ],
+   "extensions": {
+    "mosio.scenes": {
+     "scenes": {
+      "a": {
+       "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "b": {
+       "role": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "title": "ok"
+      }
+     }
+    }
+   },
+   "rate": {
+    "num": 1,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "empty",
+    "width": 2,
+    "height": 2,
+    "fps": 30,
+    "scenes": []
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "empty",
+   "width": 2,
+   "height": 2,
+   "fps": 30,
+   "scenes": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 0,
+    "name": "neg",
+    "width": 2,
+    "height": 2,
+    "fps": 30,
+    "scenes": [
+     {
+      "id": "a",
+      "src": "a",
+      "frames": 10
+     },
+     {
+      "id": "b",
+      "src": "b",
+      "frames": 10
+     }
+    ],
+    "transitions": [
+     {
+      "from": "a",
+      "to": "b",
+      "kind": "crossfade",
+      "frames": 30
+     }
+    ]
+   }
+  ],
+  "out": {
+   "mosio": 0,
+   "name": "neg",
+   "width": 2,
+   "height": 2,
+   "fps": 30,
+   "scenes": [
+    {
+     "id": "a",
+     "src": "a",
+     "frames": 10
+    },
+    {
+     "id": "b",
+     "src": "b",
+     "frames": 10
+    }
+   ],
+   "transitions": [
+    {
+     "from": "a",
+     "to": "b",
+     "kind": "crossfade",
+     "frames": 30
+    }
+   ],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "x",
+    "width": 2,
+    "height": 2,
+    "fps": 0,
+    "scenes": []
+   }
+  ],
+  "err": "E_RATE: 0/1 must be positive integers"
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "x",
+    "width": 2,
+    "height": 2,
+    "fps": 29.97,
+    "scenes": []
+   }
+  ],
+  "err": "E_RATE: 29.97/1 must be positive integers"
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "x",
+    "width": 2,
+    "height": 2,
+    "fps": "abc",
+    "scenes": []
+   }
+  ],
+  "err": "E_RATE: NaN/1 must be positive integers"
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "x",
+    "width": 2,
+    "height": 2,
+    "fps": "30/0",
+    "scenes": []
+   }
+  ],
+  "err": "E_RATE: 30/0 must be positive integers"
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "x",
+    "width": 2,
+    "height": 2,
+    "fps": "/",
+    "scenes": []
+   }
+  ],
+  "err": "E_RATE: 0/0 must be positive integers"
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "x",
+    "width": 2,
+    "height": 2,
+    "fps": "30/",
+    "scenes": []
+   }
+  ],
+  "err": "E_RATE: 30/0 must be positive integers"
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "x",
+    "width": 2,
+    "height": 2,
+    "fps": -5,
+    "scenes": []
+   }
+  ],
+  "err": "E_RATE: -5/1 must be positive integers"
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "x",
+    "width": 2,
+    "height": 2,
+    "fps": {
+     "num": 0,
+     "den": 1
+    },
+    "scenes": []
+   }
+  ],
+  "err": "E_RATE: 0/1 must be positive integers"
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "x",
+    "width": 2,
+    "height": 2,
+    "fps": "60/2",
+    "scenes": []
+   }
+  ],
+  "out": {
+   "mosio": 1,
+   "name": "x",
+   "width": 2,
+   "height": 2,
+   "fps": 30,
+   "scenes": [],
+   "rate": {
+    "num": 30,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "x",
+    "width": 2,
+    "height": 2,
+    "fps": "1e3",
+    "scenes": []
+   }
+  ],
+  "out": {
+   "mosio": 1,
+   "name": "x",
+   "width": 2,
+   "height": 2,
+   "fps": 1000,
+   "scenes": [],
+   "rate": {
+    "num": 1000,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "x",
+    "width": 2,
+    "height": 2,
+    "fps": " 24 ",
+    "scenes": []
+   }
+  ],
+  "out": {
+   "mosio": 1,
+   "name": "x",
+   "width": 2,
+   "height": 2,
+   "fps": 24,
+   "scenes": [],
+   "rate": {
+    "num": 24,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "x",
+    "width": 2,
+    "height": 2,
+    "fps": "24/ 1",
+    "scenes": []
+   }
+  ],
+  "out": {
+   "mosio": 1,
+   "name": "x",
+   "width": 2,
+   "height": 2,
+   "fps": 24,
+   "scenes": [],
+   "rate": {
+    "num": 24,
+    "den": 1
+   }
+  }
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "x",
+    "width": 2,
+    "height": 2,
+    "fps": {
+     "num": 30.5,
+     "den": 1
+    },
+    "scenes": []
+   }
+  ],
+  "err": "E_RATE: 30.5/1 must be positive integers"
+ },
+ {
+  "fn": "normalizeManifest",
+  "args": [
+   {
+    "mosio": 1,
+    "name": "x",
+    "width": 2,
+    "height": 2,
+    "scenes": []
+   }
+  ],
+  "err": "Cannot read properties of undefined (reading 'num')"
+ },
+ {
+  "fn": "assetPath",
+  "args": [
+   "a.png"
+  ],
+  "out": "a.png"
+ },
+ {
+  "fn": "assetPath",
+  "args": [
+   {
+    "path": "b.mp4"
+   }
+  ],
+  "out": "b.mp4"
+ },
+ {
+  "fn": "assetPath",
+  "args": [
+   {
+    "path": "c",
+    "role": "x"
+   }
+  ],
+  "out": "c"
+ },
+ {
+  "fn": "assetKind",
+  "args": [
+   "a.PNG"
+  ],
+  "out": "image"
+ },
+ {
+  "fn": "assetKind",
+  "args": [
+   "x.mp4"
+  ],
+  "out": "video"
+ },
+ {
+  "fn": "assetKind",
+  "args": [
+   "noext"
+  ],
+  "out": "other"
+ },
+ {
+  "fn": "assetKind",
+  "args": [
+   "dir.d/file"
+  ],
+  "out": "other"
+ },
+ {
+  "fn": "assetKind",
+  "args": [
+   "a.woff2"
+  ],
+  "out": "font"
+ },
+ {
+  "fn": "assetKind",
+  "args": [
+   "a.MJS"
+  ],
+  "out": "script"
+ },
+ {
+  "fn": "assetKind",
+  "args": [
+   "a.unknown"
+  ],
+  "out": "other"
+ },
+ {
+  "fn": "assetKind",
+  "args": [
+   ""
+  ],
+  "out": "other"
+ },
+ {
+  "fn": "assetKind",
+  "args": [
+   ".json"
+  ],
+  "out": "data"
+ },
+ {
+  "fn": "assetKind",
+  "args": [
+   "a.b.csv"
+  ],
+  "out": "data"
+ },
+ {
+  "fn": "videoRate",
+  "args": [
+   {
+    "fps": 30
+   }
+  ],
+  "out": {
+   "num": 30,
+   "den": 1
+  }
+ },
+ {
+  "fn": "videoRate",
+  "args": [
+   {
+    "fps": {
+     "num": 30000,
+     "den": 1001
+    }
+   }
+  ],
+  "out": {
+   "num": 30000,
+   "den": 1001
+  }
+ },
+ {
+  "fn": "videoRate",
+  "args": [
+   {
+    "fps": {
+     "num": "30",
+     "den": "2"
+    }
+   }
+  ],
+  "out": {
+   "num": 30,
+   "den": 2
+  }
+ }
+]

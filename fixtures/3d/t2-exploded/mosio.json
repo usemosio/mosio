@@ -1,0 +1,32 @@
+{
+  "mosio": 0,
+  "name": "t2-exploded",
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "seed": 11,
+  "background": "#0b0d12",
+  "libraries": [
+    "three@0.187.0",
+    "mosio-three@0.1.0"
+  ],
+  "assets": [
+    "assets/speaker.glb"
+  ],
+  "scenes": [
+    {
+      "id": "exploded",
+      "src": "scenes/exploded.html",
+      "frames": 150
+    }
+  ],
+  "output": {
+    "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "medium",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+    }
+  }
+}

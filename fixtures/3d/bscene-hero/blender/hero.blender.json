@@ -1,0 +1,60 @@
+{
+  "schema": "mosio.blender-scene/1",
+  "description": "Product hero: the speaker turns once on a dark floor under a studio three-point rig while the camera dollies in. EEVEE, CPU.",
+  "models": [
+    {
+      "id": "speaker",
+      "src": "assets/speaker.glb",
+      "fit": {
+        "size": 1.8,
+        "align": "floor"
+      },
+      "materials": {
+        "plastic_white": {
+          "preset": "ceramic"
+        },
+        "grille_metal": {
+          "preset": "brushed_aluminium"
+        },
+        "brand_red": {
+          "roughness": 0.22
+        }
+      }
+    }
+  ],
+  "ground": {
+    "preset": "matte_dark",
+    "size": 30
+  },
+  "lighting": {
+    "rig": "studio_3point",
+    "intensity": 1.0
+  },
+  "world": {
+    "kind": "gradient",
+    "horizon": "#1b202b",
+    "zenith": "#07080c",
+    "strength": 0.6
+  },
+  "camera": {
+    "lens_mm": 70,
+    "path": {
+      "kind": "dolly",
+      "azimuth_deg": 18,
+      "elevation_deg": 12,
+      "ease": "ease_in_out"
+    }
+  },
+  "animations": [
+    {
+      "kind": "turntable",
+      "model": "speaker",
+      "turns": 1,
+      "ease": "linear"
+    }
+  ],
+  "render": {
+    "engine": "eevee",
+    "samples": 16
+  }
+}

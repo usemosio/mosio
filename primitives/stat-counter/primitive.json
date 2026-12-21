@@ -1,0 +1,122 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "stat-counter",
+  "title": "Stat counter",
+  "kind": "data",
+  "version": "0.1.0",
+  "summary": "A big number counts up, a rule draws, the label rises.",
+  "api": "MosioPrims.statCounter(tl, target, vars)",
+  "target": "The stat element holding the parts.",
+  "parts": [
+    {
+      "name": "figure",
+      "required": true,
+      "description": "holds the number"
+    },
+    {
+      "name": "value",
+      "required": true,
+      "description": "inside figure: the final number"
+    },
+    {
+      "name": "label",
+      "required": false,
+      "description": "caption"
+    },
+    {
+      "name": "rule",
+      "required": false,
+      "description": "accent line"
+    }
+  ],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "from": {
+      "type": "number",
+      "default": 0,
+      "description": "Start value."
+    },
+    "to": {
+      "type": "number|null",
+      "default": null,
+      "description": "End value; null reads the number written in value."
+    },
+    "decimals": {
+      "type": "integer|null",
+      "default": null,
+      "min": 0,
+      "max": 6,
+      "description": "Decimals shown; null copies the written number."
+    },
+    "separator": {
+      "type": "string",
+      "default": "",
+      "description": "Thousands separator (\"\" = none)."
+    }
+  },
+  "timing": {
+    "natural_s": 1.6,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out",
+  "tokens": [
+    "accent",
+    "main",
+    "text"
+  ],
+  "use_when": [
+    "one headline metric with a label and unit",
+    "proof beats: \"98 % of users...\""
+  ],
+  "avoid_when": [
+    "more than one number per scene (use bar-chart-reveal)",
+    "values without a label"
+  ],
+  "pairs_with": [
+    "bar-chart-reveal",
+    "pop",
+    "count-up"
+  ],
+  "usage": "MosioPrims.statCounter(tl, '#stat', { at: 0.2, duration: 3.5 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      10,
+      45,
+      73
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

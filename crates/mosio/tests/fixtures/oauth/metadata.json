@@ -1,0 +1,10 @@
+{
+  "issuer": "{BASE}",
+  "device_authorization_endpoint": "{BASE}/oauth/device",
+  "token_endpoint": "{BASE}/oauth/token",
+  "userinfo_endpoint": "{BASE}/oauth/userinfo",
+  "revocation_endpoint": "{BASE}/oauth/revoke",
+  "grant_types_supported": ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token"],
+  "code_challenge_methods_supported": ["S256"],
+  "scopes_supported": ["openid", "profile", "email", "offline_access"]
+}

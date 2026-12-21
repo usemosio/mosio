@@ -1,0 +1,1 @@
+{ "kind": "frame0", "note": "mosio frames --frames 0 must equal frame 0 reached by `--frames 1,0 --order seq` (scripts/acceptance/frames.sh frames-4)" }

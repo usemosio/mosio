@@ -1,0 +1,146 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "receipt-print",
+  "title": "Receipt print",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "A paper receipt prints line by line from a slot (items, quantities, rupiah prices, total), then a paid stamp thunks onto it.",
+  "api": "MosioPrims.receiptPrint(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds the printer slot and the paper.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "shop": {
+      "type": "string",
+      "default": "Kopi Senja",
+      "description": "Shop name, printed first.",
+      "maxLength": 40
+    },
+    "address": {
+      "type": "string",
+      "default": "Jl. Melati No. 12, Bandung",
+      "description": "Address line; \"\" hides it.",
+      "maxLength": 60
+    },
+    "meta": {
+      "type": "string",
+      "default": "Struk no. 0412",
+      "description": "Small line (receipt number, cashier, time); \"\" hides it.",
+      "maxLength": 60
+    },
+    "items": {
+      "type": "object[]",
+      "default": [
+        {
+          "name": "Kopi susu",
+          "qty": 2,
+          "price": 14000
+        },
+        {
+          "name": "Roti bakar",
+          "qty": 1,
+          "price": 12000
+        },
+        {
+          "name": "Es teh",
+          "qty": 1,
+          "price": 5000
+        }
+      ],
+      "description": "1 to 7 lines, each { name (1-22 chars), qty (integer 1-99), price (unit price, whole rupiah) }. The line price is qty x price, written as Rp28.000."
+    },
+    "total": {
+      "type": "integer|null",
+      "default": null,
+      "min": 0,
+      "max": 1000000000000.0,
+      "description": "Total in whole rupiah; null adds the lines up."
+    },
+    "total_label": {
+      "type": "string",
+      "default": "TOTAL",
+      "description": "Label of the total line.",
+      "maxLength": 16
+    },
+    "footer": {
+      "type": "string",
+      "default": "Terima kasih",
+      "description": "Line under the total; \"\" hides it.",
+      "maxLength": 60
+    },
+    "stamp": {
+      "type": "string",
+      "default": "LUNAS",
+      "description": "Word stamped on the receipt at the end.",
+      "maxLength": 12
+    }
+  },
+  "timing": {
+    "natural_s": 3.4,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "bg",
+    "text",
+    "text-dim",
+    "accent",
+    "font-body",
+    "font-display"
+  ],
+  "use_when": [
+    "what the customer bought and that it is paid, in a shop or order-confirmation video",
+    "a lunas / paid-in-full beat after a list of items"
+  ],
+  "avoid_when": [
+    "a price list for display rather than a bill (use a menu board scene)",
+    "a single product price (use price-drop)"
+  ],
+  "pairs_with": [
+    "price-drop",
+    "qr-pay-scan",
+    "fade"
+  ],
+  "usage": "MosioPrims.receiptPrint(tl, '[data-mosio-id=\"shop/root\"]', { at: 0.3, items: [{ name: 'Kopi susu', qty: 2, price: 14000 }] })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 150,
+    "frames": [
+      30,
+      70,
+      120
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

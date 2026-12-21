@@ -1,0 +1,16 @@
+{
+  "mosio": 0,
+  "name": "gl-readback",
+  "description": "A plain WebGL canvas drawn from onSeek (no adapter), shown through the runtime's readback present and through the compositor. On SwiftShader both must give the same bytes on every frame, and the frames must change (scripts/gl-readback-check.sh).",
+  "width": 640, "height": 360, "fps": 30, "seed": 2,
+  "background": "#202020",
+  "libraries": [],
+  "shared": [],
+  "assets": [],
+  "scenes": [
+    { "id": "readback",   "src": "scenes/readback.html",   "frames": 30 },
+    { "id": "compositor", "src": "scenes/compositor.html", "frames": 30 }
+  ],
+  "transitions": [],
+  "audio": []
+}

@@ -1,0 +1,1 @@
+{ "kind": "fault", "harness": { "barrier_timeout_ms": 5000 }, "expect_error": { "code": "E_BARRIER_TIMEOUT", "pending": "handle:chart/data" }, "expect_frames": 0 }

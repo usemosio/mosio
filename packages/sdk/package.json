@@ -1,0 +1,27 @@
+{
+  "name": "@mosio/sdk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Framework-independent TypeScript SDK for Mosio runtimes",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "src"
+  ],
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@mosio/protocol": "1.0.0",
+    "@mosio/runtime": "1.0.0"
+  }
+}

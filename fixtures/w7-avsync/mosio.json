@@ -1,0 +1,5 @@
+{ "mosio": 0, "name": "w7-avsync", "description": "W7 A/V sync: a full-frame white flash on frames 0,30,60,... and a 1 kHz beep starting at each whole second. Measured offset must be <= 1 frame.",
+  "width": 1280, "height": 720, "fps": 30, "seed": 0, "background": "#000000", "libraries": [], "shared": [],
+  "assets": ["assets/audio/beep-1hz.wav"],
+  "scenes": [ { "id": "sync", "src": "scenes/sync.html", "frames": 300 } ], "transitions": [],
+  "audio": [ { "id": "beep", "src": "assets/audio/beep-1hz.wav", "start_frame": 0, "gain_db": 0 } ] }

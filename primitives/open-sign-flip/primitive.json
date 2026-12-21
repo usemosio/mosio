@@ -1,0 +1,119 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "open-sign-flip",
+  "title": "Open sign flip",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "A hanging shop sign swings in on two cords, flips from closed to open, and the opening days and hours rise under it.",
+  "api": "MosioPrims.openSignFlip(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds its own markup.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "shop": {
+      "type": "string",
+      "default": "Kopi Senja",
+      "description": "Shop name on both faces.",
+      "maxLength": 28
+    },
+    "closed": {
+      "type": "string",
+      "default": "TUTUP",
+      "description": "Word on the first face.",
+      "maxLength": 12
+    },
+    "open": {
+      "type": "string",
+      "default": "BUKA",
+      "description": "Word on the second face.",
+      "maxLength": 12
+    },
+    "days": {
+      "type": "string",
+      "default": "Setiap hari",
+      "description": "Days line; \"\" hides it.",
+      "maxLength": 24
+    },
+    "hours": {
+      "type": "string",
+      "default": "08.00 – 21.00",
+      "description": "Hours line.",
+      "maxLength": 24
+    },
+    "flip_at": {
+      "type": "number",
+      "default": 1.9,
+      "description": "Seconds into the block when the sign flips.",
+      "min": 1,
+      "max": 3.5
+    }
+  },
+  "timing": {
+    "natural_s": 3.5,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "accent",
+    "surface",
+    "text-on-accent",
+    "font-display"
+  ],
+  "use_when": [
+    "announcing a shop opening or opening hours",
+    "a launch or grand-opening beat"
+  ],
+  "avoid_when": [
+    "more than two states",
+    "shops open round the clock"
+  ],
+  "pairs_with": [
+    "store-location-pin",
+    "cta-lockup",
+    "pop"
+  ],
+  "usage": "MosioPrims.openSignFlip(tl, '[data-mosio-id=\"shop/root\"]', { at: 0.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 141,
+    "frames": [
+      31,
+      63,
+      105
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

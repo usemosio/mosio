@@ -1,0 +1,1 @@
+{ "kind": "fault", "expect_error": { "code": "E_UNDECLARED_READ", "urls": ["https://example.com/live.json"] }, "expect_frames": 0, "expect_network_requests_outside_origin": 0 }

@@ -1,0 +1,151 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "ring-text",
+  "title": "Ring Text",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "Text runs around a tilted 3D band that spins, reading on the near side and mirrored on the far side.",
+  "api": "MosioPrims.ringText(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "color": {
+      "description": "Color of the letters.",
+      "type": "string",
+      "default": "var(--accent)"
+    },
+    "band": {
+      "description": "Color of the band.",
+      "type": "string",
+      "default": "var(--bg)"
+    },
+    "radius": {
+      "description": "Ring radius in reference pixels (1280×720 stage); a long phrase grows it.",
+      "type": "number",
+      "default": 210,
+      "min": 80,
+      "max": 340
+    },
+    "font_size": {
+      "description": "Letter size in reference pixels.",
+      "type": "number",
+      "default": 40,
+      "min": 16,
+      "max": 90
+    },
+    "tilt": {
+      "description": "How far the ring leans toward the viewer, in degrees.",
+      "type": "number",
+      "default": 38,
+      "min": 0,
+      "max": 80
+    },
+    "roll": {
+      "description": "In-plane rotation of the ring, in degrees.",
+      "type": "number",
+      "default": -16,
+      "min": -60,
+      "max": 60
+    },
+    "period": {
+      "description": "Frames for one full spin (30 fps).",
+      "type": "number",
+      "default": 240,
+      "min": 60,
+      "max": 900
+    },
+    "speed": {
+      "description": "Playback speed multiplier.",
+      "type": "number",
+      "default": 1,
+      "min": 0.25,
+      "max": 4
+    },
+    "text": {
+      "description": "Phrase that runs around the ring.",
+      "type": "string",
+      "default": "Type in motion"
+    },
+    "separator": {
+      "description": "Mark between laps of the phrase.",
+      "type": "string",
+      "default": "•"
+    }
+  },
+  "timing": {
+    "natural_s": 6,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "bg",
+    "accent"
+  ],
+  "use_when": [
+    "A headline needs a dimensional object next to it, and the object itself should carry a short phrase.",
+    "A tagline, a feature name or a slogan should loop continuously in a compact spot.",
+    "You want a badge-like accent that reads as 3D without any 3D library or assets."
+  ],
+  "avoid_when": [
+    "The phrase should scroll flat across the frame: use infinite-marquee.",
+    "The text should pop out of the plane as a solid extruded word: use extrude-pop.",
+    "The motion should be ribbons bursting outward rather than a steady ring: use radial-burst."
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "letter-cascade",
+    "fade"
+  ],
+  "usage": "MosioPrims.ringText(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 195,
+    "frames": [
+      29,
+      98,
+      166
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/Remocn/remocn",
+    "path": "registry/remocn/ring-text/index.tsx",
+    "licence": "MIT",
+    "commit": "126221ae00ba86eb40b65731b125ff398687d3b7",
+    "author": "Remocn",
+    "catalogue_item": "blocks/components/ring-text",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

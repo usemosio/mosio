@@ -1,0 +1,939 @@
+[
+ {
+  "fn": "METHODS",
+  "args": [],
+  "out": [
+   {
+    "name": "session.hello",
+    "mutating": false,
+    "cancellable": false,
+    "feature": null
+   },
+   {
+    "name": "capabilities.get",
+    "mutating": false,
+    "cancellable": false,
+    "feature": null
+   },
+   {
+    "name": "project.list",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "project.snapshot"
+   },
+   {
+    "name": "project.snapshot",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "project.snapshot"
+   },
+   {
+    "name": "project.check",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "project.check"
+   },
+   {
+    "name": "timeline.get",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "timeline.get"
+   },
+   {
+    "name": "assets.list",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "assets.list"
+   },
+   {
+    "name": "preview.live",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "preview.live"
+   },
+   {
+    "name": "preview.frame",
+    "mutating": false,
+    "cancellable": true,
+    "feature": "preview.frame"
+   },
+   {
+    "name": "preview.stills",
+    "mutating": false,
+    "cancellable": true,
+    "feature": "preview.stills"
+   },
+   {
+    "name": "preview.board",
+    "mutating": false,
+    "cancellable": true,
+    "feature": "preview.board"
+   },
+   {
+    "name": "preview.media",
+    "mutating": false,
+    "cancellable": false,
+    "feature": {
+     "by": "role",
+     "map": {
+      "proxy": "preview.media_proxy",
+      "export": "preview.final_export"
+     }
+    }
+   },
+   {
+    "name": "inspection.run",
+    "mutating": false,
+    "cancellable": true,
+    "feature": "inspection.run"
+   },
+   {
+    "name": "revisions.log",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "revisions.log"
+   },
+   {
+    "name": "revisions.diff",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "revisions.diff"
+   },
+   {
+    "name": "revisions.commit",
+    "mutating": true,
+    "cancellable": false,
+    "feature": "revisions.commit"
+   },
+   {
+    "name": "revisions.rollback",
+    "mutating": true,
+    "cancellable": false,
+    "feature": "revisions.rollback"
+   },
+   {
+    "name": "revisions.set_status",
+    "mutating": true,
+    "cancellable": false,
+    "feature": "revisions.status"
+   },
+   {
+    "name": "edit.text",
+    "mutating": true,
+    "cancellable": false,
+    "feature": "edit.text"
+   },
+   {
+    "name": "edit.text_runs",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "edit.text"
+   },
+   {
+    "name": "edit.style",
+    "mutating": true,
+    "cancellable": false,
+    "feature": "edit.style"
+   },
+   {
+    "name": "edit.transform3d",
+    "mutating": true,
+    "cancellable": false,
+    "feature": "edit.transform3d"
+   },
+   {
+    "name": "files.list",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "files.read"
+   },
+   {
+    "name": "files.read",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "files.read"
+   },
+   {
+    "name": "files.write",
+    "mutating": true,
+    "cancellable": false,
+    "feature": "files.write"
+   },
+   {
+    "name": "render.plan",
+    "mutating": false,
+    "cancellable": true,
+    "feature": "render.plan"
+   },
+   {
+    "name": "render.start",
+    "mutating": true,
+    "cancellable": false,
+    "feature": "render.start"
+   },
+   {
+    "name": "render.get",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "render.start"
+   },
+   {
+    "name": "render.cancel",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "render.cancel"
+   },
+   {
+    "name": "media.capabilities",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "media.probe"
+   },
+   {
+    "name": "media.manifest",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "media.probe"
+   },
+   {
+    "name": "media.assets",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "media.probe"
+   },
+   {
+    "name": "media.probe",
+    "mutating": false,
+    "cancellable": true,
+    "feature": "media.probe"
+   },
+   {
+    "name": "media.filmstrip",
+    "mutating": false,
+    "cancellable": true,
+    "feature": "media.filmstrip"
+   },
+   {
+    "name": "media.waveform",
+    "mutating": false,
+    "cancellable": true,
+    "feature": "media.waveform"
+   },
+   {
+    "name": "media.still",
+    "mutating": false,
+    "cancellable": true,
+    "feature": "media.still"
+   },
+   {
+    "name": "media.cues",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "media.cues"
+   },
+   {
+    "name": "media.clips",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "media.clips"
+   },
+   {
+    "name": "media.edit",
+    "mutating": true,
+    "cancellable": false,
+    "feature": "media.edit"
+   },
+   {
+    "name": "media.import",
+    "mutating": true,
+    "cancellable": false,
+    "feature": "media.import"
+   },
+   {
+    "name": "media.frame",
+    "mutating": false,
+    "cancellable": true,
+    "feature": "media.frame"
+   },
+   {
+    "name": "media.cutout",
+    "mutating": true,
+    "cancellable": false,
+    "feature": "media.cutout"
+   },
+   {
+    "name": "media.cutout_get",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "media.cutout"
+   },
+   {
+    "name": "media.cutout_cancel",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "media.cutout"
+   },
+   {
+    "name": "media.plan",
+    "mutating": false,
+    "cancellable": true,
+    "feature": "render.plan"
+   },
+   {
+    "name": "notes.list",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "notes.read"
+   },
+   {
+    "name": "notes.get",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "notes.read"
+   },
+   {
+    "name": "notes.add",
+    "mutating": true,
+    "cancellable": true,
+    "feature": "notes.write"
+   },
+   {
+    "name": "notes.reply",
+    "mutating": true,
+    "cancellable": false,
+    "feature": "notes.write"
+   },
+   {
+    "name": "notes.resolve",
+    "mutating": true,
+    "cancellable": false,
+    "feature": "notes.write"
+   },
+   {
+    "name": "notes.reopen",
+    "mutating": true,
+    "cancellable": false,
+    "feature": "notes.write"
+   },
+   {
+    "name": "notes.delete",
+    "mutating": true,
+    "cancellable": false,
+    "feature": "notes.write"
+   },
+   {
+    "name": "notes.restore",
+    "mutating": true,
+    "cancellable": false,
+    "feature": "notes.write"
+   },
+   {
+    "name": "videos.list",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "videos"
+   },
+   {
+    "name": "videos.duplicate",
+    "mutating": true,
+    "cancellable": false,
+    "feature": "videos"
+   },
+   {
+    "name": "videos.set_active",
+    "mutating": false,
+    "cancellable": false,
+    "feature": "videos"
+   },
+   {
+    "name": "times.list",
+    "mutating": false,
+    "cancellable": true,
+    "feature": "times.read"
+   },
+   {
+    "name": "times.set",
+    "mutating": true,
+    "cancellable": false,
+    "feature": "times.write"
+   }
+  ]
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "session.hello",
+   {}
+  ],
+  "out": null
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "capabilities.get",
+   {}
+  ],
+  "out": null
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "project.list",
+   {}
+  ],
+  "out": "project.snapshot"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "project.snapshot",
+   {}
+  ],
+  "out": "project.snapshot"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "project.check",
+   {}
+  ],
+  "out": "project.check"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "timeline.get",
+   {}
+  ],
+  "out": "timeline.get"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "assets.list",
+   {}
+  ],
+  "out": "assets.list"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "preview.live",
+   {}
+  ],
+  "out": "preview.live"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "preview.frame",
+   {}
+  ],
+  "out": "preview.frame"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "preview.stills",
+   {}
+  ],
+  "out": "preview.stills"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "preview.board",
+   {}
+  ],
+  "out": "preview.board"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "preview.media",
+   {
+    "role": "proxy"
+   }
+  ],
+  "out": "preview.media_proxy"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "preview.media",
+   {
+    "role": "nope"
+   }
+  ],
+  "out": null
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "preview.media",
+   {}
+  ],
+  "out": null
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "preview.media",
+   null
+  ],
+  "out": null
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "preview.media",
+   {
+    "role": 5
+   }
+  ],
+  "out": null
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "preview.media",
+   {
+    "role": "toString"
+   }
+  ],
+  "err": "\"undefined\" is not valid JSON"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "preview.media",
+   {
+    "role": "constructor"
+   }
+  ],
+  "err": "\"undefined\" is not valid JSON"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "inspection.run",
+   {}
+  ],
+  "out": "inspection.run"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "revisions.log",
+   {}
+  ],
+  "out": "revisions.log"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "revisions.diff",
+   {}
+  ],
+  "out": "revisions.diff"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "revisions.commit",
+   {}
+  ],
+  "out": "revisions.commit"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "revisions.rollback",
+   {}
+  ],
+  "out": "revisions.rollback"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "revisions.set_status",
+   {}
+  ],
+  "out": "revisions.status"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "edit.text",
+   {}
+  ],
+  "out": "edit.text"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "edit.text_runs",
+   {}
+  ],
+  "out": "edit.text"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "edit.style",
+   {}
+  ],
+  "out": "edit.style"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "edit.transform3d",
+   {}
+  ],
+  "out": "edit.transform3d"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "files.list",
+   {}
+  ],
+  "out": "files.read"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "files.read",
+   {}
+  ],
+  "out": "files.read"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "files.write",
+   {}
+  ],
+  "out": "files.write"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "render.plan",
+   {}
+  ],
+  "out": "render.plan"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "render.start",
+   {}
+  ],
+  "out": "render.start"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "render.get",
+   {}
+  ],
+  "out": "render.start"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "render.cancel",
+   {}
+  ],
+  "out": "render.cancel"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "media.capabilities",
+   {}
+  ],
+  "out": "media.probe"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "media.manifest",
+   {}
+  ],
+  "out": "media.probe"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "media.assets",
+   {}
+  ],
+  "out": "media.probe"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "media.probe",
+   {}
+  ],
+  "out": "media.probe"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "media.filmstrip",
+   {}
+  ],
+  "out": "media.filmstrip"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "media.waveform",
+   {}
+  ],
+  "out": "media.waveform"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "media.still",
+   {}
+  ],
+  "out": "media.still"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "media.cues",
+   {}
+  ],
+  "out": "media.cues"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "media.clips",
+   {}
+  ],
+  "out": "media.clips"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "media.edit",
+   {}
+  ],
+  "out": "media.edit"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "media.import",
+   {}
+  ],
+  "out": "media.import"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "media.frame",
+   {}
+  ],
+  "out": "media.frame"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "media.cutout",
+   {}
+  ],
+  "out": "media.cutout"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "media.cutout_get",
+   {}
+  ],
+  "out": "media.cutout"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "media.cutout_cancel",
+   {}
+  ],
+  "out": "media.cutout"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "media.plan",
+   {}
+  ],
+  "out": "render.plan"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "notes.list",
+   {}
+  ],
+  "out": "notes.read"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "notes.get",
+   {}
+  ],
+  "out": "notes.read"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "notes.add",
+   {}
+  ],
+  "out": "notes.write"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "notes.reply",
+   {}
+  ],
+  "out": "notes.write"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "notes.resolve",
+   {}
+  ],
+  "out": "notes.write"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "notes.reopen",
+   {}
+  ],
+  "out": "notes.write"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "notes.delete",
+   {}
+  ],
+  "out": "notes.write"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "notes.restore",
+   {}
+  ],
+  "out": "notes.write"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "videos.list",
+   {}
+  ],
+  "out": "videos"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "videos.duplicate",
+   {}
+  ],
+  "out": "videos"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "videos.set_active",
+   {}
+  ],
+  "out": "videos"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "times.list",
+   {}
+  ],
+  "out": "times.read"
+ },
+ {
+  "fn": "featureOf",
+  "args": [
+   "times.set",
+   {}
+  ],
+  "out": "times.write"
+ },
+ {
+  "fn": "FEATURES",
+  "args": [],
+  "out": [
+   "project.snapshot",
+   "project.check",
+   "timeline.get",
+   "assets.list",
+   "preview.live",
+   "preview.live_video_seek",
+   "preview.inline_media_proxy",
+   "preview.frame",
+   "preview.stills",
+   "preview.board",
+   "preview.media_proxy",
+   "preview.final_export",
+   "inspection.run",
+   "revisions.log",
+   "revisions.diff",
+   "revisions.commit",
+   "revisions.rollback",
+   "revisions.status",
+   "edit.text",
+   "edit.style",
+   "edit.asset",
+   "edit.transform3d",
+   "files.read",
+   "files.write",
+   "render.plan",
+   "render.start",
+   "render.cancel",
+   "render.progress",
+   "events.project_changed",
+   "events.resume",
+   "mutations.conflict_detection",
+   "media.probe",
+   "media.filmstrip",
+   "media.waveform",
+   "media.still",
+   "media.cues",
+   "media.clips",
+   "media.edit",
+   "media.import",
+   "media.frame",
+   "media.cutout",
+   "media.scene_edit",
+   "scene.meta",
+   "project.snapshot_at",
+   "videos",
+   "notes.read",
+   "notes.write",
+   "times.read",
+   "times.write"
+  ]
+ }
+]

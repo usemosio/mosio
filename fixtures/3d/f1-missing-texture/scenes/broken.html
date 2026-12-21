@@ -1,0 +1,20 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>broken</title>
+<script type="importmap">{"imports":{"three":"/_lib/three@0.187.0/build/three.module.js","three/webgpu":"/_lib/three@0.187.0/build/three.webgpu.js","three/tsl":"/_lib/three@0.187.0/build/three.tsl.js","three/addons/":"/_lib/three@0.187.0/examples/jsm/"}}</script>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0b0d12; }
+  canvas#c { position: absolute; inset: 0; display: block; }
+
+</style></head>
+<body>
+<canvas id="c" data-mosio-id="broken/canvas"></canvas>
+
+<script type="module">
+import * as THREE from "three";
+import { createStage, span, ease } from "/_lib/mosio-three@0.1.0/mosio-three.js";
+const stage = await createStage({
+  THREE, canvas: document.getElementById("c"), backend: "webgl",
+  async setup(ctx) { const g = await ctx.load.gltf("/assets/broken.gltf"); ctx.scene.add(g.scene); },
+});
+</script>
+</body></html>

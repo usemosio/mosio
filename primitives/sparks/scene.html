@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="sparks/scene">
+    <div class="mp-center"><h1 class="mp-display" data-mosio-id="sparks/title">Impact</h1><p class="mp-body mp-dim" data-mosio-id="sparks/sub">Sparks with a motion trail</p></div>
+    <canvas class="mp-fx" data-mosio-id="sparks/fx"></canvas>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.sparks(tl, '[data-mosio-id="sparks/fx"]', { at: 0.4, origin: [50, 62], count: 160 });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

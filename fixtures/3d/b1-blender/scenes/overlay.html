@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><title>overlay</title>
+<style>
+  @font-face { font-family: "Inter"; font-weight: 700; src: url("/assets/fonts/Inter-Bold.otf"); }
+  @font-face { font-family: "Inter"; font-weight: 400; src: url("/assets/fonts/Inter-Regular.otf"); }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0b0d12; }
+  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .card { position: absolute; left: 64px; bottom: 64px; padding: 22px 28px; background: rgba(9, 11, 16, 0.78); border-left: 4px solid #ff3b47;
+          color: #f4f6fb; font: 700 44px/1.05 Inter; letter-spacing: -0.02em; animation: in 0.8s cubic-bezier(.2,.8,.2,1) 0.5s both; }
+  .card small { display: block; margin-top: 8px; font: 400 20px/1.4 Inter; color: #aeb8cc; letter-spacing: 0; }
+  .tag { position: absolute; right: 64px; top: 56px; color: #0b0d12; background: #ffd23f; font: 700 18px/1 Inter; padding: 10px 14px;
+         animation: in 0.6s ease-out 1.2s both; }
+  @keyframes in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+</style></head>
+<body>
+<img data-mosio-render="reveal" data-mosio-id="overlay/render" alt="">
+<div class="card" data-mosio-id="overlay/title">Bunyi jelas, bayar beres<small>Blender EEVEE render + HTML typography (Chromium)</small></div>
+<div class="tag" data-mosio-id="overlay/tag">EEVEE · llvmpipe</div>
+</body></html>

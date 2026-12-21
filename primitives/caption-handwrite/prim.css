@@ -1,0 +1,27 @@
+/* caption-handwrite: converted, see primitive.json source */
+.mp-c-caption-handwrite { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-caption-handwrite .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-caption-handwrite .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-caption-handwrite .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          color: var(--text);
+          font-family: Geist, system-ui, sans-serif;
+          pointer-events: none;
+        }
+.mp-c-caption-handwrite .chnd-stage {
+          position: absolute;
+          left: 6%;
+          right: 6%;
+          bottom: 14%;
+          display: flex;
+          justify-content: center;
+        }
+.mp-c-caption-handwrite .chnd-line {
+          width: 100%;
+          text-align: center;
+          line-height: 1.2;
+          text-wrap: pretty;
+        }

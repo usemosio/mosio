@@ -1,0 +1,50 @@
+{
+  "name": "@mosio/studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mosio Studio: the human\u2013agent production workspace shell (Dockview) over the SDK local runtime",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@codemirror/commands": "6.11.1",
+    "@codemirror/lang-css": "6.3.1",
+    "@codemirror/lang-html": "6.4.12",
+    "@codemirror/lang-javascript": "6.2.5",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/lint": "6.9.8",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.43.15",
+    "@lezer/highlight": "1.2.5",
+    "@mosio/agent-protocol": "1.0.0",
+    "@mosio/agent-react": "1.0.0",
+    "@mosio/media": "1.0.0",
+    "@mosio/media-react": "1.0.0",
+    "@mosio/player": "1.0.0",
+    "@mosio/player-react": "1.0.0",
+    "@mosio/protocol": "1.0.0",
+    "@mosio/runtime": "1.0.0",
+    "@mosio/sdk": "1.0.0",
+    "@mosio/ui": "1.0.0",
+    "@mosio/ui-3d": "1.0.0",
+    "@sentry/react": "11.19.0",
+    "dockview-react": "8.9.1",
+    "perfect-freehand": "1.2.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "pixelmatch": "8.0.0",
+    "pngjs": "7.0.0",
+    "tailwindcss": "4.3.5",
+    "vite": "8.3.7"
+  }
+}

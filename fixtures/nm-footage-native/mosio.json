@@ -1,0 +1,13 @@
+{
+  "mosio": 0,
+  "name": "nm-footage-native",
+  "description": "Comparison: the same 10 s of camera footage as one native clip (decoded by FFmpeg, composited, encoded). Run with MOSIO_NO_STREAM_COPY=1 to force decode+encode for an equal-work comparison with the Chromium path.",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "background": "#000000",
+  "assets": ["assets/cam-a.mp4"],
+  "scenes": [],
+  "tracks": [ { "id": "v", "kind": "video", "clips": [ { "id": "cam", "src": "assets/cam-a.mp4", "start": 0, "frames": 300, "audio": false } ] } ],
+  "output": { "default": { "codec": "h264", "crf": 18, "preset": "medium", "pix_fmt": "yuv420p", "gop_frames": 60 } }
+}

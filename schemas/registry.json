@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mosio.me/schema/registry.json",
+  "title": "Mosio namespaced registry index (registry.json)",
+  "type": "object",
+  "required": ["name", "homepage", "items"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$" },
+    "homepage": { "type": "string", "pattern": "^https://[^\\s]+$" },
+    "description": { "type": "string" },
+    "items": { "type": "array", "items": { "$ref": "#/$defs/entry" } }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": ["name", "type", "title", "version"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" },
+        "type": { "enum": ["mosio:recipe", "mosio:guide", "mosio:scene", "mosio:sfx", "mosio:font", "mosio:3d", "mosio:theme"] },
+        "title": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "ratios": { "type": "array", "items": { "type": "string", "pattern": "^[0-9]+:[0-9]+$" } },
+        "version": { "type": "string", "pattern": "^[0-9A-Za-z][0-9A-Za-z.+_-]{0,31}$" },
+        "family": { "type": "string" },
+        "category": { "type": "string" },
+        "subsets": { "type": "array", "items": { "type": "string" } },
+        "variable": { "type": "boolean" }
+      }
+    }
+  }
+}

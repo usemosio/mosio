@@ -1,0 +1,17 @@
+/* text-kinetic: converted, see primitive.json source */
+.mp-c-text-kinetic { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-text-kinetic .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-text-kinetic .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-text-kinetic .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          font-family: var(--font-display, Geist, system-ui, -apple-system, sans-serif);
+          pointer-events: none;
+        }
+.mp-c-text-kinetic .kbt-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.mp-c-text-kinetic .mp-cr { color: var(--c, var(--bg)); }
+.mp-c-text-kinetic .kbt-g { position: relative; display: flex; gap: 0.0667em; line-height: 1.2; font-weight: 800; }
+.mp-c-text-kinetic .kbt-ch { display: inline-block; white-space: pre; }
+.mp-c-text-kinetic .kbt-ul { position: absolute; left: 50%; top: calc(100% + 0.35em); height: 0.05em; width: 0; background: var(--ac, var(--main)); border-radius: 0.025em; transform: translateX(-50%); }

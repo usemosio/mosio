@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <style>
+    @font-face { font-family: "Inter"; font-weight: 800; src: url("/assets/fonts/Inter-ExtraBold.otf") format("opentype"); }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: #0f172a; }
+    #scene { position: absolute; inset: 0; font-family: "Inter", sans-serif; }
+    #bar { position: absolute; left: 180px; top: 250px; width: 0; height: 8px; border-radius: 4px; background: #f59e0b; }
+    .line { position: absolute; left: 0; width: 1080px; height: 120px; display: flex; justify-content: center; align-items: center; gap: 0.28em; font-size: 84px; }
+    .w { display: inline-block; font-weight: 800; font-size: 84px; line-height: 1; color: #f8fafc; opacity: 0; white-space: nowrap; }
+    .w.acc { color: #f59e0b; }
+  </style>
+</head>
+<body>
+  <div id="scene" data-mosio-id="main/scene">
+    <div id="bar" data-mosio-id="main/bar"></div>
+    <div class="line" style="top:300px"><span class="w" data-mosio-id="main/w0_0">KINETIC</span><span class="w acc" data-mosio-id="main/w0_1">TYPE</span></div>
+    <div class="line" style="top:500px"><span class="w" data-mosio-id="main/w1_0">MOVES</span><span class="w" data-mosio-id="main/w1_1">EVERY</span><span class="w acc" data-mosio-id="main/w1_2">WORD</span></div>
+    <div class="line" style="top:700px"><span class="w" data-mosio-id="main/w2_0">IN</span><span class="w" data-mosio-id="main/w2_1">SYNC</span><span class="w" data-mosio-id="main/w2_2">WITH</span><span class="w acc" data-mosio-id="main/w2_3">TIME</span></div>
+    <div class="line" style="top:900px"><span class="w" data-mosio-id="main/w3_0">RENDERED</span><span class="w acc" data-mosio-id="main/w3_1">FRAME</span></div>
+    <div class="line" style="top:1100px"><span class="w" data-mosio-id="main/w4_0">BY</span><span class="w" data-mosio-id="main/w4_1">FRAME</span><span class="w" data-mosio-id="main/w4_2">TO</span><span class="w acc" data-mosio-id="main/w4_3">MP4</span></div>
+    <div class="line" style="top:1300px"><span class="w" data-mosio-id="main/w5_0">ON</span><span class="w" data-mosio-id="main/w5_1">CPU</span><span class="w acc" data-mosio-id="main/w5_2">ONLY</span></div>
+  </div>
+  <script>
+  const tl = gsap.timeline({ paused: true });
+  tl.fromTo('[data-mosio-id="main/bar"]', { width: 0 }, { width: 720, duration: 1.2, ease: "power3.out" }, 0.3);
+  tl.fromTo('[data-mosio-id="main/w0_0"]', { opacity: 0, y: 80, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 0.30);
+  tl.fromTo('[data-mosio-id="main/w0_1"]', { opacity: 0, y: 80, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 0.48);
+  tl.fromTo('[data-mosio-id="main/w1_0"]', { opacity: 0, y: 80, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 1.75);
+  tl.fromTo('[data-mosio-id="main/w1_1"]', { opacity: 0, y: 80, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 1.93);
+  tl.fromTo('[data-mosio-id="main/w1_2"]', { opacity: 0, y: 80, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 2.11);
+  tl.fromTo('[data-mosio-id="main/w2_0"]', { opacity: 0, y: 80, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 3.20);
+  tl.fromTo('[data-mosio-id="main/w2_1"]', { opacity: 0, y: 80, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 3.38);
+  tl.fromTo('[data-mosio-id="main/w2_2"]', { opacity: 0, y: 80, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 3.56);
+  tl.fromTo('[data-mosio-id="main/w2_3"]', { opacity: 0, y: 80, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 3.74);
+  tl.fromTo('[data-mosio-id="main/w3_0"]', { opacity: 0, y: 80, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 4.65);
+  tl.fromTo('[data-mosio-id="main/w3_1"]', { opacity: 0, y: 80, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 4.83);
+  tl.fromTo('[data-mosio-id="main/w4_0"]', { opacity: 0, y: 80, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 6.10);
+  tl.fromTo('[data-mosio-id="main/w4_1"]', { opacity: 0, y: 80, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 6.28);
+  tl.fromTo('[data-mosio-id="main/w4_2"]', { opacity: 0, y: 80, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 6.46);
+  tl.fromTo('[data-mosio-id="main/w4_3"]', { opacity: 0, y: 80, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 6.64);
+  tl.fromTo('[data-mosio-id="main/w5_0"]', { opacity: 0, y: 80, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 7.55);
+  tl.fromTo('[data-mosio-id="main/w5_1"]', { opacity: 0, y: 80, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 7.73);
+  tl.fromTo('[data-mosio-id="main/w5_2"]', { opacity: 0, y: 80, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" }, 7.91);
+  tl.to('[data-mosio-id="main/scene"]', { opacity: 0, duration: 0.7, ease: "none" }, 9.3);
+  __mosio.timeline(tl);
+  </script>
+</body>
+</html>

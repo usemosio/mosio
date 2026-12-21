@@ -1,0 +1,24 @@
+/* zoom-words: converted, see primitive.json source */
+.mp-c-zoom-words { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-zoom-words .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-zoom-words .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-zoom-words .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          color: var(--color, var(--text-dim));
+          font-family: var(--font-display, Geist, system-ui, sans-serif);
+          pointer-events: none;
+        }
+.mp-c-zoom-words .zmw-stage {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+.mp-c-zoom-words .zmw-world { position: absolute; inset: 0; }
+.mp-c-zoom-words .zmw-head { position: absolute; top: 50%; transform: translateY(-50%); white-space: pre; }
+.mp-c-zoom-words .zmw-line { display: inline-flex; align-items: baseline; letter-spacing: -0.02em; line-height: 1.15; white-space: pre; }
+.mp-c-zoom-words .zmw-word { display: inline-block; white-space: pre; opacity: 0; }

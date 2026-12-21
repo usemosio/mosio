@@ -1,0 +1,16 @@
+/* rolodex-flip: converted, see primitive.json source */
+.mp-c-rolodex-flip { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-rolodex-flip .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-rolodex-flip .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-rolodex-flip .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          pointer-events: none;
+        }
+.mp-c-rolodex-flip .rf-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono, "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace); }
+.mp-c-rolodex-flip .rf-line { white-space: pre; }
+.mp-c-rolodex-flip .rf-slot { position: relative; display: inline-block; perspective: 420px; vertical-align: bottom; }
+.mp-c-rolodex-flip .rf-size { visibility: hidden; }
+.mp-c-rolodex-flip .rf-item { position: absolute; left: 0; top: 0; white-space: nowrap; transform-origin: 50% 50%; backface-visibility: hidden; }

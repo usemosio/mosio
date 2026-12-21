@@ -1,0 +1,179 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "stick-figure",
+  "title": "Stick figure",
+  "kind": "character",
+  "version": "0.2.0",
+  "summary": "A rigged stickman that acts from a list of timed acts (run, jump, punch, kick, hit, block, roll, fall, poses, faces) with anticipation, overlap, squash and stretch, feet on the ground and a contact shadow built in.",
+  "api": "MosioPrims.stickFigure(tl, target, vars) -> { at, end, times, rig } (rig.jointAt(name, t) = [x, y] of a joint at time t, design px)",
+  "target": "One empty, positioned element covering the stage. The rig draws its own SVG inside it; all lengths are 1080p design px (the shorter side of the box is 1080), so the same acts fit any output size.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start of the figure's first act, seconds."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "description": "Unused by the rig (acts set their own times); kept for the common API."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "description": "Unused by the rig; kept for the common API."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Unused by the rig; kept for the common API."
+    },
+    "x": {
+      "type": "number",
+      "default": 540,
+      "description": "Start position: x of the hips, in 1080p design px (the shorter side of the target box is 1080; 1920 x 1080 landscape, 1080 x 1920 portrait)."
+    },
+    "ground": {
+      "type": "number",
+      "default": 1500,
+      "description": "y of the floor line, 1080p design px. The lower foot always stands on it unless the figure is in the air."
+    },
+    "facing": {
+      "type": "integer",
+      "default": 1,
+      "enum": [
+        1,
+        -1
+      ],
+      "description": "1 faces right, -1 faces left. Runs turn the figure toward where it goes."
+    },
+    "scale": {
+      "type": "number",
+      "default": 1,
+      "min": 0.2,
+      "max": 4,
+      "description": "Size: 1 is about 400 px tall standing."
+    },
+    "pose": {
+      "type": "string|object",
+      "default": "idle",
+      "description": "Start pose: a name from the pose library or an object of joint angles."
+    },
+    "face": {
+      "type": "string",
+      "default": "calm",
+      "enum": [
+        "calm",
+        "happy",
+        "grin",
+        "angry",
+        "shock",
+        "hurt",
+        "sad",
+        "determined",
+        "smug",
+        "panic",
+        "dizzy",
+        "blink"
+      ],
+      "description": "Start expression."
+    },
+    "color": {
+      "type": "string",
+      "default": "--text",
+      "description": "Line colour: a theme token (--text, --accent) or any CSS colour."
+    },
+    "far": {
+      "type": "number",
+      "default": 0.55,
+      "min": 0,
+      "max": 1,
+      "description": "Opacity of the far arm and leg (depth)."
+    },
+    "width": {
+      "type": "number",
+      "default": 14,
+      "min": 2,
+      "max": 40,
+      "description": "Line width at scale 1, px."
+    },
+    "head_fill": {
+      "type": "string|null",
+      "default": null,
+      "description": "Fill of the head (a token or colour), null for an outline head."
+    },
+    "shadow": {
+      "type": "boolean",
+      "default": true,
+      "description": "A contact shadow on the floor that shrinks while the figure is in the air."
+    },
+    "shadow_color": {
+      "type": "string|null",
+      "default": null,
+      "description": "Shadow colour; null = the ground colour darkened."
+    },
+    "overlap": {
+      "type": "integer",
+      "default": 2,
+      "min": 0,
+      "max": 6,
+      "description": "Frames the head and arms trail the body in a pose change (overlapping action); 0 moves everything together."
+    },
+    "acts": {
+      "type": "object[]",
+      "default": [],
+      "description": "What the figure does, in time order. Each act has `at` (seconds) and one of: pose (name or angles, `dur`, `ease`, optional `x`), run / walk ({to, until}), jump ({to, until, height, pose, end}: `at` = take-off, `until` = landing), strike ('punch' | 'kick' | 'uppercut', `at` = contact frame, optional `lunge` px, `wind` s, `hold` frames), hit / block ({power, face, stay}), roll ({to, until, end}: `end` = the pose it settles in, default the pose before), fall ({until, dir: 'back' | 'forward' | 'down', face}: 'down' collapses in place, for vertical frames), get_up ({dur}), face (an expression on its own or with another act), blink, facing. An act that starts within one frame of the previous act's end starts on that end."
+    },
+    "props": {
+      "type": "object[]",
+      "default": [],
+      "description": "Elements that follow a joint: [{el: selector, joint: 'hand1' | 'hand2' | 'head' | 'hip' | 'chest', dx, dy, rotate, mirror}] (the element gets a translate to the joint every frame, through the body's spin and squash; give it position:absolute; left:0; top:0). `rotate: true` turns it with the joint (head tilt, torso lean, a hand along its forearm); `mirror: true` flips it with `facing`. Both turn about the joint (the element's top-left corner)."
+    }
+  },
+  "timing": {
+    "natural_s": 0,
+    "elastic": true,
+    "rule": "Each act sets its own time: a strike's `at` is its contact frame (wind-up comes before it), a jump's `at` is take-off and `until` the landing, a run arrives at `until`. Put sounds and camera hits on those times. `times` in the result lists them."
+  },
+  "eases": "pose changes power2.inOut (body) and back.out(1.6) on trailing arms and head; strikes power4.in into contact; landings back.out(2) on the squash",
+  "tokens": [
+    "text",
+    "accent",
+    "bg"
+  ],
+  "use_when": [
+    "a stickman or simple character that runs, fights, falls, cheers or reacts in a story",
+    "an explainer where a figure points at, carries or reacts to things",
+    "any character motion that needs anticipation, contact and weight instead of hand-typed joint keyframes"
+  ],
+  "avoid_when": [
+    "a detailed or illustrated character (draw it yourself and animate its parts)",
+    "a crowd of many figures in one scene (keep it under about 6 rigs)"
+  ],
+  "pairs_with": [
+    "sparks",
+    "smoke-puff",
+    "dust-drift"
+  ],
+  "usage": "MosioPrims.stickFigure(tl, '#hero', { x: 200, ground: 1500, acts: [{ at: 0.2, run: { to: 700, until: 1.2 } }, { at: 1.6, strike: 'punch', lunge: 40 }] })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 180,
+    "frames": [
+      30,
+      92,
+      140
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

@@ -1,0 +1,27 @@
+{
+  "name": "@mosio/agent-playground",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Engineering playground for the Mosio Agent Host: protocol events, ACP traffic, permissions, providers, tools (not the Studio)",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5180 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 5180 --strictPort"
+  },
+  "dependencies": {
+    "@mosio/agent-protocol": "1.0.0",
+    "@mosio/agent-react": "1.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "tailwindcss": "4.3.5",
+    "vite": "8.3.7"
+  }
+}

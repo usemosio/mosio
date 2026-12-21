@@ -1,0 +1,116 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "slot-machine-roll",
+  "title": "Slot machine roll",
+  "kind": "data",
+  "version": "0.1.0",
+  "summary": "A number or word as a row of reels: each character spins vertically, stops one after the other and settles on its final value.",
+  "api": "MosioPrims.slotMachineRoll(tl, target, vars)",
+  "target": "The .mp-reel element; the primitive turns the characters of [data-mp=value] into reels.",
+  "parts": [
+    {
+      "name": "value",
+      "required": true,
+      "description": "the final number or word, written in the HTML (1 to 16 characters)"
+    }
+  ],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "value": {
+      "type": "string|null",
+      "default": null,
+      "description": "The final text (1 to 16 characters). null = the text written in [data-mp=value]."
+    },
+    "charset": {
+      "type": "string",
+      "default": "digits",
+      "description": "What a reel spins through: digits, letters (A-Z, case-insensitive), alnum, or 2 to 62 different characters you list, in reel order. Characters outside it (a comma, a space, %) stay still; a value with none of it throws."
+    },
+    "spins": {
+      "type": "integer",
+      "default": 2,
+      "min": 1,
+      "max": 6,
+      "description": "Full turns of the charset the first reel makes before it lands; later reels make proportionally more so all spin at about the same speed."
+    },
+    "stagger": {
+      "type": "number",
+      "default": 0.15,
+      "min": 0,
+      "max": 0.5,
+      "description": "Seconds between one reel stopping and the next (left to right)."
+    },
+    "settle": {
+      "type": "number",
+      "default": 0.15,
+      "min": 0,
+      "max": 0.5,
+      "description": "How far a reel overshoots its stop, as a share of one line, before it rocks back. 0 = no settle."
+    }
+  },
+  "timing": {
+    "natural_s": 1.5,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out spin, move power2.inOut settle, launch power2.in out",
+  "tokens": [
+    "surface",
+    "text",
+    "bg"
+  ],
+  "use_when": [
+    "a big number revealed with suspense: a total, a price, a prize",
+    "a short word that should land like a jackpot"
+  ],
+  "avoid_when": [
+    "a value that should count smoothly (use count-up or stat-counter)",
+    "long sentences (use typewriter)"
+  ],
+  "pairs_with": [
+    "count-up",
+    "pop",
+    "confetti-burst"
+  ],
+  "usage": "MosioPrims.slotMachineRoll(tl, '.mp-reel', { at: 0.3, duration: 3, stagger: 0.15 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      20,
+      52,
+      85
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

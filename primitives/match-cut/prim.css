@@ -1,0 +1,105 @@
+/* match-cut: converted, see primitive.json source */
+.mp-c-match-cut { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-match-cut .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-match-cut .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-match-cut *,
+.mp-c-match-cut *::before,
+.mp-c-match-cut *::after {
+            box-sizing: border-box;
+          }
+.mp-c-match-cut .mp-cr {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            container-type: size;
+            isolation: isolate;
+            color: var(--text);
+            font-family: Inter, system-ui, sans-serif;
+            pointer-events: none;
+          }
+.mp-c-match-cut .mc-clip,
+.mp-c-match-cut .mc-shell,
+.mp-c-match-cut .mc-scene {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+          }
+.mp-c-match-cut .mc-scene {
+            display: grid;
+            place-items: center;
+          }
+.mp-c-match-cut .mc-scene-a {
+            background: radial-gradient(circle at 50% 50%, var(--surface) 0%, var(--bg) 68%);
+          }
+.mp-c-match-cut .mc-scene-b {
+            background: radial-gradient(circle at 50% 44%, var(--surface) 0%, var(--bg) 72%);
+            opacity: 0;
+          }
+.mp-c-match-cut .mc-circle {
+            display: grid;
+            place-items: center;
+            width: 32cqmin;
+            aspect-ratio: 1;
+            border-radius: 50%;
+            background: var(--mc-accent, var(--main));
+            box-shadow: 0 3.2cqh 8cqh color-mix(in srgb, var(--mc-accent, var(--main)) 30%, transparent);
+            transform-origin: 50% 50%;
+            will-change: transform;
+          }
+.mp-c-match-cut .mc-label-a {
+            display: block;
+            max-width: 78%;
+            overflow: hidden;
+            color: var(--bg);
+            font-size: 5.2cqmin;
+            font-weight: 780;
+            letter-spacing: -0.035em;
+            line-height: 1;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }
+.mp-c-match-cut .mc-circle-b {
+            color: var(--bg);
+          }
+.mp-c-match-cut .mc-check {
+            width: 34%;
+            height: 22%;
+            border-left: 2.4cqmin solid currentColor;
+            border-bottom: 2.4cqmin solid currentColor;
+            transform: translateY(-8%) rotate(-45deg);
+          }
+.mp-c-match-cut .mc-copy-b {
+            position: absolute;
+            top: 69%;
+            left: 12cqw;
+            right: 12cqw;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.6cqh;
+            text-align: center;
+          }
+.mp-c-match-cut .mc-kicker,
+.mp-c-match-cut .mc-label-b {
+            opacity: 0;
+          }
+.mp-c-match-cut .mc-kicker {
+            color: color-mix(in srgb, var(--mc-accent, var(--main)) 76%, var(--text));
+            font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+            font-size: 2.1cqmin;
+            font-weight: 700;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+          }
+.mp-c-match-cut .mc-label-b {
+            display: block;
+            max-width: 74cqw;
+            overflow: hidden;
+            color: var(--text);
+            font-size: 6.8cqmin;
+            font-weight: 760;
+            letter-spacing: -0.04em;
+            line-height: 1.05;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }

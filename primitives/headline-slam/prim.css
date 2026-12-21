@@ -1,0 +1,60 @@
+/* headline-slam: converted, see primitive.json source */
+.mp-c-headline-slam { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-headline-slam .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-headline-slam .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-headline-slam *,
+.mp-c-headline-slam *::before,
+.mp-c-headline-slam *::after {
+            box-sizing: border-box;
+          }
+.mp-c-headline-slam .mp-cr {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            container-type: size;
+            isolation: isolate;
+            color: var(--fg, var(--text));
+            font-family: var(--font-display, Inter, system-ui, sans-serif);
+            pointer-events: none;
+          }
+.mp-c-headline-slam .hs-clip,
+.mp-c-headline-slam .hs-stage {
+            position: absolute;
+            inset: 0;
+            width: 100cqw;
+            height: 100cqh;
+          }
+.mp-c-headline-slam .hs-clip {
+            overflow: hidden;
+          }
+.mp-c-headline-slam .hs-stage {
+            display: grid;
+            place-items: center;
+            will-change: transform;
+          }
+.mp-c-headline-slam .hs-headline {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 2cqw;
+            width: 90cqw;
+            min-height: 22cqh;
+            color: var(--fg, var(--text));
+            font-size: var(--hs-font-size, 10.5cqw);
+            font-weight: 900;
+            line-height: 0.88;
+            letter-spacing: -0.5cqw;
+            text-align: center;
+            white-space: nowrap;
+            transform-origin: 50% 50%;
+            will-change: transform, opacity;
+          }
+.mp-c-headline-slam .hs-headline.hs-shadow {
+            text-shadow: 0 1.2cqh 4.5cqh color-mix(in srgb, var(--bg) 52%, transparent);
+          }
+.mp-c-headline-slam .hs-word {
+            display: inline-block;
+          }
+.mp-c-headline-slam .hs-word-accent {
+            color: var(--hs-accent, var(--main));
+          }

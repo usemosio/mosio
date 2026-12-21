@@ -1,0 +1,24 @@
+/* shared-axis-y: converted, see primitive.json source */
+.mp-c-shared-axis-y { --mpc-u: calc(var(--w) / 1920);  }
+.mp-c-shared-axis-y {
+    color: var(--mpc-word-color, var(--text));
+    font-family: Inter, system-ui, sans-serif;
+    font-weight: 900;
+    letter-spacing: -0.04em;
+  }
+.mp-c-shared-axis-y {
+    display: inline-flex;
+    gap: calc(12 * var(--mpc-u));
+    font-size: calc(56 * var(--mpc-u));
+    line-height: 1;
+  }
+.mp-c-shared-axis-y span {
+    display: inline-block;
+    transform: translate(
+        var(--mpc-word-x, 0px),
+        calc(var(--mpc-word-y, 0px) * var(--mpc-word-axis-y, 1))
+      )
+      scale(var(--mpc-word-scale, 1));
+    filter: blur(var(--mpc-word-blur, 0px));
+    will-change: transform, filter, opacity;
+  }

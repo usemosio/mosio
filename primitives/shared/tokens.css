@@ -1,0 +1,19 @@
+/* Theme tokens the primitives read. Copy to your project's shared/tokens.css and change the values (or keep the names
+   your recipe already defines: bg, main, accent, text, text-on-accent, surface, text-dim, fonts, fs-*, margin). */
+:root {
+  --bg: #0b1020;
+  --main: #38bdf8;
+  --accent: #f59e0b;
+  --text: #f8fafc;
+  --text-on-accent: #0b1020;
+  --surface: color-mix(in srgb, var(--text) 8%, var(--bg));
+  --text-dim: color-mix(in srgb, var(--text) 68%, var(--bg));
+  --font-display: "Inter", sans-serif;
+  --font-body: "Inter", sans-serif;
+  --w: 1920px;
+  --h: 1080px;
+  --fs-display: 112px;
+  --fs-body: 48px;
+  --margin: 140px;
+  --radius: 16px;
+}

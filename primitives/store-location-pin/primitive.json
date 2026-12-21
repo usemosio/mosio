@@ -1,0 +1,114 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "store-location-pin",
+  "title": "Store location pin",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "An abstract street grid draws itself, a pin drops with a squash and two bounces, and a card with the shop name, street and opening hours rises.",
+  "api": "MosioPrims.storeLocationPin(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds its own markup.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "shop": {
+      "type": "string",
+      "default": "Kopi Senja",
+      "description": "Shop name.",
+      "maxLength": 28
+    },
+    "street": {
+      "type": "string",
+      "default": "Jl. Melati No. 12, Bandung",
+      "description": "Address line.",
+      "maxLength": 48
+    },
+    "hours": {
+      "type": "string",
+      "default": "Buka 08.00–21.00",
+      "description": "Opening hours line; \"\" hides it.",
+      "maxLength": 32
+    },
+    "seed": {
+      "type": "integer",
+      "default": 5,
+      "description": "Seed of the street pattern (same seed, same map). The map is drawn, not a real place.",
+      "min": 1,
+      "max": 999
+    },
+    "drop_at": {
+      "type": "number",
+      "default": 1.5,
+      "description": "Seconds into the block when the pin drops.",
+      "min": 0.8,
+      "max": 3
+    }
+  },
+  "timing": {
+    "natural_s": 3.7,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "accent",
+    "surface",
+    "text-on-accent",
+    "font-display"
+  ],
+  "use_when": [
+    "telling people where a shop is",
+    "a closing address and hours beat"
+  ],
+  "avoid_when": [
+    "directions or a real map",
+    "several locations (one pin only)"
+  ],
+  "pairs_with": [
+    "cta-lockup",
+    "qr-pay-scan",
+    "pop"
+  ],
+  "usage": "MosioPrims.storeLocationPin(tl, '[data-mosio-id=\"shop/root\"]', { at: 0.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 147,
+    "frames": [
+      33,
+      66,
+      111
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

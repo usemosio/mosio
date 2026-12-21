@@ -1,0 +1,25 @@
+{
+  "mosio": 1,
+  "name": "title-sequence",
+  "description": "6 s title sequence, 1920x1080 at 30 fps. Hand-written GSAP, no primitives. Run scripts/fonts.sh on a copy before check.",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "seed": 1,
+  "background": "#ece6da",
+  "libraries": ["gsap@3.15.1"],
+  "shared": ["shared/brand.css"],
+  "assets": [
+    "assets/fonts/Inter-Light.otf",
+    "assets/fonts/Inter-Regular.otf",
+    "assets/fonts/InterDisplay-ExtraBold.otf"
+  ],
+  "scenes": [
+    { "id": "open", "src": "scenes/01-open.html", "frames": 90 },
+    { "id": "credit", "src": "scenes/02-credit.html", "frames": 105 }
+  ],
+  "transitions": [
+    { "from": "open", "to": "credit", "kind": "push-left", "frames": 15 }
+  ],
+  "audio": []
+}

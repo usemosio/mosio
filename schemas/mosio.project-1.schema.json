@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mosio.dev/schemas/mosio.project-1.schema.json",
+  "title": "mosio.json, format 0 and 1",
+  "description": "A Mosio project manifest. Format 1 adds the fields marked (format 1); using one in a format-0 manifest fails with E_FORMAT_FIELD (run mosio migrate). Format 1 tolerates unknown top-level keys (W_UNKNOWN_FIELD) so a file from a newer minor version opens; format 0 and every nested object are strict. See docs/PROJECT-FORMAT.md.",
+  "type": "object",
+  "required": ["mosio", "name", "width", "height", "fps", "scenes"],
+  "properties": {
+    "mosio": { "enum": [0, 1], "description": "Format major version." },
+    "name": { "type": "string" },
+    "description": { "type": "string" },
+    "width": { "type": "integer", "minimum": 2, "description": "Even (yuv420p)." },
+    "height": { "type": "integer", "minimum": 2, "description": "Even (yuv420p)." },
+    "fps": { "$ref": "#/$defs/fps" },
+    "time": { "$ref": "#/$defs/time" },
+    "seed": { "type": "integer", "minimum": 0 },
+    "background": { "type": "string", "description": "#RRGGBB, #RRGGBBAA or transparent." },
+    "libraries": { "type": "array", "items": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+@[A-Za-z0-9_.+-]+$" } },
+    "shared": { "type": "array", "items": { "type": "string" } },
+    "assets": { "type": "array", "items": { "$ref": "#/$defs/asset" } },
+    "scenes": { "type": "array", "items": { "$ref": "#/$defs/scene" } },
+    "transitions": { "type": "array", "items": { "$ref": "#/$defs/transition" } },
+    "audio": { "type": "array", "items": { "$ref": "#/$defs/audioTrack" } },
+    "output": { "type": "object", "additionalProperties": { "$ref": "#/$defs/outputPreset" }, "description": "Named output presets; \"default\" is used unless --preset names another." },
+    "tracks": { "type": "array", "items": { "type": "object" }, "description": "Native media tracks (docs/media/PROJECT-FORMAT-MEDIA.md)." },
+    "captions": { "type": "array", "items": { "type": "object" }, "description": "Native caption tracks (docs/media/PROJECT-FORMAT-MEDIA.md)." },
+    "html_layer": { "type": "object", "description": "Where the HTML scene program sits among media layers (docs/media/PROJECT-FORMAT-MEDIA.md)." },
+    "renderer": { "type": "object", "description": "Chromium renderer profile (docs/3d/RENDERERS.md)." },
+    "requires": { "type": "array", "items": { "type": "string" }, "description": "Capabilities (webgl, webgl2, webgpu, blender, blender-eevee, blender-cycles, gpu) and (format 1) version constraints mosio>=X.Y.Z (the oldest mosio CLI that reads the project: an older one stops with E_MOSIO_TOO_OLD), engine>=N, key_schema>=N, videos>=N. Unknown entries are refused." },
+    "renders": { "type": "array", "items": { "type": "object" }, "description": "External renderer sources (docs/3d/RENDER-ARTIFACTS.md)." },
+    "replay": { "$ref": "#/$defs/replay" },
+    "params": { "$ref": "#/$defs/params" },
+    "extensions": { "type": "object", "propertyNames": { "pattern": "^[^.]+(\\.[^.]+)+$" }, "description": "(format 1) Vendor data under namespaced keys (vendor.name); ignored by the engine and never part of a cache key." },
+    "videos": { "$ref": "#/$defs/videos" }
+  },
+  "$defs": {
+    "fps": {
+      "description": "An integer, \"N/D\" or {num, den}; reduced when read, written as an integer when it is one. Decimals such as 29.97 are refused (E_FPS_AMBIGUOUS). Fractional rates need format 1, and this engine renders integer fps only (E_FPS_UNSUPPORTED).",
+      "oneOf": [
+        { "type": "integer", "minimum": 1, "maximum": 120 },
+        { "type": "string", "pattern": "^[0-9]+(/[0-9]+)?$" },
+        { "type": "object", "additionalProperties": false, "required": ["num", "den"], "properties": { "num": { "type": "integer", "minimum": 1 }, "den": { "type": "integer", "minimum": 1 } } }
+      ]
+    },
+    "time": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "(format 1) Reserved time model; only constant frame rate with a 48 kHz audio clock (E_TIME_UNSUPPORTED otherwise).",
+      "properties": { "mode": { "const": "cfr" }, "audio_rate": { "const": 48000 } }
+    },
+    "replay": { "enum": ["canonical", "random-access"], "description": "(format 1) How frames are produced. Only canonical is supported; anything else fails with E_REPLAY_UNSUPPORTED (never downgraded silently)." },
+    "asset": {
+      "oneOf": [
+        { "type": "string" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path"],
+          "description": "(format 1) An asset with metadata.",
+          "properties": {
+            "path": { "type": "string" },
+            "sha256": { "$ref": "#/$defs/sha256" },
+            "role": { "type": "string" },
+            "proxy": { "$ref": "#/$defs/assetProxy" }
+          }
+        }
+      ]
+    },
+    "assetProxy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": { "path": { "type": "string" }, "sha256": { "$ref": "#/$defs/sha256" } }
+    },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Lowercase hex SHA-256 of the file; verified by check (E_ASSET_HASH)." },
+    "scene": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "src", "frames"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
+        "src": { "type": "string" },
+        "frames": { "type": "integer", "minimum": 1 },
+        "replay": { "$ref": "#/$defs/replay" },
+        "reads": { "$ref": "#/$defs/reads" },
+        "primary": { "type": "boolean", "description": "(format 1, videos) false = in the scene pool but not in the primary video's program; needs a videos block (E_VIDEO_POOL otherwise)." },
+        "seek": { "enum": ["replay", "direct"], "description": "How single frames (stills, preview, frames, media frame) reach a frame: direct seeks straight to it (the scene's picture is a pure function of the frame number); replay (the default) replays from frame 0. Renders always replay; never part of a cache key." }
+      }
+    },
+    "videoId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$" },
+    "videos": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "(format 1, additive) More videos that share the project's scenes, assets and params schema. Needs requires: [\"videos>=1\"] (E_VIDEO_REQUIRES). The top-level fields are the primary video.",
+      "properties": {
+        "primary": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/videoId" }, "name": { "type": "string" } }
+        },
+        "default": { "$ref": "#/$defs/videoId" },
+        "more": { "type": "array", "items": { "$ref": "#/$defs/video" } }
+      }
+    },
+    "video": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "scenes"],
+      "description": "width, height, fps, background and output inherit from the primary video when absent; params.values merge over it; transitions and audio never inherit.",
+      "properties": {
+        "id": { "$ref": "#/$defs/videoId" },
+        "name": { "type": "string" },
+        "width": { "type": "integer", "minimum": 2 },
+        "height": { "type": "integer", "minimum": 2 },
+        "fps": { "$ref": "#/$defs/fps" },
+        "background": { "type": "string" },
+        "scenes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["scene"],
+            "properties": { "scene": { "type": "string" }, "frames": { "type": "integer", "minimum": 1 } }
+          }
+        },
+        "transitions": { "type": "array", "items": { "$ref": "#/$defs/transition" } },
+        "audio": { "type": "array", "items": { "$ref": "#/$defs/audioTrack" } },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "values": { "type": "object" } }
+        },
+        "output": { "type": "object", "additionalProperties": { "$ref": "#/$defs/outputPreset" } },
+        "extensions": { "type": "object", "propertyNames": { "pattern": "^[^.]+(\\.[^.]+)+$" } }
+      }
+    },
+    "reads": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "(format 1) What the scene reads; a missing list means all. Lists can only be narrowed later.",
+      "properties": {
+        "params": { "type": "array", "items": { "type": "string" } },
+        "files": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "kind", "frames"],
+      "properties": {
+        "from": { "type": "string" },
+        "to": { "type": "string" },
+        "kind": { "type": "string", "description": "crossfade, wipe-left, push-left (also mosio.crossfade, ...) or (format 1) a namespaced vendor.name." },
+        "frames": { "type": "integer", "minimum": 1 },
+        "params": { "type": "object", "description": "(format 1) Parameters of the kind; the built-in kinds take none." },
+        "easing": { "type": "string", "description": "(format 1) The built-in kinds support linear." }
+      }
+    },
+    "audioTrack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "src"],
+      "properties": {
+        "id": { "type": "string" },
+        "src": { "type": "string" },
+        "start_frame": { "type": "integer", "minimum": 0 },
+        "gain_db": { "type": "number" }
+      }
+    },
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "(format 1) Typed project inputs; pages get the resolved values they read as __mosio.params.",
+      "properties": {
+        "schema": { "type": "object", "additionalProperties": { "$ref": "#/$defs/paramSpec" }, "propertyNames": { "pattern": "^[A-Za-z0-9_-]+$" } },
+        "values": { "type": "object" }
+      }
+    },
+    "paramSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "default"],
+      "properties": {
+        "type": { "enum": ["string", "number", "color", "boolean", "enum", "font", "image", "asset"] },
+        "default": {},
+        "description": { "type": "string" },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "step": { "type": "number" },
+        "options": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "outputPreset": {
+      "type": "object",
+      "description": "An output preset. Keys this engine does not read are ignored.",
+      "properties": {
+        "codec": { "type": "string" },
+        "crf": { "type": "integer" },
+        "preset": { "enum": ["ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow", "placebo"] },
+        "pix_fmt": {
+          "enum": ["yuv420p", "yuv422p", "yuv444p", "yuv420p10le", "yuv422p10le", "yuv444p10le", "yuv444p12le", "yuva420p", "yuva444p10le", "yuva444p12le", "nv12"]
+        },
+        "gop_frames": { "type": "integer" },
+        "scale": { "type": "number" },
+        "threads": { "type": "integer" },
+        "audio": { "$ref": "#/$defs/outputAudio" },
+        "color": { "$ref": "#/$defs/outputColor" }
+      }
+    },
+    "outputAudio": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "(format 1) Audio of the output; what the muxer cannot do fails with E_AUDIO_UNSUPPORTED.",
+      "properties": {
+        "codec": { "enum": ["aac", "opus", "pcm_s16le"] },
+        "bitrate_kbps": { "type": "integer", "minimum": 32, "maximum": 512 },
+        "sample_rate": { "const": 48000 },
+        "channels": { "const": 2 },
+        "loudness": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "standard": { "const": "ebu-r128" },
+            "mode": { "enum": ["measure", "normalize"] },
+            "target_lufs": { "type": "number", "minimum": -70, "maximum": -5 },
+            "true_peak_dbtp": { "type": "number", "minimum": -9, "maximum": 0 },
+            "lra_max": { "type": "number", "minimum": 1, "maximum": 20 }
+          }
+        }
+      }
+    },
+    "outputColor": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "(format 1) Reserved; only the default pipeline (E_COLOR_UNSUPPORTED otherwise).",
+      "properties": {
+        "primaries": { "const": "bt709" },
+        "transfer": { "const": "bt709" },
+        "range": { "const": "tv" },
+        "bit_depth": { "const": 8 }
+      }
+    }
+  }
+}

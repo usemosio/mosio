@@ -1,0 +1,119 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "rating-summary",
+  "title": "Rating summary",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "An average score counts up, five stars fill to it, and the share bars for 5 to 1 stars grow, in Indonesian number format (4,8 and 1.248 ulasan).",
+  "api": "MosioPrims.ratingSummary(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds the score, stars, count and bars.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "title": {
+      "type": "string",
+      "default": "Rating pelanggan",
+      "description": "Small heading.",
+      "maxLength": 40
+    },
+    "score": {
+      "type": "number",
+      "default": 4.8,
+      "min": 0,
+      "max": 5,
+      "description": "Average rating, 0 to 5, shown with one decimal and a comma."
+    },
+    "count": {
+      "type": "integer",
+      "default": 1248,
+      "min": 0,
+      "max": 1000000000.0,
+      "description": "Number of reviews, shown with dot thousands."
+    },
+    "reviews_label": {
+      "type": "string",
+      "default": "ulasan",
+      "description": "Word after the count.",
+      "maxLength": 16
+    },
+    "dist": {
+      "type": "number[]",
+      "default": [
+        1000,
+        160,
+        50,
+        22,
+        16
+      ],
+      "description": "Reviews per star, five numbers from 5 stars down to 1; the bars show each one's share of the sum."
+    }
+  },
+  "timing": {
+    "natural_s": 2.9,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "surface",
+    "accent",
+    "main",
+    "font-display"
+  ],
+  "use_when": [
+    "social proof for a product or shop",
+    "a rating and review count beat in a promo"
+  ],
+  "avoid_when": [
+    "individual review text (use a quote or chat scene)",
+    "comparing two products"
+  ],
+  "pairs_with": [
+    "stat-counter",
+    "price-drop",
+    "pop"
+  ],
+  "usage": "MosioPrims.ratingSummary(tl, '[data-mosio-id=\"rating/root\"]', { at: 0.2, score: 4.8 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 120,
+    "frames": [
+      20,
+      50,
+      100
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

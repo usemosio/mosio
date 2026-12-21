@@ -1,0 +1,224 @@
+name: Mosio render preview
+description: >-
+  Render a Mosio project on every push or pull request, keep the render cache between runs so only the scenes that
+  changed are rendered again, upload the video, and post (or update) one comment on the pull request with the link.
+author: Mosio
+branding:
+  icon: film
+  color: purple
+
+inputs:
+  mode:
+    description: >-
+      runner: render here, on this job's runner (free; the video is a workflow artifact). hub: push the project to a
+      Mosio Hub and render there (a cache shared by every run; the comment links a video anyone with the link can watch).
+    default: runner
+  hub-url:
+    description: The Hub's base URL (mode hub), for example https://hub.example.com.
+    default: ""
+  hub-project:
+    description: OWNER/PROJECT on the Hub (mode hub). A token with write on it creates it on the first push.
+    default: ""
+  hub-token:
+    description: A Hub token with write on hub-project (mode hub). Pass it from a secret.
+    default: ""
+  priority:
+    description: preview or final (mode hub). Previews go first in the Hub's queue.
+    default: preview
+  timeout-minutes:
+    description: How long to wait for the Hub's render (mode hub).
+    default: "20"
+  project:
+    description: The project directory (the one with mosio.json), relative to the workspace.
+    default: "."
+  output:
+    description: Where to write the video, relative to the workspace.
+    default: mosio-preview.mp4
+  video:
+    description: For a project with several videos, the id of the one to render (`mosio render --video`). Empty for the active one.
+    default: ""
+  mosio-path:
+    description: >-
+      A `mosio` binary to use (for example one built earlier in the job). Empty: install `@usemosio/cli` from npm at
+      `version`; its first run downloads the pinned toolchain (Chromium, FFmpeg, Inter; sha256-checked).
+    default: ""
+  version:
+    description: The `@usemosio/cli` version to install when `mosio-path` is empty.
+    default: latest
+  cache:
+    description: Keep the project's render cache (.mosio/cache) between runs, so unchanged scenes are not rendered again.
+    default: "true"
+  comment:
+    description: On a pull request, post one comment with the result and update it on later pushes.
+    default: "true"
+  retention-days:
+    description: How long the uploaded video is kept (days). Previews are throwaway; keep this small.
+    default: "7"
+  github-token:
+    description: Token for the pull request comment (needs pull-requests write).
+    default: ${{ github.token }}
+
+outputs:
+  video:
+    description: Path of the rendered video.
+    value: ${{ steps.render.outputs.video }}
+  artifact-url:
+    description: "The video's link: the workflow artifact (mode runner) or the Hub's share link (mode hub)."
+    value: ${{ steps.upload.outputs.artifact-url || steps.hub.outputs.link }}
+  segments-rendered:
+    description: Segments rendered in this run (the rest came from the cache).
+    value: ${{ steps.render.outputs.rendered || steps.hub.outputs.rendered }}
+  segments-total:
+    description: Segments in the video.
+    value: ${{ steps.render.outputs.total || steps.hub.outputs.total }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install mosio
+      shell: bash
+      env:
+        MOSIO_PATH: ${{ inputs.mosio-path }}
+        MOSIO_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        if [ -n "$MOSIO_PATH" ]; then
+          dir="$(cd "$(dirname "$MOSIO_PATH")" && pwd)"
+          [ -x "$dir/$(basename "$MOSIO_PATH")" ] || { echo "::error::mosio-path $MOSIO_PATH is not an executable"; exit 1; }
+          echo "$dir" >> "$GITHUB_PATH"
+        else
+          npm install --global --no-fund --no-audit "@usemosio/cli@$MOSIO_VERSION"
+        fi
+
+    - name: Restore the render cache
+      if: inputs.cache == 'true' && inputs.mode != 'hub'
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ inputs.project }}/.mosio/cache
+        # cache entries are content-addressed and never stale: take the newest one of this project and add to it
+        key: mosio-render-${{ runner.os }}-${{ inputs.project }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: |
+          mosio-render-${{ runner.os }}-${{ inputs.project }}-
+
+    - name: Render
+      id: render
+      if: inputs.mode != 'hub'
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        OUTPUT: ${{ inputs.output }}
+        VIDEO: ${{ inputs.video }}
+      run: |
+        set +e -uo pipefail # a failed render is reported below, not by the shell's -e
+        report="$RUNNER_TEMP/mosio-render.json"
+        args=(render "$PROJECT" -o "$OUTPUT")
+        [ -n "$VIDEO" ] && args+=(--video "$VIDEO")
+        mosio doctor > "$RUNNER_TEMP/mosio-doctor.json" 2>&1 || true
+        start=$(date +%s)
+        mosio "${args[@]}" > "$report"
+        rc=$?
+        wall=$(( $(date +%s) - start ))
+        if [ $rc -ne 0 ] || ! jq -e '.ok' "$report" > /dev/null 2>&1; then
+          echo "::error::mosio render failed: $(jq -r '.error // empty' "$report" 2>/dev/null | head -c 500)"
+          echo "::group::mosio doctor"; cat "$RUNNER_TEMP/mosio-doctor.json"; echo "::endgroup::"
+          echo "failed=true" >> "$GITHUB_OUTPUT"
+          exit 1
+        fi
+        {
+          echo "video=$OUTPUT"
+          echo "report=$report"
+          echo "wall=$wall"
+          echo "rendered=$(jq -r '.segments_rendered // 0' "$report")"
+          echo "total=$(jq -r '.segments_total // 0' "$report")"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Save the render cache
+      if: always() && inputs.cache == 'true' && inputs.mode != 'hub' && steps.render.outputs.video != ''
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ inputs.project }}/.mosio/cache
+        key: mosio-render-${{ runner.os }}-${{ inputs.project }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+    - name: Render on the Hub
+      id: hub
+      if: inputs.mode == 'hub'
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        HUB_URL: ${{ inputs.hub-url }}
+        HUB_PROJECT: ${{ inputs.hub-project }}
+        MOSIO_REMOTE_TOKEN: ${{ inputs.hub-token }}
+        PRIORITY: ${{ inputs.priority }}
+        TIMEOUT_MIN: ${{ inputs.timeout-minutes }}
+        SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      run: |
+        set +e -uo pipefail
+        fail() { echo "::error::$1"; exit 1; }
+        [ -n "$HUB_URL" ] && [ -n "$HUB_PROJECT" ] && [ -n "$MOSIO_REMOTE_TOKEN" ] || fail "mode hub needs hub-url, hub-project and hub-token"
+        HUB_URL="${HUB_URL%/}"
+        # this commit's tree as one revision, on a take of its own (ci-<sha>): a push that needs no --force, so a token
+        # with write is enough
+        take="ci-${SHA:0:12}"
+        mosio commit "$PROJECT" -m "ci ${SHA:0:12}" > "$RUNNER_TEMP/commit.json" || fail "mosio commit failed: $(cat "$RUNNER_TEMP/commit.json")"
+        mosio take new "$PROJECT" "$take" --switch > /dev/null 2>&1 || mosio take switch "$PROJECT" "$take" > /dev/null || fail "cannot switch to take $take"
+        mosio remote add "$PROJECT" mosio-hub "$HUB_URL/sync/$HUB_PROJECT" > /dev/null 2>&1 || true
+        start=$(date +%s)
+        mosio push "$PROJECT" mosio-hub --json > "$RUNNER_TEMP/push.json" || fail "mosio push failed: $(jq -r '.error // empty' "$RUNNER_TEMP/push.json")"
+        rev=$(mosio status "$PROJECT" | jq -r .head)
+        auth=(-H "Authorization: Bearer $MOSIO_REMOTE_TOKEN")
+        job=$(curl -sS "${auth[@]}" -X POST -d "{\"revision\":\"$rev\",\"priority\":\"$PRIORITY\"}" "$HUB_URL/api/v1/projects/$HUB_PROJECT/renders")
+        id=$(jq -r '.job.id // empty' <<< "$job")
+        [ -n "$id" ] || fail "the Hub refused the render: $(jq -r '.error // .' <<< "$job")"
+        deadline=$(( start + TIMEOUT_MIN * 60 ))
+        while :; do
+          job=$(curl -sS "${auth[@]}" "$HUB_URL/api/v1/renders/$id")
+          state=$(jq -r '.job.state // empty' <<< "$job")
+          [ "$state" = done ] && break
+          [ "$state" = failed ] && fail "the Hub's render failed: $(jq -r '.job.error_code + ": " + .job.error' <<< "$job")"
+          [ "$(date +%s)" -lt "$deadline" ] || fail "the Hub's render took longer than $TIMEOUT_MIN minutes (job $id, $state)"
+          sleep 3
+        done
+        jq --arg hub "$HUB_URL" '.job + {share: ($hub + .job.share_url)}' <<< "$job" > "$RUNNER_TEMP/mosio-hub-job.json"
+        {
+          echo "report=$RUNNER_TEMP/mosio-hub-job.json"
+          echo "wall=$(( $(date +%s) - start ))"
+          echo "link=$(jq -r .share "$RUNNER_TEMP/mosio-hub-job.json")"
+          echo "rendered=$(jq -r '(.segments_total // 0) - (.segments_cached // 0)' "$RUNNER_TEMP/mosio-hub-job.json")"
+          echo "total=$(jq -r '.segments_total // 0' "$RUNNER_TEMP/mosio-hub-job.json")"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Upload the video
+      id: upload
+      if: inputs.mode != 'hub'
+      uses: actions/upload-artifact@v4
+      with:
+        name: mosio-preview-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ steps.render.outputs.video }}
+        retention-days: ${{ inputs.retention-days }}
+        if-no-files-found: error
+
+    - name: Summary and pull request comment
+      shell: bash
+      env:
+        REPORT: ${{ steps.render.outputs.report || steps.hub.outputs.report }}
+        WALL: ${{ steps.render.outputs.wall || steps.hub.outputs.wall }}
+        ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url || steps.hub.outputs.link }}
+        PROJECT: ${{ inputs.project }}
+        COMMENT: ${{ inputs.comment }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ github.event.pull_request.number }}
+        SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      run: |
+        set -euo pipefail
+        body="$RUNNER_TEMP/mosio-comment.md"
+        python3 "${{ github.action_path }}/comment.py" "$REPORT" "$ARTIFACT_URL" "$PROJECT" "$SHA" "$WALL" > "$body"
+        cat "$body" >> "$GITHUB_STEP_SUMMARY"
+        if [ "$COMMENT" = true ] && [ -n "$PR" ]; then
+          marker='<!-- mosio-render-preview:'"$PROJECT"' -->'
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate --jq ".[] | select(.body | contains(\"$marker\")) | .id" | tail -1)
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F "body=@$body" > /dev/null
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F "body=@$body" > /dev/null
+          fi
+        fi

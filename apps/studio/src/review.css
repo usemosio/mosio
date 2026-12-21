@@ -1,0 +1,1652 @@
+/*
+ * Review (the simple Studio's notes, drawing, timeline and player controls). Motion and a11y values of the approved
+ * design: easing tokens, popovers that enter and leave through transitions (+ @starting-style), a press scale of .96,
+ * fades kept and movement dropped under prefers-reduced-motion, a visible focus ring. Colours come from the app tokens
+ * (surface-*, border-*, text-*, accent-*); only the per-kind colours are added here.
+ */
+/* Fraunces (SIL OFL, latin subset), served with the Studio: no font CDN. Weight 500 only (headings and the project title). */
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/fraunces-latin-500-normal.woff2") format("woff2");
+}
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-io: cubic-bezier(0.77, 0, 0.175, 1);
+  --font-serif: Fraunces, "Iowan Old Style", Georgia, serif;
+  /* a note kind: fill, ink on the fill, and the text colour that stays readable on the panel (`tc`) */
+  --kind-frame: #2f6bff;
+  --kind-frame-ink: #fff;
+  --kind-frame-tc: #8fb0ff;
+  --kind-range: #9b7bff;
+  --kind-range-ink: #160b33;
+  --kind-range-tc: #bca8ff;
+  --kind-transition: #ffb547;
+  --kind-transition-ink: #2a1700;
+  --kind-transition-tc: #ffc46b;
+  --kind-audio: #ff6fae;
+  --kind-audio-ink: #33081b;
+  --kind-audio-tc: #ff9cc6;
+}
+:root[data-theme="light"] {
+  --kind-frame-tc: #2546b8;
+  --kind-range-tc: #5b3fc4;
+  --kind-transition-tc: #85530d;
+  --kind-audio-tc: #a3235f;
+}
+
+/* serif only on the panel headings */
+.rv-serif {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.rv-mono {
+  font-family: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- shared: focus ring, press, buttons ---------- */
+.rv :focus {
+  outline: none;
+}
+.rv :focus-visible,
+.rv-fv:focus-visible {
+  outline: 2px solid var(--accent-blue-text);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+/* the inherited colour sits in the base layer, so a button's own text colour utility (the primary Button's
+   text-text-on-accent: white on blue in both themes) is not overridden by it */
+@layer base {
+  :where(.rv) button,
+  .rv-btn {
+    color: inherit;
+  }
+}
+:where(.rv) button,
+.rv-btn {
+  font: inherit;
+  cursor: pointer;
+  transition:
+    scale 0.12s var(--ease-out),
+    background-color 0.15s var(--ease-out),
+    color 0.15s var(--ease-out),
+    border-color 0.15s var(--ease-out);
+}
+.rv button:not(:disabled):active {
+  scale: 0.96;
+}
+.rv button:disabled {
+  cursor: default;
+}
+.rv-ib {
+  display: inline-grid;
+  color: #c9c9d1;
+  place-items: center;
+  height: 36px;
+  min-width: 36px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: none;
+  border: 0;
+  position: relative;
+}
+.rv-ib:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+.rv-ib.big {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+.rv-ib.sm {
+  color: var(--text-secondary);
+  height: 24px;
+  min-width: 24px;
+  padding: 0;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.rv-ib.sm.ok {
+  color: var(--status-success);
+}
+.rv-ib.on {
+  color: var(--accent-blue-text);
+}
+.rv-ib.txt {
+  font-size: 11.5px;
+  padding: 0 8px;
+}
+/* a 44 px target around small controls without changing the look */
+.rv-ib.sm::after,
+.rv-sw::after,
+.rv-npin.point::after,
+.rv-tdiam::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.rv-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-weight: 600;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-card);
+  color: var(--text-primary);
+}
+.rv-pill.blue {
+  background: var(--accent-blue);
+  border-color: var(--accent-blue);
+  color: #fff;
+}
+.rv-pill.sm {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
+/* ---------- popovers: transition + @starting-style, kept mounted with [hidden] ---------- */
+.rv-popover {
+  transition:
+    opacity 0.16s var(--ease-out),
+    scale 0.16s var(--ease-out),
+    display 0.16s allow-discrete;
+}
+.rv-popover[hidden] {
+  display: none;
+  opacity: 0;
+  scale: 0.96;
+  transition-duration: 0.1s;
+}
+@starting-style {
+  .rv-popover:not([hidden]) {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+/* ---------- segmented control with a sliding indicator ---------- */
+.rv-seg {
+  position: relative;
+  display: flex;
+  background: var(--surface-card);
+  border: 1px solid var(--border-default);
+  border-radius: 999px;
+  padding: 3px;
+}
+.rv-seg button {
+  position: relative;
+  z-index: 1;
+  padding: 5px 16px;
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-weight: 500;
+  font-size: 13px;
+  transition: color 0.15s ease;
+}
+.rv-seg button[aria-pressed="true"] {
+  color: var(--text-primary);
+}
+.rv-seg.sm button {
+  padding: 4px 12px;
+  font-size: 12px;
+}
+.rv-segind {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  transition:
+    translate 0.22s var(--ease-io),
+    width 0.22s var(--ease-io);
+  pointer-events: none;
+}
+.rv-segind.noanim {
+  transition: none;
+}
+
+/* ---------- drawing toolbar and overlay ---------- */
+.rv-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  align-self: center;
+  background: var(--surface-card);
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  padding: 5px;
+  transition: opacity 0.2s ease;
+}
+.rv-toolbar[data-disabled] {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.rv-tool {
+  width: 34px;
+  height: 32px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  position: relative;
+  background: none;
+  border: 0;
+}
+.rv-tool:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+.rv-tool[aria-pressed="true"] {
+  background: var(--accent-blue-glow);
+  color: var(--accent-blue-text);
+}
+.rv-tsep {
+  width: 1px;
+  height: 20px;
+  background: var(--border-strong);
+  margin: 0 4px;
+}
+.rv-sw {
+  display: block;
+  position: relative;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+.rv-sw[aria-pressed="true"] {
+  border-color: var(--text-primary);
+}
+.rv .rv-sw:not(:disabled):active {
+  scale: 0.85;
+}
+@media (pointer: coarse) {
+  .rv-tool {
+    width: 44px;
+    height: 44px;
+  }
+}
+.rv-ov {
+  position: absolute;
+  touch-action: none;
+}
+.rv-ov.draw {
+  cursor: crosshair;
+}
+.rv-ov .shape {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: opacity 0.2s;
+}
+.rv-ov .dim {
+  opacity: 0.35;
+}
+.rv-ov .pop {
+  animation: rv-spop 0.16s var(--ease-out) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes rv-spop {
+  from {
+    opacity: 0.4;
+    scale: 0.96;
+  }
+}
+.rv-trans-badge {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  translate: -50% 0;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgb(255 181 71 / 0.12);
+  border: 1px solid rgb(255 181 71 / 0.35);
+  color: var(--kind-transition-tc);
+  z-index: 3;
+  pointer-events: none;
+}
+.rv-ro {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 5;
+  font-size: 12px;
+  padding: 5px 6px 5px 12px;
+  border-radius: 999px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.rv-seekfx {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 6;
+  font: 600 13px ui-monospace, monospace;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  backdrop-filter: blur(6px);
+  padding: 8px 12px;
+  border-radius: 999px;
+  pointer-events: none;
+  animation: rv-seekfx 0.5s var(--ease-out) forwards;
+}
+@keyframes rv-seekfx {
+  0% {
+    opacity: 0;
+    scale: 0.9;
+  }
+  20% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* safe-area guide (Grid aman) */
+.rv-safe {
+  position: absolute;
+  inset: 5%;
+  border: 1px dashed rgb(255 255 255 / 0.35);
+  pointer-events: none;
+  background:
+    linear-gradient(rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.18)) center / 1px 100% no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.18)) center / 100% 1px no-repeat;
+}
+/* ---------- player controls ---------- */
+.rv-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+}
+.rv-cl,
+.rv-cr,
+.rv-cc {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  position: relative;
+}
+.rv-cl,
+.rv-cr {
+  flex: 1;
+}
+.rv-cr {
+  justify-content: flex-end;
+}
+.rv-cc {
+  gap: 8px;
+}
+.rv-time {
+  font-family: ui-monospace, "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  margin-left: 4px;
+  color: #c9c9d1;
+}
+.rv-time small {
+  color: var(--text-secondary);
+  font-size: 0.83em;
+}
+.rv-tiles {
+  position: absolute;
+  right: 0;
+  bottom: 46px;
+  display: grid;
+  grid-template-columns: repeat(3, 84px);
+  gap: 6px;
+  padding: 8px;
+  background: color-mix(in srgb, var(--surface-card) 92%, transparent);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--border-strong);
+  border-radius: 18px;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.55);
+  z-index: 20;
+  transform-origin: bottom right;
+}
+.rv-tile {
+  height: 66px;
+  border-radius: 12px;
+  background: var(--surface-hover);
+  color: var(--text-primary);
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.rv-tile:hover {
+  background: color-mix(in srgb, var(--surface-hover) 80%, var(--text-primary));
+}
+.rv .rv-tile:not(:disabled):active {
+  scale: 0.95;
+}
+.rv-tile b {
+  display: grid;
+  place-items: center;
+  height: 20px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.rv-tile span {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.rv-tile[aria-pressed="true"] {
+  background: var(--accent-blue-glow);
+  box-shadow: inset 0 0 0 1px var(--accent-blue-edge);
+}
+.rv-tile[aria-pressed="true"] span {
+  color: var(--accent-blue-text);
+}
+.rv-vol {
+  position: absolute;
+  right: 40px;
+  bottom: 46px;
+  padding: 10px 12px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.5);
+  z-index: 20;
+  transform-origin: bottom right;
+}
+
+/* ---------- timeline ---------- */
+.rv-tl {
+  border-top: 1px solid var(--border-default);
+  padding: 6px 0 10px;
+  user-select: none;
+  background: var(--surface-raised);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+}
+.rv-tlh {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 2px 18px 6px;
+}
+.rv-zoom {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rv-zoom input {
+  width: 120px;
+  accent-color: var(--accent-blue);
+}
+.rv-tlwrap {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  margin-right: 18px;
+}
+.rv-lnames {
+  display: flex;
+  flex-direction: column;
+}
+.rv-lname {
+  font-size: 11px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  padding-left: 18px;
+}
+.rv-tlscroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 4px;
+}
+.rv-tlinner {
+  width: calc(100% * var(--z, 1));
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.rv-track {
+  position: relative;
+}
+.rv-ruler {
+  position: relative;
+  height: 19px;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--text-secondary);
+  border-bottom: 1px dashed var(--border-strong);
+  cursor: ew-resize;
+}
+.rv-ruler span {
+  position: absolute;
+  top: 0;
+  translate: 0 0;
+  padding-left: 3px;
+  border-left: 1px solid var(--border-default);
+  line-height: 15px;
+}
+.rv-lane {
+  height: 30px;
+  cursor: copy;
+}
+.rv-lane:hover {
+  background: color-mix(in srgb, var(--accent-blue) 5%, transparent);
+}
+.rv-npin {
+  position: absolute;
+  top: 5px;
+  height: 20px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  border: 0;
+  transition:
+    box-shadow 0.15s ease,
+    opacity 0.2s ease;
+}
+.rv-npin.point {
+  width: 20px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50% 50% 50% 2px;
+  margin-left: -10px;
+  overflow: visible;
+}
+.rv-npin:hover,
+.rv-npin.sel {
+  box-shadow: 0 0 0 2px var(--text-primary);
+}
+.rv-npin.hl {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-primary) 75%, transparent);
+}
+.rv-npin.done {
+  opacity: 0.8;
+}
+.rv-npin.born {
+  animation: rv-born 0.35s var(--ease-out);
+}
+@keyframes rv-born {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+.rv-draft {
+  position: absolute;
+  top: 5px;
+  height: 20px;
+  border: 1.5px dashed var(--accent-blue-text);
+  background: color-mix(in srgb, var(--accent-blue) 15%, transparent);
+  border-radius: 6px;
+  pointer-events: none;
+}
+.rv-draft span {
+  position: absolute;
+  top: -22px;
+  left: 0;
+  font: 500 11px ui-monospace, monospace;
+  color: var(--accent-blue-text);
+  white-space: nowrap;
+}
+.rv-draft .rv-dh {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 10px;
+  border-radius: 4px;
+  background: var(--accent-blue-text);
+  cursor: ew-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+.rv-draft .rv-dh.start {
+  left: -6px;
+}
+.rv-draft .rv-dh.end {
+  right: -6px;
+}
+.rv-draft .rv-dh:focus-visible {
+  outline: 2px solid var(--accent-blue-text);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .rv-draft .rv-dh {
+    width: 44px;
+    background: transparent;
+  }
+  .rv-draft .rv-dh::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 6px;
+    margin-left: -3px;
+    border-radius: 3px;
+    background: var(--accent-blue-text);
+  }
+  .rv-draft .rv-dh.start {
+    left: -22px;
+  }
+  .rv-draft .rv-dh.end {
+    right: -22px;
+  }
+}
+.rv-tchip.btn {
+  border: 0;
+  cursor: pointer;
+}
+.rv-tchip.btn:hover {
+  filter: brightness(1.2);
+}
+.rv-clips {
+  display: flex;
+  height: 32px;
+  position: relative;
+  cursor: pointer;
+}
+.rv-clip {
+  border: 1px solid var(--border-strong);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 18px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-weight: 500;
+  font-size: 12px;
+  margin: 0 1px;
+  min-width: 0;
+}
+.rv-clip.on {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: -1px;
+}
+.rv-clip.xc {
+  border-color: rgb(240 138 60 / 0.7);
+  background: rgb(240 138 60 / 0.12);
+}
+.rv-clip.changed {
+  border-color: var(--accent-amber-edge);
+  background: var(--accent-amber-glow);
+}
+.rv-clip.fresh {
+  border-color: var(--status-success);
+  background: var(--status-success-glow);
+}
+.rv-tdiam {
+  position: absolute;
+  top: 9px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  rotate: 45deg;
+  background: var(--surface-hover);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 3px;
+  cursor: pointer;
+  z-index: 2;
+  padding: 0;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+.rv-tdiam:hover,
+.rv-tdiam.has {
+  background: var(--accent-amber);
+  border-color: var(--accent-amber);
+}
+.rv-audio {
+  height: 34px;
+  margin-top: 3px;
+  position: relative;
+  cursor: copy;
+}
+.rv-aclip {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  min-width: 6px;
+  border-radius: 5px;
+  /* opaque, so a short sound drawn over a long one hides the label under it */
+  background: color-mix(in srgb, rgb(155 123 255) 22%, var(--surface-raised));
+  border: 1px solid rgb(155 123 255 / 0.4);
+  color: var(--kind-range-tc);
+  font-size: 10.5px;
+  line-height: 24px;
+  padding: 0 0 0 6px;
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.rv-aclip:hover {
+  background: color-mix(in srgb, rgb(155 123 255) 34%, var(--surface-raised));
+  border-color: rgb(155 123 255 / 0.7);
+}
+.rv-aclip.sel {
+  background: color-mix(in srgb, rgb(155 123 255) 42%, var(--surface-raised));
+  border-color: var(--kind-range);
+  box-shadow: inset 0 0 0 1px var(--kind-range);
+}
+.rv .rv-aclip:not(:disabled):active {
+  scale: 1;
+}
+.rv-ph {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--text-primary);
+  pointer-events: none;
+  z-index: 4;
+}
+.rv-ph::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--text-primary);
+  scale: 0.8;
+  transition: scale 0.12s var(--ease-out);
+}
+.rv-scrubbing .rv-ph::before {
+  scale: 1.2;
+}
+.rv-phtime {
+  position: absolute;
+  top: -30px;
+  left: 50%;
+  translate: -50% 0;
+  font: 500 11px ui-monospace, monospace;
+  background: var(--text-primary);
+  color: var(--surface-ground);
+  padding: 2px 6px;
+  border-radius: 5px;
+  opacity: 0;
+  transition: opacity 0.1s;
+  white-space: nowrap;
+}
+.rv-scrubbing .rv-phtime {
+  opacity: 1;
+}
+
+/* ---------- compare ---------- */
+.rv-cmpbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px 0;
+}
+.rv-cmpbar > span {
+  font-weight: 600;
+  font-size: 13px;
+}
+.rv-wipe-hint {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* ---------- right column ---------- */
+.rv-rh {
+  padding: 14px 16px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+}
+.rv-rh button {
+  font-family: Inter, system-ui, sans-serif;
+  letter-spacing: 0;
+}
+.rv-count {
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 11px;
+  background: var(--surface-hover);
+  border-radius: 999px;
+  padding: 0 7px;
+  color: var(--text-secondary);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.rv-agentbtn {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.rv-agentbtn:hover {
+  background: var(--surface-hover);
+}
+.rv-agentbtn i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: block;
+  background: var(--status-success);
+}
+.rv-agentbtn.copied,
+.rv-ib.sm.copied {
+  color: var(--status-success);
+  border-color: color-mix(in srgb, var(--status-success) 45%, transparent);
+}
+.rv-ib.sm.pop {
+  animation: rv-cpop 0.3s var(--ease-out);
+}
+@keyframes rv-cpop {
+  40% {
+    scale: 1.25;
+  }
+}
+.rv-composer {
+  margin: 0 14px 14px;
+  background: var(--surface-ground);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 8px 8px 8px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  transition: border-color 0.2s ease;
+}
+.rv-composer.active {
+  border-color: var(--accent-blue);
+}
+.rv-when {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  order: 2;
+}
+.rv-tchip {
+  font-family: ui-monospace, "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  background: var(--surface-hover);
+  border-radius: 6px;
+  padding: 3px 8px;
+  transition: color 0.15s ease;
+}
+.rv-composer textarea {
+  width: 100%;
+  order: 1;
+  min-height: 22px;
+  max-height: 160px;
+  overflow-y: auto;
+  background: none;
+  border: 0;
+  color: var(--text-primary);
+  font: inherit;
+  resize: none;
+  outline: none;
+}
+.rv-cfoot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  order: 3;
+  margin-left: auto;
+}
+.rv-send {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent-blue);
+  color: #fff;
+  font-weight: 700;
+  border: 0;
+}
+.rv-send:disabled {
+  opacity: 0.35;
+}
+@media (pointer: coarse) {
+  .rv-composer textarea {
+    font-size: 16px;
+  }
+}
+.rv-note {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 10px;
+  padding: 11px 10px;
+  margin: 0 -10px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+  width: calc(100% + 20px);
+  background: none;
+  border: 0;
+  color: inherit;
+}
+.rv-note:hover,
+.rv-note.hl {
+  background: color-mix(in srgb, var(--surface-hover) 55%, transparent);
+}
+.rv-note.sel {
+  background: var(--accent-blue-glow);
+  box-shadow: inset 2px 0 0 var(--accent-blue);
+}
+.rv-note.done {
+  opacity: 0.72;
+}
+.rv-note.new {
+  animation: rv-nin 0.2s var(--ease-out);
+}
+@keyframes rv-nin {
+  from {
+    opacity: 0;
+    translate: 0 5px;
+  }
+}
+.rv-note.leaving {
+  opacity: 0;
+  translate: 10px 0;
+  transition:
+    opacity 0.15s var(--ease-out),
+    translate 0.15s var(--ease-out);
+}
+.rv-av {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 11px;
+}
+.rv-nh {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 24px;
+}
+.rv-acts {
+  margin-left: auto;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.rv-noterow:hover .rv-acts,
+.rv-noterow:focus-within .rv-acts,
+.rv-noterow.sel .rv-acts,
+.rv-noterow.done .rv-acts {
+  opacity: 1;
+}
+@media (hover: none) {
+  .rv-acts {
+    opacity: 1;
+  }
+}
+.rv-noterow {
+  position: relative;
+}
+.rv-noterow .rv-acts {
+  position: absolute;
+  top: 9px;
+  right: 0;
+}
+.rv-nbadge {
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--accent-blue);
+  color: #fff;
+  border-radius: 999px;
+  padding: 0 6px;
+  margin-left: 6px;
+}
+
+/* ---------- scenes rail: connection ---------- */
+.rv-lfoot {
+  position: relative;
+  padding: 10px 10px 12px;
+  border-top: 1px solid var(--border-default);
+}
+.rv-conn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 36px;
+  padding: 0 12px 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-card);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+.rv-conn i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+  opacity: 0.6;
+}
+.rv-conn.on {
+  color: var(--text-primary);
+  border-color: color-mix(in srgb, var(--status-success) 45%, transparent);
+  background: var(--status-success-glow);
+}
+.rv-conn.on i {
+  opacity: 1;
+  background: var(--status-success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-success) 20%, transparent);
+}
+.rv-connpop {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 56px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 14px;
+  z-index: 40;
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.5);
+  font-size: 13px;
+  transform-origin: bottom center;
+}
+.rv-connpop b {
+  display: block;
+  margin-bottom: 4px;
+}
+.rv-connpop p {
+  color: var(--text-secondary);
+  margin: 0 0 12px;
+  line-height: 1.45;
+}
+
+/* ---------- view / version swap ---------- */
+.rv-viewin {
+  animation: rv-viewin 0.2s var(--ease-out);
+}
+@keyframes rv-viewin {
+  from {
+    opacity: 0;
+    scale: 0.99;
+  }
+}
+.rv-swap {
+  animation: rv-swap 0.24s var(--ease-out);
+}
+@keyframes rv-swap {
+  from {
+    opacity: 0.3;
+    filter: blur(2px);
+  }
+}
+.rv-workspace {
+  transition: width 0.3s var(--ease-io);
+}
+/* a long list draws only what is on screen */
+.rv-noterow {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
+}
+@keyframes rv-fadeonly {
+  from {
+    opacity: 0;
+  }
+}
+@media (hover: none) {
+  .rv-card:hover {
+    translate: none;
+  }
+}
+
+/* ---------- reduced motion: keep the fades, drop the movement ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .rv-ov .pop,
+  .rv-npin.born,
+  .rv-ib.sm.pop,
+  .rv-note.new,
+  .rv-seekfx,
+  .rv-viewin,
+  .rv-swap {
+    animation: rv-fadeonly 0.15s ease !important;
+  }
+  .rv button:not(:disabled):active,
+  .rv-tile:active,
+  .rv-sw:active {
+    scale: 1 !important;
+  }
+  .rv-segind,
+  .rv-workspace {
+    transition: none !important;
+  }
+  .rv-popover,
+  .rv-popover[hidden],
+  .rv-tiles,
+  .rv-connpop {
+    scale: 1 !important;
+  }
+  .rv-note.leaving {
+    translate: 0 0;
+  }
+  .rv-ph::before {
+    transition: none;
+  }
+  * {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* the right column's tab row reads as the panel heading: serif, a little larger */
+.rv-tabs [role="tab"] {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- responsive: the Studio's own width (the root is container "app"), not the window's ---------- */
+.rv {
+  --layout-top-bar: 56px;
+  container: app / inline-size;
+  /* the design's type scale: body 13, small meta 11-12, mono timecodes 12 (scoped here, the other Studio parts keep theirs) */
+  font-size: 13px;
+  line-height: 1.45;
+}
+.rv-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 34;
+  background: rgb(0 0 0 / 0.45);
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.rv-scrim[data-open] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.rv-sheet {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(360px, 92%);
+  z-index: 35;
+  background: var(--surface-raised);
+  translate: 101% 0;
+  visibility: hidden;
+  transition:
+    translate 0.28s var(--ease-out),
+    visibility 0s 0.28s;
+  box-shadow: -18px 0 40px rgb(0 0 0 / 0.45);
+}
+.rv-sheet[data-open] {
+  translate: 0 0;
+  visibility: visible;
+  transition: translate 0.28s var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rv-sheet,
+  .rv-sheet[data-open] {
+    transition: none !important;
+  }
+}
+.rv-notesbtn {
+  display: none;
+}
+@container app (max-width: 1359px) {
+  .rv-connpop-c {
+    left: 8px;
+  }
+}
+.rv-notesbtn span {
+  font-family: ui-monospace, monospace;
+  color: var(--text-secondary);
+}
+.rv-time {
+  white-space: nowrap;
+}
+.rv-toolbar {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+@container app (max-width: 1023px) {
+  .rv-notesbtn {
+    display: inline-flex;
+  }
+  .rv-modes {
+    position: static !important;
+    translate: none !important;
+  }
+}
+@container app (min-width: 1024px) {
+  .rv-modes {
+    position: absolute;
+    left: 50%;
+    translate: -50% 0;
+  }
+}
+@container app (max-width: 767px) {
+  .rv-header {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+    height: auto !important;
+    min-height: 56px;
+  }
+  .rv-header .rv-logo-div {
+    display: none;
+  }
+  .rv-header .rv-logo {
+    order: 1;
+    width: 24px;
+  }
+  .rv-header .rv-proj {
+    order: 2;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+  }
+  .rv-header .rv-spacer,
+  .rv-header .rv-theme {
+    display: none;
+  }
+  .rv-header .rv-break {
+    order: 5;
+    display: block;
+    flex-basis: 100%;
+    height: 0;
+  }
+  .rv-header .rv-modes {
+    order: 6;
+    margin: 0;
+  }
+  .rv-header .rv-notesbtn {
+    order: 7;
+    margin-left: auto;
+  }
+  .rv-header .rv-seg button {
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+  .rv-controls {
+    padding: 6px 8px;
+  }
+  .rv-controls [data-testid="rv-volume"],
+  .rv-controls .rv-vol {
+    display: none;
+  }
+  .rv-tool {
+    width: 36px;
+    height: 36px;
+  }
+  .rv-toolbar {
+    gap: 2px;
+  }
+  .rv-tlwrap {
+    grid-template-columns: 52px minmax(0, 1fr);
+    margin-right: 8px;
+  }
+  .rv-lname {
+    padding-left: 8px;
+  }
+  .rv-tlh {
+    padding: 2px 8px 6px;
+  }
+  .rv-zoom input {
+    width: 80px;
+  }
+  .rv-tl {
+    --tl-label-w: 52px;
+  }
+  [data-testid="timeline-labels"] {
+    width: 52px !important;
+    --tl-label-pl: 8px;
+  }
+  .rv-sheet {
+    width: 100%;
+  }
+  .rv-time {
+    font-size: 12px;
+  }
+}
+.rv-break {
+  display: none;
+}
+
+/* the media timeline inside the review layout: the mockup's lanes (Catatan / Visual / Audio) */
+.rv-tlpanel {
+  padding: 6px 0 10px;
+  user-select: none;
+}
+.rv-tlpanel [data-testid="media-timeline"] {
+  background: transparent;
+  margin-right: 18px;
+  min-height: 0;
+  flex: 1;
+}
+.rv-tlpanel [data-testid="studio-media-timeline"] {
+  min-height: 0;
+}
+.rv-tlpanel [data-testid="timeline-labels"] {
+  background: transparent;
+}
+.rv-tlpanel [data-testid="media-timeline"] > .rv-tlh {
+  margin-right: -18px;
+}
+.rv-tlpanel [data-testid="media-timeline"] > div > div[class*="overflow-x-auto"] {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.rv-tlpanel [data-testid="timeline-ruler"] {
+  padding-bottom: 3px;
+}
+.rv-zoom .rv-ib.sm {
+  font-size: 14px;
+}
+
+/* ---------- parity pass ---------- */
+/* the composer: the box takes the focus colour, the textarea has no ring of its own */
+.rv .rv-composer:focus-within {
+  border-color: var(--accent-blue);
+}
+.rv .rv-composer textarea,
+.rv .rv-composer textarea:focus,
+.rv .rv-composer textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.rv .rv-composer textarea::placeholder {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+@media (pointer: coarse) {
+  .rv .rv-composer textarea,
+  .rv .rv-composer textarea::placeholder {
+    font-size: 16px;
+  }
+}
+.rv-rh .rv-ib {
+  height: 28px;
+  min-width: 28px;
+}
+.rv-rh {
+  font-weight: 500;
+}
+.rv-rh .rv-agentbtn {
+  font-family: Inter, system-ui, sans-serif;
+}
+/* header: version pill, share and export as in the design */
+.rv-vpill {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: var(--surface-card);
+  border: 1px solid var(--border-default);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.rv-share {
+  padding: 7px 14px;
+}
+.rv-export button {
+  border-radius: 999px;
+  padding: 7px 14px;
+  height: auto;
+  font-weight: 600;
+  font-size: 13px;
+}
+.rv-header {
+  gap: 14px;
+}
+.rv-vmenu {
+  border-radius: 16px;
+}
+@container app (max-width: 1359px) {
+  .rv-vmeta {
+    display: none;
+  }
+}
+@container app (max-width: 1023px) {
+  .rv-header {
+    gap: 10px;
+  }
+}
+@container app (max-width: 767px) {
+  .rv-share-lbl {
+    display: none;
+  }
+  .rv-share {
+    padding: 7px 9px;
+    order: 8;
+  }
+  .rv-header {
+    gap: 8px;
+  }
+  .rv-header .rv-version {
+    order: 3;
+  }
+  .rv-header .rv-export {
+    order: 4;
+  }
+}
+/* the open-note count of a scene */
+.rv-nb {
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--accent-blue);
+  color: #fff;
+  border-radius: 999px;
+  padding: 0 6px;
+  line-height: 1.5;
+}
+[data-testid="runtime-tag"] {
+  order: 2;
+}
+
+/* the stage: toolbar over the frame, the frame straight on the background (16:9 at every width) */
+.rv-stagewrap {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 14px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.rv-stage {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  container-type: size;
+}
+.rv-stage .rv-frame {
+  flex: none;
+  width: min(80cqw, calc(100cqh * var(--rv-ar-n, 1.7778)));
+  aspect-ratio: var(--rv-ar, 16 / 9);
+  min-height: 0;
+}
+@container app (max-width: 767px) {
+  .rv-stagewrap {
+    flex: none;
+    padding: 8px 8px 0;
+    justify-content: center;
+  }
+  .rv-stage {
+    flex: 0 0 auto;
+    padding: 6px 0;
+    height: auto;
+    container-type: normal;
+  }
+  .rv-stage .rv-frame {
+    /* 16:9 fills the width; a tall frame stops at half the screen height */
+    width: min(100%, calc(52vh * var(--rv-ar-n, 1.7778)));
+  }
+}
+
+/* the review layout's dark palette lives in @mosio/ui look-simple.css */
+.rv-stage .rv-frame {
+  overflow: visible !important;
+}
+
+/* the drawings of the note being written: a count (a click picks the last one), and the picked one with its × */
+.rv-dcount {
+  height: 24px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  outline: none;
+}
+.rv-dcount:hover,
+.rv-dcount[aria-pressed="true"] {
+  background: var(--color-surface-hover);
+  color: var(--color-text-primary);
+}
+.rv-dcount:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-accent-blue-edge);
+}
+.rv-dchip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 6px;
+  background: var(--color-surface-ground);
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  transition: border-color 0.15s, color 0.15s;
+}
+.rv-dchip[data-picked] {
+  border-color: var(--color-accent-blue-edge);
+  color: var(--color-text-primary);
+}
+.rv-dchip button {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+}
+.rv-dchip-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 4px 0 7px;
+  border-radius: 5px 0 0 5px;
+}
+.rv-dchip-name i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.rv-dchip-x {
+  padding: 0 7px 0 3px;
+  border-radius: 0 5px 5px 0;
+}
+.rv-dchip button:hover {
+  color: var(--color-text-primary);
+}
+.rv-dchip button:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-accent-blue-edge);
+}
+/* × on the picked drawing, at its top-right corner; the hit area is 32 px */
+.rv-shape-x {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  translate: -50% -50%;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  outline: none;
+}
+.rv-shape-x::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+.rv-shape-x:hover {
+  background: var(--color-surface-hover);
+}
+.rv-shape-x:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-accent-blue-edge);
+}
+@media (pointer: coarse) {
+  /* a finger needs 44 px */
+  .rv-shape-x::before {
+    inset: -11px;
+  }
+  .rv-dchip-x,
+  .rv-dcount {
+    min-width: 32px;
+  }
+}
+
+/* Compare on a phone: the viewer takes its own height there (flex: none), so the stage gets one from the two frames */
+.rv-phone-viewer [data-testid="compare-view"] .mosio-stage-grid {
+  flex: none;
+  aspect-ratio: 32 / 11;
+}

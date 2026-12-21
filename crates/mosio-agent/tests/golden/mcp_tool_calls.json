@@ -1,0 +1,289 @@
+{
+  "check": {
+    "content": [
+      {
+        "text": "{\"errors\":0,\"next\":\"inspect for visual problems, or stills to look at frames\",\"ok\":true,\"projects\":1,\"reports\":[{\"deps\":[{\"libraries\":[],\"opaque\":[],\"reads\":[],\"scene\":\"cta\"},{\"libraries\":[],\"opaque\":[],\"reads\":[],\"scene\":\"hook\"}],\"dir\":\".\",\"duration_s\":4.666666666666667,\"errors\":[],\"project\":\"agent-mini\",\"scenes\":2,\"total_frames\":140,\"warnings\":[]}]}",
+        "type": "text"
+      }
+    ],
+    "isError": false,
+    "structuredContent": {
+      "errors": 0,
+      "next": "inspect for visual problems, or stills to look at frames",
+      "ok": true,
+      "projects": 1,
+      "reports": [
+        {
+          "deps": [
+            {
+              "libraries": [],
+              "opaque": [],
+              "reads": [],
+              "scene": "cta"
+            },
+            {
+              "libraries": [],
+              "opaque": [],
+              "reads": [],
+              "scene": "hook"
+            }
+          ],
+          "dir": ".",
+          "duration_s": 4.666666666666667,
+          "errors": [],
+          "project": "agent-mini",
+          "scenes": 2,
+          "total_frames": 140,
+          "warnings": []
+        }
+      ]
+    }
+  },
+  "edit_file_no_match": {
+    "content": [
+      {
+        "text": "{\"code\":\"E_INVALID_ARGUMENT\",\"fix\":\"read_file and copy the exact text\",\"message\":\"edits[0]: old_text not found in scenes/01-hook.html\",\"retryable\":false}",
+        "type": "text"
+      }
+    ],
+    "isError": true,
+    "structuredContent": {
+      "error": {
+        "code": "E_INVALID_ARGUMENT",
+        "fix": "read_file and copy the exact text",
+        "message": "edits[0]: old_text not found in scenes/01-hook.html",
+        "retryable": false
+      }
+    }
+  },
+  "get_project": {
+    "content": [
+      {
+        "text": "{\"has_project\":true,\"head_revision\":null,\"manifest\":{\"background\":\"#0b1626\",\"description\":\"Agent runtime fixture: two short scenes with text-only semantic ids, no external assets (CSS animations only).\",\"fps\":30,\"height\":1920,\"mosio\":0,\"name\":\"agent-mini\",\"scenes\":[{\"frames\":90,\"id\":\"hook\",\"src\":\"scenes/01-hook.html\"},{\"frames\":60,\"id\":\"cta\",\"src\":\"scenes/02-cta.html\"}],\"seed\":3,\"transitions\":[{\"frames\":10,\"from\":\"hook\",\"kind\":\"crossfade\",\"to\":\"cta\"}],\"width\":1080},\"next\":\"read the scene files, then check\",\"timeline\":{\"audio\":[],\"duration_s\":4.666666666666667,\"fps\":30,\"scenes\":[{\"end_frame\":90,\"frames\":90,\"scene\":\"hook\",\"src\":\"scenes/01-hook.html\",\"start_frame\":0,\"start_timecode\":\"00:00:00:00\"},{\"end_frame\":140,\"frames\":60,\"scene\":\"cta\",\"src\":\"scenes/02-cta.html\",\"start_frame\":80,\"start_timecode\":\"00:00:02:20\"}],\"total_frames\":140,\"transitions\":[{\"frames\":10,\"from\":\"hook\",\"kind\":\"crossfade\",\"to\":\"cta\"}]},\"tree\":\"4ed7edd06c8947f1\",\"uncommitted_changes\":true}",
+        "type": "text"
+      }
+    ],
+    "isError": false,
+    "structuredContent": {
+      "has_project": true,
+      "head_revision": null,
+      "manifest": {
+        "background": "#0b1626",
+        "description": "Agent runtime fixture: two short scenes with text-only semantic ids, no external assets (CSS animations only).",
+        "fps": 30,
+        "height": 1920,
+        "mosio": 0,
+        "name": "agent-mini",
+        "scenes": [
+          {
+            "frames": 90,
+            "id": "hook",
+            "src": "scenes/01-hook.html"
+          },
+          {
+            "frames": 60,
+            "id": "cta",
+            "src": "scenes/02-cta.html"
+          }
+        ],
+        "seed": 3,
+        "transitions": [
+          {
+            "frames": 10,
+            "from": "hook",
+            "kind": "crossfade",
+            "to": "cta"
+          }
+        ],
+        "width": 1080
+      },
+      "next": "read the scene files, then check",
+      "timeline": {
+        "audio": [],
+        "duration_s": 4.666666666666667,
+        "fps": 30,
+        "scenes": [
+          {
+            "end_frame": 90,
+            "frames": 90,
+            "scene": "hook",
+            "src": "scenes/01-hook.html",
+            "start_frame": 0,
+            "start_timecode": "00:00:00:00"
+          },
+          {
+            "end_frame": 140,
+            "frames": 60,
+            "scene": "cta",
+            "src": "scenes/02-cta.html",
+            "start_frame": 80,
+            "start_timecode": "00:00:02:20"
+          }
+        ],
+        "total_frames": 140,
+        "transitions": [
+          {
+            "frames": 10,
+            "from": "hook",
+            "kind": "crossfade",
+            "to": "cta"
+          }
+        ]
+      },
+      "tree": "4ed7edd06c8947f1",
+      "uncommitted_changes": true
+    }
+  },
+  "get_review_note_bad_id": {
+    "content": [
+      {
+        "text": "{\"code\":\"E_INVALID_ARGUMENT\",\"message\":\"id must look like n3 (see list_review_notes)\",\"retryable\":false}",
+        "type": "text"
+      }
+    ],
+    "isError": true,
+    "structuredContent": {
+      "error": {
+        "code": "E_INVALID_ARGUMENT",
+        "message": "id must look like n3 (see list_review_notes)",
+        "retryable": false
+      }
+    }
+  },
+  "history_before_any_write": {
+    "content": [
+      {
+        "text": "{\"head\":\"<VOLATILE>\",\"ok\":true,\"revisions\":[{\"author\":null,\"created_unix\":\"<VOLATILE>\",\"event\":\"commit\",\"head_before\":null,\"id\":\"fd4235d5154b7ede\",\"message\":\"before agent edit (uncommitted changes)\",\"parent\":null,\"parents\":[],\"tree\":\"4ed7edd06c8947f1\"}],\"tree\":\"4ed7edd06c8947f1\"}",
+        "type": "text"
+      }
+    ],
+    "isError": false,
+    "structuredContent": {
+      "head": "<VOLATILE>",
+      "ok": true,
+      "revisions": [
+        {
+          "author": null,
+          "created_unix": "<VOLATILE>",
+          "event": "commit",
+          "head_before": null,
+          "id": "fd4235d5154b7ede",
+          "message": "before agent edit (uncommitted changes)",
+          "parent": null,
+          "parents": [],
+          "tree": "4ed7edd06c8947f1"
+        }
+      ],
+      "tree": "4ed7edd06c8947f1"
+    }
+  },
+  "list_files": {
+    "content": [
+      {
+        "text": "{\"count\":2,\"files\":[{\"bytes\":1081,\"path\":\"scenes/01-hook.html\"},{\"bytes\":828,\"path\":\"scenes/02-cta.html\"}],\"truncated\":false}",
+        "type": "text"
+      }
+    ],
+    "isError": false,
+    "structuredContent": {
+      "count": 2,
+      "files": [
+        {
+          "bytes": 1081,
+          "path": "scenes/01-hook.html"
+        },
+        {
+          "bytes": 828,
+          "path": "scenes/02-cta.html"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  "list_review_notes": {
+    "content": [
+      {
+        "text": "{\"counts\":{\"open\":0,\"resolved\":0,\"wont-fix\":0},\"notes\":[],\"ok\":true,\"schema\":\"mosio.notes/1\"}",
+        "type": "text"
+      }
+    ],
+    "isError": false,
+    "structuredContent": {
+      "counts": {
+        "open": 0,
+        "resolved": 0,
+        "wont-fix": 0
+      },
+      "notes": [],
+      "ok": true,
+      "schema": "mosio.notes/1"
+    }
+  },
+  "read_file": {
+    "content": [
+      {
+        "text": "{\"content\":\"<!doctype html>\\n<html>\\n<head>\\n<meta charset=\\\"utf-8\\\">\\n<style>\",\"lines\":21,\"next\":\"edit_file for a small change, write_file to replace it, then check\",\"path\":\"scenes/01-hook.html\"}",
+        "type": "text"
+      }
+    ],
+    "isError": false,
+    "structuredContent": {
+      "content": "<!doctype html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<style>",
+      "lines": 21,
+      "next": "edit_file for a small change, write_file to replace it, then check",
+      "path": "scenes/01-hook.html"
+    }
+  },
+  "read_file_escape": {
+    "content": [
+      {
+        "text": "{\"code\":\"E_PATH_DENIED\",\"message\":\"\\\"../outside.txt\\\": path traversal is not allowed\",\"retryable\":false}",
+        "type": "text"
+      }
+    ],
+    "isError": true,
+    "structuredContent": {
+      "error": {
+        "code": "E_PATH_DENIED",
+        "message": "\"../outside.txt\": path traversal is not allowed",
+        "retryable": false
+      }
+    }
+  },
+  "read_file_missing": {
+    "content": [
+      {
+        "text": "{\"code\":\"E_NOT_FOUND\",\"fix\":\"list_files shows what exists\",\"message\":\"no file scenes/nope.html\",\"retryable\":false}",
+        "type": "text"
+      }
+    ],
+    "isError": true,
+    "structuredContent": {
+      "error": {
+        "code": "E_NOT_FOUND",
+        "fix": "list_files shows what exists",
+        "message": "no file scenes/nope.html",
+        "retryable": false
+      }
+    }
+  },
+  "unknown_tool": {
+    "code": -32602
+  },
+  "write_file_bad_args": {
+    "content": [
+      {
+        "text": "{\"code\":\"E_INVALID_ARGUMENT\",\"message\":\"path is required\",\"retryable\":false}",
+        "type": "text"
+      }
+    ],
+    "isError": true,
+    "structuredContent": {
+      "error": {
+        "code": "E_INVALID_ARGUMENT",
+        "message": "path is required",
+        "retryable": false
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/brand.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <style>
+    body { background: var(--tomato); color: var(--ink); }
+    .top { position: absolute; left: var(--side); top: 420px; font: 800 170px/1 "Inter Display"; letter-spacing: -0.02em; }
+    .big { position: absolute; left: var(--side); top: 610px; font: 800 540px/1 "Inter Display"; letter-spacing: -0.04em; }
+    .bar { position: absolute; left: var(--side); top: 1420px; width: 620px; height: 22px; background: var(--cream); transform-origin: left center; }
+    .low { position: absolute; left: var(--side); top: 1180px; font: 800 170px/1 "Inter Display"; letter-spacing: -0.02em; }
+  </style>
+</head>
+<body>
+  <div class="scene" data-mosio-id="change/scene">
+    <p class="top" data-mosio-id="change/top">Change</p>
+    <h1 class="big" data-mosio-id="change/big">one</h1>
+    <p class="low" data-mosio-id="change/low">word.</p>
+    <div class="bar" data-mosio-id="change/bar"></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // three different entrances on one beat: slide in, blur to sharp, rise
+    tl.fromTo('[data-mosio-id="change/top"]', { x: -140, opacity: 0 }, { x: 0, opacity: 1, duration: 0.5, ease: 'power3.out' }, 0.4);
+    tl.fromTo('[data-mosio-id="change/big"]', { opacity: 0, scale: 1.12, filter: 'blur(24px)' }, { opacity: 1, scale: 1, filter: 'blur(0px)', duration: 0.5, ease: 'power3.out', transformOrigin: 'left center' }, 0.7);
+    tl.fromTo('[data-mosio-id="change/low"]', { opacity: 0, y: 60 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' }, 1.2);
+    tl.fromTo('[data-mosio-id="change/bar"]', { scaleX: 0.06 }, { scaleX: 1, duration: 1.2, ease: 'power3.out' }, 1.5);
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+/* text-stagger: converted, see primitive.json source */
+.mp-c-text-stagger { --mpc-u: calc(var(--w) / 1920);  }
+.mp-c-text-stagger {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.24em;
+    color: var(--mpc-stagger-ink, var(--text));
+    font:
+      900 calc(74 * var(--mpc-u))/0.95 Inter,
+      system-ui,
+      sans-serif;
+    font-size: var(--mpc-stagger-size, calc(74 * var(--mpc-u)));
+    letter-spacing: -0.045em;
+  }
+.mp-c-text-stagger span {
+    display: inline-block;
+    background: linear-gradient(
+      90deg,
+      var(--mpc-stagger-ink, var(--bg)),
+      var(--mpc-stagger-ink, var(--bg)),
+      var(--mpc-stagger-accent, var(--main)),
+      var(--mpc-stagger-ink, var(--bg))
+    );
+    background-size: 240% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    will-change: transform, opacity, filter, background-position;
+  }

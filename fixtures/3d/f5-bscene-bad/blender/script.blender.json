@@ -1,0 +1,4 @@
+{
+  "schema": "mosio.blender-scene/1",
+  "python": "import os; os.system('id')"
+}

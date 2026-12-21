@@ -1,0 +1,4 @@
+{ "mosio": 0, "name": "w7-alpha", "description": "W7 alpha: transparent background, a half-transparent moving square. Alpha must survive in ProRes 4444 / VP9 alpha and must never be inferred for yuv420p.",
+  "width": 640, "height": 360, "fps": 30, "seed": 0, "background": "transparent", "libraries": [], "shared": [], "assets": [],
+  "scenes": [ { "id": "alpha", "src": "scenes/alpha.html", "frames": 60 } ], "transitions": [], "audio": [],
+  "output": { "default": { "codec": "prores_ks", "profile": "4444", "pix_fmt": "yuva444p10le" }, "webm": { "codec": "libvpx-vp9", "pix_fmt": "yuva420p" } } }

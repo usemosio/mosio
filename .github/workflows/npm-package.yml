@@ -1,0 +1,532 @@
+name: npm-package
+
+# Builds the npm packages (@usemosio/cli, @usemosio/cli-linux-x64, -darwin-arm64, -darwin-x64, -win32-x64), runs
+# `npm pack`, and proves the tarballs install and render in a clean Debian 13 container as an unprivileged user, on
+# clean macOS runners (Apple silicon and Intel) and on a clean Windows runner from PowerShell. Each platform package
+# is built on its own OS. It publishes NOTHING by itself: the
+# publish job runs only from a manual workflow_dispatch with publish=true (npm trusted publishing, NPM_TOKEN as fallback), and
+# is a --dry-run unless dry_run is also set to false. A real publish is followed by the `release` job: the GitHub release gets the
+# platform archives and SHA256SUMS that install.sh / install.ps1 / Homebrew download (scripts/release-attach.sh), and a
+# keyless Sigstore build-provenance attestation of them that install.sh / install.ps1 check. Release checklist: docs/design/NPM-DISTRIBUTION.md.
+#
+# Token rule: the jobs that build (cargo build scripts, npm ci, everything a dependency runs) hold a read-only token and no
+# secret that can write anything; they hand their tarballs on as Actions artifacts. Only `publish` (npm) and `release`
+# (GitHub release, attestation, Homebrew) get write access, and neither builds or installs dependencies.
+
+on:
+  pull_request:
+    paths:
+      - "packaging/npm/**"
+      - "scripts/npm-clean-install-proof.sh"
+      - "scripts/kit-offline-proof.sh"
+      - "scripts/npm-clean-install-proof-win.sh"
+      - "toolchain.lock.json"
+      - ".github/workflows/npm-package.yml"
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Run the publish job (needs the NPM_TOKEN secret)"
+        type: boolean
+        default: false
+      dry_run:
+        description: "npm publish --dry-run (set false to really publish)"
+        type: boolean
+        default: true
+      version:
+        description: "Package version, e.g. 0.1.0-next.1 (empty: the version in crates/mosio/Cargo.toml)"
+        type: string
+        default: ""
+      dist_tag:
+        description: "npm dist-tag: latest (what `npm i -g @usemosio/cli` installs), or next for a preview"
+        type: string
+        default: latest
+
+concurrency:
+  group: npm-package-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+# the release binaries carry a DSN (MOSIO_SENTRY_DSN_BUILD below): what the proof jobs below hit is tagged `ci`, not production
+env:
+  MOSIO_SENTRY_ENV: ci
+
+jobs:
+  pack:
+    name: build and npm pack
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'depot-ubuntu-24.04-16' }}
+    timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 40 || 80 }}
+    container:
+      image: debian:trixie
+      options: --init --privileged --security-opt seccomp=unconfined
+    steps:
+      - name: Base packages
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates curl rsync python3 gh >/dev/null
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false   # no token left in .git/config for build scripts to find
+      - name: Provision toolchain (Rust, Node)
+        run: scripts/e2b/template/provision.sh "$GITHUB_WORKSPACE" 2>&1 | tail -20
+      - name: Launcher unit tests
+        run: . /etc/profile.d/mosio-ci.sh && node --test packaging/npm/test/*.test.mjs
+      - name: Build binaries and the Studio
+        env:
+          MOSIO_RELEASE_VERSION: ${{ inputs.version }}
+          # error reporting on by default in released binaries (docs/TELEMETRY.md): the Sentry DSN of project
+          # the Sentry project mosio-core, from the repo secret, baked in at compile time; never in pull-request builds
+          MOSIO_SENTRY_DSN_BUILD: ${{ github.event_name != 'pull_request' && secrets.MOSIO_CLI_SENTRY_DSN || '' }}
+        run: |
+          . /etc/profile.d/mosio-ci.sh
+          # the linux-x64 binary must start on Debian 12 / Ubuntu 22.04 (glibc 2.35+): link against glibc 2.28 with zig as the
+          # linker and C compiler, not against this container's glibc 2.41
+          apt-get update -qq && apt-get install -y -qq --no-install-recommends python3-pip >/dev/null
+          pip install --break-system-packages --quiet ziglang==0.13.0
+          cargo install --locked cargo-zigbuild --version 0.19.8
+          rustup target add x86_64-unknown-linux-gnu
+          cargo zigbuild --release --locked -p mosio --features mosio/transcribe -p mosio-agent --target x86_64-unknown-linux-gnu.2.28
+          for b in mosio mosio-agent; do
+            max=$(objdump -T target/x86_64-unknown-linux-gnu/release/$b | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -V | tail -1)
+            echo "$b needs glibc <= $max"
+            [ "$(printf '%s\n2.31\n' "$max" | sort -V | tail -1)" = 2.31 ] || { echo "$b needs glibc $max (> 2.31)"; exit 1; }
+          done
+          npm ci --no-audit --no-fund
+          npm run build:studio
+      - name: Build the packages and npm pack
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          . /etc/profile.d/mosio-ci.sh
+          # this launcher tarball is the one published: it lists every platform package; npm installs only the one for the machine
+          node packaging/npm/build.mjs --bin-dir target/x86_64-unknown-linux-gnu/release --out out/npm --optional-platforms linux-x64,darwin-arm64,darwin-x64,win32-x64 ${VERSION:+--version "$VERSION"}
+          ls -l out/npm
+      # The clean-install job gets the tarballs through the Actions cache, keyed to this run: the cache does not
+      # count against the account's artifact storage quota, which, once full, failed every pull request here.
+      - uses: actions/cache/save@v4
+        with:
+          key: npm-tarballs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            out/npm/*.tgz
+            out/npm/packages.json
+      # the hand-off to `publish` and `release`: an artifact, which needs no write token in this job
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: npm-tarballs-linux-x64
+          path: out/npm/*.tgz
+          if-no-files-found: error
+          retention-days: 3
+
+  pack-macos:
+    name: build and npm pack (${{ matrix.platform }})
+    # Depot macOS (Apple M2): x64 is cross-built for x86_64-apple-darwin and proven under Rosetta 2 (macos.yml)
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'macos-latest' || 'depot-macos-15' }}
+    timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 60 || 120 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: darwin-arm64, target: aarch64-apple-darwin, arch: arm64 }
+          - { platform: darwin-x64, target: x86_64-apple-darwin, arch: x64 }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false   # no token left in .git/config for build scripts to find
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Rust toolchain (rust-toolchain.toml)
+        run: |
+          command -v rustup || { curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none; echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"; export PATH="$HOME/.cargo/bin:$PATH"; }
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add ${{ matrix.target }}
+      - name: Build binaries and the Studio
+        env:
+          MOSIO_RELEASE_VERSION: ${{ inputs.version }}
+          # error reporting on by default in released binaries (docs/TELEMETRY.md): the Sentry DSN of project
+          # the Sentry project mosio-core, from the repo secret, baked in at compile time; never in pull-request builds
+          MOSIO_SENTRY_DSN_BUILD: ${{ github.event_name != 'pull_request' && secrets.MOSIO_CLI_SENTRY_DSN || '' }}
+        run: |
+          # whisper-rs (transcribe) builds whisper.cpp with cmake and needs libclang for its bindings: Xcode's
+          export LIBCLANG_PATH="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib"
+          [ -d "$LIBCLANG_PATH" ] || export LIBCLANG_PATH=/Library/Developer/CommandLineTools/usr/lib
+          cargo build --release --locked -p mosio --features mosio/transcribe -p mosio-agent --target ${{ matrix.target }}
+          npm ci --no-audit --no-fund
+          npm run build:studio
+      - name: Build the platform package and npm pack
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          node packaging/npm/build.mjs --platform ${{ matrix.platform }} --bin-dir target/${{ matrix.target }}/release --out out/npm --optional-platforms linux-x64,darwin-arm64,darwin-x64,win32-x64 ${VERSION:+--version "$VERSION"}
+          # the launcher built here serves only this job's install proof (Depot keeps the Linux and macOS caches
+          # apart); the published launcher is the Linux pack job's
+          mkdir -p out/npm/launcher && mv out/npm/usemosio-cli-[0-9]*.tgz out/npm/launcher/
+          mv out/npm/packages.json out/npm/packages-${{ matrix.platform }}.json
+          ls -l out/npm
+      - uses: actions/cache/save@v4
+        with:
+          key: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            out/npm/*.tgz
+            out/npm/launcher/*.tgz
+            out/npm/packages-*.json
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: npm-tarballs-${{ matrix.platform }}
+          path: out/npm/usemosio-cli-${{ matrix.platform }}-*.tgz
+          if-no-files-found: error
+          retention-days: 3
+
+  clean-install-macos:
+    name: clean install proof (${{ matrix.platform }})
+    needs: pack-macos
+    # Depot macOS (Apple M2): x64 is cross-built for x86_64-apple-darwin and proven under Rosetta 2 (macos.yml)
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'macos-latest' || 'depot-macos-15' }}
+    timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 30 || 60 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: darwin-arm64, target: aarch64-apple-darwin, arch: arm64 }
+          - { platform: darwin-x64, target: x86_64-apple-darwin, arch: x64 }
+    steps:
+      - name: Rosetta 2 (the x64 proof runs under it)
+        if: matrix.arch == 'x64'
+        run: /usr/bin/pgrep -q oahd || sudo softwareupdate --install-rosetta --agree-to-license
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          # the Node of the Mac being proven: npm and the launcher pick the platform package by process.arch
+          architecture: ${{ matrix.arch }}
+      - uses: actions/cache/restore@v4
+        with:
+          key: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            out/npm/*.tgz
+            out/npm/launcher/*.tgz
+            out/npm/packages-*.json
+          fail-on-cache-miss: true
+      - name: Proof (no checkout, no Homebrew FFmpeg on PATH, a fresh MOSIO_HOME)
+        run: |
+          set -x
+          P=$PWD/out/npm
+          export NPM_CONFIG_PREFIX=$RUNNER_TEMP/npm-global MOSIO_HOME=$RUNNER_TEMP/mosio-home
+          export PATH="$NPM_CONFIG_PREFIX/bin:/usr/bin:/bin:/usr/sbin:/sbin:$(dirname "$(command -v node)")"
+          ! command -v ffmpeg
+          node -p 'process.arch' | grep -qx '${{ matrix.arch }}'
+          npm i -g $P/launcher/usemosio-cli-[0-9]*.tgz $P/usemosio-cli-${{ matrix.platform }}-*.tgz
+          mosio --version
+          bin="$(node -e 'const p=require("path");console.log(p.join(p.dirname(require.resolve("@usemosio/cli-${{ matrix.platform }}/package.json",{paths:[process.argv[1]]})),"bin","mosio"))' "$NPM_CONFIG_PREFIX/lib/node_modules/@usemosio/cli")"
+          file "$bin" && codesign --verify --strict "$bin"
+          mkdir -p "$RUNNER_TEMP/w" && cd "$RUNNER_TEMP/w"
+          mosio init ./v
+          mosio check ./v
+          if [ '${{ matrix.arch }}' = x64 ]; then
+            # CI runs x64 under Rosetta 2, which translates chrome-headless-shell on its first launch (>30s, so
+            # Browser.getVersion times out). A native Intel Mac has no such step: warm the translation once.
+            mosio render ./v -o v.mp4 > /dev/null 2>&1 || true
+          fi
+          time mosio render ./v -o v.mp4
+          "$MOSIO_HOME/ffmpeg/bin/ffprobe" -v error -show_entries stream=codec_name,width,height,nb_frames -of default=nw=1 v.mp4
+          mosio doctor || true
+
+  old-glibc:
+    name: starts on an older glibc (${{ matrix.image }})
+    needs: pack
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'depot-ubuntu-24.04-16' }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:bookworm", "ubuntu:22.04"]
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - name: Base packages
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates tar gzip >/dev/null
+      - uses: actions/cache/restore@v4
+        with:
+          key: npm-tarballs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            out/npm/*.tgz
+            out/npm/packages.json
+          fail-on-cache-miss: true
+      - name: The shipped binaries run --version
+        run: |
+          mkdir x && tar -xzf out/npm/usemosio-cli-linux-x64-*.tgz -C x
+          ldd --version
+          x/package/bin/mosio --version
+          ! ldd x/package/bin/mosio-agent | grep "not found"
+
+  clean-install:
+    name: clean install proof (Debian 13, unprivileged user)
+    needs: pack
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'depot-ubuntu-24.04-16' }}
+    timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 30 || 60 }}
+    container:
+      image: debian:trixie
+      options: --init --privileged --security-opt seccomp=unconfined
+    steps:
+      - name: Base packages
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates curl rsync python3 >/dev/null
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false   # no token left in .git/config for build scripts to find
+      - uses: actions/cache/restore@v4
+        with:
+          key: npm-tarballs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            out/npm/*.tgz
+            out/npm/packages.json
+          fail-on-cache-miss: true
+      - name: Tarballs
+        run: mkdir -p tarballs && mv out/npm/*.tgz out/npm/packages.json tarballs/ && ls -l tarballs
+      - name: Image with Node and Chromium's system libraries
+        # provision.sh also installs FFmpeg and fonts; the proof script removes them again before it starts
+        run: scripts/e2b/template/provision.sh "$GITHUB_WORKSPACE" 2>&1 | tail -5
+      - name: Unprivileged user namespaces
+        run: sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Proof
+        run: . /etc/profile.d/mosio-ci.sh && MOSIO_PROOF_DESTRUCTIVE=1 scripts/npm-clean-install-proof.sh tarballs /tmp/npm-proof
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: npm-proof-evidence
+          path: /tmp/npm-proof
+          if-no-files-found: ignore
+          retention-days: 3
+
+  # The Windows platform package, built on Windows (MSVC). Without the `transcribe` feature for now: whisper's native
+  # build on MSVC is not set up yet, so `mosio transcribe` answers that it is not in this build.
+  pack-win32:
+    name: build and npm pack (windows-x64)
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'windows-latest' || 'depot-windows-2025-8' }}
+    timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 60 || 120 }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false   # no token left in .git/config for build scripts to find
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Rust toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: windows-x64-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: windows-x64-
+      - name: Launcher unit tests
+        run: node --test packaging/npm/test/*.test.mjs
+      - name: Build binaries and the Studio
+        env:
+          MOSIO_RELEASE_VERSION: ${{ inputs.version }}
+          # error reporting on by default in released binaries (docs/TELEMETRY.md): the Sentry DSN of project
+          # the Sentry project mosio-core, from the repo secret, baked in at compile time; never in pull-request builds
+          MOSIO_SENTRY_DSN_BUILD: ${{ github.event_name != 'pull_request' && secrets.MOSIO_CLI_SENTRY_DSN || '' }}
+        run: |
+          cargo build --release --locked -p mosio -p mosio-agent
+          npm ci --no-audit --no-fund
+          npm run build:studio
+      - name: Build the packages and npm pack
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          node packaging/npm/build.mjs --platform win32-x64 --out out/npm --optional-platforms linux-x64,darwin-arm64,darwin-x64,win32-x64 ${VERSION:+--version "$VERSION"}
+          ls -l out/npm
+      - uses: actions/cache/save@v4
+        with:
+          key: npm-tarballs-win32-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            out/npm/*.tgz
+            out/npm/packages.json
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: npm-tarballs-win32-x64
+          path: out/npm/usemosio-cli-win32-x64-*.tgz
+          if-no-files-found: error
+          retention-days: 3
+
+  clean-install-win:
+    name: clean install proof (Windows, PowerShell)
+    needs: pack-win32
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'windows-latest' || 'depot-windows-2025-4' }}
+    timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 30 || 60 }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false   # no token left in .git/config for build scripts to find
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/cache/restore@v4
+        with:
+          key: npm-tarballs-win32-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            out/npm/*.tgz
+            out/npm/packages.json
+          fail-on-cache-miss: true
+      - name: Proof
+        run: scripts/npm-clean-install-proof-win.sh out/npm "$RUNNER_TEMP/npm-proof-win"
+      - name: Summary
+        if: always()
+        run: cat "$RUNNER_TEMP/npm-proof-win/summary.txt" >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: npm-proof-evidence-win32
+          path: ${{ runner.temp }}/npm-proof-win
+          if-no-files-found: ignore
+          retention-days: 3
+
+  publish:
+    name: publish (manual only)
+    needs: [pack, clean-install, pack-macos, clean-install-macos, pack-win32, clean-install-win]
+    # Never on a tag or a pull request by itself: only a person starting this workflow with publish=true.
+    if: github.repository == 'usemosio/mosio' && github.event_name == 'workflow_dispatch' && inputs.publish == true
+    runs-on: ubuntu-latest   # GitHub-hosted (the job runs only in usemosio/mosio): npm trusted publishing and provenance need it
+    timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 45 || 90 }}
+    permissions:
+      contents: read
+      id-token: write   # npm trusted publishing and provenance (sigstore) need the OIDC token
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false   # no token left in .git/config for build scripts to find
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: npm-tarballs-*
+          path: tarballs
+          merge-multiple: true
+      - run: ls -l tarballs
+      # npm 11.5.1+ signs in through npm trusted publishing (this repo and workflow are the trusted publisher of
+      # every @usemosio/cli* package): no token. NPM_TOKEN is only the fallback for a package npm does not know yet.
+      - name: npm with trusted publishing
+        run: npm install -g npm@11 && npm --version
+      - name: Publish with provenance
+        env:
+          DIST_TAG: ${{ inputs.dist_tag }}
+        run: |
+          tag="${DIST_TAG:-next}"
+          case "$tag" in *[!a-z0-9.-]*) echo "bad dist_tag"; exit 1;; esac
+          dry=false; [ "${{ inputs.dry_run }}" = "true" ] && dry=true
+          flags="--access public"
+          [ "$dry" = "true" ] && flags="$flags --dry-run"
+          spec_of() { tar xzf "$1" -O package/package.json | node -p 'const p=JSON.parse(require("fs").readFileSync(0));p.name+"@"+p.version'; }
+          # a rerun (after a maintainer approved a staged package) skips what the registry already has
+          publish() { # tarball, tag
+            if [ "$dry" != "true" ] && [ -n "$(npm view "$(spec_of "$1")" version 2>/dev/null)" ]; then echo "$(spec_of "$1") already published"; return 0; fi
+            npm publish "$1" $flags --tag "$2"
+          }
+          # ./ : without it npm reads tarballs/x.tgz as a GitHub user/repo
+          platforms="./tarballs/usemosio-cli-linux-x64-*.tgz ./tarballs/usemosio-cli-darwin-arm64-*.tgz ./tarballs/usemosio-cli-darwin-x64-*.tgz ./tarballs/usemosio-cli-win32-x64-*.tgz"
+          for t in $platforms; do publish "$t" "$tag"; done
+          # the launcher only after all 4 platform packages at this version are visible on the registry (up to ~30 min: npm has taken 12 minutes to show a version).
+          # A platform package that npm stages for approval is not visible yet: then the launcher is published under a
+          # side tag and latest/next stay where they were, so no install can resolve a launcher without its platform.
+          live=true; SECONDS=0   # one 30 minute budget for all four
+          if [ "$dry" != "true" ]; then
+            for t in $platforms; do
+              spec=$(spec_of "$t"); ok=false
+              while :; do
+                if [ -n "$(npm view "$spec" version 2>/dev/null)" ]; then ok=true; break; fi
+                [ "$SECONDS" -ge 1800 ] && break
+                sleep 20
+              done
+              if [ "$ok" != "true" ]; then live=false; echo "::warning::$spec is not visible on the registry (staged, awaiting approval?)"; fi
+            done
+          fi
+          for t in ./tarballs/usemosio-cli-[0-9]*.tgz; do
+            if [ "$live" = "true" ]; then publish "$t" "$tag"; else publish "$t" pending-platforms; fi
+          done
+          if [ "$dry" != "true" ] && [ "$live" = "true" ]; then
+            # every package gets both tags on the same version, so latest and next never disagree across packages
+            for t in ./tarballs/usemosio-cli-*.tgz; do
+              spec=$(spec_of "$t")
+              for tg in latest next; do npm dist-tag add "$spec" "$tg"; done
+            done
+          fi
+          if [ "$live" != "true" ]; then
+            echo "::error::Platform packages are not live yet, so latest and next were NOT moved. The launcher is published under the tag pending-platforms only. Approve the staged @usemosio/cli-* packages on npm, then rerun this workflow (publish=true, same dist_tag): it will move latest and next."
+            exit 1
+          fi
+
+  # After a real publish: the same tarballs become the GitHub release's assets (mosio-<platform>.tar.gz / .zip + SHA256SUMS), which
+  # install.sh, install.ps1 and the Homebrew formula download. A failure here never undoes the npm publish. Releases created with
+  # the workflow token do not start another npm-package run from the new tag.
+  release:
+    name: GitHub release assets and Homebrew
+    needs: [publish]
+    if: github.repository == 'usemosio/mosio' && github.event_name == 'workflow_dispatch' && inputs.publish == true && inputs.dry_run == false && needs.publish.result == 'success'
+    runs-on: ubuntu-latest   # the job runs only in usemosio/mosio
+    timeout-minutes: 15
+    permissions:
+      contents: write       # creates the release and uploads its assets
+      id-token: write       # keyless signing (Sigstore) of the attestation
+      attestations: write   # records it with GitHub
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: npm-tarballs-*
+          path: tarballs
+          merge-multiple: true
+      - run: ls -l tarballs
+      - name: Attach the platform archives and SHA256SUMS to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(tar xzf "$(ls tarballs/usemosio-cli-linux-x64-*.tgz)" -O package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0)).version')
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          scripts/release-attach.sh "$version" --from-dir tarballs --refresh-notes --target "${{ github.sha }}" --keep out/release --repo "${{ github.repository }}"
+      # Build provenance of exactly the files install.sh / install.ps1 download, signed with this workflow's identity
+      # (no key to keep). Anyone checks it with `gh attestation verify FILE --repo usemosio/mosio`; the installers
+      # check the bundle attached here with gh or cosign when one is installed.
+      - name: Attest the release archives
+        id: attest
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            out/release/mosio-*.tar.gz
+            out/release/mosio-*.zip
+            out/release/SHA256SUMS
+      - name: Attach the attestation bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          cp "$BUNDLE" out/release/mosio.sigstore.json
+          gh release upload "v$VERSION" out/release/mosio.sigstore.json --clobber --repo "${{ github.repository }}"
+      # Skips cleanly without the HOMEBREW_TAP_TOKEN secret (a token with write access to usemosio/homebrew-tap) and for prereleases.
+      - name: Update the Homebrew formula
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: scripts/homebrew-formula.sh "$VERSION" out/release/SHA256SUMS --out out/release/mosio.rb --push

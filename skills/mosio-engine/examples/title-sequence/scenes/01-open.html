@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/brand.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <style>
+    body { background: var(--paper); color: var(--ink); }
+    .sun { position: absolute; right: -170px; top: 170px; width: 760px; height: 760px; border-radius: 50%; background: var(--accent); }
+    .kicker { position: absolute; left: var(--margin); top: 150px; font: 400 40px/1.2 "Inter"; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+    .rule { position: absolute; left: var(--margin); top: 232px; width: 1632px; height: 6px; background: var(--ink); transform-origin: left center; }
+    .title { position: absolute; left: var(--margin); top: 330px; font: 800 250px/1 "Inter Display"; letter-spacing: -0.03em; }
+    .sub { position: absolute; left: var(--margin); top: 880px; font: 300 56px/1.2 "Inter"; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="scene" data-mosio-id="open/scene">
+    <div class="sun" data-mosio-id="open/sun"></div>
+    <p class="kicker" data-mosio-id="open/kicker">Documentary short</p>
+    <div class="rule" data-mosio-id="open/rule"></div>
+    <h1 class="title" data-mosio-id="open/title">
+      <span class="mask"><span data-mosio-id="open/word-1">Salt</span></span>
+      <span class="mask"><span data-mosio-id="open/word-2">Fields</span></span>
+    </h1>
+    <p class="sub" data-mosio-id="open/sub">One harvest, told in four weeks</p>
+  </div>
+  <script>
+    // timing constants, in seconds on the 30 fps grid
+    const T = { land: 0.1, gap: 0.2, sub: 0.9 };
+    const tl = gsap.timeline({ paused: true });
+    // frame 0 already shows the kicker, a stub of the rule and the sun; the title enters at once
+    tl.fromTo('[data-mosio-id="open/rule"]', { scaleX: 0.12 }, { scaleX: 1, duration: 0.9, ease: 'power3.out' }, 0);
+    tl.fromTo('[data-mosio-id="open/word-1"]', { yPercent: 115 }, { yPercent: 0, duration: 0.9, ease: 'expo.out' }, T.land);
+    tl.fromTo('[data-mosio-id="open/word-2"]', { yPercent: 115 }, { yPercent: 0, duration: 0.9, ease: 'expo.out' }, T.land + T.gap);
+    tl.fromTo('[data-mosio-id="open/sub"]', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' }, T.sub);
+    // the only thing that keeps moving is the ground shape behind the type
+    tl.fromTo('[data-mosio-id="open/sun"]', { y: 50 }, { y: -30, duration: 2.6, ease: 'sine.inOut' }, 0);
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

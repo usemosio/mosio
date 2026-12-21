@@ -1,0 +1,116 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "qr-pay-scan",
+  "title": "QR pay scan",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "A scan line sweeps a drawn, decorative QR pattern (it encodes nothing), the pattern dims, a check badge draws and the paid amount counts up in rupiah.",
+  "api": "MosioPrims.qrPayScan(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds the QR card and the text block (beside it, or below it in a tall box).",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "shop": {
+      "type": "string",
+      "default": "Kopi Senja",
+      "description": "Shop name above the hint.",
+      "maxLength": 40
+    },
+    "hint": {
+      "type": "string",
+      "default": "Pembayaran QR",
+      "description": "Hint shown until the scan completes.",
+      "maxLength": 40
+    },
+    "amount": {
+      "type": "integer",
+      "default": 45000,
+      "min": 1,
+      "max": 1000000000000.0,
+      "description": "Amount in whole rupiah, written Rp45.000 and counted up from Rp0."
+    },
+    "success": {
+      "type": "string",
+      "default": "Pembayaran berhasil",
+      "description": "Line under the amount.",
+      "maxLength": 40
+    },
+    "seed": {
+      "type": "integer",
+      "default": 7,
+      "min": 1,
+      "max": 999,
+      "description": "Seed of the QR-like pattern (a drawn pattern, not a scannable code)."
+    }
+  },
+  "timing": {
+    "natural_s": 4.3,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "bg",
+    "accent",
+    "main",
+    "text-on-accent",
+    "font-display",
+    "radius"
+  ],
+  "use_when": [
+    "a cashless / QR payment moment in a shop or app video",
+    "a payment-success beat with the amount"
+  ],
+  "avoid_when": [
+    "a real, scannable QR code (this pattern is only drawn)",
+    "a full checkout flow"
+  ],
+  "pairs_with": [
+    "receipt-print",
+    "price-drop",
+    "pop"
+  ],
+  "usage": "MosioPrims.qrPayScan(tl, '[data-mosio-id=\"pay/root\"]', { at: 0.2, amount: 45000 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 150,
+    "frames": [
+      24,
+      76,
+      132
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

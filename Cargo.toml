@@ -1,0 +1,23 @@
+[workspace]
+resolver = "3"
+members = ["crates/mosio", "crates/mosio-agent", "crates/mosio-telemetry", "crates/mosio-tools", "crates/mosio-winfs"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/usemosio/mosio"
+homepage = "https://mosio.me"
+
+[profile.release]
+debug = "line-tables-only"
+overflow-checks = true
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+redundant_clone = "warn"
+needless_collect = "warn"
+ref_option = "warn"
+undocumented_unsafe_blocks = "warn"
+allow_attributes = "warn"

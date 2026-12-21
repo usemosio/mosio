@@ -1,0 +1,94 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "split-reveal",
+  "title": "Split reveal",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "Words or letters slide up out of a mask.",
+  "api": "MosioPrims.splitReveal(tl, target, vars)",
+  "target": "Text elements; their text nodes are split in place, inline markup is kept.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "by": {
+      "type": "string",
+      "default": "words",
+      "enum": [
+        "words",
+        "chars"
+      ],
+      "description": "Piece to reveal. Letters stagger one frame apart, words 90 ms apart."
+    },
+    "stagger": {
+      "type": "number|null",
+      "default": null,
+      "min": 0,
+      "max": 0.25,
+      "description": "Seconds between pieces; null = the rule for `by`."
+    }
+  },
+  "timing": {
+    "natural_s": 0.7,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out",
+  "tokens": [
+    "text",
+    "accent"
+  ],
+  "use_when": [
+    "hero headlines of 2-8 words",
+    "kinetic type with a few emphasised words"
+  ],
+  "avoid_when": [
+    "sentences longer than 10 words (use per-word-rise)",
+    "letter-by-letter on more than 24 letters, which drags"
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "title-card",
+    "clip-reveal"
+  ],
+  "usage": "MosioPrims.splitReveal(tl, '.headline', { by: 'chars', at: 0.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      10,
+      40,
+      73
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

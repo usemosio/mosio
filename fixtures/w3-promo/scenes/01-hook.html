@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/brand.css">
+  <style>
+    /* Plain CSS @keyframes, no JS: Mosio seeks them through document.getAnimations(). */
+    .bg { position: absolute; inset: -40px; background: url("/assets/img/hook-bg.png") center / cover; animation: drift 10.5s linear both; }
+    @keyframes drift { from { transform: scale(1.08) translateX(0); } to { transform: scale(1.0) translateX(-40px); } }
+    .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(11,16,32,.92) 0%, rgba(11,16,32,.55) 60%, rgba(11,16,32,.2) 100%); }
+    .copy { position: absolute; left: 140px; top: 260px; width: 1100px; }
+    .kicker { opacity: 0; animation: rise .7s cubic-bezier(.2,.8,.2,1) .3s both; }
+    h1 { font-size: 132px; margin-top: 28px; opacity: 0; animation: rise .9s cubic-bezier(.2,.8,.2,1) .6s both; }
+    .price { display: inline-block; margin-top: 48px; font-size: 96px; font-weight: 800; color: var(--accent); opacity: 0;
+             animation: pop .6s cubic-bezier(.3,1.6,.5,1) 1.6s both, pulse 1.2s ease-in-out 3s 4 alternate; }
+    @keyframes rise { from { opacity: 0; transform: translateY(60px); } to { opacity: 1; transform: none; } }
+    @keyframes pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
+    @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+  </style>
+</head>
+<body>
+  <div class="scene">
+    <div class="bg" data-mosio-id="hook/bg"></div>
+    <div class="shade"></div>
+    <div class="copy">
+      <div class="kicker" data-mosio-id="hook/kicker">New this season</div>
+      <h1 data-mosio-id="hook/title">Faster videos, zero waiting.</h1>
+      <div class="price" data-mosio-id="hook/price">Rp 49k</div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,108 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "whip-pan",
+  "title": "Whip pan",
+  "kind": "transition",
+  "version": "0.1.0",
+  "summary": "Both layers slide together under a blur along the direction of travel.",
+  "api": "MosioPrims.whipPan(tl, target, vars)",
+  "target": "Not used: pass null. Layers are `from` and `to` in vars.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "from": {
+      "type": "selector|null",
+      "default": null,
+      "description": "Outgoing layer (a full-frame element). Needed for modes between and out."
+    },
+    "to": {
+      "type": "selector|null",
+      "default": null,
+      "description": "Incoming layer. Needed for modes between and in."
+    },
+    "mode": {
+      "type": "string",
+      "default": "between",
+      "enum": [
+        "between",
+        "out",
+        "in"
+      ],
+      "description": "between = swap two layers in one scene; out = leave a scene (ends hidden/covered); in = start a scene (from hidden/covered). Out then in cover a hard cut between two scenes."
+    },
+    "dir": {
+      "type": "string",
+      "default": "left",
+      "enum": [
+        "left",
+        "right",
+        "up",
+        "down"
+      ],
+      "description": "Where the content travels: left = the outgoing layer leaves to the left and the next one arrives from the right."
+    },
+    "blur_px": {
+      "type": "number",
+      "default": 40,
+      "min": 0,
+      "max": 200,
+      "description": "Peak blur along the travel axis, pixels."
+    }
+  },
+  "timing": {
+    "natural_s": 0.6,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a slot shorter than the motion shrinks it. A transition has no hold or exit."
+  },
+  "eases": "move power2.inOut on both layers; blur builds with launch and clears with land",
+  "tokens": [],
+  "use_when": [
+    "a fast jump between two related scenes",
+    "high-energy sequences, the same direction as the reading flow"
+  ],
+  "avoid_when": [
+    "calm or serious scenes",
+    "back-to-back with another slide transition"
+  ],
+  "pairs_with": [
+    "glitch-cut",
+    "split-screen",
+    "title-card"
+  ],
+  "usage": "MosioPrims.whipPan(tl, null, { from: '#a', to: '#b', dir: 'left', at: 3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      23,
+      27,
+      30
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

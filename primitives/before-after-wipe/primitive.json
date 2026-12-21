@@ -1,0 +1,101 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "before-after-wipe",
+  "title": "Before after wipe",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "Two drawn panels, before and after: a divider handle sweeps across and settles while the two labels trade emphasis.",
+  "api": "MosioPrims.beforeAfterWipe(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds its own markup.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "before_label": {
+      "type": "string",
+      "default": "Sebelum",
+      "description": "Label of the before panel.",
+      "maxLength": 16
+    },
+    "after_label": {
+      "type": "string",
+      "default": "Sesudah",
+      "description": "Label of the after panel.",
+      "maxLength": 16
+    },
+    "settle": {
+      "type": "integer",
+      "default": 52,
+      "description": "Where the divider settles, percent from the left.",
+      "min": 20,
+      "max": 80
+    }
+  },
+  "timing": {
+    "natural_s": 3.6,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "accent",
+    "surface",
+    "text-on-accent",
+    "font-display"
+  ],
+  "use_when": [
+    "showing a result: cleaned, repaired or restyled",
+    "laundry, repair, makeover or packaging-upgrade shops"
+  ],
+  "avoid_when": [
+    "more than two states (use split-screen-compare)",
+    "real photos (the panels are drawn placeholders)"
+  ],
+  "pairs_with": [
+    "split-screen-compare",
+    "rating-summary",
+    "pop"
+  ],
+  "usage": "MosioPrims.beforeAfterWipe(tl, '[data-mosio-id=\"shop/root\"]', { at: 0.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 144,
+    "frames": [
+      32,
+      64,
+      108
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

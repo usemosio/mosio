@@ -1,0 +1,122 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "text-kinetic",
+  "title": "Kinetic Bounce Type",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "Letters spring up from below one after another, scaling in from nothing, and then keep dancing: each bobs and tilts on its own slow sine while an accent underline draws beneath.",
+  "api": "MosioPrims.textKinetic(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "font_size": {
+      "description": "Size of the text in pixels. Longer text shrinks to fit the frame.",
+      "type": "number",
+      "default": 120,
+      "min": 20,
+      "max": 400
+    },
+    "color": {
+      "description": "Color of the letters.",
+      "type": "string",
+      "default": "var(--bg)"
+    },
+    "accent": {
+      "description": "Color of the underline.",
+      "type": "string",
+      "default": "var(--main)"
+    },
+    "background": {
+      "description": "Fill behind the text. Use transparent to lay the block over your own footage.",
+      "type": "string",
+      "default": "var(--text)"
+    },
+    "speed": {
+      "description": "Playback speed multiplier.",
+      "type": "number",
+      "default": 1,
+      "min": 0.25,
+      "max": 4
+    },
+    "text": {
+      "description": "Word or short phrase.",
+      "type": "string",
+      "default": "KINETIC"
+    }
+  },
+  "timing": {
+    "natural_s": 3,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "bg",
+    "text",
+    "main"
+  ],
+  "use_when": [
+    "A short, loud word or title (kinetic, hype, sale) that should keep a little life after it lands.",
+    "Playful or energetic openers."
+  ],
+  "avoid_when": [
+    "The text should settle perfectly still: use per-character-rise.",
+    "A long sentence: the letters keep moving and it gets hard to read."
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "letter-cascade",
+    "fade"
+  ],
+  "usage": "MosioPrims.textKinetic(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 105,
+    "frames": [
+      16,
+      53,
+      89
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/lifeprompt-team/remotion-scenes",
+    "path": "src/scenes/TextAnimations/TextKinetic.tsx",
+    "licence": "MIT",
+    "commit": "02c7a84241da7010b5f59c420b0110aafd1d6f0d",
+    "author": "lifeprompt-team",
+    "catalogue_item": "blocks/components/text-kinetic",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

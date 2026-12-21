@@ -1,0 +1,433 @@
+[
+ {
+  "fn": "pathProblem",
+  "args": [
+   "scenes/a.html"
+  ],
+  "out": null
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "scenes/a.HTML"
+  ],
+  "out": null
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "shared/x.css"
+  ],
+  "out": null
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "shared/lib/y.js"
+  ],
+  "out": null
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "assets/z.mjs"
+  ],
+  "out": null
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "recipe.lock.json"
+  ],
+  "out": null
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   ""
+  ],
+  "out": "the path is empty or longer than 256 characters"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ],
+  "out": "the path is empty or longer than 256 characters"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "a\\b"
+  ],
+  "out": "the path has a backslash or a NUL"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "a\u0000b"
+  ],
+  "out": "the path has a backslash or a NUL"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "/abs/x.html"
+  ],
+  "out": "the path must be relative to the project"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "scenes//a.html"
+  ],
+  "out": "the path has an empty, '.' or '..' component"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "scenes/./a.html"
+  ],
+  "out": "the path has an empty, '.' or '..' component"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "../a.html"
+  ],
+  "out": "the path has an empty, '.' or '..' component"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "scenes/../a.html"
+  ],
+  "out": "the path has an empty, '.' or '..' component"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   ".mosio/x.html"
+  ],
+  "out": "hidden files and directories (.mosio, .git, ...) are not editable"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "scenes/.hidden.html"
+  ],
+  "out": "hidden files and directories (.mosio, .git, ...) are not editable"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "scenes/.tmp1.html"
+  ],
+  "out": "hidden files and directories (.mosio, .git, ...) are not editable"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "scenes/a.html~"
+  ],
+  "out": "the revision store ignores a.html~, so a change there would not be recorded"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "scenes/node_modules/a.js"
+  ],
+  "out": "the revision store ignores node_modules, so a change there would not be recorded"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "scenes/4913"
+  ],
+  "out": "the revision store ignores 4913, so a change there would not be recorded"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "scenes/._x.html"
+  ],
+  "out": "hidden files and directories (.mosio, .git, ...) are not editable"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "scenes/a.swp"
+  ],
+  "out": "only .html, .css, .js, .mjs files are editable"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "scenes/.a.swp"
+  ],
+  "out": "hidden files and directories (.mosio, .git, ...) are not editable"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "scenes/Thumbs.db"
+  ],
+  "out": "the revision store ignores Thumbs.db, so a change there would not be recorded"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "scenes/a.png"
+  ],
+  "out": "only .html, .css, .js, .mjs files are editable"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "other/a.html"
+  ],
+  "out": "only files below scenes/, shared/, assets/ (and recipe.lock.json) are editable"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "scenes"
+  ],
+  "out": "only files below scenes/, shared/, assets/ (and recipe.lock.json) are editable"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "scenes/noext"
+  ],
+  "out": "only .html, .css, .js, .mjs files are editable"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "assets/a.json"
+  ],
+  "out": "only .html, .css, .js, .mjs files are editable"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "a.html"
+  ],
+  "out": "only files below scenes/, shared/, assets/ (and recipe.lock.json) are editable"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "scenes/.DS_Store"
+  ],
+  "out": "hidden files and directories (.mosio, .git, ...) are not editable"
+ },
+ {
+  "fn": "pathProblem",
+  "args": [
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ],
+  "out": "only files below scenes/, shared/, assets/ (and recipe.lock.json) are editable"
+ },
+ {
+  "fn": "ignoredByCore",
+  "args": [
+   ".tmp"
+  ],
+  "out": true
+ },
+ {
+  "fn": "ignoredByCore",
+  "args": [
+   ".tmpx"
+  ],
+  "out": true
+ },
+ {
+  "fn": "ignoredByCore",
+  "args": [
+   ".git"
+  ],
+  "out": true
+ },
+ {
+  "fn": "ignoredByCore",
+  "args": [
+   ".hg"
+  ],
+  "out": true
+ },
+ {
+  "fn": "ignoredByCore",
+  "args": [
+   ".svn"
+  ],
+  "out": true
+ },
+ {
+  "fn": "ignoredByCore",
+  "args": [
+   "node_modules"
+  ],
+  "out": true
+ },
+ {
+  "fn": "ignoredByCore",
+  "args": [
+   ".DS_Store"
+  ],
+  "out": true
+ },
+ {
+  "fn": "ignoredByCore",
+  "args": [
+   "Thumbs.db"
+  ],
+  "out": true
+ },
+ {
+  "fn": "ignoredByCore",
+  "args": [
+   "4913"
+  ],
+  "out": true
+ },
+ {
+  "fn": "ignoredByCore",
+  "args": [
+   "._a"
+  ],
+  "out": true
+ },
+ {
+  "fn": "ignoredByCore",
+  "args": [
+   "a~"
+  ],
+  "out": true
+ },
+ {
+  "fn": "ignoredByCore",
+  "args": [
+   ".a.swp"
+  ],
+  "out": true
+ },
+ {
+  "fn": "ignoredByCore",
+  "args": [
+   ".a.swx"
+  ],
+  "out": true
+ },
+ {
+  "fn": "ignoredByCore",
+  "args": [
+   ".a.swo"
+  ],
+  "out": true
+ },
+ {
+  "fn": "ignoredByCore",
+  "args": [
+   "a.swp"
+  ],
+  "out": false
+ },
+ {
+  "fn": "ignoredByCore",
+  "args": [
+   "ok"
+  ],
+  "out": false
+ },
+ {
+  "fn": "fileRole",
+  "args": [
+   "recipe.lock.json",
+   [],
+   []
+  ],
+  "out": "params"
+ },
+ {
+  "fn": "fileRole",
+  "args": [
+   "scenes/a.html",
+   [
+    "scenes/a.html"
+   ],
+   []
+  ],
+  "out": "scene"
+ },
+ {
+  "fn": "fileRole",
+  "args": [
+   "shared/x.css",
+   [],
+   [
+    "shared/x.css"
+   ]
+  ],
+  "out": "shared"
+ },
+ {
+  "fn": "fileRole",
+  "args": [
+   "x/y.CSS",
+   [],
+   []
+  ],
+  "out": "style"
+ },
+ {
+  "fn": "fileRole",
+  "args": [
+   "x/y.HTML",
+   [],
+   []
+  ],
+  "out": "scene"
+ },
+ {
+  "fn": "fileRole",
+  "args": [
+   "x/y.js",
+   [],
+   []
+  ],
+  "out": "script"
+ },
+ {
+  "fn": "fileRole",
+  "args": [
+   "scenes/a.html",
+   [],
+   [
+    "scenes/a.html"
+   ]
+  ],
+  "out": "shared"
+ },
+ {
+  "fn": "consts",
+  "args": [],
+  "out": {
+   "PARAMS_FILE": "recipe.lock.json",
+   "FILE_MAX_BYTES": 1048576,
+   "EDITABLE_EXTENSIONS": [
+    "html",
+    "css",
+    "js",
+    "mjs"
+   ],
+   "EDITABLE_DIRS": [
+    "scenes",
+    "shared",
+    "assets"
+   ]
+  }
+ }
+]

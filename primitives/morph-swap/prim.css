@@ -1,0 +1,106 @@
+/* morph-swap: converted, see primitive.json source */
+.mp-c-morph-swap { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-morph-swap .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-morph-swap .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-morph-swap *,
+.mp-c-morph-swap *::before,
+.mp-c-morph-swap *::after {
+            box-sizing: border-box;
+          }
+.mp-c-morph-swap .mp-cr {
+            position: absolute;
+            inset: 0;
+            container-type: size;
+            isolation: isolate;
+            overflow: hidden;
+            background: var(--bg, var(--bg));
+            color: var(--fg, var(--text));
+            font-family: var(--font-body, Inter, system-ui, sans-serif);
+          }
+.mp-c-morph-swap .msw-clip,
+.mp-c-morph-swap .msw-stage {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+          }
+.mp-c-morph-swap .msw-clip {
+            overflow: hidden;
+          }
+.mp-c-morph-swap .msw-stage {
+            opacity: 0;
+          }
+.mp-c-morph-swap .msw-panel {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            transform-origin: 50% 50%;
+          }
+.mp-c-morph-swap .msw-slot > img,
+.mp-c-morph-swap .msw-slot > video {
+            max-width: 84cqw;
+            max-height: 84cqh;
+            border-radius: var(--radius, 2.4cqmin);
+          }
+.mp-c-morph-swap .msw-slot {
+            display: grid;
+            place-items: center;
+          }
+.mp-c-morph-swap .msw-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: var(--space-3, 4cqh) var(--space-3, 4cqw);
+            border: 0.16cqw solid var(--border, var(--surface));
+            border-radius: var(--radius, 2.4cqmin);
+            background: color-mix(in srgb, var(--surface, var(--surface)) 88%, var(--bg, var(--bg)));
+            box-shadow: 0 2cqh 5cqw color-mix(in srgb, var(--bg, var(--bg)) 45%, transparent);
+          }
+.mp-c-morph-swap .msw-a .msw-card {
+            width: 52cqw;
+            height: 46cqh;
+          }
+.mp-c-morph-swap .msw-b .msw-card {
+            width: 36cqw;
+            height: 62cqh;
+            border-color: color-mix(
+              in srgb,
+              var(--msw-accent, var(--main)) 52%,
+              var(--border, var(--surface))
+            );
+            background: color-mix(in srgb, var(--surface, var(--surface)) 86%, var(--msw-accent, var(--main)));
+          }
+.mp-c-morph-swap .msw-bar {
+            width: 34%;
+            height: 4.4cqh;
+            margin-bottom: var(--space-3, 4cqh);
+            border-radius: 1.2cqh;
+            background: var(--muted, var(--text-dim));
+            opacity: 0.5;
+          }
+.mp-c-morph-swap .msw-b .msw-bar {
+            width: 46%;
+            background: var(--msw-accent, var(--main));
+            opacity: 0.92;
+          }
+.mp-c-morph-swap .msw-line {
+            height: 2.4cqh;
+            margin-bottom: var(--space-2, 2.6cqh);
+            border-radius: 1.2cqh;
+            background: var(--muted, var(--text-dim));
+            opacity: 0.4;
+          }
+.mp-c-morph-swap .msw-line:nth-of-type(2) {
+            width: 92%;
+          }
+.mp-c-morph-swap .msw-line:nth-of-type(3) {
+            width: 68%;
+          }
+.mp-c-morph-swap .msw-line:nth-of-type(4) {
+            width: 44%;
+          }
+.mp-c-morph-swap .msw-b .msw-line {
+            background: color-mix(in srgb, var(--msw-accent, var(--main)) 70%, var(--fg, var(--text)));
+            opacity: 0.7;
+          }

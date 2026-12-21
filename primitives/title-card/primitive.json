@@ -1,0 +1,108 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "title-card",
+  "title": "Title card",
+  "kind": "structure",
+  "version": "0.1.0",
+  "summary": "Rule draws, eyebrow rises, title words rise, subtitle follows.",
+  "api": "MosioPrims.titleCard(tl, target, vars)",
+  "target": "The card element holding the parts.",
+  "parts": [
+    {
+      "name": "title",
+      "required": true,
+      "description": "headline text"
+    },
+    {
+      "name": "eyebrow",
+      "required": false,
+      "description": "small label above"
+    },
+    {
+      "name": "subtitle",
+      "required": false,
+      "description": "line under the title"
+    },
+    {
+      "name": "rule",
+      "required": false,
+      "description": "accent line"
+    }
+  ],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "gap_s": {
+      "type": "number",
+      "default": 0.25,
+      "min": 0,
+      "max": 1,
+      "description": "Pause between the title landing and the subtitle starting."
+    }
+  },
+  "timing": {
+    "natural_s": 1.3,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out",
+  "tokens": [
+    "main",
+    "accent",
+    "text",
+    "text-dim"
+  ],
+  "use_when": [
+    "opening or chapter card with a title and one supporting line",
+    "a hook beat"
+  ],
+  "avoid_when": [
+    "scenes that also carry a chart or footage",
+    "titles longer than 8 words"
+  ],
+  "pairs_with": [
+    "ken-burns",
+    "fade",
+    "cta-lockup"
+  ],
+  "usage": "MosioPrims.titleCard(tl, '#card', { at: 0.2, duration: 3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      12,
+      45,
+      73
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

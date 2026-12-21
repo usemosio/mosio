@@ -1,0 +1,26 @@
+[package]
+name = "mosio-tools"
+version = "0.1.0"
+description = "Mosio MCP tool definitions (name, title, description, input schema, hints) shared by the local and the cloud MCP servers"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# the Kit document (`kit`): its front matter is YAML (pure Rust, no unsafe, MIT/Apache) and its diff is by line
+yaml-rust2 = { version = "0.13", default-features = false }
+similar = "2"
+# Optional: `ToolSpec::to_rmcp`, for a server that serves the definitions with the official Rust MCP SDK.
+rmcp = { version = "3.11", default-features = false, optional = true }
+
+[features]
+rmcp = ["dep:rmcp"]
+
+[lints]
+workspace = true

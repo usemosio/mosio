@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="cta/scene">
+    <div style="position:absolute;left:-260px;bottom:-300px;width:700px;height:700px;border-radius:50%;background:var(--main)" data-mosio-id="cta/disc"></div>
+    <div class="mp-center is-centered"><div data-mosio-id="cta/root" style="display:flex;flex-direction:column;align-items:center;gap:30px"><h1 class="mp-display" data-mp="headline" data-mosio-id="cta/headline">Start your first box</h1><div class="mp-button" data-mp="button" data-mosio-id="cta/button">Get started</div><p class="mp-body mp-dim" data-mp="sub" data-mosio-id="cta/sub">example.com/brew</p></div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.ctaLockup(tl, '[data-mosio-id="cta/root"]', { at: 0.5, duration: 2.5 });
+    tl.fromTo('[data-mosio-id="cta/disc"]', { y: 40 }, { y: -30, duration: 2.6, ease: 'sine.inOut' }, 0.3);
+    MosioPrims.dipToColor(tl, null, { mode: 'in', at: 0, duration: 0.5, color: 'main' });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

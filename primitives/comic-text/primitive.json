@@ -1,0 +1,121 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "comic-text",
+  "title": "Comic Text",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "Comic-book lettering: skewed uppercase letters with a halftone-dot fill, a heavy black outline and a stacked hard shadow, popping in with a small overshoot.",
+  "api": "MosioPrims.comicText(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "font_size": {
+      "description": "Maximum text size in pixels. Longer text shrinks to fit the frame.",
+      "type": "number",
+      "default": 160,
+      "min": 24,
+      "max": 400
+    },
+    "fill_color": {
+      "description": "Background colour of the letters.",
+      "type": "string",
+      "default": "var(--accent)"
+    },
+    "dot_color": {
+      "description": "Halftone dots in the letters and the second shadow.",
+      "type": "string",
+      "default": "var(--accent)"
+    },
+    "outline_color": {
+      "description": "Outline and first shadow.",
+      "type": "string",
+      "default": "var(--bg)"
+    },
+    "pop_seconds": {
+      "description": "Seconds the pop-in takes (the source uses 0.6).",
+      "type": "number",
+      "default": 0.6,
+      "min": 0.2,
+      "max": 2
+    },
+    "text": {
+      "description": "The lettering. It is set in capitals.",
+      "type": "string",
+      "default": "BOOM!"
+    }
+  },
+  "timing": {
+    "natural_s": 3,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "bg",
+    "accent"
+  ],
+  "use_when": [
+    "An exclamation, sound effect or punchy label should look like comic-book lettering.",
+    "A playful promo needs a big pop-in word with a halftone look."
+  ],
+  "avoid_when": [
+    "The tone is quiet or corporate.",
+    "The text is longer than a few words: the outline gets heavy."
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "letter-cascade",
+    "fade"
+  ],
+  "usage": "MosioPrims.comicText(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 105,
+    "frames": [
+      16,
+      53,
+      89
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/magicuidesign/magicui",
+    "path": "apps/www/registry/magicui/comic-text.tsx",
+    "licence": "MIT",
+    "commit": "166367b4e31a27f166fd6c2b71d7be290fe0c1bc",
+    "author": "Magic UI",
+    "catalogue_item": "blocks/components/comic-text",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

@@ -1,0 +1,18 @@
+/* Tokens and fonts shared by every scene. Family names equal the names inside the font files. */
+@font-face { font-family: "Inter"; font-weight: 300; src: url("/assets/fonts/Inter-Light.otf") format("opentype"); }
+@font-face { font-family: "Inter"; font-weight: 400; src: url("/assets/fonts/Inter-Regular.otf") format("opentype"); }
+@font-face { font-family: "Inter Display"; font-weight: 800; src: url("/assets/fonts/InterDisplay-ExtraBold.otf") format("opentype"); }
+
+:root {
+  --paper: #ece6da;
+  --ink: #1c1b18;
+  --muted: #5b574e;
+  --accent: #b8431f;
+  --margin: 144px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; }
+.scene { position: absolute; inset: 0; overflow: hidden; }
+/* a word that rises out of its own invisible edge; the padding keeps descenders and tilt unclipped */
+.mask { display: block; overflow: hidden; padding: 0.12em 0 0.22em; margin: -0.12em 0 -0.22em; }
+.mask > span { display: block; }

@@ -1,0 +1,21 @@
+{
+  "mosio": 0,
+  "name": "nm-audio",
+  "description": "NM benchmark 3: multi-track audio. Music bed (two overlapping clips = automatic equal-power crossfade, fades), voiceover (mono 22.05 kHz, resampled and duplicated to stereo), room tone (AAC 44.1 kHz), the camera clip's own audio muted, track gain and a soloable effects track.",
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "background": "#0b1626",
+  "assets": ["assets/music.wav", "assets/voiceover.wav", "assets/room.m4a", "assets/cam-a.mp4", "assets/photo.jpg"],
+  "scenes": [],
+  "tracks": [
+    { "id": "picture", "kind": "video", "clips": [ { "id": "still", "src": "assets/photo.jpg", "start": 0, "frames": 600, "fit": "cover" },
+                                                    { "id": "cam", "src": "assets/cam-a.mp4", "start": 450, "frames": 150, "fit": "contain", "mute": true } ] },
+    { "id": "music", "kind": "audio", "gain_db": -6, "clips": [
+        { "id": "music-1", "src": "assets/music.wav", "start": 0, "frames": 330, "fade_in": 30 },
+        { "id": "music-2", "src": "assets/music.wav", "start": 300, "frames": 300, "source_in": "8", "fade_out": 45 } ] },
+    { "id": "vo", "kind": "audio", "clips": [ { "id": "vo", "src": "assets/voiceover.wav", "start": 15, "frames": 585 } ] },
+    { "id": "fx", "kind": "audio", "gain_db": -3, "clips": [ { "id": "room", "src": "assets/room.m4a", "start": 0, "frames": 600, "gain_db": -12 } ] }
+  ],
+  "output": { "default": { "codec": "h264", "crf": 23, "preset": "veryfast", "pix_fmt": "yuv420p", "gop_frames": 60 } }
+}

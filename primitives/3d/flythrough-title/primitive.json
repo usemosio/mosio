@@ -1,0 +1,74 @@
+{
+  "schema": "mosio.primitive3d/1",
+  "id": "flythrough-title",
+  "title": "Fly-through with a 3D title",
+  "kind": "3d",
+  "version": "0.1.0",
+  "summary": "The camera follows a Catmull-Rom path past a product toward an extruded title, then pushes in; dramatic rim lighting.",
+  "api": "createKit(THREE) from /shared/mosio-kit-3d.js",
+  "helpers": [
+    "lights.rim",
+    "camera.followPath",
+    "camera.pushIn",
+    "text3d",
+    "appear",
+    "materials"
+  ],
+  "requires": [
+    "webgl2"
+  ],
+  "libraries": [
+    "three@0.187.0",
+    "mosio-three@0.1.0"
+  ],
+  "shared": [
+    "shared/tokens.css",
+    "shared/prim.css",
+    "shared/mosio-kit-3d.js",
+    "shared/demo-product.js"
+  ],
+  "assets": [
+    "assets/fonts/Inter-Regular.otf",
+    "assets/fonts/Inter-Bold.otf",
+    "assets/fonts/Inter-ExtraBold.otf",
+    "assets/fonts/inter-extrabold.typeface.json"
+  ],
+  "tokens": [
+    "bg",
+    "main",
+    "accent",
+    "text",
+    "surface",
+    "text-dim"
+  ],
+  "use_when": [
+    "openers and brand reveals",
+    "a title that should feel like part of the scene"
+  ],
+  "avoid_when": [
+    "long titles (extrusion reads as clutter past about 12 characters)"
+  ],
+  "pairs_with": [
+    "product-turntable",
+    "hybrid-lower-third"
+  ],
+  "usage": "const title = await K.text3d(ctx, { text: 'ORBIT', font: '/assets/fonts/inter-extrabold.typeface.json', size: 0.5 });\nconst cam = K.camera(ctx.camera).followPath({ points: PATH, lookPoints: LOOK, start: 0, end: 4.2 }).pushIn({ from: PATH.at(-1), target: [0,1.1,-1.4], start: 4.2, end: 6 });",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 180,
+    "frames": [
+      15,
+      90,
+      170
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.5,
+      "outlier_share": 0.01
+    }
+  },
+  "licence": "Own work; three.js (MIT) and GSAP are pinned project libraries; Inter is SIL OFL 1.1."
+}

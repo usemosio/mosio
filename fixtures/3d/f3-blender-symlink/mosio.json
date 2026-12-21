@@ -1,0 +1,9 @@
+{
+  "mosio": 0, "name": "f3-blender-symlink",
+  "description": "Adversarial: a scene script plants a symlink to a host file in out/, writes fake host state, and forges frame events. The host must refuse and touch nothing outside out/.",
+  "width": 64, "height": 64, "fps": 30, "seed": 1, "libraries": [],
+  "assets": ["blender/hostile.py"],
+  "renders": [{ "id": "hostile", "kind": "blender", "scene": "blender/hostile.py", "frames": 2, "engine": "cycles", "samples": 1, "trust": "sandboxed",
+                "params": { "target": "/tmp/mosio-f3-canary.txt" } }],
+  "scenes": [{ "id": "s", "src": "scenes/s.html", "frames": 2 }]
+}

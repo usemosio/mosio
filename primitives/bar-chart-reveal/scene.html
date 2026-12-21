@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="bar-chart-reveal/scene">
+    <div class="mp-center"><div class="mp-bars" data-mosio-id="bar-chart-reveal/chart"><div class="mp-bar" style="--v:40" data-mosio-id="bar-chart-reveal/bar-jan"><div data-mp="value">40</div><div data-mp="fill"></div><div data-mp="label">Jan</div></div><div class="mp-bar" style="--v:62" data-mosio-id="bar-chart-reveal/bar-feb"><div data-mp="value">62</div><div data-mp="fill"></div><div data-mp="label">Feb</div></div><div class="mp-bar is-hot" style="--v:85" data-mosio-id="bar-chart-reveal/bar-mar"><div data-mp="value">85</div><div data-mp="fill"></div><div data-mp="label">Mar</div></div><div class="mp-bar" style="--v:55" data-mosio-id="bar-chart-reveal/bar-apr"><div data-mp="value">55</div><div data-mp="fill"></div><div data-mp="label">Apr</div></div></div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.barChartReveal(tl, '[data-mosio-id="bar-chart-reveal/chart"]', { at: 0.2, duration: 2.4, exit: true });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

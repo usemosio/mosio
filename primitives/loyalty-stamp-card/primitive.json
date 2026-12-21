@@ -1,0 +1,134 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "loyalty-stamp-card",
+  "title": "Loyalty stamp card",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "A stamp card: stamps press into dashed slots one after another, the counter steps up, and the last slot opens as the reward.",
+  "api": "MosioPrims.loyaltyStampCard(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds its own markup.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "shop": {
+      "type": "string",
+      "default": "Kopi Senja",
+      "description": "Shop name.",
+      "maxLength": 28
+    },
+    "card_title": {
+      "type": "string",
+      "default": "Kartu stempel",
+      "description": "Line under the name; \"\" hides it.",
+      "maxLength": 28
+    },
+    "slots": {
+      "type": "integer",
+      "default": 10,
+      "description": "Number of slots on the card.",
+      "min": 6,
+      "max": 10
+    },
+    "filled": {
+      "type": "integer",
+      "default": 9,
+      "description": "Stamps to press (capped at slots - 1). At slots - 1 or more the last slot opens as the reward.",
+      "min": 0,
+      "max": 10
+    },
+    "reward": {
+      "type": "string",
+      "default": "GRATIS 1",
+      "description": "Text in the reward slot (up to 10 characters, shown at body size).",
+      "maxLength": 10
+    },
+    "note": {
+      "type": "string",
+      "default": "Beli 9 kopi, yang ke-10 gratis",
+      "description": "Line under the card; \"\" hides it.",
+      "maxLength": 48
+    },
+    "stamp_gap": {
+      "type": "number",
+      "default": 0.26,
+      "description": "Seconds between stamps.",
+      "min": 0.12,
+      "max": 0.6
+    },
+    "seed": {
+      "type": "integer",
+      "default": 11,
+      "description": "Seed for the tilt of each stamp (same seed, same card).",
+      "min": 1,
+      "max": 999
+    }
+  },
+  "timing": {
+    "natural_s": 4.1,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "accent",
+    "surface",
+    "text-on-accent",
+    "font-display"
+  ],
+  "use_when": [
+    "a loyalty or buy-nine-get-one offer",
+    "inviting customers to collect stamps"
+  ],
+  "avoid_when": [
+    "more than 10 slots",
+    "points or tiers programmes"
+  ],
+  "pairs_with": [
+    "voucher-ticket",
+    "pop",
+    "price-drop"
+  ],
+  "usage": "MosioPrims.loyaltyStampCard(tl, '[data-mosio-id=\"shop/root\"]', { at: 0.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 159,
+    "frames": [
+      36,
+      73,
+      122
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

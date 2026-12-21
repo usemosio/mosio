@@ -1,0 +1,53 @@
+name: mac-test
+
+# A user's first hour on real machines (Mac Apple silicon, Mac Intel under Rosetta, Windows x64 in Git Bash; Depot runners in
+# usemosio/mosio-private, GitHub-hosted macos-latest/windows-latest elsewhere): install the
+# published CLI from npm, `mosio setup`, `doctor`, `caps`, a new project checked and rendered twice (the second from
+# the cache), and a plain three.js scene on the CPU (SwiftShader) and the GPU profile, plus one still. Logs and videos
+# are uploaded only when a run fails (1 day). Started by hand only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      cli:
+        description: "npm spec to install, e.g. @usemosio/cli@next or @usemosio/cli@0.1.0-next.1"
+        type: string
+        default: "@usemosio/cli@next"
+
+permissions:
+  contents: read
+
+jobs:
+  journey:
+    name: ${{ matrix.name }}
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && (startsWith(matrix.runner, 'depot-macos') && 'macos-latest' || startsWith(matrix.runner, 'depot-windows') && 'windows-latest' || 'ubuntu-latest') || matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: mac-arm64, runner: depot-macos-15, arch: arm64 }
+          - { name: mac-x64, runner: depot-macos-15, arch: x64 }
+          - { name: windows-x64, runner: depot-windows-2025-8, arch: x64 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          architecture: ${{ matrix.arch }}
+      - name: Rosetta 2 (the Mac x64 run uses it)
+        if: matrix.name == 'mac-x64'
+        run: softwareupdate --install-rosetta --agree-to-license || true
+      - name: User journey
+        env:
+          CLI: ${{ inputs.cli }}
+        run: scripts/user-journey.sh "$RUNNER_TEMP/journey"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ runner.temp }}/journey/out
+          retention-days: 1

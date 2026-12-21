@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/brand.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <style>
+    body { background: var(--ink); color: var(--cream); }
+    .w { position: absolute; left: var(--side); font-family: "Inter Display"; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+    .w1 { top: 460px; font-size: 270px; }
+    .w2 { top: 770px; font-size: 150px; left: 330px; }
+    .w3 { top: 960px; font-size: 340px; color: var(--cream); }
+    .bar { position: absolute; left: var(--side); top: 1380px; width: 900px; height: 22px; background: var(--lemon); transform-origin: left center; }
+  </style>
+</head>
+<body>
+  <div class="scene" data-mosio-id="render/scene">
+    <p class="w w1" data-mosio-id="render/w1"><span class="mask"><span data-mosio-id="render/w1-in">Render</span></span></p>
+    <p class="w w2" data-mosio-id="render/w2"><span class="mask"><span data-mosio-id="render/w2-in">only</span></span></p>
+    <p class="w w3" data-mosio-id="render/w3"><span class="mask"><span data-mosio-id="render/w3-in">that.</span></span></p>
+    <div class="bar" data-mosio-id="render/bar"></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('[data-mosio-id="render/w1-in"]', { yPercent: 115 }, { yPercent: 0, duration: 0.7, ease: 'expo.out' }, 0.4);
+    tl.fromTo('[data-mosio-id="render/w2-in"]', { yPercent: 115 }, { yPercent: 0, duration: 0.7, ease: 'expo.out' }, 0.5);
+    tl.fromTo('[data-mosio-id="render/w3-in"]', { yPercent: 115 }, { yPercent: 0, duration: 0.7, ease: 'expo.out' }, 0.6);
+    // the closing word takes the one accent of the scene, then the bar keeps drawing until the last second
+    tl.to('[data-mosio-id="render/w3"]', { color: '#f2d94e', duration: 0.4, ease: 'power2.out' }, 1.5);
+    tl.fromTo('[data-mosio-id="render/bar"]', { scaleX: 0.06 }, { scaleX: 1, duration: 1.6, ease: 'sine.inOut' }, 1.4);
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

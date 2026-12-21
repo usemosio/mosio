@@ -1,0 +1,75 @@
+/* gloss-sweep: converted, see primitive.json source */
+.mp-c-gloss-sweep { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-gloss-sweep .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-gloss-sweep .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-gloss-sweep *,
+.mp-c-gloss-sweep *::before,
+.mp-c-gloss-sweep *::after {
+            box-sizing: border-box;
+          }
+.mp-c-gloss-sweep .mp-cr {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            container-type: size;
+            isolation: isolate;
+            color: var(--fg, var(--text));
+            font-family: var(--font-display, Inter, system-ui, sans-serif);
+            pointer-events: none;
+          }
+.mp-c-gloss-sweep .gs-clip {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+          }
+.mp-c-gloss-sweep .gs-card {
+            position: relative;
+            display: grid;
+            min-width: 48cqw;
+            max-width: 78cqw;
+            min-height: 34cqh;
+            padding: 7cqh 9cqw;
+            place-items: center;
+            overflow: hidden;
+            border: 0.22cqmin solid var(--gs-edge);
+            border-radius: 5cqmin;
+            background: linear-gradient(145deg, var(--gs-surface-bright), var(--gs-surface));
+            box-shadow:
+              0 3cqh 8cqh color-mix(in srgb, var(--bg, var(--bg)) 62%, transparent),
+              inset 0 0 0 0.12cqmin color-mix(in srgb, white 12%, transparent);
+            transform-origin: 50% 50%;
+            will-change: transform;
+          }
+.mp-c-gloss-sweep .gs-label {
+            position: relative;
+            z-index: 1;
+            max-width: 62cqw;
+            overflow: hidden;
+            color: var(--gs-label);
+            font-size: clamp(8cqmin, 15cqmin, 18cqmin);
+            font-weight: 780;
+            line-height: 1;
+            letter-spacing: -0.04em;
+            text-align: center;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }
+.mp-c-gloss-sweep .gs-gloss {
+            --gs-sweep: -30;
+            --gs-angle: 25deg;
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            opacity: 0;
+            background: linear-gradient(
+              var(--gs-angle),
+              transparent calc(var(--gs-sweep) * 1% - 22%),
+              rgba(255, 255, 255, 0.06) calc(var(--gs-sweep) * 1% - 9%),
+              rgba(255, 255, 255, 0.72) calc(var(--gs-sweep) * 1%),
+              rgba(255, 255, 255, 0.08) calc(var(--gs-sweep) * 1% + 9%),
+              transparent calc(var(--gs-sweep) * 1% + 22%)
+            );
+            pointer-events: none;
+          }

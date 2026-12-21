@@ -1,0 +1,553 @@
+[
+ {
+  "fn": "evaluateAgents",
+  "args": [
+   [],
+   2000,
+   null
+  ],
+  "out": {
+   "ok": true,
+   "schema": "mosio.agent/1",
+   "connected": false,
+   "count": 0,
+   "stale_after_s": 30,
+   "client": null,
+   "last_seen": null,
+   "last_tool": null,
+   "agents": []
+  }
+ },
+ {
+  "fn": "evaluateAgents",
+  "args": [
+   [
+    {
+     "schema": "mosio.agent/1",
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 100,
+     "started": 1000,
+     "last_seen": 1990,
+     "last_tool": "mosio_snapshot"
+    }
+   ],
+   2000,
+   null
+  ],
+  "out": {
+   "ok": true,
+   "schema": "mosio.agent/1",
+   "connected": true,
+   "count": 1,
+   "stale_after_s": 30,
+   "client": "claude-code",
+   "last_seen": 1990,
+   "last_tool": "mosio_snapshot",
+   "agents": [
+    {
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 100,
+     "started": 1000,
+     "last_seen": 1990,
+     "last_tool": "mosio_snapshot",
+     "age_s": 10,
+     "connected": true
+    }
+   ]
+  }
+ },
+ {
+  "fn": "evaluateAgents",
+  "args": [
+   [
+    {
+     "schema": "mosio.agent/1",
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 100,
+     "started": 1000,
+     "last_seen": 1990,
+     "last_tool": "mosio_snapshot"
+    },
+    {
+     "schema": "mosio.agent/1",
+     "client": "codex",
+     "pid": 50,
+     "started": 1000,
+     "last_seen": 1995
+    },
+    {
+     "schema": "mosio.agent/1",
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 7,
+     "started": 1000,
+     "last_seen": 1000,
+     "last_tool": "mosio_snapshot"
+    },
+    {
+     "schema": "mosio.agent/1",
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 8,
+     "started": 1000,
+     "last_seen": 1995,
+     "last_tool": "mosio_snapshot"
+    }
+   ],
+   2000,
+   null
+  ],
+  "out": {
+   "ok": true,
+   "schema": "mosio.agent/1",
+   "connected": true,
+   "count": 3,
+   "stale_after_s": 30,
+   "client": "claude-code",
+   "last_seen": 1995,
+   "last_tool": "mosio_snapshot",
+   "agents": [
+    {
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 8,
+     "started": 1000,
+     "last_seen": 1995,
+     "last_tool": "mosio_snapshot",
+     "age_s": 5,
+     "connected": true
+    },
+    {
+     "client": "codex",
+     "pid": 50,
+     "started": 1000,
+     "last_seen": 1995,
+     "age_s": 5,
+     "connected": true
+    },
+    {
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 100,
+     "started": 1000,
+     "last_seen": 1990,
+     "last_tool": "mosio_snapshot",
+     "age_s": 10,
+     "connected": true
+    },
+    {
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 7,
+     "started": 1000,
+     "last_seen": 1000,
+     "last_tool": "mosio_snapshot",
+     "age_s": 1000,
+     "connected": false
+    }
+   ]
+  }
+ },
+ {
+  "fn": "evaluateAgents",
+  "args": [
+   [
+    {
+     "schema": "mosio.agent/1",
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 100,
+     "started": 1000,
+     "last_seen": 1000,
+     "last_tool": "mosio_snapshot"
+    }
+   ],
+   2000,
+   null
+  ],
+  "out": {
+   "ok": true,
+   "schema": "mosio.agent/1",
+   "connected": false,
+   "count": 0,
+   "stale_after_s": 30,
+   "client": null,
+   "last_seen": null,
+   "last_tool": null,
+   "agents": [
+    {
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 100,
+     "started": 1000,
+     "last_seen": 1000,
+     "last_tool": "mosio_snapshot",
+     "age_s": 1000,
+     "connected": false
+    }
+   ]
+  }
+ },
+ {
+  "fn": "evaluateAgents",
+  "args": [
+   [
+    {
+     "schema": "mosio.agent/1",
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 100,
+     "started": 1000,
+     "last_seen": 1970,
+     "last_tool": "mosio_snapshot"
+    },
+    {
+     "schema": "mosio.agent/1",
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 2,
+     "started": 1000,
+     "last_seen": 1969,
+     "last_tool": "mosio_snapshot"
+    }
+   ],
+   2000,
+   null
+  ],
+  "out": {
+   "ok": true,
+   "schema": "mosio.agent/1",
+   "connected": true,
+   "count": 1,
+   "stale_after_s": 30,
+   "client": "claude-code",
+   "last_seen": 1970,
+   "last_tool": "mosio_snapshot",
+   "agents": [
+    {
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 100,
+     "started": 1000,
+     "last_seen": 1970,
+     "last_tool": "mosio_snapshot",
+     "age_s": 30,
+     "connected": true
+    },
+    {
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 2,
+     "started": 1000,
+     "last_seen": 1969,
+     "last_tool": "mosio_snapshot",
+     "age_s": 31,
+     "connected": false
+    }
+   ]
+  }
+ },
+ {
+  "fn": "evaluateAgents",
+  "args": [
+   [
+    {
+     "schema": "mosio.agent/1",
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 100,
+     "started": 1000,
+     "last_seen": 2500,
+     "last_tool": "mosio_snapshot"
+    }
+   ],
+   2000,
+   null
+  ],
+  "out": {
+   "ok": true,
+   "schema": "mosio.agent/1",
+   "connected": true,
+   "count": 1,
+   "stale_after_s": 30,
+   "client": "claude-code",
+   "last_seen": 2500,
+   "last_tool": "mosio_snapshot",
+   "agents": [
+    {
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 100,
+     "started": 1000,
+     "last_seen": 2500,
+     "last_tool": "mosio_snapshot",
+     "age_s": 0,
+     "connected": true
+    }
+   ]
+  }
+ },
+ {
+  "fn": "evaluateAgents",
+  "args": [
+   [
+    {
+     "schema": "mosio.agent/1",
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 100,
+     "started": 1000,
+     "last_seen": 1990,
+     "last_tool": "mosio_snapshot"
+    },
+    {
+     "schema": "other"
+    },
+    5,
+    null,
+    "x",
+    [],
+    {
+     "schema": "mosio.agent/1",
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 0,
+     "started": 1000,
+     "last_seen": 1990,
+     "last_tool": "mosio_snapshot"
+    },
+    {
+     "schema": "mosio.agent/1",
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 3,
+     "started": -1,
+     "last_seen": 1990,
+     "last_tool": "mosio_snapshot"
+    },
+    {
+     "schema": "mosio.agent/1",
+     "client": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "client_version": "1.2",
+     "pid": 4,
+     "started": 1000,
+     "last_seen": 1990,
+     "last_tool": "mosio_snapshot"
+    },
+    {
+     "schema": "mosio.agent/1",
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 5,
+     "started": 1000,
+     "last_seen": 1990,
+     "last_tool": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "schema": "mosio.agent/1",
+     "client": "claude-code",
+     "client_version": 5,
+     "pid": 6,
+     "started": 1000,
+     "last_seen": 1990,
+     "last_tool": "mosio_snapshot"
+    },
+    {
+     "schema": "mosio.agent/1",
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 9,
+     "started": 1000,
+     "last_seen": 1990,
+     "last_tool": "mosio_snapshot",
+     "junk": 1
+    },
+    {
+     "schema": "mosio.agent/1",
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 10,
+     "started": 1000,
+     "last_seen": 1.5,
+     "last_tool": "mosio_snapshot"
+    }
+   ],
+   2000,
+   null
+  ],
+  "out": {
+   "ok": true,
+   "schema": "mosio.agent/1",
+   "connected": true,
+   "count": 2,
+   "stale_after_s": 30,
+   "client": "claude-code",
+   "last_seen": 1990,
+   "last_tool": "mosio_snapshot",
+   "agents": [
+    {
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 9,
+     "started": 1000,
+     "last_seen": 1990,
+     "last_tool": "mosio_snapshot",
+     "age_s": 10,
+     "connected": true
+    },
+    {
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 100,
+     "started": 1000,
+     "last_seen": 1990,
+     "last_tool": "mosio_snapshot",
+     "age_s": 10,
+     "connected": true
+    }
+   ]
+  }
+ },
+ {
+  "fn": "evaluateAgents",
+  "args": [
+   [
+    {
+     "schema": "mosio.agent/1",
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 1,
+     "started": 1000,
+     "last_seen": 1980,
+     "last_tool": "mosio_snapshot"
+    },
+    {
+     "schema": "mosio.agent/1",
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 2,
+     "started": 1000,
+     "last_seen": 1980,
+     "last_tool": "mosio_snapshot"
+    }
+   ],
+   2000,
+   5
+  ],
+  "out": {
+   "ok": true,
+   "schema": "mosio.agent/1",
+   "connected": false,
+   "count": 0,
+   "stale_after_s": 5,
+   "client": null,
+   "last_seen": null,
+   "last_tool": null,
+   "agents": [
+    {
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 1,
+     "started": 1000,
+     "last_seen": 1980,
+     "last_tool": "mosio_snapshot",
+     "age_s": 20,
+     "connected": false
+    },
+    {
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 2,
+     "started": 1000,
+     "last_seen": 1980,
+     "last_tool": "mosio_snapshot",
+     "age_s": 20,
+     "connected": false
+    }
+   ]
+  }
+ },
+ {
+  "fn": "evaluateAgents",
+  "args": [
+   [
+    {
+     "schema": "mosio.agent/1",
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 1,
+     "started": 1000,
+     "last_seen": 1980,
+     "last_tool": "mosio_snapshot"
+    }
+   ],
+   2000,
+   20
+  ],
+  "out": {
+   "ok": true,
+   "schema": "mosio.agent/1",
+   "connected": true,
+   "count": 1,
+   "stale_after_s": 20,
+   "client": "claude-code",
+   "last_seen": 1980,
+   "last_tool": "mosio_snapshot",
+   "agents": [
+    {
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 1,
+     "started": 1000,
+     "last_seen": 1980,
+     "last_tool": "mosio_snapshot",
+     "age_s": 20,
+     "connected": true
+    }
+   ]
+  }
+ },
+ {
+  "fn": "evaluateAgents",
+  "args": [
+   [
+    {
+     "schema": "mosio.agent/1",
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 1,
+     "started": 1000,
+     "last_seen": 1980,
+     "last_tool": "mosio_snapshot"
+    }
+   ],
+   2000,
+   19
+  ],
+  "out": {
+   "ok": true,
+   "schema": "mosio.agent/1",
+   "connected": false,
+   "count": 0,
+   "stale_after_s": 19,
+   "client": null,
+   "last_seen": null,
+   "last_tool": null,
+   "agents": [
+    {
+     "client": "claude-code",
+     "client_version": "1.2",
+     "pid": 1,
+     "started": 1000,
+     "last_seen": 1980,
+     "last_tool": "mosio_snapshot",
+     "age_s": 20,
+     "connected": false
+    }
+   ]
+  }
+ }
+]

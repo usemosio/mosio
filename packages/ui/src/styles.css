@@ -1,0 +1,79 @@
+/*
+ * @mosio/ui styles: Wonder tokens (generated, Wonder variable names), the Tailwind 4 theme mapping, and the few
+ * shared utility classes. Consumers: `@import "tailwindcss"; @import "@mosio/ui/styles.css";`
+ */
+@import "./generated/tokens.css";
+@import "./generated/theme.css";
+@import "./light.css";
+/* the simple Studio look (data-look="simple") */
+@import "./look-simple.css";
+@source "./";
+
+@layer base {
+  body {
+    font-family: var(--font-body);
+  }
+  /* thin, token-coloured scrollbars everywhere instead of the browser's default gutter */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+}
+
+@layer components {
+  /* unsafe-area / placeholder hatch (one spacing for every package) */
+  .mosio-hatch {
+    background-image: repeating-linear-gradient(45deg, var(--border-strong) 0px, var(--border-strong) 1px, transparent 1px, transparent 7px);
+  }
+  /* 20 px dot grid of the Player stage and canvas areas (Wonder "Stage") */
+  .mosio-stage-grid {
+    background-image: radial-gradient(circle at center, var(--border-default) 7.07%, transparent 7.07%);
+    background-size: 20px 20px;
+  }
+}
+
+@layer components {
+  .mosio-progress-indeterminate {
+    animation: mosio-progress-indeterminate 1.4s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mosio-progress-indeterminate {
+      animation: none;
+      width: 100%;
+      opacity: 0.5;
+    }
+  }
+}
+
+/* transform, not left: compositor-only */
+@keyframes mosio-progress-indeterminate {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+/*
+ * Popup motion (Base UI data-starting-style / data-ending-style). Pointer-opened popups only: the command palette,
+ * opened from the keyboard many times a day, does not animate. Enter ease-out from 0.97 / 0.96 scaled from the
+ * trigger, exits ~30% faster; reduced motion keeps only the fade.
+ */
+@layer components {
+  .mosio-pop {
+    transform-origin: var(--transform-origin, top);
+    transition: opacity 150ms cubic-bezier(0.32, 0.72, 0, 1), scale 150ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .mosio-pop[data-starting-style] { opacity: 0; scale: 0.97; }
+  .mosio-pop[data-ending-style] { opacity: 0; scale: 0.97; transition-duration: 100ms; }
+  /* a tooltip that opens instantly (skip window) or closes on dismiss does not fade */
+  .mosio-pop[data-instant] { transition-duration: 0ms; }
+  .mosio-modal {
+    transition: opacity 200ms cubic-bezier(0.32, 0.72, 0, 1), scale 200ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .mosio-modal[data-starting-style] { opacity: 0; scale: 0.96; }
+  .mosio-modal[data-ending-style] { opacity: 0; scale: 0.96; transition-duration: 150ms; }
+  .mosio-scrim { transition: opacity 200ms cubic-bezier(0.32, 0.72, 0, 1); }
+  .mosio-scrim[data-starting-style], .mosio-scrim[data-ending-style] { opacity: 0; }
+  .mosio-scrim[data-ending-style] { transition-duration: 150ms; }
+  @media (prefers-reduced-motion: reduce) {
+    .mosio-pop, .mosio-modal { transition-property: opacity; }
+  }
+}

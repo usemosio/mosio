@@ -1,0 +1,91 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "per-word-rise",
+  "title": "Per-word rise",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "Each word fades up in turn. Lighter than a mask reveal, suited to sentences.",
+  "api": "MosioPrims.perWordRise(tl, target, vars)",
+  "target": "Text elements; their text nodes are split in place.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "distance_pct": {
+      "type": "number",
+      "default": 50,
+      "min": 5,
+      "max": 200,
+      "description": "Start offset, percent of a word's height."
+    },
+    "stagger": {
+      "type": "number|null",
+      "default": null,
+      "min": 0,
+      "max": 0.25,
+      "description": "Seconds between words; null = 90 ms."
+    }
+  },
+  "timing": {
+    "natural_s": 0.5,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out",
+  "tokens": [
+    "text"
+  ],
+  "use_when": [
+    "subtitles-style sentences, quotes, explanations of 5-14 words",
+    "text that should arrive at the pace of the narration"
+  ],
+  "avoid_when": [
+    "one-word titles",
+    "blocks longer than 3 lines"
+  ],
+  "pairs_with": [
+    "split-reveal",
+    "fade",
+    "lower-third"
+  ],
+  "usage": "MosioPrims.perWordRise(tl, '.quote', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      12,
+      45,
+      73
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

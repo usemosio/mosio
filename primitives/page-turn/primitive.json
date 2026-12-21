@@ -1,0 +1,109 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "page-turn",
+  "title": "Page Turn",
+  "kind": "transition",
+  "version": "0.1.0",
+  "summary": "The outgoing scene lifts off like a page and rotates up out of the frame in a few stepped poses, uncovering the next scene. Built-in placeholder scenes A and B (the two .pgt-panel elements) make it preview on its own; to use it between your own scenes, replace the contents of those two panels with your scenes (or set them to your full-frame clips) and keep the block on a track above.",
+  "api": "MosioPrims.pageTurn(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "angle": {
+      "description": "Rotation reached at the end of the lift, in degrees.",
+      "type": "number",
+      "default": -7,
+      "min": -30,
+      "max": 30
+    },
+    "poses": {
+      "description": "How many stepped poses the lift is held in (1 is a single jump).",
+      "type": "number",
+      "default": 8,
+      "min": 1,
+      "max": 30
+    },
+    "origin": {
+      "description": "CSS transform-origin of the page (the hinge).",
+      "type": "string",
+      "default": "18% 100%"
+    }
+  },
+  "timing": {
+    "natural_s": 4.2667,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "bg",
+    "text",
+    "accent",
+    "main",
+    "surface"
+  ],
+  "use_when": [
+    "A tactile, stop-motion style page flip between chapters or slides.",
+    "The deck or story metaphor is a book, notebook or magazine."
+  ],
+  "avoid_when": [
+    "You want smooth, continuous motion: use a slide or wipe.",
+    "The pages carry fine detail that stepped poses would stutter."
+  ],
+  "pairs_with": [
+    "iris",
+    "shape-wipe",
+    "whip-pan"
+  ],
+  "usage": "MosioPrims.pageTurn(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 144,
+    "frames": [
+      22,
+      72,
+      122
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/Remocn/remocn",
+    "path": "registry/remocn/page-turn/index.tsx",
+    "licence": "MIT",
+    "commit": "126221ae00ba86eb40b65731b125ff398687d3b7",
+    "author": "Remocn",
+    "catalogue_item": "blocks/components/page-turn",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

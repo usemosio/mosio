@@ -1,0 +1,74 @@
+[package]
+name = "mosio"
+version = "0.1.0"
+description = "Mosio: agent-first programmatic video on pinned, unmodified Chromium"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[[bin]]
+name = "mosio"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+blake3 = { version = "1", features = ["mmap"] }
+# OS randomness: the per-render upload tokens of the asset server (and Windows temp names)
+getrandom = "0.3"
+jpeg-decoder = { version = "0.3", default-features = false }
+clap = { version = "4", features = ["derive"] }
+libc = "0.2"
+libloading = "0.8"
+png = "0.17"
+regex = "1"
+similar = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.10"
+sha2 = "0.10"
+signal-hook = "0.3"
+tempfile = "3"
+zstd = { version = "0.13", default-features = false }
+# `mosio setup` unpacks the pinned toolchain: zip (Chromium, FFmpeg), gzip and tar (FFmpeg, scene libraries); pure Rust
+zip = { version = "9", default-features = false, features = ["deflate"] }
+tar = { version = "0.4", default-features = false }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+toml_edit = "0.22"
+# HTTP client of `mosio push`/`fetch`/`clone` against an http(s) remote: blocking, rustls, no async runtime. The same
+# crate and features the telemetry crate uses to send its one error report.
+ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }
+# the Studio host (`mosio studio`, src/studio_host): axum + tokio like mosio-agent; tokio-util for streamed file bodies;
+# hyper and hyper-util for the Agent panel proxy (a WebSocket tunnel and a loopback HTTP client)
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio", "ws"] }
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
+tower-http = { version = "0.6", default-features = false, features = ["limit", "timeout"] }
+tokio-util = { version = "0.7", default-features = false, features = ["io"] }
+hyper = { version = "1", default-features = false }
+hyper-util = { version = "0.1", default-features = false, features = ["client-legacy", "http1", "tokio"] }
+mosio-telemetry = { path = "../mosio-telemetry" }
+mosio-tools = { path = "../mosio-tools" }
+
+# whisper.cpp bindings (MIT/Unlicense); build needs cmake and libclang. On in the release build that ships on npm.
+whisper-rs = { version = "=0.16.0", optional = true, default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+mosio-winfs = { path = "../mosio-winfs" }
+# Win32 calls behind `platform::windows`: job objects, pipes and CreateProcessW for Chromium's DevTools fds, file locks
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading"] }
+# DXGI adapter enumeration (COM interfaces, which windows-sys does not have): which GPU a WebGL GPU profile uses
+windows = { version = "0.62", default-features = false, features = ["Win32_Foundation", "Win32_Graphics_Dxgi"] }
+
+[features]
+default = ["git-bridge"]
+transcribe = ["dep:whisper-rs"]
+# `mosio git export` / `mosio git import`: talks to the git command line, no extra crates. Without it both commands
+# answer E_GIT_DISABLED and the core is unchanged.
+git-bridge = []
+
+[lints]
+workspace = true

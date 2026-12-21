@@ -1,0 +1,43 @@
+{
+  "mosio": 0,
+  "name": "ease-probe",
+  "width": 320,
+  "height": 180,
+  "fps": 30,
+  "seed": 1,
+  "background": "#102030",
+  "libraries": [
+    "gsap@3.15.1"
+  ],
+  "shared": [],
+  "assets": [],
+  "scenes": [
+    {
+      "id": "implicit",
+      "src": "scenes/implicit.html",
+      "frames": 60
+    },
+    {
+      "id": "explicit",
+      "src": "scenes/explicit.html",
+      "frames": 60
+    },
+    {
+      "id": "linear",
+      "src": "scenes/linear.html",
+      "frames": 60
+    },
+    {
+      "id": "off",
+      "src": "scenes/off.html",
+      "frames": 60
+    },
+    {
+      "id": "legacy",
+      "src": "scenes/legacy.html",
+      "frames": 60
+    }
+  ],
+  "transitions": [],
+  "audio": []
+}

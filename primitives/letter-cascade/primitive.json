@@ -1,0 +1,118 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "letter-cascade",
+  "title": "Letter cascade",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "Letters drop into place one frame apart, each with a small tilt that straightens.",
+  "api": "MosioPrims.letterCascade(tl, target, vars)",
+  "target": "Text elements; their text nodes are split into letters in place.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "from": {
+      "type": "string",
+      "default": "bottom",
+      "enum": [
+        "bottom",
+        "top"
+      ],
+      "description": "Side the letters come from."
+    },
+    "distance_pct": {
+      "type": "number",
+      "default": 70,
+      "min": 5,
+      "max": 200,
+      "description": "Start offset, percent of a letter's height."
+    },
+    "tilt_deg": {
+      "type": "number",
+      "default": 10,
+      "min": 0,
+      "max": 45,
+      "description": "Start tilt in degrees; straightens as the letter lands."
+    },
+    "order": {
+      "type": "string",
+      "default": "start",
+      "enum": [
+        "start",
+        "end",
+        "center",
+        "edges"
+      ],
+      "description": "Where the cascade starts: first letter, last letter, the middle (outwards) or both ends (inwards)."
+    },
+    "stagger": {
+      "type": "number|null",
+      "default": null,
+      "min": 0,
+      "max": 0.1,
+      "description": "Seconds between letters; null = one frame."
+    }
+  },
+  "timing": {
+    "natural_s": 0.55,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out",
+  "tokens": [
+    "text"
+  ],
+  "use_when": [
+    "headlines of 1-4 words that should feel built, not slid",
+    "a playful or energetic opening line"
+  ],
+  "avoid_when": [
+    "sentences longer than about 5 words (use per-word-rise)",
+    "text that must be readable the moment it starts"
+  ],
+  "pairs_with": [
+    "highlight-sweep",
+    "underline-draw",
+    "fade"
+  ],
+  "usage": "MosioPrims.letterCascade(tl, '.headline', { at: 0.3, order: 'center' })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      10,
+      22,
+      60
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

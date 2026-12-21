@@ -1,0 +1,10 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face { font-family: "Inter"; font-weight: 700; src: url("/assets/fonts/Inter-Bold.otf") format("opentype"); }
+* { margin: 0; padding: 0; box-sizing: border-box; } html, body { width: 1280px; height: 720px; overflow: hidden; background: #0b1020; color: #f8fafc; font-family: "Inter", sans-serif; font-weight: 700; }
+.ok { position: absolute; left: 60px; top: 40px; font-size: 40px; }
+</style></head><body>
+<div class="ok" data-mosio-id="entropy/ok">This line is fine</div>
+<!-- the box moves randomly (the seeded defect: unseeded entropy, from the random UUID of a blob URL; Math.random and crypto are seeded) but stays below the clean line (top 160..559 px),
+     so it can never cover entropy/ok: an overlap made inspect-2 report a false E_COVERED_TEXT in a few percent of runs -->
+<div id="d" data-mosio-id="entropy/box" style="position:absolute;width:120px;height:120px;background:#ef4444"></div><script>const u = URL.createObjectURL(new Blob([])).split("/").pop().replace(/-/g, ""); const a = [parseInt(u.slice(0, 8), 16), parseInt(u.slice(8, 16), 16)]; d.style.left = (a[0] % 1100) + "px"; d.style.top = (160 + a[1] % 400) + "px";</script>
+</body></html>

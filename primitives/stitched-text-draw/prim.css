@@ -1,0 +1,37 @@
+/* stitched-text-draw: converted, see primitive.json source */
+.mp-c-stitched-text-draw { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-stitched-text-draw .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-stitched-text-draw .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-stitched-text-draw *,
+.mp-c-stitched-text-draw *::before,
+.mp-c-stitched-text-draw *::after {
+            box-sizing: border-box;
+          }
+.mp-c-stitched-text-draw .mp-cr {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            container-type: size;
+            isolation: isolate;
+            color: var(--fg, var(--text));
+            font-family: var(--font-display, system-ui, sans-serif);
+            pointer-events: none;
+          }
+.mp-c-stitched-text-draw .std-clip {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+            background: var(--bg, transparent);
+          }
+.mp-c-stitched-text-draw .std-stage {
+            display: grid;
+            place-items: center;
+            will-change: transform, opacity;
+          }
+.mp-c-stitched-text-draw .std-svg {
+            display: block;
+            width: 92cqw;
+            height: 56cqh;
+          }

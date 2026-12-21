@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <style>
+    @font-face { font-family: "Inter"; font-weight: 700; src: url("/assets/fonts/Inter-Bold.otf") format("opentype"); }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    /* transparent page: the footage below shows through (hybrid HTML layer) */
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: transparent; }
+    #title { position: absolute; left: 80px; top: 220px; width: 920px; font-family: "Inter", sans-serif; font-weight: 700; color: #fafafa; }
+    #kicker { display: inline-block; font-size: 34px; letter-spacing: 0.18em; padding: 12px 22px; border-radius: 10px; background: #3361f5; opacity: 0; }
+    #headline { margin-top: 28px; font-size: 104px; line-height: 1.02; text-shadow: 0 6px 24px rgba(0,0,0,0.45); }
+    #headline span { display: inline-block; opacity: 0; }
+    #scrim { position: absolute; left: 0; top: 0; width: 1080px; height: 760px; background: linear-gradient(#0a0a0fcc, #0a0a0f00); opacity: 0; }
+  </style>
+</head>
+<body>
+  <div id="scrim" data-mosio-id="title/scrim"></div>
+  <div id="title" data-mosio-id="title/block">
+    <div id="kicker" data-mosio-id="title/kicker">HYBRID</div>
+    <div id="headline" data-mosio-id="title/headline"><span>Footage</span> <span>under</span> <span>HTML</span></div>
+  </div>
+  <script>
+  const tl = gsap.timeline({ paused: true });
+  tl.to('#scrim', { opacity: 1, duration: 0.6, ease: "none" }, 0.1);
+  tl.fromTo('#kicker', { opacity: 0, x: -60 }, { opacity: 1, x: 0, duration: 0.5, ease: "power3.out" }, 0.3);
+  tl.fromTo('#headline span', { opacity: 0, y: 70 }, { opacity: 1, y: 0, duration: 0.6, stagger: 0.16, ease: "power3.out" }, 0.55);
+  tl.to('#title, #scrim', { opacity: 0, y: -40, duration: 0.5, ease: "power2.in" }, 7.2);
+  __mosio.timeline(tl);
+  </script>
+</body>
+</html>

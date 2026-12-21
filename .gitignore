@@ -1,0 +1,45 @@
+# build output
+/target/
+# pinned third-party binaries and libraries (installed by scripts/bootstrap.sh)
+/.mosio-home/
+/vendor/
+# generated fixture assets (scripts/gen-assets.sh; hashes pinned in fixtures/assets.lock)
+/fixtures/*/assets/
+/fixtures/faults/*/assets/
+# run outputs (renders, frames, hashes, logs)
+/out/
+*.mp4
+*.mov
+*.webm
+*.mkv
+*.png
+!/docs/**/*.png
+# secrets
+.env*
+*.key
+*.pem
+!/fixtures/hyperframes-import/**/*.png
+/docs# SDK/Player workspace
+node_modules/
+/packages/*/dist/
+/apps/*/dist/
+/test-results/
+/playwright-report/
+*.tsbuildinfo
+/test-results-agent-host.json
+# 3D: generated models, copies and render artifacts (scripts/gen-3d-assets.sh)
+/fixtures/3d/_generated/
+/fixtures/3d/*/assets/speaker.glb
+/fixtures/3d/*/assets/broken.gltf
+/fixtures/3d/*/blender/speaker.py
+/showcase/*/assets/speaker.glb
+/showcase/*/blender/speaker.py
+.mosio/
+/fixtures/3d/*/out/
+/showcase/*/out/
+/fixtures/3d/*/assets/fonts/
+/showcase/*/assets/fonts/
+
+# local tooling
+__pycache__/
+!primitives/*/golden/*.png

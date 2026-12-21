@@ -1,0 +1,4 @@
+@import "tailwindcss";
+@import "@mosio/player-react/styles.css";
+@source "./";
+html, body { height: 100%; }

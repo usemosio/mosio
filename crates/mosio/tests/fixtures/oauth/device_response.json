@@ -1,0 +1,8 @@
+{
+  "device_code": "fixture-device-code",
+  "user_code": "BCDF-2345",
+  "verification_uri": "{BASE}/device",
+  "verification_uri_complete": "{BASE}/device?user_code=BCDF-2345",
+  "expires_in": 600,
+  "interval": 1
+}

@@ -1,0 +1,26 @@
+/* terminal-simulator: converted, see primitive.json source */
+.mp-c-terminal-simulator { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-terminal-simulator .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-terminal-simulator .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-terminal-simulator .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          pointer-events: none;
+          
+          font-family: var(--font-display, Geist, -apple-system, BlinkMacSystemFont, sans-serif);
+        }
+.mp-c-terminal-simulator .tsm-stage { position: absolute; inset: 0; }
+.mp-c-terminal-simulator .tsm-win { position: absolute; left: 50%; top: 50%; width: 900px; height: 480px; margin: -240px 0 0 -450px; transform-origin: 50% 50%;
+          border-radius: 12px; overflow: hidden; display: flex; flex-direction: column;
+          box-shadow: 0 30px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.06);
+          font-family: "Geist Mono", ui-monospace, SFMono-Regular, monospace; }
+.mp-c-terminal-simulator .tsm-chrome { height: 40px; flex: none; display: flex; align-items: center; padding: 0 16px; gap: 8px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+.mp-c-terminal-simulator .tsm-light { width: 12px; height: 12px; border-radius: 50%; opacity: 0.85; }
+.mp-c-terminal-simulator .tsm-title { flex: 1; text-align: center; color: var(--text-dim); font-size: 13px; }
+.mp-c-terminal-simulator .tsm-body { flex: 1; padding: 20px; overflow: hidden; position: relative; }
+.mp-c-terminal-simulator .tsm-buffer { position: absolute; left: 20px; right: 20px; top: 20px; }
+.mp-c-terminal-simulator .tsm-row { display: flex; align-items: center; white-space: pre; }
+.mp-c-terminal-simulator .tsm-prompt { color: var(--main); margin-right: 8px; }
+.mp-c-terminal-simulator .tsm-block { display: inline-block; margin-left: 2px; }

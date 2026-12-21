@@ -1,0 +1,129 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "shape-wipe",
+  "title": "Shape wipe",
+  "kind": "transition",
+  "version": "0.1.0",
+  "summary": "The next layer is revealed through a growing circle or a travelling diagonal edge.",
+  "api": "MosioPrims.shapeWipe(tl, target, vars)",
+  "target": "Not used: pass null. Layers are `from` and `to` in vars.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "from": {
+      "type": "selector|null",
+      "default": null,
+      "description": "Outgoing layer (a full-frame element). Needed for modes between and out."
+    },
+    "to": {
+      "type": "selector|null",
+      "default": null,
+      "description": "Incoming layer. Needed for modes between and in."
+    },
+    "mode": {
+      "type": "string",
+      "default": "between",
+      "enum": [
+        "between",
+        "out",
+        "in"
+      ],
+      "description": "between = swap two layers in one scene; out = leave a scene (ends hidden/covered); in = start a scene (from hidden/covered). Out then in cover a hard cut between two scenes."
+    },
+    "shape": {
+      "type": "string",
+      "default": "circle",
+      "enum": [
+        "circle",
+        "diagonal"
+      ],
+      "description": "Shape of the reveal."
+    },
+    "cx": {
+      "type": "number",
+      "default": 50,
+      "min": 0,
+      "max": 100,
+      "description": "Circle centre x, percent."
+    },
+    "cy": {
+      "type": "number",
+      "default": 50,
+      "min": 0,
+      "max": 100,
+      "description": "Circle centre y, percent."
+    },
+    "slant": {
+      "type": "number",
+      "default": 25,
+      "min": 0,
+      "max": 100,
+      "description": "Diagonal edge lean, percent of the width."
+    },
+    "dir": {
+      "type": "string",
+      "default": "right",
+      "enum": [
+        "left",
+        "right"
+      ],
+      "description": "Diagonal: the edge travels to the right or to the left."
+    }
+  },
+  "timing": {
+    "natural_s": 0.75,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a slot shorter than the motion shrinks it. A transition has no hold or exit."
+  },
+  "eases": "move power2.inOut",
+  "tokens": [],
+  "use_when": [
+    "a clean change of topic with a visible shape",
+    "circle from the thing the next scene is about (set cx, cy)"
+  ],
+  "avoid_when": [
+    "fast montage cuts",
+    "back-to-back with iris (both are circles)"
+  ],
+  "pairs_with": [
+    "iris",
+    "whip-pan",
+    "title-card"
+  ],
+  "usage": "MosioPrims.shapeWipe(tl, null, { from: '#a', to: '#b', shape: 'diagonal', dir: 'right', at: 2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 120,
+    "frames": [
+      17,
+      68,
+      78
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

@@ -1,0 +1,5 @@
+<!doctype html><html><head><meta charset="utf-8"><style>* { margin: 0; } html, body { width: 640px; height: 360px; overflow: hidden; background: #000; color: #fff; font: 700 40px sans-serif; }</style></head><body><p data-mosio-id="s/text">?</p>
+<script>
+  const h = __mosio.delayFrame("data");
+  Promise.allSettled([fetch("https://example.com/live.json"), fetch("/data/secret.json")]).finally(() => h.done());
+</script></body></html>

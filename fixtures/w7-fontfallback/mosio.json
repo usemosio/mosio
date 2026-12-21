@@ -1,0 +1,3 @@
+{ "mosio": 0, "name": "w7-fontfallback", "description": "W7 font fallback trap: text requests a family that is neither declared nor installed. Inspection must report E_FONT_FALLBACK with the requested vs used family.",
+  "width": 1280, "height": 720, "fps": 30, "seed": 0, "background": "#ffffff", "libraries": [], "shared": [], "assets": ["assets/fonts/Inter-Bold.otf"],
+  "scenes": [ { "id": "ff", "src": "scenes/ff.html", "frames": 30 } ], "transitions": [], "audio": [] }

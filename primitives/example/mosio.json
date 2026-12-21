@@ -1,0 +1,99 @@
+{
+  "mosio": 0,
+  "name": "primitives-example",
+  "description": "Example project that uses many motion primitives. Fonts are not stored: scripts/prims-e2b.sh copies Inter into assets/fonts before checking.",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "seed": 1,
+  "background": "#0b1020",
+  "libraries": [
+    "gsap@3.15.1"
+  ],
+  "shared": [
+    "shared/tokens.css",
+    "shared/prim.css",
+    "shared/mosio-prims.js"
+  ],
+  "assets": [
+    "assets/fonts/Inter-Regular.otf",
+    "assets/fonts/Inter-Bold.otf",
+    "assets/fonts/Inter-ExtraBold.otf"
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "src": "scenes/hook.html",
+      "frames": 150
+    },
+    {
+      "id": "demo",
+      "src": "scenes/demo.html",
+      "frames": 150
+    },
+    {
+      "id": "stat",
+      "src": "scenes/stat.html",
+      "frames": 120
+    },
+    {
+      "id": "chart",
+      "src": "scenes/chart.html",
+      "frames": 120
+    },
+    {
+      "id": "swap",
+      "src": "scenes/swap.html",
+      "frames": 120
+    },
+    {
+      "id": "words",
+      "src": "scenes/words.html",
+      "frames": 120
+    },
+    {
+      "id": "cta",
+      "src": "scenes/cta.html",
+      "frames": 120
+    }
+  ],
+  "transitions": [
+    {
+      "from": "hook",
+      "to": "demo",
+      "kind": "crossfade",
+      "frames": 12
+    },
+    {
+      "from": "demo",
+      "to": "stat",
+      "kind": "crossfade",
+      "frames": 12
+    },
+    {
+      "from": "stat",
+      "to": "chart",
+      "kind": "crossfade",
+      "frames": 12
+    },
+    {
+      "from": "chart",
+      "to": "swap",
+      "kind": "crossfade",
+      "frames": 12
+    },
+    {
+      "from": "swap",
+      "to": "words",
+      "kind": "crossfade",
+      "frames": 12
+    },
+    {
+      "from": "words",
+      "to": "cta",
+      "kind": "crossfade",
+      "frames": 12
+    }
+  ],
+  "audio": []
+}

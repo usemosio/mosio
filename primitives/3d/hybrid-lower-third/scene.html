@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>hybrid-lower-third</title>
+<script type="importmap">{"imports":{"three":"/_lib/three@0.187.0/build/three.module.js","three/addons/":"/_lib/three@0.187.0/examples/jsm/"}}</script>
+<link rel="stylesheet" href="/shared/tokens.css">
+<link rel="stylesheet" href="/shared/prim.css">
+<style>html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); } canvas#c { position: absolute; inset: 0; display: block; }</style>
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+<script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+<canvas id="c" data-mosio-id="hybrid-lower-third/canvas"></canvas>
+<div class="mp-lower-third" data-mosio-id="lt/root"><div data-mp="bar" data-mosio-id="lt/bar"></div><div><div data-mp="name" data-mosio-id="lt/name">Orbit One</div><div data-mp="role" data-mosio-id="lt/role">Desk speaker, 40 hours of battery</div></div></div>
+<div class="mp-callout" id="callout" data-mosio-id="lt/callout">LED ring</div>
+<style>.mp-callout { position: absolute; padding: 0.3em 0.8em; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--bg) 70%, transparent); color: var(--text); font: 700 calc(var(--fs-body) * 0.55) var(--font-body); white-space: nowrap; opacity: 0; }</style>
+<script>
+  const tl = gsap.timeline({ paused: true });
+  MosioPrims.lowerThird(tl, '[data-mosio-id="lt/root"]', { at: 0.8, duration: 4, exit: true });
+  tl.fromTo('#callout', { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power2.out" }, 2.4);
+  __mosio.timeline(tl);
+</script>
+<script type="module">
+import * as THREE from "three";
+import { createStage } from "/_lib/mosio-three@0.1.0/mosio-three.js";
+import { createKit } from "/shared/mosio-kit-3d.js";
+import { buildProduct } from "/shared/demo-product.js";
+const K = createKit(THREE);
+await createStage({
+  THREE, canvas: document.getElementById("c"), backend: "webgl", shadows: true, background: K.tokens().get("bg"), fov: 30,
+  async setup(ctx) {
+    const tokens = K.tokens();
+    await ctx.roomEnvironment(0.45);
+    K.floor(ctx, { radius: 6, shadowOnly: true, opacity: 0.4 });
+    K.lights.daylight(ctx, { target: [0, 0.4, 0], size: 0.9, background: false, tokens, azimuth: -40, elevation: 40 });
+    const product = buildProduct(K, ctx, { tokens, style: "clay" });
+    product.position.x = 0.7;
+    ctx.scene.add(product);
+    ctx.label(document.getElementById("callout"), "product/led_ring", { anchor: "left", offset: [0.5, 0, 0] });
+    const cam = K.camera(ctx.camera)
+      .dolly({ from: [1.2, 0.9, 4.4], to: [0.5, 0.7, 3.5], look: [0.7, 0.4, 0], start: 0, end: 5.5, ease: "power2.out" });
+    ctx.tracks = K.tracks(cam, K.floatSettle(product, { start: 0, settleAt: 3.2, drop: 0.5, dropTime: 1.0, height: 0.03, hz: 0.7 }));
+  },
+  update(t, f, ctx) { ctx.tracks.at(t); },
+});
+</script>
+</body></html>

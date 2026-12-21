@@ -1,0 +1,6 @@
+@import "tailwindcss";
+@import "@mosio/agent-react/styles.css";
+@source "../../../packages/agent-react/src";
+
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--color-surface-ground); color: var(--color-text-primary); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }

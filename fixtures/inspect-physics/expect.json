@@ -1,0 +1,18 @@
+{
+  "kind": "inspection",
+  "expect_findings": [
+    { "scene": "physics", "code": "W_MOTION_FAST_UNBLURRED", "id": "physics/streak" },
+    { "scene": "physics", "code": "W_TEXT_MOVES_WHILE_READ", "id": "physics/drift" },
+    { "scene": "physics", "code": "W_MOTION_OVERSHOOT_TEXT", "id": "physics/bounce", "source": "measured" },
+    { "scene": "physics", "code": "I_MIXED_DIRECTIONS", "id": "physics/row" },
+    { "scene": "physics", "code": "W_POINTER_MISS", "id": "physics/subscribe" }
+  ],
+  "expect_clean": [
+    { "scene": "calm", "code": "W_MOTION_FAST_UNBLURRED" },
+    { "scene": "calm", "code": "W_TEXT_MOVES_WHILE_READ" },
+    { "scene": "calm", "code": "W_MOTION_OVERSHOOT_TEXT" },
+    { "scene": "calm", "code": "I_MIXED_DIRECTIONS" },
+    { "scene": "calm", "code": "W_POINTER_MISS" },
+    { "scene": "physics", "code": "W_MOTION_OVERSHOOT_TEXT", "id": "physics/drift" }
+  ]
+}

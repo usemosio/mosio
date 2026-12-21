@@ -1,0 +1,116 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "review-card-stack",
+  "title": "Review card stack",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "Two to four customer review cards arrive as a stack, then shuffle: the front card swings out and goes to the back until every review has been in front.",
+  "api": "MosioPrims.reviewCardStack(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds its own markup.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "heading": {
+      "type": "string",
+      "default": "Kata pelanggan kami",
+      "description": "Small line above the stack; \"\" hides it.",
+      "maxLength": 40
+    },
+    "reviews": {
+      "type": "object[]",
+      "default": [
+        {
+          "name": "Sari",
+          "stars": 5,
+          "quote": "Kopinya enak, harganya masuk akal. Langganan tiap minggu."
+        },
+        {
+          "name": "Budi",
+          "stars": 5,
+          "quote": "Pesan lewat chat, 15 menit sudah sampai."
+        },
+        {
+          "name": "Maya",
+          "stars": 4,
+          "quote": "Roti bakarnya renyah, porsinya pas."
+        }
+      ],
+      "description": "2 to 4 reviews, each { name (up to 24 chars), stars (integer 1-5), quote (up to 90 chars) }."
+    },
+    "hold": {
+      "type": "number",
+      "default": 1.5,
+      "description": "Seconds each review stays in front before the next comes up.",
+      "min": 0.8,
+      "max": 2.5
+    }
+  },
+  "timing": {
+    "natural_s": 6.4,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "accent",
+    "surface",
+    "text-on-accent",
+    "font-display"
+  ],
+  "use_when": [
+    "customer reviews as social proof",
+    "testimonials in a shop or service video"
+  ],
+  "avoid_when": [
+    "one review only (use chat-review-typed)",
+    "long quotes over 90 characters"
+  ],
+  "pairs_with": [
+    "rating-summary",
+    "price-drop",
+    "pop"
+  ],
+  "usage": "MosioPrims.reviewCardStack(tl, '[data-mosio-id=\"shop/root\"]', { at: 0.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 228,
+    "frames": [
+      57,
+      115,
+      192
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

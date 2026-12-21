@@ -1,0 +1,19 @@
+{
+  "description": "W6 revision suite, applied in order to a copy of w3-promo. Each step is one revision. `expect` is the invalidation an ideal dependency-aware planner predicts. Every step's output must equal a clean render of the same revision on raw pre-encode frame hashes + PCM (hard gate); `expect` is checked separately (planner precision).",
+  "base": "w3-promo",
+  "ops_doc": "replace_text: exact `find` must occur exactly once in `file`. replace_json: set a JSON pointer in mosio.json. copy_asset: overwrite `dst` bytes with `src` bytes (same path, same mosio.json). move_scene: move scene `id` to `index`. rollback: restore revision `to`.",
+  "steps": [
+    { "id": "a-one-word", "ops": [ { "op": "replace_text", "file": "scenes/01-hook.html", "find": "Faster videos, zero waiting.", "replace": "Smarter videos, zero waiting." } ],
+      "expect": { "dirty_scenes": ["hook"], "dirty_transitions": ["hook>product"], "reused_scenes": ["product", "features", "demo", "chart", "cta"] } },
+    { "id": "b-image-swap", "ops": [ { "op": "copy_asset", "src": "assets/img/product-2-alt.png", "dst": "assets/img/product-2.png" } ],
+      "expect": { "dirty_scenes": ["product"], "dirty_transitions": ["hook>product", "product>features"], "reused_scenes": ["hook", "features", "demo", "chart", "cta"] } },
+    { "id": "c-duration", "ops": [ { "op": "replace_json", "pointer": "/scenes/2/frames", "value": 345 } ],
+      "expect": { "dirty_scenes": ["features"], "dirty_transitions": ["features>demo"], "reused_scenes": ["hook", "product", "demo", "chart", "cta"], "note": "scene-local time: later scenes are reused although they shift by 30 frames; audio is re-mixed" } },
+    { "id": "d-global-font", "ops": [ { "op": "replace_text", "file": "shared/brand.css", "find": "--font-head: \"Inter\", sans-serif;", "replace": "--font-head: \"Inter Display\", sans-serif;" } ],
+      "expect": { "dirty_scenes": ["hook", "product", "features", "demo", "chart", "cta"], "dirty_transitions": ["*"], "reused_scenes": [], "note": "all scenes import brand.css; a finer planner could prove demo unaffected, v0 must not" } },
+    { "id": "e-reorder", "ops": [ { "op": "move_scene", "id": "chart", "index": 3 } ],
+      "expect": { "dirty_scenes": [], "dirty_transitions": ["features>chart", "chart>demo", "demo>cta"], "reused_scenes": ["hook", "product", "features", "demo", "chart", "cta"], "note": "transitions keep their kinds by position: features>demo wipe-left now applies to features>chart" } },
+    { "id": "f-rollback", "ops": [ { "op": "rollback", "to": "base" } ],
+      "expect": { "dirty_scenes": [], "dirty_transitions": [], "reused_scenes": ["hook", "product", "features", "demo", "chart", "cta"], "cache_hit_rate": 1.0 } }
+  ]
+}

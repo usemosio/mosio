@@ -1,0 +1,129 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "rolodex-flip",
+  "title": "Rolodex Flip",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "Cycle a word through a list of values inside a held line, with a 3D rolodex card flip.",
+  "api": "MosioPrims.rolodexFlip(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "interval": {
+      "description": "Frames between flips (30 fps).",
+      "type": "number",
+      "default": 20,
+      "min": 10,
+      "max": 40
+    },
+    "flip_duration": {
+      "description": "Frames each flip takes (30 fps).",
+      "type": "number",
+      "default": 10,
+      "min": 4,
+      "max": 20
+    },
+    "font_size": {
+      "description": "Text size in pixels.",
+      "type": "number",
+      "default": 36,
+      "min": 12,
+      "max": 160
+    },
+    "color": {
+      "description": "Color of the flipping word.",
+      "type": "string",
+      "default": "var(--text)"
+    },
+    "prefix_color": {
+      "description": "Color of the fixed text.",
+      "type": "string",
+      "default": "var(--text-dim)"
+    },
+    "items": {
+      "description": "Comma-separated values to flip through. The first shows from the start, the last stays.",
+      "type": "string",
+      "default": "button, dialog, command, tabs, chart-area"
+    },
+    "prefix": {
+      "description": "Fixed text before the flipping word.",
+      "type": "string",
+      "default": "$ npm run "
+    }
+  },
+  "timing": {
+    "natural_s": 3.6667,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "text",
+    "text-dim"
+  ],
+  "use_when": [
+    "Cycling package, feature, or value names inside a held line: install commands, \"works with X\" beats, plan names.",
+    "The \"any component, same command\" bit."
+  ],
+  "avoid_when": [
+    "The values are numbers with a counting story: use number-wheel or rolling-number.",
+    "Only two values swap once: value-swap or per-word-crossfade is lighter.",
+    "The line reflows per value: the fixed sizer width leaves a gap next to short values."
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "letter-cascade",
+    "fade"
+  ],
+  "usage": "MosioPrims.rolodexFlip(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 126,
+    "frames": [
+      19,
+      63,
+      107
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/Remocn/remocn",
+    "path": "registry/remocn/rolodex-flip/index.tsx",
+    "licence": "MIT",
+    "commit": "126221ae00ba86eb40b65731b125ff398687d3b7",
+    "author": "Remocn",
+    "catalogue_item": "blocks/components/rolodex-flip",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

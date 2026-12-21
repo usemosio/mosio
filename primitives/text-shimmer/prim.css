@@ -1,0 +1,59 @@
+/* text-shimmer: converted, see primitive.json source */
+.mp-c-text-shimmer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-text-shimmer .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-text-shimmer .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-text-shimmer *,
+.mp-c-text-shimmer *::before,
+.mp-c-text-shimmer *::after {
+            box-sizing: border-box;
+          }
+.mp-c-text-shimmer .mp-cr {
+            position: absolute;
+            inset: 0;
+            container-type: size;
+            isolation: isolate;
+            overflow: hidden;
+            background: var(--bg, transparent);
+            color: var(--fg, var(--text));
+            font-family: var(--font-display, Inter, system-ui, sans-serif);
+            pointer-events: none;
+          }
+.mp-c-text-shimmer .ts-clip {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+            padding: var(--space-3, 4cqmin);
+            background: var(--surface, transparent);
+          }
+.mp-c-text-shimmer .ts-headline {
+            --ts-base: var(--fg, var(--text));
+            --ts-accent: var(--brand, var(--main));
+            display: block;
+            max-width: 90cqw;
+            color: transparent;
+            font-size: clamp(28px, 16cqmin, 176px);
+            font-weight: 780;
+            line-height: 0.96;
+            letter-spacing: -0.055em;
+            overflow-wrap: anywhere;
+            text-align: center;
+            background-image: linear-gradient(
+              110deg,
+              var(--ts-base) 0%,
+              var(--ts-base) 40%,
+              color-mix(in srgb, var(--ts-accent) 58%, var(--fg, white)) 47%,
+              var(--fg, white) 50%,
+              color-mix(in srgb, var(--ts-accent) 72%, var(--fg, white)) 53%,
+              var(--ts-base) 60%,
+              var(--ts-base) 100%
+            );
+            background-position: 100% 50%;
+            background-repeat: no-repeat;
+            background-size: 300% 100%;
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            will-change: background-position;
+          }

@@ -1,0 +1,54 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>exploded</title>
+<script type="importmap">{"imports":{"three":"/_lib/three@0.187.0/build/three.module.js","three/webgpu":"/_lib/three@0.187.0/build/three.webgpu.js","three/tsl":"/_lib/three@0.187.0/build/three.tsl.js","three/addons/":"/_lib/three@0.187.0/examples/jsm/"}}</script>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0b0d12; }
+  canvas#c { position: absolute; inset: 0; display: block; }
+
+</style></head>
+<body>
+<canvas id="c" data-mosio-id="exploded/canvas"></canvas>
+
+<script type="module">
+import * as THREE from "three";
+import { createStage, span, ease } from "/_lib/mosio-three@0.1.0/mosio-three.js";
+const PARTS = ["case_front", "grille", "driver_cone", "display", "brand_stripe", "status_led", "pcb", "battery", "case_back",
+  "qr_stand", "button_power", "button_vol_down", "button_vol_up", "screw_0", "screw_1", "screw_2", "screw_3"];
+const stage = await createStage({
+  THREE, canvas: document.getElementById("c"), backend: "webgl", shadows: true, background: "#0b0d12", fov: 32,
+  async setup(ctx) {
+    await ctx.roomEnvironment(0.55);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(1.5, 128), new THREE.MeshStandardMaterial({ color: "#151922", roughness: 0.9, metalness: 0 }));
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; ctx.scene.add(ctx.id(floor, "stage/floor"));
+    const key = new THREE.DirectionalLight("#fff1e0", 2.4);
+    key.position.set(-0.35, 0.55, 0.45); key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.002;
+    Object.assign(key.shadow.camera, { left: -0.25, right: 0.25, top: 0.25, bottom: -0.25, near: 0.05, far: 2 });
+    ctx.scene.add(ctx.id(key, "light/key"));
+    const rim = new THREE.DirectionalLight("#bcd7ff", 1.6); rim.position.set(0.3, 0.35, -0.5); ctx.scene.add(ctx.id(rim, "light/rim"));
+    ctx.scene.add(ctx.id(new THREE.HemisphereLight("#dfe8ff", "#1a1410", 0.35), "light/ambient"));
+
+    const gltf = await ctx.load.gltf("/assets/speaker.glb", { prefix: "speaker" });
+    ctx.model = gltf.scene; ctx.scene.add(gltf.scene);
+    const centre = new THREE.Box3().setFromObject(gltf.scene).getCenter(new THREE.Vector3());
+    ctx.parts = PARTS.map((n, i) => {
+      const o = ctx.get("speaker/" + n);
+      const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+      const dir = c.sub(centre); dir.x *= 0.6; dir.y *= 0.9;
+      if (dir.length() < 1e-4) dir.set(0, 0, 1);
+      return { o, base: o.position.clone(), dir: dir.normalize(), delay: i * 0.05 };
+    });
+  },
+  update(t, frame, ctx) {
+    const amount = span(t, 0.6, 2.8, ease.inOutCubic) - span(t, 4.0, 4.9, ease.inOutCubic);
+    for (const p of ctx.parts) {
+      const k = Math.max(0, Math.min(1, amount * 1.25 - p.delay));
+      p.o.position.copy(p.base).addScaledVector(p.dir, 0.085 * k);
+    }
+    ctx.model.rotation.y = -0.6 + 0.35 * span(t, 0, 5, ease.smooth);
+    ctx.camera.position.set(0.18, 0.16, 0.5 - 0.06 * span(t, 0.5, 3, ease.smooth));
+    ctx.camera.lookAt(0, 0.07, 0);
+  },
+});
+</script>
+</body></html>

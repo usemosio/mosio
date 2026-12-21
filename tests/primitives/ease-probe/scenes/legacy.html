@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <style>
+    html, body { margin: 0; width: 320px; height: 180px; background: #102030; overflow: hidden; }
+    .b { position: absolute; width: 40px; height: 40px; background: #ffcc00; top: 20px; }
+  </style>
+</head>
+<body>
+  <div class="b" id="a" style="left: 20px" data-mosio-id="probe/a"></div>
+  <div class="b" id="b" style="left: 90px" data-mosio-id="probe/b"></div>
+  <div class="b" id="c" style="left: 20px; top: 90px" data-mosio-id="probe/c"></div>
+  <div class="b" id="d" style="left: 160px" data-mosio-id="probe/d"></div>
+  <script>
+    // one entrance (fromTo to opacity 1), one exit (to opacity 0), one plain move, one gsap.from
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('#a', { opacity: 0, y: 60 }, { opacity: 1, y: 0, duration: 1, ease: "power1.out" }, 0);
+    tl.to('#b', { opacity: 0, duration: 0.8, ease: "power1.out" }, 0.8);
+    tl.to('#c', { x: 200, duration: 1.2, ease: "power1.out" }, 0.2);
+    tl.from('#d', { y: 70, duration: 1, ease: "power1.out" }, 0.4);
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

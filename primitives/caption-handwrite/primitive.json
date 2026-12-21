@@ -1,0 +1,137 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "caption-handwrite",
+  "title": "Caption Handwrite",
+  "kind": "text",
+  "version": "0.1.0",
+  "summary": "Each word is inked in by hand from left to right at the pace it is spoken, every word sitting at its own slight angle.",
+  "api": "MosioPrims.captionHandwrite(tl, target, vars)",
+  "target": "One full-frame element (position: absolute; inset: 0 in the scene), left empty: the item builds its own markup inside it.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds. null = the natural length. Shorter than the natural length plays the item faster; longer holds its last frame."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the natural motion length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Fade the whole item out at the end of the slot."
+    },
+    "font_size": {
+      "description": "Caption text size in pixels (at 1080 px on the short side).",
+      "type": "number",
+      "default": 64,
+      "min": 24,
+      "max": 140
+    },
+    "font_weight": {
+      "description": "Weight of the caption text.",
+      "type": "number",
+      "default": 800,
+      "min": 400,
+      "max": 900
+    },
+    "color": {
+      "description": "Caption text color.",
+      "type": "string",
+      "default": "var(--text)"
+    },
+    "combine_tokens_within_milliseconds": {
+      "description": "Words that start within this window share one page of captions. A sentence end always starts a new page.",
+      "type": "number",
+      "default": 1200,
+      "min": 0,
+      "max": 3000
+    },
+    "hold_ms": {
+      "description": "How long the last page stays after its final word.",
+      "type": "number",
+      "default": 600,
+      "min": 0,
+      "max": 2000
+    },
+    "shadow": {
+      "description": "Soft shadow behind the text for legibility on footage.",
+      "type": "boolean",
+      "default": true
+    },
+    "wobble": {
+      "description": "How much each word and letter is tilted and lifted. 0 is perfectly typeset.",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 3
+    },
+    "captions": {
+      "description": "Word timings as JSON: [{\"text\",\"startMs\",\"endMs\"}] in milliseconds, or [{\"text\",\"start\",\"end\"}] in seconds. A transcript from Mosio works as is.",
+      "type": "string",
+      "default": "[{\"text\":\" So\",\"startMs\":300,\"endMs\":460},{\"text\":\" here's\",\"startMs\":460,\"endMs\":700},{\"text\":\" the\",\"startMs\":700,\"endMs\":820},{\"text\":\" thing.\",\"startMs\":820,\"endMs\":1240},{\"text\":\" Most\",\"startMs\":1700,\"endMs\":1960},{\"text\":\" demo\",\"startMs\":1960,\"endMs\":2240},{\"text\":\" videos\",\"startMs\":2240,\"endMs\":2680},{\"text\":\" lose\",\"startMs\":2680,\"endMs\":2960},{\"text\":\" people\",\"startMs\":2960,\"endMs\":3320},{\"text\":\" in\",\"startMs\":3320,\"endMs\":3420},{\"text\":\" the\",\"startMs\":3420,\"endMs\":3520},{\"text\":\" first\",\"startMs\":3520,\"endMs\":3820},{\"text\":\" three\",\"startMs\":3820,\"endMs\":4100},{\"text\":\" seconds.\",\"startMs\":4100,\"endMs\":4780},{\"text\":\" Captions\",\"startMs\":5400,\"endMs\":5920},{\"text\":\" keep\",\"startMs\":5920,\"endMs\":6140},{\"text\":\" them\",\"startMs\":6140,\"endMs\":6300},{\"text\":\" watching,\",\"startMs\":6300,\"endMs\":6860},{\"text\":\" even\",\"startMs\":6960,\"endMs\":7180},{\"text\":\" with\",\"startMs\":7180,\"endMs\":7320},{\"text\":\" the\",\"startMs\":7320,\"endMs\":7420},{\"text\":\" sound\",\"startMs\":7420,\"endMs\":7760},{\"text\":\" off.\",\"startMs\":7760,\"endMs\":8300}]"
+    }
+  },
+  "timing": {
+    "natural_s": 9.3,
+    "elastic": true,
+    "rule": "The item plays at its natural length; a longer `duration` holds the last frame, a shorter one plays it faster by one factor. Exit = fade over 0.6 x the natural length."
+  },
+  "eases": "as authored for the item",
+  "tokens": [
+    "bg",
+    "text"
+  ],
+  "use_when": [
+    "A personal, journal-like video such as a vlog, founder story or voice memo, where the captions should feel written by the speaker rather than typeset.",
+    "The speaker's pace matters: a drawn-out word is inked slowly and a quick one in a flick, so the writing follows the voice."
+  ],
+  "avoid_when": [
+    "You want the reveal to read as typed rather than written: use caption-typewriter.",
+    "The captions should stay plain and readable at small sizes over busy footage: use caption-subtitle."
+  ],
+  "pairs_with": [
+    "per-word-rise",
+    "letter-cascade",
+    "fade"
+  ],
+  "usage": "MosioPrims.captionHandwrite(tl, '[data-mosio-id=\"shop/item\"]', { at: 0.3 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 294,
+    "frames": [
+      44,
+      147,
+      250
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "MIT; converted from the source item with changes (see THIRD_PARTY_NOTICES.md).",
+  "source": {
+    "origin": "https://github.com/Remocn/remocn",
+    "path": "registry/remocn/caption-handwrite/index.tsx",
+    "licence": "MIT",
+    "commit": "126221ae00ba86eb40b65731b125ff398687d3b7",
+    "author": "Remocn",
+    "catalogue_item": "blocks/components/caption-handwrite",
+    "changes": "Converted to the engine primitive format: mounted in a scaled stage, theme tokens for colours and fonts, namespaced CSS, nested timeline."
+  }
+}

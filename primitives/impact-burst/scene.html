@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+  <style>.stage { position: absolute; inset: 0; }</style>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="impact/scene">
+    <div class="stage" data-mosio-id="impact/hero"></div>
+    <div class="stage" data-mosio-id="impact/fx"></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const hero = MosioPrims.stickFigure(tl, '[data-mosio-id="impact/hero"]', { x: 700, ground: 900, acts: [{ at: 1.0, strike: "punch", lunge: 40 }] });
+    // the burst sits where the fist lands, on the contact frame the strike returns
+    MosioPrims.impactBurst(tl, '[data-mosio-id="impact/fx"]', { at: hero.times[0].contact, point: [50, 52], size: 0.8 });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

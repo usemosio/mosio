@@ -1,0 +1,4 @@
+@import "tailwindcss";
+@import "@mosio/ui/styles.css";
+@import "@mosio/ui-3d/styles.css";
+@source "./";

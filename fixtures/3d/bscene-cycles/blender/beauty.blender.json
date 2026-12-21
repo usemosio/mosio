@@ -1,0 +1,89 @@
+{
+  "schema": "mosio.blender-scene/1",
+  "description": "Cycles beauty shot: sky lighting, polished materials and a camera moving through three points. Cycles, CPU, denoised.",
+  "models": [
+    {
+      "id": "speaker",
+      "src": "assets/speaker.glb",
+      "fit": {
+        "size": 1.8,
+        "align": "floor"
+      },
+      "rotation_deg": [
+        0,
+        0,
+        -25
+      ],
+      "materials": {
+        "plastic_white": {
+          "preset": "glossy_white"
+        },
+        "grille_metal": {
+          "preset": "chrome"
+        },
+        "brand_red": {
+          "preset": "glossy_white",
+          "color": "#c4161c"
+        }
+      }
+    }
+  ],
+  "ground": {
+    "preset": "glossy_black",
+    "size": 30
+  },
+  "lighting": {
+    "rig": "hdri",
+    "intensity": 1.0
+  },
+  "world": {
+    "kind": "sky",
+    "visible_to_camera": false,
+    "color": "#0b0d12",
+    "sun": {
+      "elevation_deg": 38,
+      "azimuth_deg": 35,
+      "energy": 3.0
+    }
+  },
+  "camera": {
+    "lens_mm": 85,
+    "look_at": [
+      0,
+      0,
+      0.9
+    ],
+    "dof": {
+      "focus": "speaker",
+      "f_stop": 4.0
+    },
+    "path": {
+      "kind": "points",
+      "interpolation": "smooth",
+      "ease": "sine_in_out",
+      "points": [
+        [
+          -6.5,
+          -10.0,
+          2.2
+        ],
+        [
+          -1.5,
+          -11.0,
+          1.8
+        ],
+        [
+          4.3,
+          -9.8,
+          2.4
+        ]
+      ]
+    }
+  },
+  "render": {
+    "engine": "cycles",
+    "samples": 32,
+    "denoise": true,
+    "device": "cpu"
+  }
+}

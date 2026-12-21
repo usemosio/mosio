@@ -1,0 +1,17 @@
+/* text-explode: converted, see primitive.json source */
+.mp-c-text-explode { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-text-explode .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-text-explode .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-text-explode .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          font-family: var(--font-display, Geist, system-ui, -apple-system, sans-serif);
+          pointer-events: none;
+        }
+.mp-c-text-explode .tbe-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.mp-c-text-explode .mp-cr { color: var(--c, var(--bg)); }
+.mp-c-text-explode .tbe-g { position: relative; display: flex; line-height: 1.2; font-weight: 800; }
+.mp-c-text-explode .tbe-ch { display: inline-block; white-space: pre; }
+.mp-c-text-explode .tbe-ring { position: absolute; left: 50%; top: 50%; border-radius: 50%; border: 0.025em solid var(--ac, var(--main)); transform: translate(-50%, -50%); opacity: 0; }

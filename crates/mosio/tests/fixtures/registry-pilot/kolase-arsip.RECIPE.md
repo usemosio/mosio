@@ -1,0 +1,5 @@
+# Kolase Arsip — Style Prompt
+
+> An animated-documentary collage on warm newsprint. The frame is a sheet of slightly aged paper with a faint 64 px construction grid and a whisper of moving grain; onto it go archive cutouts (engravings and halftone photos) scissored out and glued down with a thick orange or blue sticker outline. High-contrast serif type does the talking, light 300 for the sentence and black italic 900 for the stressed word, with wide-tracked uppercase labels receding into the page and a red handwritten margin note now and then. Each beat owns exactly one bright blue shape, a circle or a marker box, that the eye locks onto. Motion is choppy and low-shutter, as if shot on twos: things pop with an overshoot and stutter in steps, the camera pushes slowly and racks focus. Full-paper takeovers (tier 1: section, stat, overview) alternate with the speaker's own footage carrying small pasted cards beside them (tier 2: lower third, circled label).
+
+## 1. Essence, and what it is not

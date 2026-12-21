@@ -1,0 +1,121 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "line-draw",
+  "title": "Line draw",
+  "kind": "data",
+  "version": "0.1.0",
+  "summary": "A line chart draws left to right from one data array, then a dot and an optional end label land on the last point.",
+  "api": "MosioPrims.lineDraw(tl, target, vars)",
+  "target": "The .mp-line-chart element (sized by CSS); the primitive adds the SVG line inside it.",
+  "parts": [
+    {
+      "name": "dot",
+      "required": false,
+      "description": "marker on the last point"
+    },
+    {
+      "name": "label",
+      "required": false,
+      "description": "end value text, written in the HTML"
+    }
+  ],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "data": {
+      "type": "array",
+      "default": null,
+      "description": "Required. The values, left to right (2 to 400 numbers), evenly spaced."
+    },
+    "min": {
+      "type": "number|null",
+      "default": null,
+      "description": "Bottom of the vertical range. null = the smallest value."
+    },
+    "max": {
+      "type": "number|null",
+      "default": null,
+      "description": "Top of the vertical range. null = the largest value."
+    },
+    "smooth": {
+      "type": "boolean",
+      "default": false,
+      "description": "Bend the line through the points (Catmull-Rom) instead of straight segments."
+    },
+    "tone": {
+      "type": "string",
+      "default": "main",
+      "enum": [
+        "accent",
+        "main"
+      ],
+      "description": "Theme colour of the line."
+    }
+  },
+  "timing": {
+    "natural_s": 1.2,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "move power2.inOut (line), land power3.out (label), overshoot back.out(1.5) (dot), launch power2.in out",
+  "tokens": [
+    "main",
+    "accent",
+    "text",
+    "text-dim",
+    "bg"
+  ],
+  "use_when": [
+    "one trend over time: growth, a drop, a turnaround",
+    "the end value is the message (put it in the label)"
+  ],
+  "avoid_when": [
+    "comparing several series (one line per chart)",
+    "values that need exact reading (add a table scene)"
+  ],
+  "pairs_with": [
+    "stat-counter",
+    "bar-chart-reveal",
+    "count-up"
+  ],
+  "usage": "MosioPrims.lineDraw(tl, '.mp-line-chart', { at: 0.5, data: [12, 14, 19, 22, 30, 48], min: 0 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      20,
+      45,
+      80
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

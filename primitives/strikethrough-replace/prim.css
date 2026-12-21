@@ -1,0 +1,29 @@
+/* strikethrough-replace: converted, see primitive.json source */
+.mp-c-strikethrough-replace { --mpc-u: calc(var(--w) / 1920);  }
+.mp-c-strikethrough-replace {
+    color: var(--mpc-strike-text-color, var(--text));
+    font-family: Inter, system-ui, sans-serif;
+    font-weight: 900;
+    letter-spacing: -0.04em;
+  }
+.mp-c-strikethrough-replace {
+    position: relative;
+    display: inline-grid;
+    grid-auto-flow: column;
+    gap: calc(18 * var(--mpc-u));
+    align-items: center;
+    font-size: calc(58 * var(--mpc-u));
+  }
+.mp-c-strikethrough-replace i {
+    position: absolute;
+    left: 0;
+    width: 48%;
+    height: var(--mpc-strike-thickness, calc(6 * var(--mpc-u)));
+    border-radius: calc(999 * var(--mpc-u));
+    background: var(--mpc-strike-color, var(--accent));
+    transform: scaleX(var(--mpc-strike-progress, 1));
+    transform-origin: var(--mpc-strike-origin, left center);
+  }
+.mp-c-strikethrough-replace strong {
+    opacity: var(--mpc-replace-opacity, 1);
+  }

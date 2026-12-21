@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/prim.css">
+  <link rel="stylesheet" href="/shared/launch.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/mosio-prims.js"></script>
+</head>
+<body>
+  <div class="mp-scene" data-mosio-id="trust/scene">
+    <div class="tag" data-mosio-id="trust/tag"><b>03</b> Trust</div>
+    <div class="stage s5"><div class="row">
+      <div class="left">
+        <div class="mp-big" data-mosio-id="trust/figure"><span data-mosio-id="trust/count">48000</span><small>+</small></div>
+        <p class="line" data-mosio-id="trust/line">teams stopped writing recaps by hand</p>
+      </div>
+      <div class="chips" data-mosio-id="trust/chips">
+        <div class="chip" data-mosio-id="trust/chip-1"><i></i>Product teams</div>
+        <div class="chip" data-mosio-id="trust/chip-2"><i></i>Design studios</div>
+        <div class="chip" data-mosio-id="trust/chip-3"><i></i>Support desks</div>
+      </div>
+    </div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    MosioPrims.fade(tl, '[data-mosio-id="trust/tag"]', { at: 0.1, duration: 3.2 });
+    MosioPrims.countUp(tl, '[data-mosio-id="trust/count"]', { at: 0.3, to: 48000, separator: ',' });
+    MosioPrims.perWordRise(tl, '[data-mosio-id="trust/line"]', { at: 1.0, duration: 2.4 });
+    MosioPrims.slide(tl, '[data-mosio-id="trust/chips"] .chip', { at: 0.7, from: 'right', duration: 2.6 });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+/* ticker-takeover: converted, see primitive.json source */
+.mp-c-ticker-takeover { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-ticker-takeover .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-ticker-takeover .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-ticker-takeover *,
+.mp-c-ticker-takeover *::before,
+.mp-c-ticker-takeover *::after {
+            box-sizing: border-box;
+          }
+.mp-c-ticker-takeover .mp-cr {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            container-type: size;
+            isolation: isolate;
+            color: var(--fg, var(--text));
+            font-family: var(--font-body, Inter, system-ui, sans-serif);
+            pointer-events: none;
+          }
+.mp-c-ticker-takeover .tt-clip {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+          }
+.mp-c-ticker-takeover .tt-ticker {
+            position: absolute;
+            top: 55cqh;
+            left: 12cqw;
+            width: 76cqw;
+            height: 18cqh;
+            display: grid;
+            grid-template-columns: 18cqw 1fr;
+            align-items: center;
+            overflow: hidden;
+            border: 0.12cqw solid color-mix(in srgb, var(--muted, var(--text-dim)) 38%, transparent);
+            border-radius: 3cqh;
+            background: color-mix(in srgb, var(--surface, var(--surface)) 92%, transparent);
+            box-shadow: 0 3cqh 9cqh color-mix(in srgb, var(--bg, var(--bg)) 52%, transparent);
+            will-change: transform, opacity;
+          }
+.mp-c-ticker-takeover .tt-label {
+            display: grid;
+            place-items: center;
+            height: 12cqh;
+            border-right: 0.12cqw solid color-mix(in srgb, var(--muted, var(--text-dim)) 30%, transparent);
+            color: var(--muted, var(--text-dim));
+            font-family: var(--font-mono, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+            font-size: 2.4cqh;
+            font-weight: 700;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+          }
+.mp-c-ticker-takeover .tt-window {
+            position: relative;
+            height: 12cqh;
+            overflow: hidden;
+          }
+.mp-c-ticker-takeover .tt-reel {
+            width: 100%;
+            will-change: transform;
+          }
+.mp-c-ticker-takeover .tt-item {
+            display: flex;
+            align-items: center;
+            height: 12cqh;
+            padding: 0 4cqw;
+            color: var(--fg, var(--text));
+            font-family: var(--font-mono, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+            font-size: 4.2cqh;
+            font-weight: 650;
+            letter-spacing: -0.025em;
+            white-space: nowrap;
+            will-change: transform, color;
+          }
+.mp-c-ticker-takeover .tt-flash {
+            position: absolute;
+            inset: 0;
+            background: var(--tt-accent, var(--main));
+            opacity: 0;
+          }
+.mp-c-ticker-takeover .tt-headline {
+            position: absolute;
+            top: 30cqh;
+            left: 7cqw;
+            width: 86cqw;
+            height: 30cqh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            color: var(--tt-accent, var(--main));
+            font-family: var(--font-display, Inter, system-ui, sans-serif);
+            font-size: 15cqh;
+            font-weight: 820;
+            line-height: 0.9;
+            letter-spacing: -0.065em;
+            text-align: center;
+            white-space: nowrap;
+            transform-origin: 50% 50%;
+            will-change: transform, opacity;
+          }

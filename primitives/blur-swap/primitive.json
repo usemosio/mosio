@@ -1,0 +1,96 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "blur-swap",
+  "title": "Blur swap",
+  "kind": "transition",
+  "version": "0.1.0",
+  "summary": "The outgoing layer blurs out as the next one comes into focus.",
+  "api": "MosioPrims.blurSwap(tl, target, vars)",
+  "target": "Not used: pass null. Layers are `from` and `to` in vars.",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "from": {
+      "type": "selector|null",
+      "default": null,
+      "description": "Outgoing layer (a full-frame element). Needed for modes between and out."
+    },
+    "to": {
+      "type": "selector|null",
+      "default": null,
+      "description": "Incoming layer. Needed for modes between and in."
+    },
+    "mode": {
+      "type": "string",
+      "default": "between",
+      "enum": [
+        "between",
+        "out",
+        "in"
+      ],
+      "description": "between = swap two layers in one scene; out = leave a scene (ends hidden/covered); in = start a scene (from hidden/covered). Out then in cover a hard cut between two scenes."
+    },
+    "blur_px": {
+      "type": "number",
+      "default": 24,
+      "min": 4,
+      "max": 80,
+      "description": "Blur radius at the hidden end, CSS px."
+    }
+  },
+  "timing": {
+    "natural_s": 0.8,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "move/land/launch per layer",
+  "tokens": [],
+  "use_when": [
+    "soft topic changes, dreamy or premium looks",
+    "pairs with blur-in at the next scene start"
+  ],
+  "avoid_when": [
+    "fast pacing",
+    "low-end machines for long clips (blur is slow to render)"
+  ],
+  "pairs_with": [
+    "blur-in",
+    "zoom-through"
+  ],
+  "usage": "MosioPrims.blurSwap(tl, null, { from: '#a', to: '#b', at: 3.2 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      10,
+      32,
+      70
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

@@ -1,0 +1,104 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "bar-chart-reveal",
+  "title": "Bar chart reveal",
+  "kind": "data",
+  "version": "0.1.0",
+  "summary": "Bars grow from the baseline one after another; values and labels follow.",
+  "api": "MosioPrims.barChartReveal(tl, target, vars)",
+  "target": "The .mp-bars element.",
+  "parts": [
+    {
+      "name": "fill",
+      "required": true,
+      "description": "the bar (height from --v)"
+    },
+    {
+      "name": "value",
+      "required": false,
+      "description": "value text"
+    },
+    {
+      "name": "label",
+      "required": false,
+      "description": "category label"
+    }
+  ],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "stagger": {
+      "type": "number",
+      "default": 0.1,
+      "min": 0,
+      "max": 0.25,
+      "description": "Seconds between bars."
+    }
+  },
+  "timing": {
+    "natural_s": 1.1,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out",
+  "tokens": [
+    "main",
+    "accent",
+    "text",
+    "text-dim",
+    "surface"
+  ],
+  "use_when": [
+    "comparing 3-7 values",
+    "a ranking where one bar is highlighted (class is-hot)"
+  ],
+  "avoid_when": [
+    "more than 8 bars",
+    "values that need exact reading (add a table scene)"
+  ],
+  "pairs_with": [
+    "stat-counter",
+    "clip-reveal",
+    "title-card"
+  ],
+  "usage": "MosioPrims.barChartReveal(tl, '#chart', { at: 0.3, stagger: 0.12 })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 90,
+    "frames": [
+      14,
+      45,
+      73
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

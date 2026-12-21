@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "github": {
+      "type": "http",
+      "url": "https://example.com/mcp"
+    },
+    "mosio": {
+      "args": [
+        "mcp"
+      ],
+      "command": "/opt/mosio/bin/mosio",
+      "env": {
+        "MOSIO_HOME": "/opt/mosio/.mosio-home"
+      },
+      "type": "stdio"
+    }
+  },
+  "numStartups": 12,
+  "projects": {}
+}

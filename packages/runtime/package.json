@@ -1,0 +1,32 @@
+{
+  "name": "@mosio/runtime",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Runtime adapters (mock, local Core bridge, cloud, desktop) behind one protocol contract",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "src"
+  ],
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./mock": {
+      "source": "./src/mock/index.ts",
+      "types": "./dist/mock/index.d.ts",
+      "default": "./dist/mock/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@mosio/protocol": "1.0.0",
+    "zod": "4.6.7"
+  }
+}

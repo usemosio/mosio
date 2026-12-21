@@ -1,0 +1,15 @@
+/* long-shadow: converted, see primitive.json source */
+.mp-c-long-shadow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mp-c-long-shadow .mp-cw { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mp-c-long-shadow .mp-cr { position: absolute; inset: 0; font-family: var(--font-body); }
+.mp-c-long-shadow .mp-cr {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          pointer-events: none;
+        }
+.mp-c-long-shadow .mp-cr { background: var(--text); }
+.mp-c-long-shadow .ls-stage { position: absolute; inset: 0; overflow: hidden; }
+.mp-c-long-shadow .ls-pop { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.mp-c-long-shadow .ls-mark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }

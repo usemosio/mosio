@@ -1,0 +1,19 @@
+{
+  "mosio": 0,
+  "name": "nm-overlay",
+  "description": "NM benchmarks 2 and 4: smartphone footage (VFR, rotation metadata, portrait 1080x1920) under a transparent HTML/GSAP overlay rendered by Chromium, plus a VP9 alpha lower third decoded natively.",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "seed": 3,
+  "background": "#000000",
+  "libraries": ["gsap@3.15.1"],
+  "assets": ["assets/phone.mp4", "assets/lowerthird.webm", "assets/fonts/Inter-Bold.otf"],
+  "scenes": [ { "id": "title", "src": "scenes/title.html", "frames": 240 } ],
+  "html_layer": { "z": 0 },
+  "tracks": [
+    { "id": "footage", "kind": "video", "z": -1, "clips": [ { "id": "phone", "src": "assets/phone.mp4", "start": 0, "frames": 240, "fit": "cover" } ] },
+    { "id": "gfx", "kind": "video", "z": 1, "clips": [ { "id": "lower", "src": "assets/lowerthird.webm", "start": 120, "frames": 120, "fit": "none", "transform": { "x": -10, "y": 620 } } ] }
+  ],
+  "output": { "default": { "codec": "h264", "crf": 18, "preset": "medium", "pix_fmt": "yuv420p", "gop_frames": 60 } }
+}

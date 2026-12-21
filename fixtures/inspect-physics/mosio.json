@@ -1,0 +1,29 @@
+{
+  "mosio": 0,
+  "name": "inspect-physics",
+  "description": "Motion-physics fixture. The first scene has one seeded defect per check: a box that streaks across the frame with no blur, a line that drifts the whole time it is legible, a title that bounces past its place (with a function ease, so only the measured check can see it), a row whose items enter from two sides in the same beat, and a cursor whose tip presses beside the Subscribe button. The second scene is the clean control: the same moves blurred, settled, eased without overshoot, from one side, and on target.",
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "seed": 7,
+  "background": "#0b1020",
+  "libraries": [
+    "gsap@3.15.1"
+  ],
+  "shared": [],
+  "assets": [],
+  "scenes": [
+    {
+      "id": "physics",
+      "src": "scenes/physics.html",
+      "frames": 150
+    },
+    {
+      "id": "calm",
+      "src": "scenes/calm.html",
+      "frames": 150
+    }
+  ],
+  "transitions": [],
+  "audio": []
+}

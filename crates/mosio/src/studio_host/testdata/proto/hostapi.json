@@ -1,0 +1,541 @@
+[
+ {
+  "fn": "PROJECT_NAME_RE",
+  "args": [
+   "a"
+  ],
+  "out": true
+ },
+ {
+  "fn": "PROJECT_NAME_RE",
+  "args": [
+   "My Video"
+  ],
+  "out": true
+ },
+ {
+  "fn": "PROJECT_NAME_RE",
+  "args": [
+   "x.y-z_w"
+  ],
+  "out": true
+ },
+ {
+  "fn": "PROJECT_NAME_RE",
+  "args": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ],
+  "out": true
+ },
+ {
+  "fn": "PROJECT_NAME_RE",
+  "args": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ],
+  "out": false
+ },
+ {
+  "fn": "PROJECT_NAME_RE",
+  "args": [
+   ""
+  ],
+  "out": false
+ },
+ {
+  "fn": "PROJECT_NAME_RE",
+  "args": [
+   " lead"
+  ],
+  "out": false
+ },
+ {
+  "fn": "PROJECT_NAME_RE",
+  "args": [
+   "-x"
+  ],
+  "out": false
+ },
+ {
+  "fn": "PROJECT_NAME_RE",
+  "args": [
+   "é"
+  ],
+  "out": false
+ },
+ {
+  "fn": "PROJECT_NAME_RE",
+  "args": [
+   "a/b"
+  ],
+  "out": false
+ },
+ {
+  "fn": "PROJECT_NAME_RE",
+  "args": [
+   "a\n"
+  ],
+  "out": false
+ },
+ {
+  "fn": "PROJECT_NAME_RE",
+  "args": [
+   "a b c"
+  ],
+  "out": true
+ },
+ {
+  "fn": "PRESET_RE",
+  "args": [
+   "default"
+  ],
+  "out": true
+ },
+ {
+  "fn": "PRESET_RE",
+  "args": [
+   "web"
+  ],
+  "out": true
+ },
+ {
+  "fn": "PRESET_RE",
+  "args": [
+   "a-b_c"
+  ],
+  "out": true
+ },
+ {
+  "fn": "PRESET_RE",
+  "args": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ],
+  "out": true
+ },
+ {
+  "fn": "PRESET_RE",
+  "args": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ],
+  "out": false
+ },
+ {
+  "fn": "PRESET_RE",
+  "args": [
+   ""
+  ],
+  "out": false
+ },
+ {
+  "fn": "PRESET_RE",
+  "args": [
+   "-x"
+  ],
+  "out": false
+ },
+ {
+  "fn": "PRESET_RE",
+  "args": [
+   "_x"
+  ],
+  "out": false
+ },
+ {
+  "fn": "PRESET_RE",
+  "args": [
+   "a b"
+  ],
+  "out": false
+ },
+ {
+  "fn": "PRESET_RE",
+  "args": [
+   "a.b"
+  ],
+  "out": false
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   ""
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://localhost:3000"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "https://a.b/c?d#e"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "ws://h"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "wss://h:1/x"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "WS://H"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "HTTP://EXAMPLE.com"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "ftp://h"
+  ],
+  "out": "use an http(s) or ws(s) URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "foo"
+  ],
+  "out": "not a valid URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://"
+  ],
+  "out": "not a valid URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://user@h"
+  ],
+  "out": "no credentials in the URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://user:pw@h"
+  ],
+  "out": "no credentials in the URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://:pw@h"
+  ],
+  "out": "no credentials in the URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://@h"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://:@h"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "https://u:p@h/x"
+  ],
+  "out": "no credentials in the URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "mailto:x@y"
+  ],
+  "out": "use an http(s) or ws(s) URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "javascript:alert(1)"
+  ],
+  "out": "use an http(s) or ws(s) URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http:h"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http:/h"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http:///h"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://h:99999"
+  ],
+  "out": "not a valid URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://h:80"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://h:abc"
+  ],
+  "out": "not a valid URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://[::1]:8080/x"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://[::1"
+  ],
+  "out": "not a valid URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://exa mple.com"
+  ],
+  "out": "not a valid URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   " http://h "
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://h/%zz"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "//h"
+  ],
+  "out": "not a valid URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://a@b@c"
+  ],
+  "out": "no credentials in the URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://a%40b@h"
+  ],
+  "out": "no credentials in the URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "file:///x"
+  ],
+  "out": "use an http(s) or ws(s) URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "data:text/plain,hi"
+  ],
+  "out": "use an http(s) or ws(s) URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://h\\x"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://ex<ample.com"
+  ],
+  "out": "not a valid URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "a:b"
+  ],
+  "out": "use an http(s) or ws(s) URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "1:2"
+  ],
+  "out": "not a valid URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "+x:y"
+  ],
+  "out": "not a valid URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://256.1.1.1"
+  ],
+  "out": "not a valid URL"
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://1.2.3"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://h:"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://h:0"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "wss:h"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://%41"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "https://exa_mple.com"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://h?x@y"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://h/x@y"
+  ],
+  "out": null
+ },
+ {
+  "fn": "validAgentHostUrl",
+  "args": [
+   "http://h\t.com"
+  ],
+  "out": null
+ },
+ {
+  "fn": "consts",
+  "args": [],
+  "out": {
+   "DEFAULT_SETTINGS": {
+    "theme": "dark",
+    "renderPreset": "default",
+    "agentHostUrl": "",
+    "coreBin": null
+   },
+   "RATIOS": [
+    "16:9",
+    "9:16",
+    "1:1"
+   ],
+   "BLANK_SIZES": {
+    "16:9": {
+     "width": 1920,
+     "height": 1080
+    },
+    "9:16": {
+     "width": 1080,
+     "height": 1920
+    },
+    "1:1": {
+     "width": 1080,
+     "height": 1080
+    }
+   },
+   "BLANK_FPS": [
+    24,
+    25,
+    30,
+    60
+   ],
+   "BLANK_DURATION": {
+    "min": 2,
+    "default": 10,
+    "max": 120
+   }
+  }
+ }
+]

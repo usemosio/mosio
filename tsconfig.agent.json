@@ -1,0 +1,44 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": false,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "types": [
+      "node"
+    ],
+    "paths": {
+      "@mosio/agent-protocol": [
+        "./packages/agent-protocol/src/index.ts"
+      ],
+      "@mosio/agent-react": [
+        "./packages/agent-react/src/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "packages/agent-protocol/src",
+    "packages/agent-protocol/test",
+    "packages/agent-react/src",
+    "packages/agent-react/test",
+    "apps/agent-playground/src",
+    "apps/agent-showcase/src",
+    "tests/agent-browser",
+    "playwright.agent.config.ts",
+    "vitest.agent.config.ts"
+  ]
+}

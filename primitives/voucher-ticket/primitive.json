@@ -1,0 +1,130 @@
+{
+  "schema": "mosio.primitive/1",
+  "id": "voucher-ticket",
+  "title": "Voucher ticket",
+  "kind": "commerce",
+  "version": "0.1.0",
+  "summary": "A perforated discount ticket slides in, its stub tears off and drops, and the code scrambles through seeded characters before it settles.",
+  "api": "MosioPrims.voucherTicket(tl, target, vars)",
+  "target": "An empty box (class mp-com); the primitive builds the main part and the stub (a row in a wide box, a column in a tall one).",
+  "parts": [],
+  "vars": {
+    "at": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "description": "Start time on the timeline, seconds (snapped to a frame)."
+    },
+    "duration": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Slot length in seconds: entrance + hold + exit. Longer than the natural motion means a longer hold, never slower motion. null = natural motion + default hold."
+    },
+    "motion": {
+      "type": "number|null",
+      "default": null,
+      "min": 0.1,
+      "description": "Override the entrance length in seconds (rarely needed)."
+    },
+    "exit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an exit at the end of the slot, lasting 0.6 x the entrance."
+    },
+    "shop": {
+      "type": "string",
+      "default": "Kopi Senja",
+      "description": "Shop name, small caps on the main part.",
+      "maxLength": 40
+    },
+    "headline": {
+      "type": "string",
+      "default": "DISKON 20%",
+      "description": "Offer headline.",
+      "maxLength": 24
+    },
+    "note": {
+      "type": "string",
+      "default": "Min. belanja Rp50.000",
+      "description": "Condition line; \"\" hides it.",
+      "maxLength": 60
+    },
+    "code_label": {
+      "type": "string",
+      "default": "Kode voucher",
+      "description": "Label above the code; \"\" hides it.",
+      "maxLength": 24
+    },
+    "code": {
+      "type": "string",
+      "default": "SENJA20",
+      "pattern": "^[A-Z0-9]{3,12}$",
+      "description": "The voucher code: 3 to 12 capital letters or digits."
+    },
+    "seed": {
+      "type": "integer",
+      "default": 7,
+      "min": 0,
+      "max": 99999,
+      "description": "Seed of the code scramble: the same seed is always the same characters on the same frame."
+    },
+    "layout": {
+      "type": "string",
+      "default": "auto",
+      "enum": [
+        "auto",
+        "row",
+        "column"
+      ],
+      "description": "auto = a row in a wide box and a column in a tall one."
+    }
+  },
+  "timing": {
+    "natural_s": 3.6,
+    "elastic": true,
+    "rule": "The motion keeps its natural length; a longer `duration` becomes hold. A slot shorter than the motion shrinks motion and stagger by one factor. Exit = 0.6 x entrance."
+  },
+  "eases": "land power3.out in, launch power2.in out, move power2.inOut, overshoot back.out(1.5)",
+  "tokens": [
+    "text",
+    "text-dim",
+    "surface",
+    "accent",
+    "text-on-accent",
+    "font-display",
+    "radius"
+  ],
+  "use_when": [
+    "a discount or voucher code reveal in a promo",
+    "a limited offer with a code the viewer should remember"
+  ],
+  "avoid_when": [
+    "a price comparison (use price-drop)",
+    "long terms and conditions (keep the note to one line)"
+  ],
+  "pairs_with": [
+    "price-drop",
+    "cta-lockup",
+    "pop"
+  ],
+  "usage": "MosioPrims.voucherTicket(tl, '[data-mosio-id=\"promo/root\"]', { at: 0.2, code: 'SENJA20' })",
+  "example": "scene.html",
+  "golden": {
+    "scene_frames": 120,
+    "frames": [
+      24,
+      60,
+      100
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "tolerance": {
+      "mean_abs": 2.0,
+      "outlier_share": 0.005
+    }
+  },
+  "licence": "Own work; uses GSAP (pinned in the project libraries)."
+}

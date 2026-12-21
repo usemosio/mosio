@@ -1,0 +1,70 @@
+{
+  "mosio": 0,
+  "name": "inspect-defects",
+  "description": "Seeded-defect fixture: 10 scenes, one known defect each, plus one clean line per scene (false-positive check). Inspection must detect >= 9 with the right code (and ID where given) and must not report the clean lines.",
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "seed": 11,
+  "background": "#0b1020",
+  "libraries": [],
+  "shared": [],
+  "assets": [
+    "assets/fonts/Inter-Bold.otf",
+    "assets/img/broken.png"
+  ],
+  "scenes": [
+    {
+      "id": "overflow",
+      "src": "scenes/01-overflow.html",
+      "frames": 30
+    },
+    {
+      "id": "clipped",
+      "src": "scenes/02-clipped.html",
+      "frames": 30
+    },
+    {
+      "id": "offcanvas",
+      "src": "scenes/03-offcanvas.html",
+      "frames": 30
+    },
+    {
+      "id": "covered",
+      "src": "scenes/04-covered.html",
+      "frames": 30
+    },
+    {
+      "id": "contrast",
+      "src": "scenes/05-contrast.html",
+      "frames": 30
+    },
+    {
+      "id": "fontfallback",
+      "src": "scenes/06-fontfallback.html",
+      "frames": 30
+    },
+    {
+      "id": "console",
+      "src": "scenes/07-console.html",
+      "frames": 30
+    },
+    {
+      "id": "undeclared",
+      "src": "scenes/08-undeclared.html",
+      "frames": 30
+    },
+    {
+      "id": "brokenimage",
+      "src": "scenes/09-brokenimage.html",
+      "frames": 30
+    },
+    {
+      "id": "entropy",
+      "src": "scenes/10-entropy.html",
+      "frames": 30
+    }
+  ],
+  "transitions": [],
+  "audio": []
+}

@@ -1,0 +1,47 @@
+{
+  "mosio": 1,
+  "name": "f5-bscene-bad",
+  "description": "Invalid declarative scenes: every problem is reported with a typed code and a fix.",
+  "width": 640,
+  "height": 360,
+  "fps": 30,
+  "seed": 1,
+  "background": "#000000",
+  "libraries": [],
+  "assets": [
+    "blender/script.blender.json",
+    "blender/values.blender.json",
+    "blender/refs.blender.json",
+    "assets/speaker.glb"
+  ],
+  "requires": [
+    "blender-eevee"
+  ],
+  "renders": [
+    {
+      "id": "script",
+      "kind": "blender",
+      "scene": "blender/script.blender.json",
+      "frames": 30
+    },
+    {
+      "id": "values",
+      "kind": "blender",
+      "scene": "blender/values.blender.json",
+      "frames": 30
+    },
+    {
+      "id": "refs",
+      "kind": "blender",
+      "scene": "blender/refs.blender.json",
+      "frames": 30
+    }
+  ],
+  "scenes": [
+    {
+      "id": "shot",
+      "src": "scenes/shot.html",
+      "frames": 30
+    }
+  ]
+}
