@@ -45,6 +45,10 @@ env:
   # kache: a pull request job of this repository reads the main cache (prefix "artifacts") and writes only under its own
   # prefix, so its next push reuses what it built and it never writes what main reads. Ignored by every other event.
   KACHE_PULL_REQUEST_PREFIX: pr-artifacts
+  # Backblaze B2 answers bursts with 503 SlowDown: about 7 jobs upload at once, so halve kache's per-job remote
+  # concurrency (default 16) and allow more attempts per background upload (default 5)
+  KACHE_S3_CONCURRENCY: "8"
+  KACHE_REMOTE_UPLOAD_MAX_ATTEMPTS: "10"
 
 defaults:
   run:

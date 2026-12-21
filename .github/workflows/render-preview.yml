@@ -27,6 +27,8 @@ jobs:
     env:
       MOSIO_HOME: ${{ github.workspace }}/.mosio-home
       KACHE_PULL_REQUEST_PREFIX: pr-artifacts   # see ci.yml
+      KACHE_S3_CONCURRENCY: "8"   # see ci.yml
+      KACHE_REMOTE_UPLOAD_MAX_ATTEMPTS: "10"
     steps:
       - uses: actions/checkout@v4
         with:
