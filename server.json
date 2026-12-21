@@ -14,5 +14,37 @@
       "type": "streamable-http",
       "url": "https://mcp.mosio.me/mcp"
     }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@usemosio/cli",
+      "version": "0.1.1",
+      "runtimeHint": "npx",
+      "runtimeArguments": [
+        {
+          "type": "positional",
+          "value": "-y"
+        },
+        {
+          "type": "positional",
+          "value": "-p"
+        }
+      ],
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mosio"
+        },
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      }
+    }
   ]
 }
