@@ -6,6 +6,12 @@ name: mcp-registry
 # successful npm-package run (which makes the GitHub release) it reads the newest release tag, or takes the version
 # given when run by hand (`gh workflow run mcp-registry.yml -f version=0.1.1`). A version the registry already lists is
 # skipped: the registry refuses to publish the same version twice.
+#
+# server.json also lists the local stdio server, `npx -y -p @usemosio/cli@<version> mosio mcp` (the package has two
+# bins, so plain `npx @usemosio/cli` cannot pick one). The registry checks that npm package's mcpName, so that entry is
+# kept only when @usemosio/cli@<version> is on npm with the same mcpName; a version without it (0.1.1) is listed with
+# the remote server alone. A version not on npm yet is not published at all, so the npm-publish-from-run run (or a run
+# by hand) can list it complete later.
 
 on:
   workflow_dispatch:
@@ -15,7 +21,7 @@ on:
         type: string
         required: false
   workflow_run:
-    workflows: [npm-package]
+    workflows: [npm-package, npm-publish-from-run]
     types: [completed]
 
 permissions:
@@ -62,7 +68,21 @@ jobs:
             echo "::notice::$name $v is already in the MCP Registry: nothing to publish"
             echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          jq --arg v "$v" '.version = $v' server.json > server.tmp && mv server.tmp server.json
+          npm_code="$(curl -sS -o npm.json -w '%{http_code}' "https://registry.npmjs.org/%40usemosio%2Fcli/$v")"
+          if [ "$npm_code" = 404 ]; then
+            echo "::notice::@usemosio/cli@$v is not on npm yet: nothing published (run again once it is)"
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          [ "$npm_code" = 200 ] || { echo "::error::npm answered HTTP $npm_code for @usemosio/cli@$v"; exit 1; }
+          npm_name="$(jq -r '.mcpName // ""' npm.json)"
+          rm -f npm.json
+          if [ "$npm_name" = "$name" ]; then
+            jq --arg v "$v" '.version = $v | .packages |= map(.version = $v)' server.json > server.tmp
+          else
+            echo "::notice::@usemosio/cli@$v has no mcpName $name: listing the remote server only"
+            jq --arg v "$v" '.version = $v | del(.packages)' server.json > server.tmp
+          fi
+          mv server.tmp server.json
           echo "skip=false" >> "$GITHUB_OUTPUT"
           echo "Publishing $name $v"
 
