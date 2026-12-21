@@ -14,7 +14,7 @@ runs a command as an unprivileged `mosio` user when you are root. See "Chromium 
 ## 0. Install from npm (Linux x86-64, macOS, Windows x64)
 
 ```sh
-npm i -g @usemosio/cli          # or: npx @usemosio/cli init ./my-video
+npm i -g @usemosio/cli          # or, without installing: npx -p @usemosio/cli mosio init ./my-video
 mosio doctor                    # what is missing and how to fix it
 mosio init ./my-video && mosio check ./my-video
 mosio render ./my-video -o my-video.mp4     # the first run downloads the toolchain (about 200 MB, once)
