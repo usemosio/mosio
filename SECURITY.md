@@ -34,12 +34,15 @@ dependencies (report those to their maintainers), and findings that need an alre
 
 ## Verifying a release
 
-Every GitHub release carries `SHA256SUMS` and `mosio.sigstore.json`, a Sigstore build-provenance attestation that ties
-the archives to the release workflow of `usemosio/mosio`. `install.sh` and `install.ps1` check both when `gh` or
-`cosign` is installed. To check an archive by hand:
+Releases from v0.1.0 on carry `SHA256SUMS` and `mosio.sigstore.json`, a Sigstore build-provenance attestation that ties
+the archives to the release workflow of `usemosio/mosio` (`.github/workflows/npm-package.yml`). `install.sh` and
+`install.ps1` always check the SHA-256. They check the signature only when `gh` is installed and signed in, or `cosign`
+is installed, and the release has `mosio.sigstore.json`; otherwise they say so and install after the checksum alone.
+Set `MOSIO_REQUIRE_SIGNATURE=1` to make them stop instead. To check an archive by hand:
 
 ```sh
 gh release download v0.1.0 --repo usemosio/mosio --pattern 'mosio-linux-x64.tar.gz' --pattern SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
-gh attestation verify mosio-linux-x64.tar.gz --repo usemosio/mosio
+gh attestation verify mosio-linux-x64.tar.gz --repo usemosio/mosio \
+  --signer-workflow usemosio/mosio/.github/workflows/npm-package.yml
 ```
