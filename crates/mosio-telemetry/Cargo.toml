@@ -13,7 +13,7 @@ build = "build.rs"
 [dependencies]
 regex = "1"
 sentry-types = "0.49"
-ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }
+ureq = { version = "=3.6.0", default-features = false, features = ["rustls"] }
 rustls-native-certs = "0.8"
 webpki-root-certs = "1"
 
