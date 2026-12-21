@@ -7,6 +7,9 @@ make one in the dashboard at app.mosio.me, or ask your agent to do it.
 The dashboard may be shown in Indonesian. This page gives the English
 meaning next to the name you will see, for example **Voice**.
 
+Using the local `mosio` CLI without Mosio Cloud? See
+[Use Mosio with the ElevenLabs MCP](elevenlabs-mcp.md).
+
 Voice might not be turned on for every workspace yet. If the **Voice** item
 is missing from the left menu, your workspace does not have it.
 
