@@ -4,6 +4,21 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-21
+
+### Fixed
+
+- **`mosio` starts on every macOS from 13.3.** v0.1.0 imported `cblas_sgemm$NEWLAPACK$ILP64` from Accelerate, which
+  only macOS 13.3 and later have; whisper now binds the classic `cblas_sgemm`. The docs said "macOS 13+" and now say
+  13.3+, the minimum anyone has run.
+
+### Changed
+
+- **Dependencies:** blake3 1.8.9, clap 4.6.10, zip 9.10, tar 0.4.47, ureq 3.6, tokio 1.54.2, hyper 1.13.1, rmcp 3.16 and
+  the npm and Actions groups. HTTPS stays on rustls with ring.
+- **Release builds:** the macOS binaries can also be built on Linux (zig, framework stubs, rcodesign) and smoke-tested
+  on a real Mac; the Mac jobs of CI and releases run on Namespace macOS runners when `MACOS_RUNNER=namespace`.
+
 ## [0.1.0] - 2026-12-21
 
 ### Security
