@@ -42,6 +42,9 @@ env:
   CARGO_INCREMENTAL: "0"
   # the SSIM comparisons are against software-raster Linux references: keep these jobs on CPU raster
   MOSIO_RASTER: cpu
+  # kache: a pull request job of this repository reads the main cache (prefix "artifacts") and writes only under its own
+  # prefix, so its next push reuses what it built and it never writes what main reads. Ignored by every other event.
+  KACHE_PULL_REQUEST_PREFIX: pr-artifacts
 
 defaults:
   run:
@@ -145,6 +148,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Provision toolchain (Rust, Chromium, FFmpeg, fonts, GSAP)
         run: scripts/e2b/template/provision.sh "$GITHUB_WORKSPACE" 2>&1 | tail -12
+      # cargo lives in /usr/local/cargo/bin (provision.sh); kache's post step runs `cargo metadata` to push this workspace's crates
+      - name: Cargo on PATH for later steps
+        run: echo /usr/local/cargo/bin >> "$GITHUB_PATH"
       # Rust build cache (kache as RUSTC_WRAPPER). The Backblaze B2 bucket is used only when this repository's secrets
       # and endpoint variable are present (pushes and same-repository pull requests); fork and Dependabot pull requests get
       # no secrets, so they fall back to the GitHub Actions cache and can never write to the bucket.

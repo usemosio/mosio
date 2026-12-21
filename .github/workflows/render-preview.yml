@@ -26,6 +26,7 @@ jobs:
     timeout-minutes: 30
     env:
       MOSIO_HOME: ${{ github.workspace }}/.mosio-home
+      KACHE_PULL_REQUEST_PREFIX: pr-artifacts   # see ci.yml
     steps:
       - uses: actions/checkout@v4
         with:

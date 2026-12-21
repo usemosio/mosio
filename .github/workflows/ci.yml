@@ -21,6 +21,9 @@ env:
   # the acceptance suites assert the lossless png path (cache reuse, frame hashes, byte-identical reruns); the default
   # quality (master) is checked by scripts/publish-matrix.sh
   MOSIO_QUALITY: lossless
+  # kache: a pull request job of this repository reads the main cache (prefix "artifacts") and writes only under its own
+  # prefix, so its next push reuses what it built and it never writes what main reads. Ignored by every other event.
+  KACHE_PULL_REQUEST_PREFIX: pr-artifacts
 
 defaults:
   run:
@@ -221,6 +224,9 @@ jobs:
           # only the pinned tarball goes into the cache
           find "$MOSIO_HOME/downloads" -maxdepth 1 -type f ! -name "$f" -delete
           scripts/bootstrap-3d.sh 2>&1 | tail -10
+      # cargo lives in /usr/local/cargo/bin (provision.sh); kache's post step runs `cargo metadata` to push this workspace's crates
+      - name: Cargo on PATH for later steps
+        run: echo /usr/local/cargo/bin >> "$GITHUB_PATH"
       - name: Stage source at /work/mosio
         run: mkdir -p /work && rsync -a "$GITHUB_WORKSPACE"/ /work/mosio/
       - uses: actions/cache@v4
