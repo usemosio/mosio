@@ -33,6 +33,11 @@ cargo build --release --locked
 npm ci
 ```
 
+The workspace is large: a first release build takes several minutes and links big binaries. Cargo starts one job per
+CPU core by default; if the build runs out of memory (the linker is killed, or the machine starts swapping), run fewer
+jobs than you have cores: `cargo build --release --locked -j 2`, or `-j 1` on a very small machine, or
+`export CARGO_BUILD_JOBS=2` for every command (`cargo test -- --test-threads=2` caps the tests themselves). Later builds are incremental and much faster.
+
 The test suites build and run third-party code, start browsers and render untrusted fixture compositions. If you prefer
 not to run them on your own machine, use a disposable container or VM. `scripts/ci.sh` runs the same stages as CI, and
 `scripts/e2b.sh run --timeout 1h --pull out/ci -- scripts/ci.sh` runs them in an E2B sandbox if you have an account
