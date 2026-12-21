@@ -259,3 +259,17 @@ jobs:
           path: /work/mosio/out
           if-no-files-found: ignore
           retention-days: 3
+
+  # One check for branch protection: it passes when no job above failed or was cancelled (a docs-only pull request skips
+  # the shards and runs skills-only instead, so the shard names cannot be required one by one).
+  ci-result:
+    if: always()
+    needs: [changes, skills-only, agent-sandbox, shard]
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'depot-ubuntu-24.04' }}
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          case " $RESULTS " in *" failure "*|*" cancelled "*) exit 1 ;; esac
