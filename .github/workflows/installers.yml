@@ -48,7 +48,7 @@ jobs:
         run: |
           $pw = "Mp-" + [guid]::NewGuid().ToString("N") + "-aA1!"
           Write-Host "::add-mask::$pw"
-          net user mosioproof $pw /add | Out-Null
+          net user mosioproof $pw /add /y | Out-Null   # /y: yes to "longer than 14 characters, continue?"
           if ($LASTEXITCODE) { throw "net user failed" }
           "PROOF_PW=$pw" >> $env:GITHUB_ENV
           New-Item -ItemType Directory C:\mosio-proof\bin | Out-Null
