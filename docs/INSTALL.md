@@ -11,10 +11,17 @@ holds per operating system.
 to `--no-sandbox` and says so (`W_NO_SANDBOX`). For the sandbox run as a normal user; `scripts/as-user.sh '<command>'`
 runs a command as an unprivileged `mosio` user when you are root. See "Chromium sandbox" below.
 
-## 0. Install from npm (Linux x86-64, macOS, Windows x64)
+## 0. Install (Linux x86-64, macOS, Windows x64)
 
 ```sh
-npm i -g @usemosio/cli          # or, without installing: npx -p @usemosio/cli mosio init ./my-video
+curl -fsSL https://mosio.me/install | sh      # Linux x86-64, macOS 13.3+: the native binary, no Node (see below)
+irm https://mosio.me/install.ps1 | iex        # Windows x64, PowerShell: the same
+npm i -g @usemosio/cli                        # any of them, Node 22.12+; or, without installing: npx -p @usemosio/cli mosio init ./my-video
+```
+
+The rest of this section is about the npm package; the scripts are under "Install without Node" below. Then:
+
+```sh
 mosio doctor                    # what is missing and how to fix it
 mosio init ./my-video && mosio check ./my-video
 mosio render ./my-video -o my-video.mp4     # the first run downloads the toolchain (about 200 MB, once)
@@ -52,11 +59,14 @@ configs never point into the npx cache. Not supported yet: Linux arm64, Windows 
 ### Install without Node (native binary)
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/usemosio/mosio/main/install.sh | sh        # Linux x86-64, macOS
-irm https://raw.githubusercontent.com/usemosio/mosio/main/install.ps1 | iex             # Windows (PowerShell)
+curl -fsSL https://mosio.me/install | sh        # Linux x86-64, macOS 13.3+
+irm https://mosio.me/install.ps1 | iex          # Windows x64 (PowerShell)
 ```
 
-The script downloads the platform archive from the GitHub release (`mosio-linux-x64.tar.gz`, `mosio-darwin-arm64.tar.gz`,
+`https://mosio.me/install` (also `/install.sh`) and `/install.ps1` serve `install.sh` and `install.ps1` from this
+repository's `main` branch as plain text (`/install` gives `install.ps1` to PowerShell). `install.sh` stops with a
+message on any other system or architecture (Linux arm64 too); it does not check the macOS version, so on macOS older
+than 13.3 the install finishes but `mosio` does not run. `install.ps1` always installs the x64 build. The script downloads the platform archive from the GitHub release (`mosio-linux-x64.tar.gz`, `mosio-darwin-arm64.tar.gz`,
 `mosio-darwin-x64.tar.gz` or `mosio-win32-x64.zip`; `MOSIO_VERSION=v0.1.0` for a tag, default the version npm calls
 `latest`, because GitHub's "latest release" skips prereleases), checks it against the release's `SHA256SUMS`, unpacks it
 and runs `mosio setup`. Releases are signed without a key: the release workflow attaches `mosio.sigstore.json`, a Sigstore

@@ -23,7 +23,7 @@ $env:MOSIO_ISSUER = "<your issuer URL>"     # Windows PowerShell
 
 ## 0. What you need
 
-- Node 22.12 or newer (`node -v`), and Claude Code or Codex installed (`claude --version`, `codex --version`).
+- Claude Code or Codex installed (`claude --version`, `codex --version`).
 - Linux: x86-64 with glibc (Debian 13, Ubuntu 24.04 or similar), as a **normal user**: `mosio` refuses root.
 - macOS 13.3 or newer (Apple silicon or Intel). Windows 10 or 11, x64, PowerShell.
 - A Mosio Cloud account (sign up in the dashboard). An account whose email is not verified yet can sign in and use everything here; the
@@ -33,15 +33,16 @@ $env:MOSIO_ISSUER = "<your issuer URL>"     # Windows PowerShell
 ## 1. Install the CLI
 
 ```sh
-npm i -g @usemosio/cli
-mosio setup        # downloads the pinned Chromium, FFmpeg, fonts and scene libraries (GSAP, three.js, ...), once
-mosio doctor       # every check must be ok
+curl -fsSL https://mosio.me/install | sh    # Linux, macOS; Windows PowerShell: irm https://mosio.me/install.ps1 | iex
+mosio doctor                                # every check must be ok
 ```
 
+The script installs the native binary (no Node) and runs `mosio setup`, which downloads the pinned Chromium, FFmpeg,
+fonts and scene libraries (GSAP, three.js, ...) once. With Node 22.12 or newer you can use npm instead:
+`npm i -g @usemosio/cli`, then `mosio setup` and `mosio doctor`.
+
 `mosio setup` is about 205 MB into `~/.local/share/mosio/home` (Windows: under your profile) and checks every file
-against `toolchain.lock.json`. A download that is cut off (an agent shell that times out after about 2 minutes) resumes where it stopped when you run `mosio setup` again; `mosio mcp install` runs `mosio setup` itself when the toolchain is missing. Until a build of `main` is published, install the two tarballs of an `npm-package` CI
-run instead: `npm i -g ./usemosio-cli-linux-x64-*.tgz ./usemosio-cli-[0-9]*.tgz` (use the `darwin-arm64`,
-`darwin-x64` or `win32-x64` file on those machines).
+against `toolchain.lock.json`. A download that is cut off (an agent shell that times out after about 2 minutes) resumes where it stopped when you run `mosio setup` again; `mosio mcp install` runs `mosio setup` itself when the toolchain is missing.
 
 **Ubuntu 23.10 and newer:** nothing to do: the Chromium sandbox is off by default. Only if you turn it on (`MOSIO_SANDBOX=1`) does `mosio doctor` fail `chrome.sandbox_userns` (`E_BROWSER_SANDBOX_USERNS`) until you load an AppArmor profile. Details:
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md#chromium-sandbox-blocked-by-apparmor-e_browser_sandbox_userns).
@@ -52,13 +53,13 @@ run instead: `npm i -g ./usemosio-cli-linux-x64-*.tgz ./usemosio-cli-[0-9]*.tgz`
 mosio mcp install
 ```
 
-For each agent CLI it finds, this writes two MCP servers and, for Claude Code, the Mosio skills:
+For each agent CLI it finds, this writes two MCP servers and the Mosio skills:
 
 | | Claude Code | Codex |
 |---|---|---|
 | `mosio` (local, stdio: projects, check, stills, render, registry, notes) | `~/.claude.json` | `~/.codex/config.toml` |
 | `mosio-cloud` (remote: voices, brands, plans, social, cloud renders) | same file, `{"type":"http","url":".../mcp"}` | same file, `url = ".../mcp"` |
-| Skills `mosio-engine`, `mosio-media`, `mosio-review`, ... | `~/.claude/skills/mosio-*` | (none) |
+| Skills `mosio-engine`, `mosio-media`, `mosio-review`, ... | `~/.claude/skills/mosio-*` | `~/.agents/skills/mosio-*` |
 
 Windows: the same files under `%USERPROFILE%`. Check it:
 
