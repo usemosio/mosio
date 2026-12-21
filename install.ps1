@@ -16,6 +16,16 @@ $ProgressPreference = "SilentlyContinue"
 # Windows PowerShell 5.1 may default to TLS 1.0/1.1, which GitHub refuses
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
+# Run a native command for its exit code only. Windows PowerShell 5.1 turns the stderr of a redirected native command into
+# errors, which $ErrorActionPreference = "Stop" makes fatal: `gh auth status` (not signed in) and cosign ("Verified OK")
+# both write to stderr.
+function Invoke-Quiet([string]$exe, [string[]]$argv) {
+  $eap = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try { & $exe @argv *> $null } finally { $ErrorActionPreference = $eap }
+  $LASTEXITCODE
+}
+
 $repo = "usemosio/mosio"
 $asset = "mosio-win32-x64.zip"
 $root = if ($env:MOSIO_INSTALL_DIR) { $env:MOSIO_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA "mosio" }
@@ -59,15 +69,14 @@ try {
   if ($hasBundle) {
     $gh = Get-Command gh -ErrorAction SilentlyContinue
     $cosign = Get-Command cosign -ErrorAction SilentlyContinue
-    if ($gh) { & $gh.Source auth status *> $null; if ($LASTEXITCODE -ne 0) { $gh = $null } }
+    if ($gh -and (Invoke-Quiet $gh.Source @("auth", "status")) -ne 0) { $gh = $null }
     if ($gh) {
-      & $gh.Source attestation verify $zip --repo $repo --signer-workflow "$repo/.github/workflows/npm-package.yml" --bundle $bundle *> $null
-      if ($LASTEXITCODE -ne 0) { throw "mosio: $asset does not match the release's signature (gh attestation verify failed); not installing" }
+      if ((Invoke-Quiet $gh.Source @("attestation", "verify", $zip, "--repo", $repo, "--signer-workflow", "$repo/.github/workflows/npm-package.yml", "--bundle", $bundle)) -ne 0) { throw "mosio: $asset does not match the release's signature (gh attestation verify failed); not installing" }
       $signed = "gh"
     } elseif ($cosign) {
-      & $cosign.Source verify-blob-attestation --bundle $bundle --type slsaprovenance1 --certificate-oidc-issuer https://token.actions.githubusercontent.com `
-        --certificate-identity-regexp "^https://github\.com/$repo/\.github/workflows/npm-package\.yml@refs/(heads/main|tags/v.*)$" $zip *> $null
-      if ($LASTEXITCODE -ne 0) { throw "mosio: $asset does not match the release's signature (cosign verify-blob-attestation failed); not installing" }
+      if ((Invoke-Quiet $cosign.Source @("verify-blob-attestation", "--bundle", $bundle, "--type", "slsaprovenance1",
+          "--certificate-oidc-issuer", "https://token.actions.githubusercontent.com",
+          "--certificate-identity-regexp", "^https://github\.com/$repo/\.github/workflows/npm-package\.yml@refs/(heads/main|tags/v.*)$", $zip)) -ne 0) { throw "mosio: $asset does not match the release's signature (cosign verify-blob-attestation failed); not installing" }
       $signed = "cosign"
     }
   }
