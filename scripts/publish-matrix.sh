@@ -217,7 +217,10 @@ then echo "ok fast: the draft quality, no warning"; else
 # name went past 259; and one whose outputs are past 259 themselves (rendered from a short working directory)
 for depth in 215 250; do
   d=$OUT/deep
-  while [ "${#d}" -lt "$depth" ]; do d=$d/a-rather-long-folder; done
+  # long segments while they fit, then /x up to the depth: the native path ends at depth or depth+1, never 20 past it.
+  # The rel render runs from this folder, and Windows starts no process from a working directory over 258 characters:
+  # overshooting there failed on GitHub's runner (D:\a\mosio\mosio) and passed on a shorter workspace by luck.
+  while [ $(( ${#d} + 21 )) -le "$depth" ]; do d=$d/a-rather-long-folder; done
   w=$(native "$d")
   # the length that matters on Windows is the native one
   while [ "${#w}" -lt "$depth" ]; do d=$d/x; w=$(native "$d"); done
