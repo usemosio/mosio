@@ -19,9 +19,9 @@ cat <<FOOT
 Install
 
 \`\`\`sh
-npm i -g @usemosio/cli                                                              # Node 22.12+
-curl -fsSL https://raw.githubusercontent.com/usemosio/mosio/main/install.sh | sh    # Linux x86-64, macOS (no Node)
-irm https://raw.githubusercontent.com/usemosio/mosio/main/install.ps1 | iex         # Windows (PowerShell)
+curl -fsSL https://mosio.me/install | sh        # Linux x86-64, macOS 13.3+ (no Node)
+irm https://mosio.me/install.ps1 | iex          # Windows x64 (PowerShell, no Node)
+npm i -g @usemosio/cli                          # any of them, Node 22.12+
 \`\`\`
 
 Pin this version with \`MOSIO_VERSION=v$V\`. The assets are the platform archives the installers download (\`mosio-linux-x64.tar.gz\`,

@@ -35,10 +35,12 @@ https://github.com/user-attachments/assets/ff52deaf-bc49-4738-8338-4d36501fad1f
 <p align="center"><sub>Mosio's launch film, made with Mosio. Sound on.</sub></p>
 
 ```sh
-npm i -g @usemosio/cli && mosio doctor
+curl -fsSL https://mosio.me/install | sh          # Linux x86-64, macOS 13.3+ (no Node needed)
+irm https://mosio.me/install.ps1 | iex            # Windows x64, in PowerShell (no Node needed)
+npm i -g @usemosio/cli                            # any of the three, with Node 22.12 or newer
 ```
 
-That installs the `mosio` command. `mosio doctor` checks the machine and says how to fix anything missing; the first command that renders downloads a pinned Chromium and FFmpeg once, about 200 MB, verified against SHA-256 hashes.
+That installs the `mosio` command. The scripts check the download against the release's SHA-256 sums and then run `mosio setup`, which downloads a pinned Chromium, FFmpeg, fonts and scene libraries once (about 200 MB, each file checked against its SHA-256); after npm, run `mosio setup` yourself (the first render also does it). Then `mosio doctor` checks the machine and says how to fix anything missing, such as the one `apt-get install` line for Chromium's system libraries on a bare Linux. Details: [`docs/INSTALL.md`](docs/INSTALL.md).
 
 Mosio is in preview (`0.1.0-next`, see [`CHANGELOG.md`](CHANGELOG.md)). It runs on Linux x86-64, macOS 13.3+ (Apple silicon or Intel) and Windows x64. What works, what is experimental and what is not supported: [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md).
 
@@ -46,8 +48,8 @@ Mosio is in preview (`0.1.0-next`, see [`CHANGELOG.md`](CHANGELOG.md)). It runs 
 
 |  | Best for | Start |
 |---|---|---|
-| **Mosio Cloud in Claude or ChatGPT** | Making a video in a chat with nothing to install. Renders run in the cloud and use credits. | Claude: Customize → Plugins → Mosio. ChatGPT desktop (Codex): Plugins → Mosio → `+`. Account at [app.mosio.me](https://app.mosio.me); steps in [`docs/guide/cloud-mcp.md`](docs/guide/cloud-mcp.md) |
-| **Claude Code, Codex, Cursor** | Your coding agent, rendering on your own machine for free. | Local: `mosio mcp install`. Cloud plugin in Claude Code: `/plugin marketplace add usemosio/plugin`, then `/plugin install mosio@mosio` |
+| **Mosio Cloud in Claude or ChatGPT** | Making a video in a chat with nothing to install. Renders run in the cloud and use credits. | The Mosio plugin (Claude: Customize → Plugins; ChatGPT desktop: Plugins), or a custom connector with `https://mcp.mosio.me/mcp`. Account at [app.mosio.me](https://app.mosio.me); steps in [`docs/guide/cloud-mcp.md`](docs/guide/cloud-mcp.md) |
+| **Claude Code, Codex, Cursor** | Your coding agent, rendering on your own machine for free. | `mosio mcp install` (local tools, plus the `mosio-cloud` tools unless `--no-cloud`). Cloud only, in Claude Code: `/plugin marketplace add usemosio/plugin`, then `/plugin install mosio@mosio` |
 | **The CLI by hand** | Scripts, CI and automation. Every command prints one JSON document. | `mosio init ./my-video`, see [Without an agent](#without-an-agent) |
 | **Studio (local)** | Watching a preview, scrubbing the timeline and leaving notes on frames. | `mosio studio ./my-video`, see [`docs/STUDIO.md`](docs/STUDIO.md) |
 
@@ -97,11 +99,10 @@ Each preview is a recipe, a look with its own motion plan that an agent adapts t
 
 ## Quickstart
 
-Needs Node 22.12 or newer.
-
 ```sh
-# 1. Install and check the machine
-npm i -g @usemosio/cli
+# 1. Install and check the machine (Windows: irm https://mosio.me/install.ps1 | iex; or npm i -g @usemosio/cli, Node 22.12+)
+curl -fsSL https://mosio.me/install | sh
+export PATH="$HOME/.local/bin:$PATH"      # only if the script said ~/.local/bin is not on your PATH
 mosio doctor
 
 # 2. Connect your agent: Claude Code, Codex and Cursor get the Mosio tools and the mosio-* skills
