@@ -69,7 +69,7 @@ jobs:
     steps:
       - name: Base packages
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates curl rsync python3 gh >/dev/null
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false   # no token left in .git/config for build scripts to find
       - name: Provision toolchain (Rust, Node)
@@ -108,14 +108,14 @@ jobs:
           ls -l out/npm
       # The clean-install job gets the tarballs through the Actions cache, keyed to this run: the cache does not
       # count against the account's artifact storage quota, which, once full, failed every pull request here.
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         with:
           key: npm-tarballs-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             out/npm/*.tgz
             out/npm/packages.json
       # the hand-off to `publish` and `release`: an artifact, which needs no write token in this job
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:
           name: npm-tarballs-linux-x64
@@ -135,10 +135,10 @@ jobs:
           - { platform: darwin-arm64, target: aarch64-apple-darwin, arch: arm64 }
           - { platform: darwin-x64, target: x86_64-apple-darwin, arch: x64 }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false   # no token left in .git/config for build scripts to find
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: Rust toolchain (rust-toolchain.toml)
@@ -169,14 +169,14 @@ jobs:
           mkdir -p out/npm/launcher && mv out/npm/usemosio-cli-[0-9]*.tgz out/npm/launcher/
           mv out/npm/packages.json out/npm/packages-${{ matrix.platform }}.json
           ls -l out/npm
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         with:
           key: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             out/npm/*.tgz
             out/npm/launcher/*.tgz
             out/npm/packages-*.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:
           name: npm-tarballs-${{ matrix.platform }}
@@ -200,12 +200,12 @@ jobs:
       - name: Rosetta 2 (the x64 proof runs under it)
         if: matrix.arch == 'x64'
         run: /usr/bin/pgrep -q oahd || sudo softwareupdate --install-rosetta --agree-to-license
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           # the Node of the Mac being proven: npm and the launcher pick the platform package by process.arch
           architecture: ${{ matrix.arch }}
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           key: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -251,7 +251,7 @@ jobs:
     steps:
       - name: Base packages
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates tar gzip >/dev/null
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           key: npm-tarballs-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -276,10 +276,10 @@ jobs:
     steps:
       - name: Base packages
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates curl rsync python3 >/dev/null
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false   # no token left in .git/config for build scripts to find
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           key: npm-tarballs-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -295,7 +295,7 @@ jobs:
         run: sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: Proof
         run: . /etc/profile.d/mosio-ci.sh && MOSIO_PROOF_DESTRUCTIVE=1 scripts/npm-clean-install-proof.sh tarballs /tmp/npm-proof
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         continue-on-error: true
         with:
@@ -314,15 +314,15 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false   # no token left in .git/config for build scripts to find
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: Rust toolchain (rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry/index
@@ -349,13 +349,13 @@ jobs:
         run: |
           node packaging/npm/build.mjs --platform win32-x64 --out out/npm --optional-platforms linux-x64,darwin-arm64,darwin-x64,win32-x64 ${VERSION:+--version "$VERSION"}
           ls -l out/npm
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         with:
           key: npm-tarballs-win32-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             out/npm/*.tgz
             out/npm/packages.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:
           name: npm-tarballs-win32-x64
@@ -372,13 +372,13 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false   # no token left in .git/config for build scripts to find
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           key: npm-tarballs-win32-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -390,7 +390,7 @@ jobs:
       - name: Summary
         if: always()
         run: cat "$RUNNER_TEMP/npm-proof-win/summary.txt" >> "$GITHUB_STEP_SUMMARY" || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         continue-on-error: true
         with:
@@ -412,14 +412,14 @@ jobs:
     env:
       NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false   # no token left in .git/config for build scripts to find
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           registry-url: https://registry.npmjs.org
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: npm-tarballs-*
           path: tarballs
@@ -491,10 +491,10 @@ jobs:
       id-token: write       # keyless signing (Sigstore) of the attestation
       attestations: write   # records it with GitHub
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: npm-tarballs-*
           path: tarballs
@@ -512,7 +512,7 @@ jobs:
       # check the bundle attached here with gh or cosign when one is installed.
       - name: Attest the release archives
         id: attest
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             out/release/mosio-*.tar.gz
