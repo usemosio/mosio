@@ -19,6 +19,10 @@ a `-`). That one run:
    attestation (`mosio.sigstore.json`): what `install.sh` and `install.ps1` download and check;
 4. updates `Formula/mosio.rb` in `usemosio/homebrew-tap` (skipped without `HOMEBREW_TAP_TOKEN`, and for prereleases).
 
+Then prove the one-line installers against it: `gh workflow run installers.yml -R usemosio/mosio` runs `install.ps1` as a
+new Windows user (Windows PowerShell and PowerShell 7) and `install.sh` as a new user on a bare Debian, each requiring the
+signature check (it also runs weekly; a release made by the workflow does not start it).
+
 ## Repository secrets
 
 | Secret | Used by | Without it |
