@@ -15,7 +15,10 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/@usemosio/cli"><img src="https://img.shields.io/npm/v/@usemosio/cli.svg?style=flat" alt="npm version"></a>
   <a href="https://www.npmjs.com/package/@usemosio/cli"><img src="https://img.shields.io/npm/dm/@usemosio/cli.svg?style=flat" alt="npm downloads"></a>
+  <a href="https://github.com/usemosio/mosio/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/usemosio/mosio/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/usemosio/mosio/releases"><img src="https://img.shields.io/github/v/release/usemosio/mosio?include_prereleases&sort=semver" alt="GitHub release"></a>
   <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg" alt="License: MIT OR Apache-2.0"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/usemosio/mosio"><img src="https://api.scorecard.dev/projects/github.com/usemosio/mosio/badge" alt="OpenSSF Scorecard"></a>
   <a href="docs/INSTALL.md"><img src="https://img.shields.io/badge/node-%3E%3D22.12-brightgreen" alt="Node.js 22.12 or newer"></a>
 </p>
 

@@ -30,9 +30,10 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     if: github.repository == 'usemosio/mosio'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # A scheduled run without the secret (a new repository before a maintainer adds it) skips the sync with a notice;
       # a run started by hand or by a dispatch still fails.
       - name: Check the token
@@ -47,11 +48,13 @@ jobs:
           echo "::error::$msg"; exit 1
       - name: Check out the mirror
         if: steps.token.outputs.ok == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: usemosio/registry
           token: ${{ secrets.REGISTRY_MIRROR_TOKEN }}
           path: mirror
       - name: Sync
         if: steps.token.outputs.ok == 'true'
-        run: scripts/sync-registry-mirror.sh "${{ inputs.src || 'https://mosio.me/r/' }}" mirror --push
+        env:
+          SRC: ${{ inputs.src || 'https://mosio.me/r/' }}   # through the environment, never pasted into the script
+        run: scripts/sync-registry-mirror.sh "$SRC" mirror --push

@@ -1,0 +1,42 @@
+name: scorecard
+
+# OpenSSF Scorecard (https://scorecard.dev): checks this repository's supply-chain practices (pinned actions, token
+# permissions, branch protection, signed releases ...) and publishes the result, which the README badge shows at
+# https://scorecard.dev/viewer/?uri=github.com/usemosio/mosio. Findings also land in the Security tab, code scanning.
+# The job stays in the shape the Scorecard API accepts for published results: only the steps below, no env or defaults.
+
+on:
+  branch_protection_rule:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "41 5 * * 2"
+  workflow_dispatch:
+
+permissions: read-all
+
+jobs:
+  analysis:
+    if: github.repository == 'usemosio/mosio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      security-events: write   # upload the SARIF to code scanning
+      id-token: write          # sign the published result (OIDC)
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: scorecard-sarif
+          path: results.sarif
+          retention-days: 5
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: results.sarif
