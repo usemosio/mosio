@@ -77,6 +77,8 @@ jobs:
           . /etc/profile.d/mosio-ci.sh
           apt-get update -qq && apt-get install -y -qq --no-install-recommends llvm >/dev/null   # llvm-strip reads Mach-O
           pip install --break-system-packages --quiet ziglang==0.15.2
+          # the wheel has no `zig` command, only `python3 -m ziglang`
+          printf '#!/bin/sh\nexec python3 -m ziglang "$@"\n' > /usr/local/bin/zig && chmod 755 /usr/local/bin/zig
           mkdir -p /opt/cross && cd /opt/cross
           curl -fsSLO https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.25.1/cargo-zigbuild-x86_64-unknown-linux-gnu.tar.xz
           echo "58b40e7992d49d967f0f024577d608524ef10dc125ea6edc5aa9ab5828c80ecd  cargo-zigbuild-x86_64-unknown-linux-gnu.tar.xz" | sha256sum -c
@@ -85,7 +87,10 @@ jobs:
           tar -xJf cargo-zigbuild-x86_64-unknown-linux-gnu.tar.xz
           tar -xzf apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz
           install -m 755 cargo-zigbuild-x86_64-unknown-linux-gnu/cargo-zigbuild apple-codesign-0.29.0-x86_64-unknown-linux-musl/rcodesign /usr/local/bin/
-          zig version && cargo-zigbuild --version && rcodesign --version && llvm-strip --version | head -2
+          zig version
+          cargo-zigbuild --version
+          rcodesign --version
+          llvm-strip --version | head -2
           rustup target add ${{ matrix.target }}
       - name: Build binaries and the Studio
         env:
