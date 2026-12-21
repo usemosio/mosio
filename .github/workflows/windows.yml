@@ -63,8 +63,8 @@ jobs:
     env:
       MOSIO_HOME: ${{ github.workspace }}/.mosio-home
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache/restore@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           key: windows-bin-x64-${{ github.run_id }}-${{ github.run_attempt }}
           path: out/bin
@@ -89,13 +89,13 @@ jobs:
     runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'windows-latest' || 'depot-windows-2025-8' }}
     timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 60 || 120 }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Rust toolchain (rust-toolchain.toml)
         run: |
           rustup show active-toolchain || rustup toolchain install
           rustc -vV
           test "$(rustc -vV | sed -n 's/^host: //p')" = "x86_64-pc-windows-msvc"
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.cargo/registry/index
@@ -133,7 +133,7 @@ jobs:
           target/release/mosio-agent.exe --version
       - name: Keep the binary for the smoke job
         run: mkdir -p out/bin && cp target/release/mosio.exe out/bin/
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           key: windows-bin-x64-${{ github.run_id }}-${{ github.run_attempt }}
           path: out/bin
@@ -149,7 +149,7 @@ jobs:
       - name: Base packages
         # zstd: the cache must be written with the compressor the Windows runner reads it with
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates curl rsync python3 zstd >/dev/null
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Provision toolchain (Rust, Chromium, FFmpeg, fonts, GSAP)
         run: scripts/e2b/template/provision.sh "$GITHUB_WORKSPACE" 2>&1 | tail -12
       # cargo lives in /usr/local/cargo/bin (provision.sh); kache's post step runs `cargo metadata` to push this workspace's crates
@@ -188,7 +188,7 @@ jobs:
         run: |
           . /etc/profile.d/mosio-ci.sh
           su mosio -c "cd /work/mosio && MOSIO_HOME=$MOSIO_HOME MOSIO_LOCK=/work/mosio/toolchain.lock.json GITHUB_STEP_SUMMARY=$GITHUB_STEP_SUMMARY scripts/publish-matrix.sh ./mosio /work/fonts /work/pm"
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           key: windows-ref-${{ github.run_id }}-${{ github.run_attempt }}
           path: out/ref
@@ -206,13 +206,13 @@ jobs:
       MOSIO_HOME: ${{ github.workspace }}/.mosio-home
       MOSIO_LOCK: ${{ github.workspace }}/toolchain.lock.json
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache/restore@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           key: windows-bin-x64-${{ github.run_id }}-${{ github.run_attempt }}
           path: out/bin
           fail-on-cache-miss: true
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           key: windows-ref-${{ github.run_id }}-${{ github.run_attempt }}
           path: out/ref
@@ -286,7 +286,7 @@ jobs:
             if [ "$ssim" = n/a ]; then :; elif awk -v s="${ssim:-0}" 'BEGIN { exit !(s >= 0.99) }'; then :; else echo "::error::$name/$cap SSIM ${ssim:-none} < 0.99"; echo 1 > failed; fi
           done
           [ ! -f failed ]
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         continue-on-error: true
         with:

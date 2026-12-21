@@ -16,10 +16,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: usemosio/mosio/actions/render@main
+      - uses: usemosio/mosio/actions/render@v0.1.0
         with:
           project: my-video          # the directory with mosio.json
 ```
+
+Use the action at a release tag, as above, or at that tag's full commit SHA (`@<sha> # v0.1.0`) for a pin nobody can
+move; Dependabot's `github-actions` updates keep either one current. `@main` follows development and can change under
+you.
 
 | Input | Default | |
 |---|---|---|
@@ -39,7 +43,7 @@ rendered there: one cache for every run, and the comment links a video anyone wi
 login, no artifact to download).
 
 ```yaml
-      - uses: usemosio/mosio/actions/render@main
+      - uses: usemosio/mosio/actions/render@v0.1.0
         with:
           project: my-video
           mode: hub
