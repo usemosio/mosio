@@ -160,6 +160,38 @@ fn split_path(path: &str) -> Option<(&str, &str, &str)> {
 /// The page `GET /` answers: what a Hub is and how to use it from the CLI.
 const HOME_PAGE: &str = include_str!("hub_home.html");
 
+/// The home page with this server's own address in its commands: `https://{Host}`, or `http://` for this
+/// machine and private networks (where `mosio remote serve` answers without TLS). A Host header that is not a
+/// plain host name or address (with an optional port) is not echoed: the commands then say `<this address>`.
+fn home_page(host: Option<&str>) -> String {
+    let origin = host
+        .filter(|h| valid_host(h))
+        .map_or_else(|| "https://&lt;this address&gt;".to_string(), |h| format!("{}://{h}", if plain_http(h) { "http" } else { "https" }));
+    HOME_PAGE.replace("{{ORIGIN}}", &origin)
+}
+
+fn valid_host(h: &str) -> bool {
+    !h.is_empty()
+        && h.len() <= 255
+        && h.bytes().all(|b| b.is_ascii_alphanumeric() || b".-:[]".contains(&b))
+        && !h.starts_with(['.', '-', ':'])
+}
+
+fn plain_http(h: &str) -> bool {
+    let name = match h.strip_prefix('[') {
+        Some(v6) => v6.split(']').next().unwrap_or(""),
+        None => h.rsplit_once(':').map_or(h, |(n, _)| n),
+    };
+    if name.eq_ignore_ascii_case("localhost") || name.ends_with(".localhost") || name.ends_with(".local") {
+        return true;
+    }
+    match name.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(ip)) => ip.is_loopback() || ip.is_private() || ip.is_link_local() || ip.is_unspecified(),
+        Ok(std::net::IpAddr::V6(ip)) => ip.is_loopback() || ip.is_unspecified() || (ip.segments()[0] & 0xfe00) == 0xfc00,
+        Err(_) => false,
+    }
+}
+
 struct Hub {
     root: PathBuf,
     /// the access file's stamp (mtime, size, inode) when it was read, and what it said
@@ -360,10 +392,10 @@ fn handle(stream: TcpStream, hub: &Hub) {
             let resp = crate::remote_serve::Resp {
                 status: 200,
                 ctype: "text/html; charset=utf-8",
-                body: crate::remote_serve::Body::Bytes(HOME_PAGE.as_bytes().to_vec()),
+                body: crate::remote_serve::Body::Bytes(home_page(req.host.as_deref()).into_bytes()),
                 content_range: None,
             };
-            let extra = "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n";
+            let extra = "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n";
             if write_resp_with(&mut out, resp, keep, extra).is_err() || !keep {
                 return;
             }
@@ -1037,8 +1069,35 @@ mod tests {
         assert!(r.headers()["content-security-policy"].to_str().unwrap().starts_with("default-src 'none'"));
         let body = r.body_mut().read_to_string().unwrap();
         assert!(body.contains("Mosio Hub") && body.contains("mosio remote add") && !body.contains("<script"));
+        // the commands name this server, and the page links the source and the installers
+        let port = h.url.rsplit(':').next().unwrap();
+        assert!(body.contains(&format!("mosio remote add my-video origin http://127.0.0.1:{port}/sync/OWNER/PROJECT")), "{body}");
+        assert!(!body.contains("{{ORIGIN}}") && !body.contains("this address"));
+        for needle in [
+            "https://github.com/usemosio/mosio",
+            "https://mosio.me/install | sh",
+            "https://mosio.me/install.ps1 | iex",
+            "og:title",
+            "rel=\"icon\"",
+        ] {
+            assert!(body.contains(needle), "{needle}");
+        }
         // everything else still needs its own rules
         assert_eq!(agent.get(&format!("{}/nothing", h.url)).call().unwrap().status().as_u16(), 404);
+    }
+
+    #[test]
+    fn the_home_page_names_its_own_address_and_never_echoes_a_strange_host() {
+        let p = home_page(Some("hub.mosio.me"));
+        assert!(p.contains("mosio clone https://hub.mosio.me/sync/OWNER/PROJECT copy") && p.contains("content=\"https://hub.mosio.me/\""));
+        assert!(home_page(Some("localhost:7420")).contains("http://localhost:7420/sync/"));
+        assert!(home_page(Some("192.168.1.9:7420")).contains("http://192.168.1.9:7420/sync/"));
+        assert!(home_page(Some("[::1]:7420")).contains("http://[::1]:7420/sync/"));
+        assert!(home_page(Some("hub.example.com:8443")).contains("https://hub.example.com:8443/sync/"));
+        for bad in [None, Some(""), Some("evil\"><script>"), Some("a b"), Some("x/y"), Some("-x")] {
+            let p = home_page(bad);
+            assert!(p.contains("https://&lt;this address&gt;/sync/") && !p.contains("<script>") && !p.contains("{{ORIGIN}}"), "{bad:?}");
+        }
     }
 
     #[test]

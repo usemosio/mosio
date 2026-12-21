@@ -16,7 +16,9 @@ When a number here and one there seem to disagree, the engine skill wins.
 - Ask for the real files. The local `mosio` does not generate, record or play media; it places, cuts, mixes and burns
   in what it is given. A voice-over, music or a sound effect that does not exist yet can be made with the Mosio Cloud
   MCP tools (`list_voices`, `create_voiceover`, `create_sound`; the `mosio-cloud` server that `mosio mcp install` adds)
-  when the person has signed in to it and saved a voice provider key there (`references/voice.md` section 4); otherwise say plainly that the file is needed. A
+  when the person has signed in to it: ElevenLabs runs on the workspace's Mosio voice credits with no key saved, or on
+  its own Gemini or ElevenLabs key if one is saved (`references/voice.md` section 4); otherwise say plainly that the
+  file is needed. A
   transcript with word times it can make locally from a recorded voice (`mosio media transcribe`,
   `references/captions.md` section 2).
 - Check each file once: `mosio media probe FILE` and `mosio media verify FILE`.
