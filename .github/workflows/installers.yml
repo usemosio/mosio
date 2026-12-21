@@ -57,52 +57,81 @@ jobs:
           $got = (Get-FileHash C:\mosio-proof\bin\cosign.exe -Algorithm SHA256).Hash.ToLower()
           if ($got -ne "be12bfd0f59136ea1c044edbca976a15b448a931239c58e020edc90dd6721695") { throw "cosign checksum: $got" }
           icacls C:\mosio-proof /grant "mosioproof:(OI)(CI)M" | Out-Null
+          # a scheduled task with a stored password is a batch logon: give the new user that right
+          $sid = (New-Object Security.Principal.NTAccount "mosioproof").Translate([Security.Principal.SecurityIdentifier]).Value
+          secedit /export /cfg C:\mosio-proof\sec.inf /areas USER_RIGHTS | Out-Null
+          $inf = Get-Content C:\mosio-proof\sec.inf
+          if ($inf -match '^SeBatchLogonRight') { $inf = $inf -replace '^(SeBatchLogonRight\s*=.*)$', "`$1,*$sid" }
+          else { $inf = $inf -replace '^\[Privilege Rights\]$', "[Privilege Rights]`r`nSeBatchLogonRight = *$sid" }
+          $inf | Set-Content C:\mosio-proof\sec.inf -Encoding Unicode
+          secedit /configure /db C:\mosio-proof\sec.sdb /cfg C:\mosio-proof\sec.inf /areas USER_RIGHTS | Out-Null
+          if ($LASTEXITCODE) { throw "secedit /configure failed" }
           $want = (Invoke-RestMethod "https://registry.npmjs.org/@usemosio%2fcli/latest").version
           Write-Host "npm latest: $want"
           "WANT=$want" >> $env:GITHUB_ENV
-      - name: Remoting to this machine as that user (a session of its own, with its profile and environment)
+      - name: Install, open a new terminal, install again (each one a scheduled task of the new user)
         run: |
-          net localgroup "Remote Management Users" mosioproof /add | Out-Null
-          if ($LASTEXITCODE) { throw "net localgroup failed" }
-          powershell.exe -NoProfile -Command "Enable-PSRemoting -Force -SkipNetworkProfileCheck" | Out-Null   # Windows PowerShell's endpoint
-          Enable-PSRemoting -Force -SkipNetworkProfileCheck | Out-Null                                       # PowerShell 7's
-          Get-PSSessionConfiguration | Select-Object Name, Permission | Format-List | Out-String | Write-Host
-      - name: Install, open a new terminal, install again
-        run: |
-          $cred = New-Object PSCredential("mosioproof", (ConvertTo-SecureString $env:PROOF_PW -AsPlainText -Force))
-          $conf = if ("${{ matrix.shell }}" -eq "pwsh") { "PowerShell.$($PSVersionTable.PSVersion.Major)" } else { "Microsoft.PowerShell" }
-          # each call is a new logon of mosioproof, like a new terminal: its own %LOCALAPPDATA%, and PATH = machine + user
-          function As-User([string]$name, [scriptblock]$sb) {
-            Write-Host "--- $name"
-            $s = New-PSSession -ComputerName localhost -Credential $cred -ConfigurationName $conf
-            try { $out = @(Invoke-Command -Session $s -ScriptBlock $sb) } finally { Remove-PSSession $s }
-            $out | ForEach-Object { Write-Host $_ }
-            $out -join "`n"
+          $shell = if ("${{ matrix.shell }}" -eq "pwsh") { (Get-Command pwsh).Source } else { "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" }
+          # every task is a new logon of mosioproof, like a new terminal: its own profile, %LOCALAPPDATA%, and PATH = machine + user
+          Set-Content C:\mosio-proof\run.ps1 @'
+          param([string]$Step, [string]$Log)
+          $ErrorActionPreference = "Stop"
+          try {
+            & "C:\mosio-proof\$Step.ps1" *>&1 | ForEach-Object { "$_" } | Out-File -FilePath $Log -Encoding utf8 -Append
+            exit 0
+          } catch {
+            "ERROR: $_" | Out-File -FilePath $Log -Encoding utf8 -Append
+            exit 1
           }
-          $install = {
-            $env:MOSIO_SKIP_SETUP = "1"; $env:MOSIO_REQUIRE_SIGNATURE = "1"
-            $env:Path += ";C:\mosio-proof\bin"   # cosign
-            "user $env:USERNAME, LOCALAPPDATA $env:LOCALAPPDATA, PowerShell $($PSVersionTable.PSVersion)"
-            & { Invoke-Expression (Get-Content -Raw C:\mosio-proof\install.ps1) } *>&1 | ForEach-Object { "$_" }
+          '@
+          Set-Content C:\mosio-proof\install-step.ps1 @'
+          $ErrorActionPreference = "Stop"
+          $env:MOSIO_SKIP_SETUP = "1"; $env:MOSIO_REQUIRE_SIGNATURE = "1"
+          $env:Path += ";C:\mosio-proof\bin"   # cosign
+          "user $env:USERNAME, LOCALAPPDATA $env:LOCALAPPDATA, PowerShell $($PSVersionTable.PSVersion)"
+          Invoke-Expression (Get-Content -Raw C:\mosio-proof\install.ps1)
+          '@
+          Set-Content C:\mosio-proof\check-step.ps1 @'
+          $ErrorActionPreference = "Stop"
+          "user $env:USERNAME, LOCALAPPDATA $env:LOCALAPPDATA, PowerShell $($PSVersionTable.PSVersion)"
+          $m = (Get-Command mosio).Source
+          "mosio on PATH: $m"
+          if ($m -notlike (Join-Path $env:LOCALAPPDATA "mosio\kit\bin\*")) { throw "a new terminal finds $m, not the installed kit" }
+          $hits = @([Environment]::GetEnvironmentVariable("Path", "User") -split ";" | Where-Object { $_ -like "*\mosio\kit\bin*" }).Count
+          if ($hits -ne 1) { throw "the user PATH has $hits entries for mosio, want 1" }
+          $v = & $m --version
+          if ($LASTEXITCODE) { throw "mosio --version exited $LASTEXITCODE" }
+          "version: $v"
+          '@
+          function As-User([string]$step, [string]$round) {
+            $name = "mosio-proof-$round"
+            $log = "C:\mosio-proof\$round.log"
+            $action = New-ScheduledTaskAction -Execute $shell -WorkingDirectory C:\mosio-proof `
+              -Argument "-NoProfile -ExecutionPolicy Bypass -File C:\mosio-proof\run.ps1 -Step $step -Log $log"
+            $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 10) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+            Register-ScheduledTask -TaskName $name -Action $action -Settings $settings -User mosioproof -Password $env:PROOF_PW -RunLevel Limited | Out-Null
+            Start-ScheduledTask -TaskName $name
+            $deadline = (Get-Date).AddMinutes(10)
+            do {
+              Start-Sleep -Seconds 2
+              $state = (Get-ScheduledTask -TaskName $name).State
+              $result = (Get-ScheduledTaskInfo -TaskName $name).LastTaskResult
+            } while (($state -ne "Ready" -or $result -eq 267011 -or $result -eq 267009) -and (Get-Date) -lt $deadline)   # 267011: not run yet, 267009: running
+            Unregister-ScheduledTask -TaskName $name -Confirm:$false
+            $out = if (Test-Path $log) { Get-Content -Raw $log } else { "" }
+            Write-Host "--- $round (task result $result)"
+            Write-Host $out
+            if ($result -ne 0) { throw "$round failed (task result $result)" }
+            $out
           }
-          $check = {
-            $ErrorActionPreference = "Stop"
-            $m = (Get-Command mosio).Source
-            "mosio on PATH: $m"
-            if ($m -notlike (Join-Path $env:LOCALAPPDATA "mosio\kit\bin\*")) { throw "a new terminal finds $m, not the installed kit" }
-            $hits = @([Environment]::GetEnvironmentVariable("Path", "User") -split ";" | Where-Object { $_ -like "*\mosio\kit\bin*" }).Count
-            if ($hits -ne 1) { throw "the user PATH has $hits entries for mosio, want 1" }
-            "version: $(& $m --version)"
-            if ($LASTEXITCODE) { throw "mosio --version exited $LASTEXITCODE" }
-          }
-          $first = As-User install $install
-          if ($first -notmatch "user mosioproof, LOCALAPPDATA C:\\Users\\mosioproof") { throw "not run as the new user" }
+          $first = As-User install-step install
+          if ($first -notmatch "user mosioproof, LOCALAPPDATA C:\\Users\\mosioproof\\") { throw "not run as the new user with its own profile" }
           if ($first -notmatch "signature checked \((cosign|gh)\)") { throw "the install did not check the release signature" }
-          foreach ($round in "new terminal", "install again", "new terminal after it") {
-            $out = if ($round -eq "install again") { As-User $round $install } else { As-User $round $check }
-            if ($round -ne "install again" -and $out -notmatch "version: mosio $([regex]::Escape($env:WANT))(\r?\n|$)") { throw "$round : mosio --version is not 'mosio $env:WANT'" }
-          }
-          Write-Host "proof: mosio $env:WANT installed as a new user with the signature checked; a new terminal runs it; reinstall OK"
+          $want = "version: mosio $([regex]::Escape($env:WANT))(\r?\n|$)"
+          if ((As-User check-step new-terminal) -notmatch $want) { throw "new terminal: mosio --version is not 'mosio $env:WANT'" }
+          As-User install-step install-again | Out-Null
+          if ((As-User check-step new-terminal-again) -notmatch $want) { throw "after reinstall: mosio --version is not 'mosio $env:WANT'" }
+          Write-Host "proof: mosio $env:WANT installed as a new standard user with the signature checked; a new terminal runs it; reinstall OK"
 
   linux:
     name: install.sh (Debian 13, a new user)
