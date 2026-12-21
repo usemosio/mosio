@@ -4,6 +4,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-21
+
 ### Security
 
 - **Local servers answer only their own address.** The render asset server answers only `Host: 127.0.0.1:<port>` or

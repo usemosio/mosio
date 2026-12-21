@@ -4,6 +4,7 @@ One command, run by a maintainer from a clean checkout of `usemosio/mosio` `main
 
 ```sh
 scripts/release.sh 0.1.0             # add --dry-run first to pack and run `npm publish --dry-run` only
+scripts/release.sh 0.1.0 --no-npm    # only the GitHub release (archives, SHA256SUMS, attestation): no npm, no Homebrew
 ```
 
 It dates the `## [Unreleased]` section of `CHANGELOG.md` as `## [0.1.0] - <today>`, pushes that commit to `main` and

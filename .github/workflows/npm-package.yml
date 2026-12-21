@@ -42,6 +42,10 @@ on:
         description: "npm dist-tag: latest (what `npm i -g @usemosio/cli` installs), or next for a preview"
         type: string
         default: latest
+      npm:
+        description: "Publish to npm (false: only the GitHub release with its archives and attestation; Homebrew skips too)"
+        type: boolean
+        default: true
 
 concurrency:
   group: npm-package-${{ github.ref }}
@@ -403,7 +407,7 @@ jobs:
     name: publish (manual only)
     needs: [pack, clean-install, pack-macos, clean-install-macos, pack-win32, clean-install-win]
     # Never on a tag or a pull request by itself: only a person starting this workflow with publish=true.
-    if: github.repository == 'usemosio/mosio' && github.event_name == 'workflow_dispatch' && inputs.publish == true
+    if: github.repository == 'usemosio/mosio' && github.event_name == 'workflow_dispatch' && inputs.publish == true && inputs.npm
     runs-on: ubuntu-latest   # GitHub-hosted (the job runs only in usemosio/mosio): npm trusted publishing and provenance need it
     timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 45 || 90 }}
     permissions:
@@ -482,8 +486,12 @@ jobs:
   # the workflow token do not start another npm-package run from the new tag.
   release:
     name: GitHub release assets and Homebrew
-    needs: [publish]
-    if: github.repository == 'usemosio/mosio' && github.event_name == 'workflow_dispatch' && inputs.publish == true && inputs.dry_run == false && needs.publish.result == 'success'
+    needs: [pack, clean-install, pack-macos, clean-install-macos, pack-win32, clean-install-win, publish]
+    # after a real npm publish, or on its own with npm=false (publish is then skipped); every build and proof job must pass
+    if: >-
+      always() && github.repository == 'usemosio/mosio' && github.event_name == 'workflow_dispatch' && inputs.publish == true
+      && inputs.dry_run == false && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      && (needs.publish.result == 'success' || (!inputs.npm && needs.publish.result == 'skipped'))
     runs-on: ubuntu-latest   # the job runs only in usemosio/mosio
     timeout-minutes: 15
     permissions:
@@ -527,6 +535,7 @@ jobs:
           gh release upload "v$VERSION" out/release/mosio.sigstore.json --clobber --repo "${{ github.repository }}"
       # Skips cleanly without the HOMEBREW_TAP_TOKEN secret (a token with write access to usemosio/homebrew-tap) and for prereleases.
       - name: Update the Homebrew formula
+        if: inputs.npm
         env:
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: scripts/homebrew-formula.sh "$VERSION" out/release/SHA256SUMS --out out/release/mosio.rb --push
