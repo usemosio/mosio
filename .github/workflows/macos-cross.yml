@@ -66,7 +66,7 @@ jobs:
           - { platform: darwin-x64, target: x86_64-apple-darwin }
     steps:
       - name: Base packages
-        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates curl rsync python3 python3-pip xz-utils file >/dev/null
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates curl rsync python3 python3-pip xz-utils file zstd >/dev/null
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false   # no token left in .git/config for build scripts to find
@@ -115,8 +115,11 @@ jobs:
           tar -xzf out/npm/usemosio-cli-${{ matrix.platform }}-*.tgz -C "$RUNNER_TEMP"
           file "$RUNNER_TEMP"/package/bin/*
           python3 -I packaging/macos-cross/verify-adhoc.py "$RUNNER_TEMP"/package/bin/mosio "$RUNNER_TEMP"/package/bin/mosio-agent
+      # saved on Linux, restored on a Mac: actions/cache keys an entry by OS unless enableCrossOsArchive is set on both
+      # sides, and by compression (zstd, as on the Mac, hence the zstd package above)
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
+          enableCrossOsArchive: true
           key: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}-${{ hashFiles('out/npm/*.tgz', 'out/npm/launcher/*.tgz') }}
           path: |
             out/npm/*.tgz
@@ -154,6 +157,7 @@ jobs:
           architecture: ${{ matrix.arch }}
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
+          enableCrossOsArchive: true
           key: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}
           restore-keys: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}-
           path: |
