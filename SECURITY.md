@@ -5,8 +5,9 @@
 Please do not open a public issue, pull request or discussion for a security problem.
 
 Report it privately through GitHub instead: open the repository's **Security** tab and choose
-**Report a vulnerability** (GitHub private vulnerability reporting). The report creates a draft security
-advisory that only the maintainers and you can see.
+**Report a vulnerability** (GitHub private vulnerability reporting), or go straight to
+<https://github.com/usemosio/mosio/security/advisories/new>. The report creates a draft security advisory that only
+the maintainers and you can see.
 
 Include what you can:
 
@@ -19,6 +20,9 @@ Include what you can:
 We confirm receipt, keep you updated in the advisory while we work on a fix, and credit you in the advisory
 when it is published unless you ask us not to.
 
+Published advisories: <https://github.com/usemosio/mosio/security/advisories>. What Mosio trusts and what it treats
+as hostile (project files, agents, media) is in [`docs/SECURITY.md`](docs/SECURITY.md).
+
 ## Supported versions
 
 Fixes go into the latest release and `main`. Older releases do not receive security fixes.
@@ -27,3 +31,15 @@ Fixes go into the latest release and `main`. Older releases do not receive secur
 
 In scope: code in this repository and the packages built from it. Out of scope: third-party services and
 dependencies (report those to their maintainers), and findings that need an already compromised machine or account.
+
+## Verifying a release
+
+Every GitHub release carries `SHA256SUMS` and `mosio.sigstore.json`, a Sigstore build-provenance attestation that ties
+the archives to the release workflow of `usemosio/mosio`. `install.sh` and `install.ps1` check both when `gh` or
+`cosign` is installed. To check an archive by hand:
+
+```sh
+gh release download v0.1.0 --repo usemosio/mosio --pattern 'mosio-linux-x64.tar.gz' --pattern SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+gh attestation verify mosio-linux-x64.tar.gz --repo usemosio/mosio
+```
