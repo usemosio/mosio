@@ -74,7 +74,7 @@ jobs:
     steps:
       - name: Base packages
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates curl rsync python3 gh >/dev/null
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false   # no token left in .git/config for build scripts to find
       - name: Provision toolchain (Rust, Node)
@@ -116,14 +116,14 @@ jobs:
       # The key is this run plus the tarballs' content, never the attempt: a proof job rerun on its own (gh run rerun --failed)
       # finds the tarballs an earlier attempt packed, and a rebuilt pack saves under a new key that its proofs pick up as the
       # newest match of the run's prefix (restore-keys).
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           key: npm-tarballs-${{ github.run_id }}-${{ hashFiles('out/npm/*.tgz') }}
           path: |
             out/npm/*.tgz
             out/npm/packages.json
       # the hand-off to `publish` and `release`: an artifact, which needs no write token in this job
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name != 'pull_request'
         with:
           name: npm-tarballs-linux-x64
@@ -145,10 +145,10 @@ jobs:
           - { platform: darwin-arm64, target: aarch64-apple-darwin, arch: arm64 }
           - { platform: darwin-x64, target: x86_64-apple-darwin, arch: x64 }
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false   # no token left in .git/config for build scripts to find
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
       - name: Rust toolchain (rust-toolchain.toml)
@@ -179,14 +179,14 @@ jobs:
           mkdir -p out/npm/launcher && mv out/npm/usemosio-cli-[0-9]*.tgz out/npm/launcher/
           mv out/npm/packages.json out/npm/packages-${{ matrix.platform }}.json
           ls -l out/npm
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           key: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}-${{ hashFiles('out/npm/*.tgz', 'out/npm/launcher/*.tgz') }}
           path: |
             out/npm/*.tgz
             out/npm/launcher/*.tgz
             out/npm/packages-*.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name != 'pull_request'
         with:
           name: npm-tarballs-${{ matrix.platform }}
@@ -212,12 +212,12 @@ jobs:
       - name: Rosetta 2 (the x64 proof runs under it)
         if: matrix.arch == 'x64'
         run: /usr/bin/pgrep -q oahd || sudo softwareupdate --install-rosetta --agree-to-license
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           # the Node of the Mac being proven: npm and the launcher pick the platform package by process.arch
           architecture: ${{ matrix.arch }}
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           key: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}
           restore-keys: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}-
@@ -264,7 +264,7 @@ jobs:
     steps:
       - name: Base packages
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates tar gzip >/dev/null
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           key: npm-tarballs-${{ github.run_id }}
           restore-keys: npm-tarballs-${{ github.run_id }}-
@@ -290,10 +290,10 @@ jobs:
     steps:
       - name: Base packages
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates curl rsync python3 >/dev/null
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false   # no token left in .git/config for build scripts to find
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           key: npm-tarballs-${{ github.run_id }}
           restore-keys: npm-tarballs-${{ github.run_id }}-
@@ -310,7 +310,7 @@ jobs:
         run: sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: Proof
         run: . /etc/profile.d/mosio-ci.sh && MOSIO_PROOF_DESTRUCTIVE=1 scripts/npm-clean-install-proof.sh tarballs /tmp/npm-proof
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         continue-on-error: true
         with:
@@ -329,15 +329,15 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false   # no token left in .git/config for build scripts to find
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
       - name: Rust toolchain (rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
@@ -364,13 +364,13 @@ jobs:
         run: |
           node packaging/npm/build.mjs --platform win32-x64 --out out/npm --optional-platforms linux-x64,darwin-arm64,darwin-x64,win32-x64 ${VERSION:+--version "$VERSION"}
           ls -l out/npm
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           key: npm-tarballs-win32-${{ github.run_id }}-${{ hashFiles('out/npm/*.tgz') }}
           path: |
             out/npm/*.tgz
             out/npm/packages.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name != 'pull_request'
         with:
           name: npm-tarballs-win32-x64
@@ -387,13 +387,13 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false   # no token left in .git/config for build scripts to find
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           key: npm-tarballs-win32-${{ github.run_id }}
           restore-keys: npm-tarballs-win32-${{ github.run_id }}-
@@ -406,7 +406,7 @@ jobs:
       - name: Summary
         if: always()
         run: cat "$RUNNER_TEMP/npm-proof-win/summary.txt" >> "$GITHUB_STEP_SUMMARY" || true
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         continue-on-error: true
         with:
@@ -429,18 +429,18 @@ jobs:
     env:
       NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false   # no token left in .git/config for build scripts to find
       - name: Every build and proof job of this run passed
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/release-gate.sh "publish (manual only)" "GitHub release assets and Homebrew"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           registry-url: https://registry.npmjs.org
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: npm-tarballs-*
           path: tarballs
@@ -519,14 +519,14 @@ jobs:
       id-token: write       # keyless signing (Sigstore) of the attestation
       attestations: write   # records it with GitHub
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Every build and proof job of this run passed
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/release-gate.sh "publish (manual only)" "GitHub release assets and Homebrew"
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: npm-tarballs-*
           path: tarballs
@@ -544,7 +544,7 @@ jobs:
       # check the bundle attached here with gh or cosign when one is installed.
       - name: Attest the release archives
         id: attest
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             out/release/mosio-*.tar.gz
