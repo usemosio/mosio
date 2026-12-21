@@ -2,8 +2,9 @@
 
 The local `mosio` places and mixes a voice; it does not record or synthesise one. A voice comes from the person (a
 recording), from a text-to-speech provider they use, or from Mosio Cloud: its MCP tools `list_voices`,
-`create_voiceover` and `create_sound` make a voice-over, a dialogue, music or a sound effect with the workspace's own
-Gemini or ElevenLabs key, and give back each word's times (section 4). This page covers writing for the ear, directing a
+`create_voiceover` and `create_sound` make a voice-over, a dialogue, music or a sound effect, paid by the workspace's
+Mosio voice credits (ElevenLabs, no key needed) or by its own Gemini or ElevenLabs key, and give back each word's times
+(section 4). This page covers writing for the ear, directing a
 generated voice, making one with Mosio Cloud, checking a take, and using its word timings.
 
 ## 1. Write for listening
@@ -48,16 +49,19 @@ Script, voice, word times, captions, in that order. The tools come from the `mos
 
 1. **Script.** Write it for the ear (section 1), one line per sentence, with the direction kept apart from the words.
    Numbers written as they are said. A script of a few sentences first; the whole one once the first take is right.
-2. **Voice.** `list_voices` lists, per provider whose key the workspace saved, its models and voices (id, name,
-   language) and whether it takes a delivery `style` (Gemini) or makes sounds (ElevenLabs). No provider listed means no
-   key: an owner or admin saves one at the `settings_url` it returns, in the dashboard, never in the chat
-   (`voice_key_missing` says the same; the page is the dashboard's `/settings`). Pick one voice per role in the
+2. **Voice.** `list_voices` lists, per provider the workspace can use, its models and voices (id, name, language) and
+   whether it takes a delivery `style` (Gemini) or makes sounds (ElevenLabs). ElevenLabs is there with no key saved:
+   it runs on Mosio's voice account and spends the workspace's voice credits (stock voices, Voice Library voices and
+   voices the workspace made). A saved key of the workspace's own is used instead and bills that account. Gemini needs
+   a saved key. No provider listed, or `voice_key_missing`, means neither credits nor a key: an owner or admin adds
+   credits or saves a key at the `settings_url` it returns, in the dashboard, never in the chat (the page is the
+   dashboard's `/settings`). Pick one voice per role in the
    audience's language and keep it, and a model it lists (for example ElevenLabs `eleven_flash_v2_5`).
 3. **Make the take.** `create_voiceover` with `text` (one narrator) or `lines` (a dialogue: `[{speaker, voice, text,
    style}]`, in order), and `provider`, `model`, `voice`; `style` (Gemini only) carries the direction ("pelan, hangat,
    tekan angka"). `project_id` puts it into a Cloud video; `replaces: <media_id>` redoes a take and deletes the old one
-   once the new one exists. Each call is paid by the workspace's key: change the script or the direction between calls,
-   do not retry the same one.
+   once the new one exists. Each call is paid, by the voice credits or by the saved key: change the script or the
+   direction between calls, do not retry the same one.
 4. **Word times.** The answer gives the speech length and its phrases with start and end, and says how long the video
    must be so the last word is not cut. Every word with its time and confidence is in `inspect_media` with the
    `media_id` (`words: {from, to}` for a range): at once with ElevenLabs, a few minutes after the take with Gemini
@@ -77,7 +81,7 @@ Script, voice, word times, captions, in that order. The tools come from the `mos
    check the take (section 5).
 
 `create_sound` makes music (`kind: "music"`, `instrumental`) or a sound effect (`kind: "sound_effect"`) from a `prompt`,
-with `seconds` and `loop`, on the ElevenLabs key. Describe the sound in plain words (what, how, where: "a soft wooden
+with `seconds` and `loop`, on ElevenLabs (voice credits or the saved key). Describe the sound in plain words (what, how, where: "a soft wooden
 click, close, dry"), one effect per call, and place it in a quiet space between words (`audio.md`). Music is a bed under
 the voice: ask for instrumental.
 

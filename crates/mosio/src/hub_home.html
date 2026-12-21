@@ -4,40 +4,63 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mosio Hub</title>
+<meta name="description" content="A remote for Mosio video projects: push and clone projects, render in the cloud and share review links, all from the open-source mosio CLI.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mosio">
+<meta property="og:title" content="Mosio Hub">
+<meta property="og:description" content="A remote for Mosio video projects: history, takes and tags, cloud renders and review links, used from the mosio CLI.">
+<meta property="og:url" content="{{ORIGIN}}/">
+<meta property="og:image" content="https://mosio.me/og.png">
+<meta property="og:image:alt" content="Mosio: motion for agents">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d1c1a'/%3E%3Cpath d='M8 23V10l8 7 8-7v13' fill='none' stroke='%23f6f5f2' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
-:root { --bg: #f6f5f2; --fg: #1d1c1a; --muted: #5f5c55; --card: #fff; --line: #e2dfd8; --code: #efede8; }
-@media (prefers-color-scheme: dark) { :root { --bg: #16161a; --fg: #ecebe8; --muted: #a29f98; --card: #1f1f24; --line: #33333a; --code: #2a2a30; } }
+:root { --bg: #f6f5f2; --fg: #1d1c1a; --muted: #5f5c55; --card: #fff; --line: #e2dfd8; --code: #efede8; --link: #1d4ed8; }
+@media (prefers-color-scheme: dark) { :root { --bg: #16161a; --fg: #ecebe8; --muted: #a29f98; --card: #1f1f24; --line: #33333a; --code: #2a2a30; --link: #93b4ff; } }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
 main { max-width: 760px; margin: 0 auto; padding: 48px 16px 64px; }
 h1 { font-size: 28px; margin: 0 0 4px; }
-p.lede { color: var(--muted); margin: 0 0 28px; }
+p.lede { color: var(--muted); margin: 0 0 16px; }
+nav { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 28px; }
+a { color: var(--link); }
 section { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin: 0 0 16px; }
 h2 { font-size: 17px; margin: 0 0 8px; }
 pre { background: var(--code); border-radius: 6px; padding: 10px 12px; overflow-x: auto; font-size: 14px; margin: 8px 0 0; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-ul { margin: 6px 0 0; padding-left: 20px; }
 footer { color: var(--muted); font-size: 14px; margin-top: 24px; }
 </style>
 </head>
 <body>
 <main>
 <h1>Mosio Hub</h1>
-<p class="lede">A remote for Mosio video projects: history, takes and tags, renders in the cloud, and review links. There is no web sign-in yet; you use it from the <code>mosio</code> CLI with a token from the Hub's admin.</p>
+<p class="lede">A remote for Mosio video projects: history, takes and tags, renders in the cloud, and review links. There is no web sign-in yet; you use it from the open-source <code>mosio</code> CLI with a token from the Hub's admin.</p>
+<nav>
+<a href="https://github.com/usemosio/mosio">Source on GitHub</a>
+<a href="https://mosio.me/install">Install Mosio</a>
+<a href="https://mosio.me/recipes/">Recipes</a>
+</nav>
+
+<section>
+<h2>Install the CLI</h2>
+<pre><code>curl -fsSL https://mosio.me/install | sh     # Linux x86-64, macOS 13.3+
+irm https://mosio.me/install.ps1 | iex       # Windows x64 (PowerShell)
+npm i -g @usemosio/cli                       # any platform, Node 22.12+</code></pre>
+</section>
 
 <section>
 <h2>Push and clone a project</h2>
 <pre><code>export MOSIO_REMOTE_TOKEN=&lt;your token&gt;
-mosio remote add my-video origin https://&lt;this address&gt;/sync/OWNER/PROJECT
+mosio remote add my-video origin {{ORIGIN}}/sync/OWNER/PROJECT
 mosio push my-video
-mosio clone https://&lt;this address&gt;/sync/OWNER/PROJECT copy</code></pre>
+mosio clone {{ORIGIN}}/sync/OWNER/PROJECT copy</code></pre>
 </section>
 
 <section>
 <h2>Render a revision</h2>
 <pre><code>curl -H "Authorization: Bearer $MOSIO_REMOTE_TOKEN" -X POST \
   -d '{"revision":"REV","priority":"preview"}' \
-  https://&lt;this address&gt;/api/v1/projects/OWNER/PROJECT/renders</code></pre>
+  {{ORIGIN}}/api/v1/projects/OWNER/PROJECT/renders</code></pre>
 <p>The answer has a job id; <code>GET /api/v1/renders/ID</code> gives its state and, once done, a share link (<code>/v/…mp4</code>) and a review page (<code>/review/…</code>) anyone with the link can open and comment on.</p>
 </section>
 
@@ -46,7 +69,7 @@ mosio clone https://&lt;this address&gt;/sync/OWNER/PROJECT copy</code></pre>
 <p>The render action posts a preview on every pull request: <code>uses: usemosio/mosio/actions/render@main</code> with <code>mode: hub</code>, <code>hub-url</code>, <code>hub-project</code> and <code>hub-token</code>.</p>
 </section>
 
-<footer>Mosio Hub · the sync protocol of <code>mosio remote serve</code>, per project under <code>/sync/</code></footer>
+<footer>Mosio Hub · the sync protocol of <code>mosio remote serve</code>, per project under <code>/sync/</code> · <a href="https://github.com/usemosio/mosio">github.com/usemosio/mosio</a></footer>
 </main>
 </body>
 </html>
