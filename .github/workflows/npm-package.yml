@@ -76,6 +76,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false   # no token left in .git/config for build scripts to find
+      - name: Every build and proof job of this run passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release-gate.sh "publish (manual only)" "GitHub release assets and Homebrew"
       - name: Provision toolchain (Rust, Node)
         run: scripts/e2b/template/provision.sh "$GITHUB_WORKSPACE" 2>&1 | tail -20
       - name: Launcher unit tests
@@ -112,9 +116,12 @@ jobs:
           ls -l out/npm
       # The clean-install job gets the tarballs through the Actions cache, keyed to this run: the cache does not
       # count against the account's artifact storage quota, which, once full, failed every pull request here.
+      # The key is this run plus the tarballs' content, never the attempt: a proof job rerun on its own (gh run rerun --failed)
+      # finds the tarballs an earlier attempt packed, and a rebuilt pack saves under a new key that its proofs pick up as the
+      # newest match of the run's prefix (restore-keys).
       - uses: actions/cache/save@v4
         with:
-          key: npm-tarballs-${{ github.run_id }}-${{ github.run_attempt }}
+          key: npm-tarballs-${{ github.run_id }}-${{ hashFiles('out/npm/*.tgz') }}
           path: |
             out/npm/*.tgz
             out/npm/packages.json
@@ -175,7 +182,7 @@ jobs:
           ls -l out/npm
       - uses: actions/cache/save@v4
         with:
-          key: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}-${{ hashFiles('out/npm/*.tgz', 'out/npm/launcher/*.tgz') }}
           path: |
             out/npm/*.tgz
             out/npm/launcher/*.tgz
@@ -211,7 +218,8 @@ jobs:
           architecture: ${{ matrix.arch }}
       - uses: actions/cache/restore@v4
         with:
-          key: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}
+          restore-keys: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}-
           path: |
             out/npm/*.tgz
             out/npm/launcher/*.tgz
@@ -257,7 +265,8 @@ jobs:
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates tar gzip >/dev/null
       - uses: actions/cache/restore@v4
         with:
-          key: npm-tarballs-${{ github.run_id }}-${{ github.run_attempt }}
+          key: npm-tarballs-${{ github.run_id }}
+          restore-keys: npm-tarballs-${{ github.run_id }}-
           path: |
             out/npm/*.tgz
             out/npm/packages.json
@@ -285,7 +294,8 @@ jobs:
           persist-credentials: false   # no token left in .git/config for build scripts to find
       - uses: actions/cache/restore@v4
         with:
-          key: npm-tarballs-${{ github.run_id }}-${{ github.run_attempt }}
+          key: npm-tarballs-${{ github.run_id }}
+          restore-keys: npm-tarballs-${{ github.run_id }}-
           path: |
             out/npm/*.tgz
             out/npm/packages.json
@@ -355,7 +365,7 @@ jobs:
           ls -l out/npm
       - uses: actions/cache/save@v4
         with:
-          key: npm-tarballs-win32-${{ github.run_id }}-${{ github.run_attempt }}
+          key: npm-tarballs-win32-${{ github.run_id }}-${{ hashFiles('out/npm/*.tgz') }}
           path: |
             out/npm/*.tgz
             out/npm/packages.json
@@ -384,7 +394,8 @@ jobs:
           node-version: "22"
       - uses: actions/cache/restore@v4
         with:
-          key: npm-tarballs-win32-${{ github.run_id }}-${{ github.run_attempt }}
+          key: npm-tarballs-win32-${{ github.run_id }}
+          restore-keys: npm-tarballs-win32-${{ github.run_id }}-
           path: |
             out/npm/*.tgz
             out/npm/packages.json
@@ -405,13 +416,14 @@ jobs:
 
   publish:
     name: publish (manual only)
-    needs: [pack, clean-install, pack-macos, clean-install-macos, pack-win32, clean-install-win]
+    needs: [pack, clean-install, old-glibc, pack-macos, clean-install-macos, pack-win32, clean-install-win]
     # Never on a tag or a pull request by itself: only a person starting this workflow with publish=true.
     if: github.repository == 'usemosio/mosio' && github.event_name == 'workflow_dispatch' && inputs.publish == true && inputs.npm
     runs-on: ubuntu-latest   # GitHub-hosted (the job runs only in usemosio/mosio): npm trusted publishing and provenance need it
     timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 45 || 90 }}
     permissions:
       contents: read
+      actions: read     # release-gate.sh reads this run's jobs
       id-token: write   # npm trusted publishing and provenance (sigstore) need the OIDC token
     env:
       NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -486,22 +498,29 @@ jobs:
   # the workflow token do not start another npm-package run from the new tag.
   release:
     name: GitHub release assets and Homebrew
-    needs: [pack, clean-install, pack-macos, clean-install-macos, pack-win32, clean-install-win, publish]
-    # after a real npm publish, or on its own with npm=false (publish is then skipped); every build and proof job must pass
+    needs: [pack, clean-install, old-glibc, pack-macos, clean-install-macos, pack-win32, clean-install-win, publish]
+    # after a real npm publish, or on its own with npm=false (publish is then skipped); every build and proof job must pass.
+    # needs.*.result is only a first filter: a matrix job with one leg cancelled has passed it, so the first step asks the
+    # API about every job of the run (scripts/release-gate.sh). Cancelling the run stops it (!cancelled(), not always()).
     if: >-
-      always() && github.repository == 'usemosio/mosio' && github.event_name == 'workflow_dispatch' && inputs.publish == true
+      !cancelled() && github.repository == 'usemosio/mosio' && github.event_name == 'workflow_dispatch' && inputs.publish == true
       && inputs.dry_run == false && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
       && (needs.publish.result == 'success' || (!inputs.npm && needs.publish.result == 'skipped'))
     runs-on: ubuntu-latest   # the job runs only in usemosio/mosio
     timeout-minutes: 15
     permissions:
       contents: write       # creates the release and uploads its assets
+      actions: read         # release-gate.sh reads this run's jobs
       id-token: write       # keyless signing (Sigstore) of the attestation
       attestations: write   # records it with GitHub
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Every build and proof job of this run passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release-gate.sh "publish (manual only)" "GitHub release assets and Homebrew"
       - uses: actions/download-artifact@v4
         with:
           pattern: npm-tarballs-*
