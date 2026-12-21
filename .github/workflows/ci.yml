@@ -51,12 +51,13 @@ jobs:
   changes:
     if: github.event.action != 'labeled' || github.event.label.name == 'ci:full'
     runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'depot-ubuntu-24.04' }}
+    timeout-minutes: 5
     outputs:
       code: ${{ steps.diff.outputs.code }}
       full: ${{ steps.tier.outputs.full }}
       shards: ${{ steps.tier.outputs.shards }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       - id: diff
@@ -102,8 +103,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'false'
     runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'depot-ubuntu-24.04' }}
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Error-code registry and skill frontmatter (cheap doc checks)
         run: |
           python3 scripts/check-error-codes.py
@@ -129,8 +131,8 @@ jobs:
     runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'depot-ubuntu-24.04-16' }}
     timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 25 || 90 }}   # GitHub-hosted runners have fewer cores
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.cargo/registry
@@ -198,14 +200,14 @@ jobs:
     steps:
       - name: Base packages
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates curl rsync python3 >/dev/null
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Provision toolchain
         run: scripts/e2b/template/provision.sh "$GITHUB_WORKSPACE" 2>&1 | tail -30
       # the pinned Blender tarball (about 100 s to fetch from a mirror on every 3D shard): bootstrap-3d.sh still checks its
       # SHA-256 against toolchain.lock.json before it extracts it, so a cached copy is used only when it is the pinned one
       - name: Blender tarball cache
         if: matrix.blender
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: /opt/mosio/downloads
           key: blender-tarball-${{ hashFiles('toolchain.lock.json') }}
@@ -233,7 +235,7 @@ jobs:
         run: echo /usr/local/cargo/bin >> "$GITHUB_PATH"
       - name: Stage source at /work/mosio
         run: mkdir -p /work && rsync -a "$GITHUB_WORKSPACE"/ /work/mosio/
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             /usr/local/cargo/registry
@@ -289,7 +291,7 @@ jobs:
           for f in /work/mosio/out/3d/acceptance.log /work/mosio/out/3d/caps.json /home/mosio/acc-frames/w1-kinetic-main.seq.log /home/mosio/acc-export/*.log; do [ -f "$f" ] && { echo "::group::$f"; tail -60 "$f"; echo "::endgroup::"; }; done; true
       # Only failed shards keep their out/ dir, for a few days: uploading every shard of every run filled the
       # account's artifact storage quota, which then failed unrelated jobs.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         continue-on-error: true
         with:
@@ -304,6 +306,7 @@ jobs:
     if: always()
     needs: [changes, skills-only, agent-sandbox, shard]
     runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'depot-ubuntu-24.04' }}
+    timeout-minutes: 5
     steps:
       - name: Every job passed or was skipped
         env:
