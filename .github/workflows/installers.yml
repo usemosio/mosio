@@ -127,7 +127,7 @@ jobs:
           $first = As-User install-step install
           if ($first -notmatch "user mosioproof, LOCALAPPDATA C:\\Users\\mosioproof\\") { throw "not run as the new user with its own profile" }
           if ($first -notmatch "signature checked \((cosign|gh)\)") { throw "the install did not check the release signature" }
-          $want = "version: mosio $([regex]::Escape($env:WANT))(\r?\n|$)"
+          $want = "version: mosio $([regex]::Escape($env:WANT))( |\r?\n|$)"   # Windows builds add " (commit, date)"
           if ((As-User check-step new-terminal) -notmatch $want) { throw "new terminal: mosio --version is not 'mosio $env:WANT'" }
           As-User install-step install-again | Out-Null
           if ((As-User check-step new-terminal-again) -notmatch $want) { throw "after reinstall: mosio --version is not 'mosio $env:WANT'" }
