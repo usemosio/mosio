@@ -25,7 +25,7 @@ $env:MOSIO_ISSUER = "<your issuer URL>"     # Windows PowerShell
 
 - Node 22.12 or newer (`node -v`), and Claude Code or Codex installed (`claude --version`, `codex --version`).
 - Linux: x86-64 with glibc (Debian 13, Ubuntu 24.04 or similar), as a **normal user**: `mosio` refuses root.
-- macOS 13 or newer (Apple silicon or Intel). Windows 10 or 11, x64, PowerShell.
+- macOS 13.3 or newer (Apple silicon or Intel). Windows 10 or 11, x64, PowerShell.
 - A Mosio Cloud account (sign up in the dashboard). An account whose email is not verified yet can sign in and use everything here; the
   dashboard only shows a "Cek email kamu untuk verifikasi" banner. Sign-in is limited to 3 tries per 10 s per address:
   a refused sign-in (HTTP 429) works again a few seconds later.
