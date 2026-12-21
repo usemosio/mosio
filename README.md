@@ -51,6 +51,10 @@ Mosio is in preview (`0.1.0-next`, see [`CHANGELOG.md`](CHANGELOG.md)). It runs 
 | **The CLI by hand** | Scripts, CI and automation. Every command prints one JSON document. | `mosio init ./my-video`, see [Without an agent](#without-an-agent) |
 | **Studio (local)** | Watching a preview, scrubbing the timeline and leaving notes on frames. | `mosio studio ./my-video`, see [`docs/STUDIO.md`](docs/STUDIO.md) |
 
+Mosio Cloud in Cursor, in one click (it adds `https://mcp.mosio.me/mcp`; sign in with your Mosio account when Cursor asks):
+
+<a href="https://cursor.com/install-mcp?name=mosio&config=eyJ1cmwiOiJodHRwczovL21jcC5tb3Npby5tZS9tY3AifQ%3D%3D"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cursor.com/deeplink/mcp-install-light.svg"><img alt="Add Mosio to Cursor" src="https://cursor.com/deeplink/mcp-install-dark.svg" height="32"></picture></a>
+
 ## Made with Mosio
 
 Each preview is a recipe, a look with its own motion plan that an agent adapts to your brief. Click one to see it on mosio.me. [Browse all recipes](https://mosio.me/en/recipes/).
