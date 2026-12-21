@@ -6,8 +6,9 @@ name: macos-cross
 # have the same names as npm-package's pack-macos job, so its Mac proof, `publish` and `release` take either.
 #
 # On a pull request (and by hand) the `mac-smoke` jobs then install and render with the cross-built tarballs on a real
-# Mac (macos-latest, Apple silicon; x64 under Rosetta 2). They never block: a queue for a Mac runner must not hold
-# anything up. npm-package calls this workflow (workflow_call, smoke: "no") and runs its own proof after the release.
+# Mac (macos-latest, or Namespace macOS with MACOS_RUNNER=namespace; Apple silicon, x64 under Rosetta 2). They never
+# block: a queue for a Mac runner must not hold anything up. npm-package calls this workflow (workflow_call, smoke:
+# "no") and runs its own proof after the release.
 #
 # Token rule as in npm-package: these jobs build with a read-only token and no secret that can write anything.
 
@@ -142,7 +143,9 @@ jobs:
     # the private mirror has no GitHub-hosted runners, and a Mac job that never starts would hold its run open
     if: inputs.smoke != 'no' && github.repository != 'usemosio/mosio-private'
     continue-on-error: true
-    runs-on: macos-latest
+    # Namespace macOS when the repository variable MACOS_RUNNER is 'namespace'; fork and Dependabot pull requests stay on
+    # macos-latest, so a stranger never spends its minutes
+    runs-on: ${{ vars.MACOS_RUNNER == 'namespace' && !github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && 'nscloud-macos-sequoia-arm64-6x14' || 'macos-latest' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false

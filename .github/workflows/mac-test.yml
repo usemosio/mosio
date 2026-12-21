@@ -21,9 +21,10 @@ jobs:
   journey:
     name: ${{ matrix.name }}
     # Mac legs on Depot macOS when the repository variable USE_DEPOT_MACOS is 'true' (always in the private mirror), else
-    # GitHub's macos-latest; Windows on Depot only in the private mirror
-    runs-on: ${{ startsWith(matrix.runner, 'depot-macos') && ((vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && matrix.runner || 'macos-latest') || (github.repository == 'usemosio/mosio-private' && matrix.runner || 'windows-latest') }}
-    timeout-minutes: ${{ startsWith(matrix.runner, 'depot-macos') && (vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && 40 || 60 }}
+    # GitHub's macos-latest; Windows on Depot only in the private mirror. MACOS_RUNNER='namespace' puts the Mac legs on
+    # Namespace macOS first (nscloud-macos-sequoia-arm64-6x14, Rosetta 2 on for mac-x64).
+    runs-on: ${{ startsWith(matrix.runner, 'depot-macos') && (vars.MACOS_RUNNER == 'namespace' && 'nscloud-macos-sequoia-arm64-6x14' || ((vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && matrix.runner || 'macos-latest')) || (github.repository == 'usemosio/mosio-private' && matrix.runner || 'windows-latest') }}
+    timeout-minutes: ${{ startsWith(matrix.runner, 'depot-macos') && (vars.MACOS_RUNNER == 'namespace' || vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && 40 || 60 }}
     strategy:
       fail-fast: false
       matrix:

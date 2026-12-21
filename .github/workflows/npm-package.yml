@@ -136,8 +136,10 @@ jobs:
     # GitHub's macos-latest, or Depot macOS (depot-macos-latest: Apple M4, 8 cores) once the repository variable
     # USE_DEPOT_MACOS is 'true' (always in the private mirror, which has no hosted runners); fork and Dependabot pull
     # requests never get Depot, so a stranger never spends its minutes. x64 is cross-built and proven under Rosetta 2.
-    runs-on: ${{ (vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && !github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && 'depot-macos-latest' || 'macos-latest' }}
-    timeout-minutes: ${{ (vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && !github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && 40 || 120 }}
+    # The repository variable MACOS_RUNNER='namespace' puts it on Namespace macOS first (nscloud-macos-sequoia-arm64-6x14:
+    # Apple M5 Pro, 6 cores, Rosetta 2 on), same fork and Dependabot rule.
+    runs-on: ${{ vars.MACOS_RUNNER == 'namespace' && !github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && 'nscloud-macos-sequoia-arm64-6x14' || ((vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && !github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && 'depot-macos-latest' || 'macos-latest') }}
+    timeout-minutes: ${{ (vars.MACOS_RUNNER == 'namespace' || vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && !github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && 40 || 120 }}
     strategy:
       fail-fast: false
       matrix:
@@ -200,8 +202,9 @@ jobs:
     # GitHub's macos-latest, or Depot macOS (depot-macos-latest: Apple M4, 8 cores) once the repository variable
     # USE_DEPOT_MACOS is 'true' (always in the private mirror, which has no hosted runners); fork and Dependabot pull
     # requests never get Depot, so a stranger never spends its minutes. x64 is cross-built and proven under Rosetta 2.
-    runs-on: ${{ (vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && !github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && 'depot-macos-latest' || 'macos-latest' }}
-    timeout-minutes: ${{ (vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && !github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && 30 || 60 }}
+    # MACOS_RUNNER='namespace' puts it on Namespace macOS first, as in pack-macos.
+    runs-on: ${{ vars.MACOS_RUNNER == 'namespace' && !github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && 'nscloud-macos-sequoia-arm64-6x14' || ((vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && !github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && 'depot-macos-latest' || 'macos-latest') }}
+    timeout-minutes: ${{ (vars.MACOS_RUNNER == 'namespace' || vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && !github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && 30 || 60 }}
     strategy:
       fail-fast: false
       matrix:
