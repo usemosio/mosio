@@ -3,7 +3,8 @@
 # the release's SHA256SUMS, unpack it, put `mosio` on PATH and run `mosio setup` (Chromium, FFmpeg, fonts, scene libraries).
 # The archive is the same content as the @usemosio/cli-<platform> npm package: bin/mosio, bin/mosio-agent, the toolchain lock, the
 # kit (skills, primitives) and the built Studio. mosio finds them next to its executable, so they stay together.
-#   curl -fsSL https://raw.githubusercontent.com/usemosio/mosio/main/install.sh | sh
+#   curl -fsSL https://mosio.me/install | sh
+# (mosio.me/install and /install.sh serve this file from the main branch of usemosio/mosio, as plain text)
 # MOSIO_VERSION=v0.1.0   a release tag (default: the version npm calls latest, else the latest GitHub release)
 # MOSIO_INSTALL_DIR=...  where the commands are linked (default: ~/.local/bin)
 # MOSIO_KIT_DIR=...      where the archive is unpacked (default: ~/.local/share/mosio/kit)

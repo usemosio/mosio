@@ -2,7 +2,8 @@
 # against the release's SHA256SUMS, unpack it, put `mosio` on the user PATH and run `mosio setup`.
 # The archive is the same content as the @usemosio/cli-win32-x64 npm package (bin\mosio.exe, the toolchain lock, the kit, the
 # built Studio); mosio finds them next to its executable, so they stay together.
-#   irm https://raw.githubusercontent.com/usemosio/mosio/main/install.ps1 | iex
+#   irm https://mosio.me/install.ps1 | iex
+# (mosio.me/install.ps1 serves this file from the main branch of usemosio/mosio, as plain text)
 # $env:MOSIO_VERSION = "v0.1.0"   a release tag (default: the version npm calls latest, else the latest GitHub release)
 # $env:MOSIO_INSTALL_DIR          parent of the kit (default: %LOCALAPPDATA%\mosio); the archive is unpacked into its kit\ subdirectory
 #                                 (only that subdirectory is ever replaced) and kit\bin goes on PATH

@@ -9,6 +9,10 @@ Some words first:
 - **MCP** is how an AI assistant calls another app's tools. Mosio Cloud has an
   MCP server. It is the address the assistant talks to.
 - A **connector** is the name Claude and ChatGPT give to an MCP server you add.
+- The **Mosio plugin** is the connector plus Mosio's skills: notes that teach
+  the assistant how to plan, write and check a video. Use the plugin where your
+  assistant has one. A connector alone works too; then the assistant reads the
+  same rules from the server.
 - **OAuth** is the safe sign-in used here. You sign in on the Mosio website and
   approve the connection. Your assistant never sees your password.
 
@@ -22,29 +26,49 @@ agent](install.md) (`mosio mcp install --no-cloud`).
 
 ## Claude.ai (web or desktop)
 
-1. In the dashboard, open **Pengaturan > Aplikasi terhubung**. Pick Claude.
-   The page can open Claude's "add connector" screen with the name and address
-   already filled in.
-2. Or do it by hand. In Claude, open **Settings > Connectors > Add custom
-   connector**. Paste `https://mcp.mosio.me/mcp`.
-3. Choose to connect. A Mosio page opens. Sign in, or sign up.
-4. Pick the workspace the assistant may use.
-5. Read the permission list. Choose to allow it.
+With the plugin:
+
+1. In Claude, open **Customize > Plugins**, find Mosio and install it.
+2. On the plugin's **Connectors** tab, connect Mosio.
+3. A Mosio page opens. Sign in, or sign up, pick the workspace the assistant
+   may use, read the permission list and allow it.
+
+If Mosio is not in the plugin list, add the connector instead:
+
+1. In the dashboard, open **Pengaturan > Aplikasi terhubung**, pick Claude and
+   open **Detail teknis**. Its button **Tambah connector ke Claude** opens
+   Claude's "Add custom connector" form with the name and address filled in.
+2. Or add it yourself: in Claude's connector settings choose **Add custom
+   connector** and paste `https://mcp.mosio.me/mcp`. No client ID or secret is
+   needed.
+3. Choose to connect, then sign in and allow it as above.
 
 Start a new chat and ask for a video.
 
 ## ChatGPT
 
-1. In ChatGPT, open **Settings > Apps & Connectors** and create a new
-   connector.
-2. Paste `https://mcp.mosio.me/mcp`. Choose OAuth for sign-in.
+With the plugin, in the ChatGPT desktop app (Codex): open the **Plugins** tab,
+find Mosio, open it and press **+**. When it asks, connect the MCP server and
+sign in to Mosio. Then open a new chat and ask it to use the plugin.
+
+With a connector, in ChatGPT:
+
+1. Open **Settings > Apps & Connectors** and create a new connector.
+2. Paste `https://mcp.mosio.me/mcp`. Choose OAuth for sign-in. Leave the client
+   ID and secret empty: ChatGPT registers itself.
 3. Sign in to Mosio, pick the workspace, and allow it.
 4. Start a new chat and ask for a video.
 
+The ChatGPT screens change often and can depend on your plan. If you don't see
+these names, look for the place to add an app or connector by URL.
+
 ## Claude Code, Codex and Cursor
 
-These are AI agents that run in a terminal or your code editor. Install the
-Mosio command first (see [install](install.md)). Then run:
+These are AI agents that run in a terminal or your code editor. There are two
+ways in.
+
+**The Mosio CLI** (local tools that render on your computer, plus the cloud
+tools). Install the Mosio command first (see [install](install.md)). Then run:
 
 ```sh
 mosio mcp install
@@ -59,7 +83,30 @@ Then sign in once:
 - **Claude Code:** type `/mcp`, choose `mosio-cloud`, then choose Authenticate.
 - **Codex:** run `codex mcp login mosio-cloud` and approve the link in your
   browser.
-- **Cursor:** open the tools list and sign in to `mosio-cloud` when it asks.
+- **Cursor:** sign in to `mosio-cloud` when Cursor asks.
+
+**Cloud only** (nothing installed on your computer). The plugin brings the
+cloud tools and the skills:
+
+- **Claude Code:**
+
+  ```
+  /plugin marketplace add usemosio/plugin
+  /plugin install mosio@mosio
+  ```
+
+  Then type `/mcp`, choose `mosio`, sign in to Mosio, and start with
+  `/mosio:video`.
+- **Codex CLI:** type `/plugins`, pick Mosio, install it and sign in. Start a
+  new session so its skills are read.
+- **Cursor**, or any other client that supports MCP: add the connector by
+  hand. This gives the cloud tools without the plugin's skills; the
+  assistant reads the rules from the server instead. In Cursor, the **Add to
+  Cursor** button in the [README](../../README.md#ways-to-use-it) does it in
+  one click, or add an entry under `mcpServers` in `~/.cursor/mcp.json`:
+  `"mosio-cloud": {"url": "https://mcp.mosio.me/mcp"}`. In Claude Code without
+  the plugin: `claude mcp add --transport http mosio-cloud https://mcp.mosio.me/mcp`.
+  Then sign in when the client asks.
 
 Steps and checks are in the [Cloud quickstart](../QUICKSTART-CLOUD.md). Keep
 your agent open in a project folder. See [your first video](first-video.md).

@@ -11,7 +11,8 @@ and the same Core revision path.
 
 ## Install
 
-From npm on Linux x86-64, macOS or Windows x64 (`npm i -g @usemosio/cli`, then `mosio mcp install`), or from source on
+Install the `mosio` command on Linux x86-64, macOS 13.3+ or Windows x64 with `curl -fsSL https://mosio.me/install | sh`
+(Windows PowerShell: `irm https://mosio.me/install.ps1 | iex`) or `npm i -g @usemosio/cli`, then run `mosio mcp install`; or from source on
 Linux x86-64, Debian 13 (see [`INSTALL.md`](INSTALL.md)). `mosio mcp install` also installs the `mosio-*` agent skills
 for Claude Code.
 
@@ -59,7 +60,8 @@ needs Mosio Cloud is there. It is remote: Claude Code gets `{"type":"http","url"
 `[mcp_servers.mosio-cloud]` with `url`, Cursor `{"url":"<cloud>/mcp"}`, Antigravity `{"serverUrl":"<cloud>/mcp"}`. The client signs in to it itself with OAuth on
 first use (`/mcp` in Claude Code, `codex mcp login mosio-cloud` in Codex); no token is written into the config. The URL
 is `/mcp` on the origin of `$MOSIO_ISSUER`, else Mosio Cloud's `https://mcp.mosio.me/mcp`; `--cloud-url URL` names another, `--no-cloud` leaves
-it out (and `uninstall --no-cloud` leaves it in place). `uninstall` removes it with `mosio`.
+it out (and `uninstall --no-cloud` leaves it in place). `uninstall` removes it with `mosio`. Claude.ai, ChatGPT and the
+Mosio plugin (the same server plus skills, for Claude Code too) are in [`guide/cloud-mcp.md`](guide/cloud-mcp.md).
 
 `command` is the absolute path of the `mosio` that ran `install`. At project scope the entry also names the project
 (`mcp --project <dir>`). Both scopes add `--allow-new` (turn that off with `--no-allow-new`, see Safety model).
