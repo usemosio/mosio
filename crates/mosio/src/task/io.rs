@@ -8,6 +8,7 @@ use std::time::Duration;
 
 fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
+        .tls_config(ureq::tls::TlsConfig::builder().unversioned_rustls_crypto_provider(mosio_telemetry::net::crypto_provider()).build())
         .http_status_as_error(false)
         .timeout_connect(Some(Duration::from_secs(30)))
         .timeout_global(Some(Duration::from_secs(1800)))

@@ -40,7 +40,7 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 toml_edit = "0.22"
 # HTTP client of `mosio push`/`fetch`/`clone` against an http(s) remote: blocking, rustls, no async runtime. The same
 # crate and features the telemetry crate uses to send its one error report.
-ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }
+ureq = { version = "=3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 # the Studio host (`mosio studio`, src/studio_host): axum + tokio like mosio-agent; tokio-util for streamed file bodies;
 # hyper and hyper-util for the Agent panel proxy (a WebSocket tunnel and a loopback HTTP client)
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio", "ws"] }

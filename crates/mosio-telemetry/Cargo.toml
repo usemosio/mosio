@@ -13,7 +13,10 @@ build = "build.rs"
 [dependencies]
 regex = "1"
 sentry-types = "0.49"
-ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }
+# `rustls-no-provider` + ring: ureq 3.6 made its `rustls` feature pull in aws-lc-rs (a C/CMake build) for every target;
+# the crypto provider is set explicitly in `net::agent_config` so the release cross-builds keep the pure-Rust-built ring.
+ureq = { version = "=3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 rustls-native-certs = "0.8"
 webpki-root-certs = "1"
 
