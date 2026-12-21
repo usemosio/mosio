@@ -60,11 +60,20 @@ for (const name of BINS) {
   if (OS !== "win32") chmodSync(join(plat, "bin", b), 0o755);
   // MSVC release binaries keep their debug info in a separate .pdb; Apple's strip has no --strip-unneeded (-x keeps
   // the global symbols a Mach-O needs)
+  // a Mac package built on Linux (scripts/macos-cross-build.sh) strips with llvm-strip, which reads Mach-O, and signs
+  // with rcodesign; neither may be missing there, since Apple silicon kills an unsigned binary
+  const crossMac = OS === "darwin" && process.platform !== "darwin";
   if (OS !== "win32" && !flag("no-strip")) {
-    const r = spawnSync("strip", OS === "darwin" ? ["-x", join(plat, "bin", b)] : ["--strip-unneeded", join(plat, "bin", b)], { stdio: "inherit" });
+    const strip = crossMac ? process.env.LLVM_STRIP || "llvm-strip" : "strip";
+    const r = spawnSync(strip, OS === "darwin" ? ["-x", join(plat, "bin", b)] : ["--strip-unneeded", join(plat, "bin", b)], { stdio: "inherit" });
+    if (r.error && crossMac) throw new Error(`${strip} not available (${r.error.code}): a Mac package built here needs it`);
     if (r.error) console.error(`strip not available (${r.error.code}); shipping ${b} unstripped`);
+    if (crossMac && r.status) throw new Error(`${strip} ${b} failed`);
   }
-  if (OS === "darwin") {
+  if (crossMac) {
+    execFileSync("rcodesign", ["sign", "--binary-identifier", name, join(plat, "bin", b)], { stdio: ["ignore", "ignore", "inherit"] });
+    execFileSync("python3", ["-I", join(repo, "packaging/macos-cross/verify-adhoc.py"), join(plat, "bin", b)], { stdio: "inherit" });
+  } else if (OS === "darwin") {
     // stripping invalidates the linker's ad-hoc signature, and Apple silicon kills an unsigned binary: sign it again
     // (ad hoc, no identity; docs/design/macos.md) and check it
     execFileSync("codesign", ["--force", "--sign", "-", join(plat, "bin", b)], { stdio: "inherit" });

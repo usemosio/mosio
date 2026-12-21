@@ -1,0 +1,201 @@
+name: macos-cross
+
+# The macOS platform packages (@usemosio/cli-darwin-arm64, -darwin-x64) built on Linux, so a release does not wait on a
+# Mac runner: scripts/macos-cross-build.sh compiles and links with zig against link-only framework stubs (no macOS SDK),
+# packaging/npm/build.mjs strips with llvm-strip and signs ad hoc with rcodesign. The tarballs and their Actions cache keys
+# have the same names as npm-package's pack-macos job, so its Mac proof, `publish` and `release` take either.
+#
+# On a pull request (and by hand) the `mac-smoke` jobs then install and render with the cross-built tarballs on a real
+# Mac (macos-latest, Apple silicon; x64 under Rosetta 2). They never block: a queue for a Mac runner must not hold
+# anything up. npm-package calls this workflow (workflow_call, smoke: "no") and runs its own proof after the release.
+#
+# Token rule as in npm-package: these jobs build with a read-only token and no secret that can write anything.
+
+on:
+  pull_request:
+    paths:
+      - "scripts/macos-cross-build.sh"
+      - "packaging/macos-cross/**"
+      - "packaging/npm/build.mjs"
+      - "crates/mosio/build.rs"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".github/workflows/macos-cross.yml"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Package version (empty: the version in crates/mosio/Cargo.toml)"
+        type: string
+        default: ""
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        default: ""
+      smoke:
+        description: "yes: also run the non-blocking real-Mac smoke jobs"
+        type: string
+        default: "no"
+    secrets:
+      MOSIO_CLI_SENTRY_DSN:
+        required: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  MOSIO_SENTRY_ENV: ci
+
+jobs:
+  cross:
+    name: cross-build and npm pack (${{ matrix.platform }}, on Linux)
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'depot-ubuntu-24.04-16' }}
+    timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 40 || 90 }}
+    container:
+      image: debian:trixie
+      options: --init
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: darwin-arm64, target: aarch64-apple-darwin }
+          - { platform: darwin-x64, target: x86_64-apple-darwin }
+    steps:
+      - name: Base packages
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates curl rsync python3 python3-pip xz-utils file zstd >/dev/null
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false   # no token left in .git/config for build scripts to find
+      - name: Provision toolchain (Rust, Node)
+        run: scripts/e2b/template/provision.sh "$GITHUB_WORKSPACE" 2>&1 | tail -20
+      - name: Cross tools (zig, cargo-zigbuild, rcodesign, llvm-strip), pinned
+        run: |
+          . /etc/profile.d/mosio-ci.sh
+          apt-get update -qq && apt-get install -y -qq --no-install-recommends llvm >/dev/null   # llvm-strip reads Mach-O
+          pip install --break-system-packages --quiet ziglang==0.15.2
+          # the wheel has no `zig` command, only `python3 -m ziglang`
+          printf '#!/bin/sh\nexec python3 -m ziglang "$@"\n' > /usr/local/bin/zig && chmod 755 /usr/local/bin/zig
+          mkdir -p /opt/cross && cd /opt/cross
+          curl -fsSLO https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.25.1/cargo-zigbuild-x86_64-unknown-linux-gnu.tar.xz
+          echo "58b40e7992d49d967f0f024577d608524ef10dc125ea6edc5aa9ab5828c80ecd  cargo-zigbuild-x86_64-unknown-linux-gnu.tar.xz" | sha256sum -c
+          curl -fsSLO https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz
+          echo "dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002  apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz" | sha256sum -c
+          tar -xJf cargo-zigbuild-x86_64-unknown-linux-gnu.tar.xz
+          tar -xzf apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz
+          install -m 755 cargo-zigbuild-x86_64-unknown-linux-gnu/cargo-zigbuild apple-codesign-0.29.0-x86_64-unknown-linux-musl/rcodesign /usr/local/bin/
+          zig version
+          cargo-zigbuild --version
+          rcodesign --version
+          llvm-strip --version | head -2
+          rustup target add ${{ matrix.target }}
+      - name: Build binaries and the Studio
+        env:
+          MOSIO_RELEASE_VERSION: ${{ inputs.version }}
+          # as in npm-package's pack jobs: the DSN is baked in at compile time, never in pull-request builds
+          MOSIO_SENTRY_DSN_BUILD: ${{ github.event_name != 'pull_request' && secrets.MOSIO_CLI_SENTRY_DSN || '' }}
+        run: |
+          . /etc/profile.d/mosio-ci.sh
+          scripts/macos-cross-build.sh ${{ matrix.target }}
+          npm ci --no-audit --no-fund
+          npm run build:studio
+      - name: Build the platform package and npm pack
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          . /etc/profile.d/mosio-ci.sh
+          node packaging/npm/build.mjs --platform ${{ matrix.platform }} --bin-dir target/${{ matrix.target }}/release --out out/npm --optional-platforms linux-x64,darwin-arm64,darwin-x64,win32-x64 ${VERSION:+--version "$VERSION"}
+          # the launcher built here serves only the Mac proof; the published launcher is npm-package's Linux pack job's
+          mkdir -p out/npm/launcher && mv out/npm/usemosio-cli-[0-9]*.tgz out/npm/launcher/
+          mv out/npm/packages.json out/npm/packages-${{ matrix.platform }}.json
+          ls -l out/npm
+          tar -xzf out/npm/usemosio-cli-${{ matrix.platform }}-*.tgz -C "$RUNNER_TEMP"
+          file "$RUNNER_TEMP"/package/bin/*
+          python3 -I packaging/macos-cross/verify-adhoc.py "$RUNNER_TEMP"/package/bin/mosio "$RUNNER_TEMP"/package/bin/mosio-agent
+      # saved on Linux, restored on a Mac: actions/cache keys an entry by OS unless enableCrossOsArchive is set on both
+      # sides, and by compression (zstd, as on the Mac, hence the zstd package above)
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          enableCrossOsArchive: true
+          key: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}-${{ hashFiles('out/npm/*.tgz', 'out/npm/launcher/*.tgz') }}
+          path: |
+            out/npm/*.tgz
+            out/npm/launcher/*.tgz
+            out/npm/packages-*.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: npm-tarballs-${{ matrix.platform }}
+          path: out/npm/usemosio-cli-${{ matrix.platform }}-*.tgz
+          if-no-files-found: error
+          retention-days: 3
+
+  mac-smoke:
+    name: real-Mac smoke (${{ matrix.platform }}, non-blocking)
+    needs: cross
+    # the private mirror has no GitHub-hosted runners, and a Mac job that never starts would hold its run open
+    if: inputs.smoke != 'no' && github.repository != 'usemosio/mosio-private'
+    continue-on-error: true
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: darwin-arm64, arch: arm64 }
+          - { platform: darwin-x64, arch: x64 }
+    steps:
+      - name: Rosetta 2 (the x64 proof runs under it)
+        if: matrix.arch == 'x64'
+        run: /usr/bin/pgrep -q oahd || sudo softwareupdate --install-rosetta --agree-to-license
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          architecture: ${{ matrix.arch }}
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          enableCrossOsArchive: true
+          key: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}
+          restore-keys: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}-
+          path: |
+            out/npm/*.tgz
+            out/npm/launcher/*.tgz
+            out/npm/packages-*.json
+          fail-on-cache-miss: true
+      - name: Proof (as npm-package's clean-install-macos, plus Apple's own signature check)
+        run: |
+          set -x
+          P=$PWD/out/npm
+          export NPM_CONFIG_PREFIX=$RUNNER_TEMP/npm-global MOSIO_HOME=$RUNNER_TEMP/mosio-home
+          export PATH="$NPM_CONFIG_PREFIX/bin:/usr/bin:/bin:/usr/sbin:/sbin:$(dirname "$(command -v node)")"
+          ! command -v ffmpeg
+          node -p 'process.arch' | grep -qx '${{ matrix.arch }}'
+          npm i -g $P/launcher/usemosio-cli-[0-9]*.tgz $P/usemosio-cli-${{ matrix.platform }}-*.tgz
+          mosio --version
+          dir="$(node -e 'const p=require("path");console.log(p.join(p.dirname(require.resolve("@usemosio/cli-${{ matrix.platform }}/package.json",{paths:[process.argv[1]]})),"bin"))' "$NPM_CONFIG_PREFIX/lib/node_modules/@usemosio/cli")"
+          for b in mosio mosio-agent; do
+            file "$dir/$b" && codesign --verify --strict --verbose=2 "$dir/$b" && otool -L "$dir/$b"
+          done
+          "$dir/mosio-agent" --help > /dev/null
+          mkdir -p "$RUNNER_TEMP/w" && cd "$RUNNER_TEMP/w"
+          mosio init ./v
+          mosio check ./v
+          if [ '${{ matrix.arch }}' = x64 ]; then
+            mosio render ./v -o v.mp4 > /dev/null 2>&1 || true   # warm Rosetta's translation of chrome-headless-shell
+          fi
+          time mosio render ./v -o v.mp4
+          "$MOSIO_HOME/ffmpeg/bin/ffprobe" -v error -show_entries stream=codec_name,width,height,nb_frames -of default=nw=1 v.mp4
+          mosio doctor || true
+      - name: Transcribe (whisper.cpp on Accelerate, whose declarations the cross build supplies itself)
+        run: |
+          set -x
+          export NPM_CONFIG_PREFIX=$RUNNER_TEMP/npm-global MOSIO_HOME=$RUNNER_TEMP/mosio-home
+          export PATH="$NPM_CONFIG_PREFIX/bin:/usr/bin:/bin:/usr/sbin:/sbin:$(dirname "$(command -v node)")"
+          cd "$RUNNER_TEMP/w"
+          say -o speech.aiff "The quick brown fox jumps over the lazy dog."
+          mosio models pull turbo-q5
+          mosio media transcribe speech.aiff --model turbo-q5 --language en | tee t.txt
+          grep -qi "quick brown fox" t.txt
