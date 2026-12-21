@@ -23,9 +23,11 @@ $root = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath(
 $kit = Join-Path $root "kit"
 $version = $env:MOSIO_VERSION
 if (-not $version) {
-  # GitHub's "latest release" ignores prereleases, and every release so far is one: ask npm which version is latest
+  # the version npm calls latest (GitHub's "latest release" ignores prereleases); when that release has no assets here,
+  # the download below falls back to GitHub's latest release
   try { $version = (Invoke-RestMethod "https://registry.npmjs.org/@usemosio%2fcli/latest").version } catch { $version = $null }
-}
+  $fromNpm = [bool]$version
+} else { $fromNpm = $false }
 if ($version -and -not $version.StartsWith("v")) { $version = "v$version" }
 $base = if ($version) { "https://github.com/$repo/releases/download/$version" } else { "https://github.com/$repo/releases/latest/download" }
 
@@ -33,7 +35,13 @@ $tmp = Join-Path ([IO.Path]::GetTempPath()) ("mosio-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
   Write-Host "mosio: downloading $asset $version"
-  Invoke-WebRequest "$base/$asset" -OutFile (Join-Path $tmp $asset)
+  try { Invoke-WebRequest "$base/$asset" -OutFile (Join-Path $tmp $asset) }
+  catch {
+    if (-not $fromNpm) { throw }
+    Write-Host "mosio: $version has no $asset here; using the latest GitHub release"
+    $version = ""; $base = "https://github.com/$repo/releases/latest/download"
+    Invoke-WebRequest "$base/$asset" -OutFile (Join-Path $tmp $asset)
+  }
   Invoke-WebRequest "$base/SHA256SUMS" -OutFile (Join-Path $tmp "SHA256SUMS")
 
   $line = Get-Content (Join-Path $tmp "SHA256SUMS") | Where-Object { ($_ -split "\s+", 2)[1] -in @($asset, "*$asset") } | Select-Object -First 1

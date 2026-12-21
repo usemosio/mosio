@@ -32,9 +32,12 @@ esac
 ASSET=mosio-$PLATFORM.tar.gz
 
 VERSION=${MOSIO_VERSION:-}
+FROM_NPM=""
 if [ -z "$VERSION" ]; then
-  # GitHub's "latest release" ignores prereleases, and every release so far is one: ask npm which version is latest
+  # the version npm calls latest (GitHub's "latest release" ignores prereleases); when that release has no assets here,
+  # the download below falls back to GitHub's latest release
   VERSION=$(curl -fsSL https://registry.npmjs.org/@usemosio%2fcli/latest 2>/dev/null | grep -o '"version":"[^"]*"' | head -n 1 | cut -d '"' -f 4 || true)
+  [ -z "$VERSION" ] || FROM_NPM=1
 fi
 if [ -n "$VERSION" ]; then
   case "$VERSION" in v*) ;; *) VERSION=v$VERSION ;; esac
@@ -47,7 +50,12 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT INT TERM
 
 echo "mosio: downloading $ASSET${VERSION:+ ($VERSION)}"
-curl -fsSL "$BASE/$ASSET" -o "$TMP/$ASSET" || { echo "mosio: could not download $BASE/$ASSET (does that release have assets? try: npm i -g @usemosio/cli)" >&2; exit 1; }
+if ! curl -fsSL "$BASE/$ASSET" -o "$TMP/$ASSET"; then
+  [ -n "$FROM_NPM" ] || { echo "mosio: could not download $BASE/$ASSET (does that release have assets? try: npm i -g @usemosio/cli)" >&2; exit 1; }
+  echo "mosio: $VERSION has no $ASSET here; using the latest GitHub release"
+  VERSION=""; BASE=https://github.com/$REPO/releases/latest/download
+  curl -fsSL "$BASE/$ASSET" -o "$TMP/$ASSET" || { echo "mosio: could not download $BASE/$ASSET (try: npm i -g @usemosio/cli)" >&2; exit 1; }
+fi
 curl -fsSL "$BASE/SHA256SUMS" -o "$TMP/SHA256SUMS" || { echo "mosio: could not download $BASE/SHA256SUMS" >&2; exit 1; }
 
 WANT=$(awk -v f="$ASSET" '$2 == f || $2 == "*" f { print $1; exit }' "$TMP/SHA256SUMS")
