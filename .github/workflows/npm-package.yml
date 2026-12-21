@@ -76,10 +76,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false   # no token left in .git/config for build scripts to find
-      - name: Every build and proof job of this run passed
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: scripts/release-gate.sh "publish (manual only)" "GitHub release assets and Homebrew"
       - name: Provision toolchain (Rust, Node)
         run: scripts/e2b/template/provision.sh "$GITHUB_WORKSPACE" 2>&1 | tail -20
       - name: Launcher unit tests
@@ -431,6 +427,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false   # no token left in .git/config for build scripts to find
+      - name: Every build and proof job of this run passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release-gate.sh "publish (manual only)" "GitHub release assets and Homebrew"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
