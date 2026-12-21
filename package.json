@@ -44,13 +44,13 @@
     "test:studio-browser": "playwright test -c playwright.studio.config.ts"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.0",
+    "@playwright/test": "1.66.1",
     "@testing-library/react": "16.3.3",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.12",
     "@types/ws": "8.18.2",
-    "jsdom": "31.0.1",
-    "typescript": "7.0.2",
-    "vitest": "5.1.0",
+    "jsdom": "31.3.0",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
     "ws": "8.23.3"
   }
 }
