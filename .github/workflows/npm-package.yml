@@ -47,9 +47,10 @@ on:
         type: boolean
         default: true
 
+# a newer push to a pull request replaces its run; a release (workflow_dispatch, a v* tag) is never cancelled by another run
 concurrency:
-  group: npm-package-${{ github.ref }}
-  cancel-in-progress: true
+  group: npm-package-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -132,9 +133,10 @@ jobs:
 
   pack-macos:
     name: build and npm pack (${{ matrix.platform }})
-    # Depot macOS (Apple M2): x64 is cross-built for x86_64-apple-darwin and proven under Rosetta 2 (macos.yml)
-    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'macos-latest' || 'depot-macos-15' }}
-    timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 60 || 120 }}
+    # Depot macOS (Apple M2, 8 cores) for every trusted event; fork and Dependabot pull requests get GitHub's macos-latest,
+    # so a stranger never spends Depot minutes. x64 is cross-built for x86_64-apple-darwin and proven under Rosetta 2.
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]') && 'macos-latest' || 'depot-macos-15' }}
+    timeout-minutes: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]') && 120 || 40 }}
     strategy:
       fail-fast: false
       matrix:
@@ -194,9 +196,10 @@ jobs:
   clean-install-macos:
     name: clean install proof (${{ matrix.platform }})
     needs: pack-macos
-    # Depot macOS (Apple M2): x64 is cross-built for x86_64-apple-darwin and proven under Rosetta 2 (macos.yml)
-    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'macos-latest' || 'depot-macos-15' }}
-    timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 30 || 60 }}
+    # Depot macOS (Apple M2, 8 cores) for every trusted event; fork and Dependabot pull requests get GitHub's macos-latest,
+    # so a stranger never spends Depot minutes. x64 is cross-built for x86_64-apple-darwin and proven under Rosetta 2.
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]') && 'macos-latest' || 'depot-macos-15' }}
+    timeout-minutes: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]') && 60 || 30 }}
     strategy:
       fail-fast: false
       matrix:

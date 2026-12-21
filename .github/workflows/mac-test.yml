@@ -1,7 +1,7 @@
 name: mac-test
 
-# A user's first hour on real machines (Mac Apple silicon, Mac Intel under Rosetta, Windows x64 in Git Bash; Depot runners in
-# usemosio/mosio-private, GitHub-hosted macos-latest/windows-latest elsewhere): install the
+# A user's first hour on real machines (Mac Apple silicon, Mac Intel under Rosetta, Windows x64 in Git Bash; Macs on Depot,
+# Windows on GitHub's windows-latest here and on Depot in usemosio/mosio-private): install the
 # published CLI from npm, `mosio setup`, `doctor`, `caps`, a new project checked and rendered twice (the second from
 # the cache), and a plain three.js scene on the CPU (SwiftShader) and the GPU profile, plus one still. Logs and videos
 # are uploaded only when a run fails (1 day). Started by hand only.
@@ -20,8 +20,9 @@ permissions:
 jobs:
   journey:
     name: ${{ matrix.name }}
-    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && (startsWith(matrix.runner, 'depot-macos') && 'macos-latest' || startsWith(matrix.runner, 'depot-windows') && 'windows-latest' || 'ubuntu-latest') || matrix.runner }}
-    timeout-minutes: 60
+    # Mac legs on Depot macOS (GitHub's macos-latest for a fork or Dependabot); Windows on Depot only in the private mirror
+    runs-on: ${{ startsWith(matrix.runner, 'depot-macos') && ((github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]') && 'macos-latest' || matrix.runner) || (github.repository == 'usemosio/mosio-private' && matrix.runner || 'windows-latest') }}
+    timeout-minutes: ${{ startsWith(matrix.runner, 'depot-macos') && 40 || 60 }}
     strategy:
       fail-fast: false
       matrix:
