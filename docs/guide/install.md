@@ -71,7 +71,10 @@ you also want the Mosio Cloud tools. See the
 [Cloud quickstart](../QUICKSTART-CLOUD.md) for sign-in.
 
 To keep the skills in one video project instead, use `--scope project`: they
-go into the project's `.claude/skills/` and `.agents/skills/`.
+go into the project's `.claude/skills/` and `.agents/skills/`. When Cursor is
+the only agent Mosio finds, no skills are copied: copy the whole `mosio-*`
+folders from Mosio's [skills folder](../../skills/) into your project's
+`.cursor/skills/` yourself.
 
 Restart your agent in a Mosio project folder. If you need a project, use
 [the first video guide](first-video.md#start-a-project). To check the

@@ -102,6 +102,7 @@ Each preview is a recipe, a look with its own motion plan that an agent adapts t
 ```sh
 # 1. Install and check the machine (Windows: irm https://mosio.me/install.ps1 | iex; or npm i -g @usemosio/cli, Node 22.12+)
 curl -fsSL https://mosio.me/install | sh
+export PATH="$HOME/.local/bin:$PATH"      # only if the script said ~/.local/bin is not on your PATH
 mosio doctor
 
 # 2. Connect your agent: Claude Code, Codex and Cursor get the Mosio tools and the mosio-* skills

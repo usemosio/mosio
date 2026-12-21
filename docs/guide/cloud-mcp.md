@@ -85,8 +85,8 @@ Then sign in once:
   browser.
 - **Cursor:** sign in to `mosio-cloud` when Cursor asks.
 
-**The plugin only** (cloud tools and skills, nothing installed on your
-computer):
+**Cloud only** (nothing installed on your computer). The plugin brings the
+cloud tools and the skills:
 
 - **Claude Code:**
 
@@ -99,10 +99,11 @@ computer):
   `/mosio:video`.
 - **Codex CLI:** type `/plugins`, pick Mosio, install it and sign in. Start a
   new session so its skills are read.
-- **Cursor**, or any other client that supports MCP: add the address by hand.
-  In Cursor, the **Add to Cursor** button in the
-  [README](../../README.md#ways-to-use-it) does it in one click, or add an entry
-  under `mcpServers` in `~/.cursor/mcp.json`:
+- **Cursor**, or any other client that supports MCP: add the connector by
+  hand. This gives the cloud tools without the plugin's skills; the
+  assistant reads the rules from the server instead. In Cursor, the **Add to
+  Cursor** button in the [README](../../README.md#ways-to-use-it) does it in
+  one click, or add an entry under `mcpServers` in `~/.cursor/mcp.json`:
   `"mosio-cloud": {"url": "https://mcp.mosio.me/mcp"}`. In Claude Code without
   the plugin: `claude mcp add --transport http mosio-cloud https://mcp.mosio.me/mcp`.
   Then sign in when the client asks.

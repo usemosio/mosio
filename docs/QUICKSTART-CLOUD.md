@@ -34,6 +34,7 @@ $env:MOSIO_ISSUER = "<your issuer URL>"     # Windows PowerShell
 
 ```sh
 curl -fsSL https://mosio.me/install | sh    # Linux, macOS; Windows PowerShell: irm https://mosio.me/install.ps1 | iex
+export PATH="$HOME/.local/bin:$PATH"        # only if the script said ~/.local/bin is not on your PATH
 mosio doctor                                # every check must be ok
 ```
 
