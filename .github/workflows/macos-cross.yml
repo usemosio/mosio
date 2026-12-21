@@ -99,6 +99,9 @@ jobs:
           MOSIO_SENTRY_DSN_BUILD: ${{ github.event_name != 'pull_request' && secrets.MOSIO_CLI_SENTRY_DSN || '' }}
         run: |
           . /etc/profile.d/mosio-ci.sh
+          # the checkout belongs to another user than the container's root: without this git refuses it, and the binaries
+          # carry no commit and date (`mosio --version`, the Sentry release)
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           scripts/macos-cross-build.sh ${{ matrix.target }}
           npm ci --no-audit --no-fund
           npm run build:studio
@@ -195,7 +198,8 @@ jobs:
           export NPM_CONFIG_PREFIX=$RUNNER_TEMP/npm-global MOSIO_HOME=$RUNNER_TEMP/mosio-home
           export PATH="$NPM_CONFIG_PREFIX/bin:/usr/bin:/bin:/usr/sbin:/sbin:$(dirname "$(command -v node)")"
           cd "$RUNNER_TEMP/w"
-          say -o speech.aiff "The quick brown fox jumps over the lazy dog."
+          # WAV, not say's default AIFF: `mosio media transcribe` rejects AIFF (E_MEDIA_UNSUPPORTED)
+          say -o speech.wav --file-format=WAVE --data-format=LEI16@16000 "The quick brown fox jumps over the lazy dog."
           mosio models pull turbo-q5
-          mosio media transcribe speech.aiff --model turbo-q5 --language en | tee t.txt
+          mosio media transcribe speech.wav --model turbo-q5 --language en | tee t.txt
           grep -qi "quick brown fox" t.txt
