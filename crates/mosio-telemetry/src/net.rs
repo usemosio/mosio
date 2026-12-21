@@ -24,7 +24,17 @@ fn load_roots() -> Vec<Certificate<'static>> {
     roots
 }
 
+/// The rustls crypto provider every agent uses: ring (ureq is built with `rustls-no-provider`, so an agent without it
+/// panics on its first https request).
+#[expect(deprecated, reason = "rustls deprecates ring for lacking post-quantum key exchange; ureq 3.5 used ring the same way")]
+pub fn crypto_provider() -> Arc<rustls::crypto::CryptoProvider> {
+    static PROVIDER: OnceLock<Arc<rustls::crypto::CryptoProvider>> = OnceLock::new();
+    PROVIDER.get_or_init(|| Arc::new(rustls::crypto::ring::default_provider())).clone()
+}
+
 /// A `ureq` config builder with Mosio's TLS trust set; add timeouts and the like, then `.build()`.
 pub fn agent_config() -> ConfigBuilder<AgentScope> {
-    ureq::Agent::config_builder().tls_config(TlsConfig::builder().root_certs(RootCerts::Specific(root_certs())).build())
+    ureq::Agent::config_builder().tls_config(
+        TlsConfig::builder().root_certs(RootCerts::Specific(root_certs())).unversioned_rustls_crypto_provider(crypto_provider()).build(),
+    )
 }
