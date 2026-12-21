@@ -3,6 +3,7 @@
   "version": "0.0.0-set-by-build",
   "description": "Mosio: make, preview and render videos from the terminal or through your own agent. The `mosio` command (init, render, studio, mcp).",
   "license": "MIT OR Apache-2.0",
+  "mcpName": "io.github.usemosio/mosio",
   "type": "module",
   "bin": {
     "mosio": "bin/mosio.js",
