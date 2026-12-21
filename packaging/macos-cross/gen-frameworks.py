@@ -42,7 +42,7 @@ FRAMEWORKS = {
         # _dgemm_: never called by the binaries; CMake's FindBLAS (BLA_VENDOR Apple) test-links a call to it
         "symbols": [
             "_dgemm_",
-            "_cblas_sgemm$NEWLAPACK$ILP64", "_vDSP_maxv", "_vDSP_measqv", "_vDSP_sve", "_vDSP_vadd", "_vDSP_vdiv",
+            "_cblas_sgemm", "_cblas_sgemm$NEWLAPACK$ILP64", "_vDSP_maxv", "_vDSP_measqv", "_vDSP_sve", "_vDSP_vadd", "_vDSP_vdiv",
             "_vDSP_vmul", "_vDSP_vsadd", "_vDSP_vsmsa", "_vDSP_vsmul", "_vDSP_vsub", "_vvexpf",
         ],
     },

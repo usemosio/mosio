@@ -40,7 +40,7 @@ npm i -g @usemosio/cli && mosio doctor
 
 That installs the `mosio` command. `mosio doctor` checks the machine and says how to fix anything missing; the first command that renders downloads a pinned Chromium and FFmpeg once, about 200 MB, verified against SHA-256 hashes.
 
-Mosio is in preview (`0.1.0-next`, see [`CHANGELOG.md`](CHANGELOG.md)). It runs on Linux x86-64, macOS 13+ (Apple silicon or Intel) and Windows x64. What works, what is experimental and what is not supported: [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md).
+Mosio is in preview (`0.1.0-next`, see [`CHANGELOG.md`](CHANGELOG.md)). It runs on Linux x86-64, macOS 13.3+ (Apple silicon or Intel) and Windows x64. What works, what is experimental and what is not supported: [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md).
 
 ## Ways to use it
 

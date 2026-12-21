@@ -1,0 +1,12 @@
+# whisper.cpp's ggml (whisper-rs-sys, the `transcribe` feature) compiles with ACCELERATE_NEW_LAPACK and
+# ACCELERATE_LAPACK_ILP64, which bind Accelerate's cblas_sgemm to `cblas_sgemm$NEWLAPACK$ILP64`: an entry point that only
+# macOS 13.3 and later have, imported strongly, so the binary would not start at all on macOS 13.0-13.2. Undoing the two
+# defines binds the classic `cblas_sgemm` that every macOS has (same BLAS; 32-bit sizes are ample for whisper's
+# matrices). A -U in CFLAGS lands after CMake's -D on the compile line, so it wins. scripts/macos-cross-build.sh, which
+# sets these variables itself, adds the same two flags. whisper-rs-sys does not rebuild when they change: after editing
+# them, `cargo clean -p whisper-rs-sys --target <apple target>`.
+[env]
+CFLAGS_aarch64_apple_darwin = "-UACCELERATE_NEW_LAPACK -UACCELERATE_LAPACK_ILP64"
+CXXFLAGS_aarch64_apple_darwin = "-UACCELERATE_NEW_LAPACK -UACCELERATE_LAPACK_ILP64"
+CFLAGS_x86_64_apple_darwin = "-UACCELERATE_NEW_LAPACK -UACCELERATE_LAPACK_ILP64"
+CXXFLAGS_x86_64_apple_darwin = "-UACCELERATE_NEW_LAPACK -UACCELERATE_LAPACK_ILP64"

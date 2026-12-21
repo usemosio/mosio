@@ -114,7 +114,7 @@ The pinned toolchain ships Inter, Inter Display and DejaVu: `$SK/scripts/fonts.s
 
 ## Running the tool
 
-Install: `npm i -g @usemosio/cli` on Linux x86-64, macOS 13+ or Windows x64, then run `mosio setup` first (about 200 MB, once;
+Install: `npm i -g @usemosio/cli` on Linux x86-64, macOS 13.3+ or Windows x64, then run `mosio setup` first (about 200 MB, once;
 run it again if the shell times out: the download resumes; `mosio doctor` says what is missing), then `mosio mcp install` for
 the MCP tools and these skills (it runs `mosio setup` itself when the toolchain is missing). Frames can
 differ by a few pixels between operating systems; compare renders made on the same one.
