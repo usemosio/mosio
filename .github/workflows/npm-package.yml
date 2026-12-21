@@ -47,9 +47,10 @@ on:
         type: boolean
         default: true
 
+# a newer push to a pull request replaces its run; a release (workflow_dispatch, a v* tag) is never cancelled by another run
 concurrency:
-  group: npm-package-${{ github.ref }}
-  cancel-in-progress: true
+  group: npm-package-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -112,9 +113,12 @@ jobs:
           ls -l out/npm
       # The clean-install job gets the tarballs through the Actions cache, keyed to this run: the cache does not
       # count against the account's artifact storage quota, which, once full, failed every pull request here.
+      # The key is this run plus the tarballs' content, never the attempt: a proof job rerun on its own (gh run rerun --failed)
+      # finds the tarballs an earlier attempt packed, and a rebuilt pack saves under a new key that its proofs pick up as the
+      # newest match of the run's prefix (restore-keys).
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          key: npm-tarballs-${{ github.run_id }}-${{ github.run_attempt }}
+          key: npm-tarballs-${{ github.run_id }}-${{ hashFiles('out/npm/*.tgz') }}
           path: |
             out/npm/*.tgz
             out/npm/packages.json
@@ -129,9 +133,11 @@ jobs:
 
   pack-macos:
     name: build and npm pack (${{ matrix.platform }})
-    # Depot macOS (Apple M2): x64 is cross-built for x86_64-apple-darwin and proven under Rosetta 2 (macos.yml)
-    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'macos-latest' || 'depot-macos-15' }}
-    timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 60 || 120 }}
+    # GitHub's macos-latest, or Depot macOS (depot-macos-latest: Apple M4, 8 cores) once the repository variable
+    # USE_DEPOT_MACOS is 'true' (always in the private mirror, which has no hosted runners); fork and Dependabot pull
+    # requests never get Depot, so a stranger never spends its minutes. x64 is cross-built and proven under Rosetta 2.
+    runs-on: ${{ (vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && !github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && 'depot-macos-latest' || 'macos-latest' }}
+    timeout-minutes: ${{ (vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && !github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && 40 || 120 }}
     strategy:
       fail-fast: false
       matrix:
@@ -175,7 +181,7 @@ jobs:
           ls -l out/npm
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          key: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}-${{ hashFiles('out/npm/*.tgz', 'out/npm/launcher/*.tgz') }}
           path: |
             out/npm/*.tgz
             out/npm/launcher/*.tgz
@@ -191,9 +197,11 @@ jobs:
   clean-install-macos:
     name: clean install proof (${{ matrix.platform }})
     needs: pack-macos
-    # Depot macOS (Apple M2): x64 is cross-built for x86_64-apple-darwin and proven under Rosetta 2 (macos.yml)
-    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'macos-latest' || 'depot-macos-15' }}
-    timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 30 || 60 }}
+    # GitHub's macos-latest, or Depot macOS (depot-macos-latest: Apple M4, 8 cores) once the repository variable
+    # USE_DEPOT_MACOS is 'true' (always in the private mirror, which has no hosted runners); fork and Dependabot pull
+    # requests never get Depot, so a stranger never spends its minutes. x64 is cross-built and proven under Rosetta 2.
+    runs-on: ${{ (vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && !github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && 'depot-macos-latest' || 'macos-latest' }}
+    timeout-minutes: ${{ (vars.USE_DEPOT_MACOS == 'true' || github.repository == 'usemosio/mosio-private') && !github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && 30 || 60 }}
     strategy:
       fail-fast: false
       matrix:
@@ -211,7 +219,8 @@ jobs:
           architecture: ${{ matrix.arch }}
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          key: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}
+          restore-keys: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}-
           path: |
             out/npm/*.tgz
             out/npm/launcher/*.tgz
@@ -257,7 +266,8 @@ jobs:
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates tar gzip >/dev/null
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          key: npm-tarballs-${{ github.run_id }}-${{ github.run_attempt }}
+          key: npm-tarballs-${{ github.run_id }}
+          restore-keys: npm-tarballs-${{ github.run_id }}-
           path: |
             out/npm/*.tgz
             out/npm/packages.json
@@ -285,7 +295,8 @@ jobs:
           persist-credentials: false   # no token left in .git/config for build scripts to find
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          key: npm-tarballs-${{ github.run_id }}-${{ github.run_attempt }}
+          key: npm-tarballs-${{ github.run_id }}
+          restore-keys: npm-tarballs-${{ github.run_id }}-
           path: |
             out/npm/*.tgz
             out/npm/packages.json
@@ -355,7 +366,7 @@ jobs:
           ls -l out/npm
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          key: npm-tarballs-win32-${{ github.run_id }}-${{ github.run_attempt }}
+          key: npm-tarballs-win32-${{ github.run_id }}-${{ hashFiles('out/npm/*.tgz') }}
           path: |
             out/npm/*.tgz
             out/npm/packages.json
@@ -384,7 +395,8 @@ jobs:
           node-version: "22"
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          key: npm-tarballs-win32-${{ github.run_id }}-${{ github.run_attempt }}
+          key: npm-tarballs-win32-${{ github.run_id }}
+          restore-keys: npm-tarballs-win32-${{ github.run_id }}-
           path: |
             out/npm/*.tgz
             out/npm/packages.json
@@ -405,13 +417,14 @@ jobs:
 
   publish:
     name: publish (manual only)
-    needs: [pack, clean-install, pack-macos, clean-install-macos, pack-win32, clean-install-win]
+    needs: [pack, clean-install, old-glibc, pack-macos, clean-install-macos, pack-win32, clean-install-win]
     # Never on a tag or a pull request by itself: only a person starting this workflow with publish=true.
     if: github.repository == 'usemosio/mosio' && github.event_name == 'workflow_dispatch' && inputs.publish == true && inputs.npm
     runs-on: ubuntu-latest   # GitHub-hosted (the job runs only in usemosio/mosio): npm trusted publishing and provenance need it
     timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 45 || 90 }}
     permissions:
       contents: read
+      actions: read     # release-gate.sh reads this run's jobs
       id-token: write   # npm trusted publishing and provenance (sigstore) need the OIDC token
     env:
       NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -419,6 +432,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false   # no token left in .git/config for build scripts to find
+      - name: Every build and proof job of this run passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release-gate.sh "publish (manual only)" "GitHub release assets and Homebrew"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
@@ -486,22 +503,29 @@ jobs:
   # the workflow token do not start another npm-package run from the new tag.
   release:
     name: GitHub release assets and Homebrew
-    needs: [pack, clean-install, pack-macos, clean-install-macos, pack-win32, clean-install-win, publish]
-    # after a real npm publish, or on its own with npm=false (publish is then skipped); every build and proof job must pass
+    needs: [pack, clean-install, old-glibc, pack-macos, clean-install-macos, pack-win32, clean-install-win, publish]
+    # after a real npm publish, or on its own with npm=false (publish is then skipped); every build and proof job must pass.
+    # needs.*.result is only a first filter: a matrix job with one leg cancelled has passed it, so the first step asks the
+    # API about every job of the run (scripts/release-gate.sh). Cancelling the run stops it (!cancelled(), not always()).
     if: >-
-      always() && github.repository == 'usemosio/mosio' && github.event_name == 'workflow_dispatch' && inputs.publish == true
+      !cancelled() && github.repository == 'usemosio/mosio' && github.event_name == 'workflow_dispatch' && inputs.publish == true
       && inputs.dry_run == false && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
       && (needs.publish.result == 'success' || (!inputs.npm && needs.publish.result == 'skipped'))
     runs-on: ubuntu-latest   # the job runs only in usemosio/mosio
     timeout-minutes: 15
     permissions:
       contents: write       # creates the release and uploads its assets
+      actions: read         # release-gate.sh reads this run's jobs
       id-token: write       # keyless signing (Sigstore) of the attestation
       attestations: write   # records it with GitHub
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+      - name: Every build and proof job of this run passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release-gate.sh "publish (manual only)" "GitHub release assets and Homebrew"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: npm-tarballs-*
