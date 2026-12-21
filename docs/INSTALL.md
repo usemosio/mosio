@@ -3,7 +3,7 @@
 See the [Mosio user guide](guide/README.md) for a first-time setup.
 
 Mosio is installed from npm (section 0) or built from source. It targets **Linux x86-64, Debian 13** (a host, a
-container or a sandbox). The npm packages also install on macOS 13+ (Apple silicon or Intel) and Windows x64; each
+container or a sandbox). The npm packages also install on macOS 13.3+ (Apple silicon or Intel) and Windows x64; each
 has a clean-install proof in CI, and frames can differ from Linux by a few pixels (font rasterizers), so determinism
 holds per operating system.
 
@@ -23,7 +23,7 @@ mosio mcp install               # Claude Code, Codex, Cursor
 ```
 
 Needs Node 22.12+, on glibc Linux x86-64 (Debian 13 or similar),
-macOS 13+ (Apple silicon or Intel) or Windows x64 (PowerShell or Git Bash; the toolchain goes to
+macOS 13.3+ (Apple silicon or Intel) or Windows x64 (PowerShell or Git Bash; the toolchain goes to
 `%LOCALAPPDATA%\mosio\home`). On Windows the package is built without `mosio media transcribe` for now.
 `@usemosio/cli` is a small launcher (bins `mosio` and `mosio-agent`); the binaries, the kit and the built Studio come from the platform package
 `@usemosio/cli-linux-x64`, `-darwin-arm64`, `-darwin-x64` or `-win32-x64` (optional dependencies; npm installs the one for your machine). The pinned toolchain is **not** in the

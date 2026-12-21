@@ -3,9 +3,9 @@
  * Written for Mosio from Apple's public API reference and the standard CBLAS interface; no Apple SDK file is copied. A
  * build on a Mac uses the SDK's real header instead, and this one is never on its include path there.
  *
- * ggml compiles with ACCELERATE_NEW_LAPACK and ACCELERATE_LAPACK_ILP64 (its CMakeLists), which on a Mac bind cblas_sgemm
- * to the 64-bit-integer entry point `cblas_sgemm$NEWLAPACK$ILP64` (macOS 13.3 and later). The declaration below binds to
- * the same symbol, so the cross-built binary imports exactly what the Mac-built one does.
+ * As in Apple's header: with ACCELERATE_NEW_LAPACK and ACCELERATE_LAPACK_ILP64 (ggml's CMakeLists defines both),
+ * cblas_sgemm binds to the 64-bit-integer entry point `cblas_sgemm$NEWLAPACK$ILP64` (macOS 13.3 and later); without them,
+ * to the classic `cblas_sgemm` every macOS has. The release build undoes the two defines (.cargo/config.toml).
  */
 #ifndef MOSIO_CROSS_ACCELERATE_H
 #define MOSIO_CROSS_ACCELERATE_H
@@ -36,10 +36,16 @@ enum CBLAS_TRANSPOSE { CblasNoTrans = 111, CblasTrans = 112, CblasConjTrans = 11
 typedef enum CBLAS_ORDER CBLAS_ORDER;
 typedef enum CBLAS_TRANSPOSE CBLAS_TRANSPOSE;
 
+#if defined(ACCELERATE_NEW_LAPACK) && defined(ACCELERATE_LAPACK_ILP64)
 void cblas_sgemm(const enum CBLAS_ORDER Order, const enum CBLAS_TRANSPOSE TransA, const enum CBLAS_TRANSPOSE TransB,
                  const long M, const long N, const long K, const float alpha, const float *A, const long lda,
                  const float *B, const long ldb, const float beta, float *C, const long ldc)
     __asm("_cblas_sgemm$NEWLAPACK$ILP64");
+#else
+void cblas_sgemm(const enum CBLAS_ORDER Order, const enum CBLAS_TRANSPOSE TransA, const enum CBLAS_TRANSPOSE TransB,
+                 const int M, const int N, const int K, const float alpha, const float *A, const int lda,
+                 const float *B, const int ldb, const float beta, float *C, const int ldc);
+#endif
 
 #ifdef __cplusplus
 }

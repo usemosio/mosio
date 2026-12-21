@@ -39,12 +39,20 @@ export MACOSX_DEPLOYMENT_TARGET=$minos
 # C and C++ compiled for the Mac (cc and cmake crates) find the Accelerate declarations; cmake (whisper.cpp, which
 # whisper-rs-sys hands every CMAKE_* and GGML_* variable of the environment) finds the Accelerate stub, so ggml builds its
 # Accelerate code paths and BLAS backend exactly as on a Mac
-export "CFLAGS_$t_=-I$inc" "CXXFLAGS_$t_=-I$inc"
+# -U...: the classic cblas_sgemm, which every macOS has, not the 13.3-only entry point (.cargo/config.toml says why; these
+# variables replace the ones set there)
+nolapack="-UACCELERATE_NEW_LAPACK -UACCELERATE_LAPACK_ILP64"
+export "CFLAGS_$t_=-I$inc $nolapack" "CXXFLAGS_$t_=-I$inc $nolapack"
 export CMAKE_FRAMEWORK_PATH=$stub/frameworks
 # the final link finds the stubs for `-framework CoreFoundation|Security|Accelerate`
 export "CARGO_TARGET_${T_}_RUSTFLAGS=-C link-arg=-F$stub/frameworks$pad"
 
 cargo zigbuild --release --locked -p mosio --features mosio/transcribe -p mosio-agent --target "$target"
+
+# a binary that imports a symbol newer than the macOS it claims to support does not start there
+if grep -qa 'NEWLAPACK' "target/$target/release/mosio"; then
+  echo "macos-cross-build: mosio imports cblas_sgemm\$NEWLAPACK (macOS 13.3+ only)" >&2; exit 1
+fi
 
 for b in mosio mosio-agent; do
   f=target/$target/release/$b

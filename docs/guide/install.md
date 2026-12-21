@@ -3,7 +3,7 @@
 ## Install the command
 
 You need Node.js 22.12 or newer. Check with `node --version`. Mosio's npm
-package supports Linux x86-64 (Debian 13 or similar), macOS 13 or newer
+package supports Linux x86-64 (Debian 13 or similar), macOS 13.3 or newer
 (Apple silicon or Intel), and Windows x64. Use your normal user account.
 
 Run these in a terminal. On Windows, use PowerShell.
