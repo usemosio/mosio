@@ -21,6 +21,13 @@ env:
   # the acceptance suites assert the lossless png path (cache reuse, frame hashes, byte-identical reruns); the default
   # quality (master) is checked by scripts/publish-matrix.sh
   MOSIO_QUALITY: lossless
+  # kache: a pull request job of this repository reads the main cache (prefix "artifacts") and writes only under its own
+  # prefix, so its next push reuses what it built and it never writes what main reads. Ignored by every other event.
+  KACHE_PULL_REQUEST_PREFIX: pr-artifacts
+  # Backblaze B2 answers bursts with 503 SlowDown: about 7 jobs upload at once, so halve kache's per-job remote
+  # concurrency (default 16) and allow more attempts per background upload (default 5)
+  KACHE_S3_CONCURRENCY: "8"
+  KACHE_REMOTE_UPLOAD_MAX_ATTEMPTS: "10"
 
 defaults:
   run:
@@ -28,7 +35,7 @@ defaults:
 
 # Every shard runs in the Debian 13 image the sandbox template is provisioned from (scripts/e2b/template/provision.sh),
 # as root with an unprivileged `mosio` user, at /work/mosio. --privileged lets bubblewrap create user namespaces.
-# Shards run in parallel (Depot runners in usemosio/mosio-private, GitHub-hosted elsewhere); each one restores the cargo/npm caches, so the wall clock is the slowest shard.
+# Shards run in parallel (Depot runners in usemosio/mosio-private, GitHub-hosted elsewhere); each one restores the cargo registry/npm caches and the kache build cache, so the wall clock is the slowest shard.
 jobs:
   # A pull request whose changed files are all "light" skips the build shards and runs the light check below instead
   # (about 1 min instead of about 12). Light files are: anything under skills/ (Markdown read by agents), and
@@ -128,9 +135,22 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            target
-          key: cache-agent-sandbox-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-          restore-keys: cache-agent-sandbox-
+          key: cargo-registry-agent-sandbox-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-registry-agent-sandbox-
+      # Rust build cache (kache as RUSTC_WRAPPER). The Backblaze B2 bucket is used only when this repository's secrets
+      # and endpoint variable are present (pushes and same-repository pull requests); fork and Dependabot pull requests get
+      # no secrets, so they fall back to the GitHub Actions cache and can never write to the bucket.
+      - name: Rust build cache (kache)
+        uses: kunobi-ninja/kache-action@66f8e9fa2c4dc1d4e3e1b2018a2cd8161ae41288 # v1 (2026-12-16)
+        with:
+          version: v2.5.1   # pinned: the action otherwise downloads kache's latest release
+          s3-bucket: ${{ secrets.S3_ACCESS_KEY_ID != '' && vars.KACHE_S3_ENDPOINT != '' && 'mosio-ci-cache' || '' }}
+          s3-endpoint: ${{ vars.KACHE_S3_ENDPOINT }}
+          s3-region: ${{ vars.KACHE_S3_REGION }}
+          s3-access-key-id: ${{ secrets.S3_ACCESS_KEY_ID }}
+          s3-secret-access-key: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+          manifest-key: ci-agent-sandbox
+          pr-comment: false   # every job would post its own comment; the stats are in each job's summary
       - name: Build mosio
         run: cargo build --release --locked -p mosio
       - name: Run as root with Google blocked
@@ -208,18 +228,36 @@ jobs:
           # only the pinned tarball goes into the cache
           find "$MOSIO_HOME/downloads" -maxdepth 1 -type f ! -name "$f" -delete
           scripts/bootstrap-3d.sh 2>&1 | tail -10
+      # cargo lives in /usr/local/cargo/bin (provision.sh); kache's post step runs `cargo metadata` to push this workspace's crates
+      - name: Cargo on PATH for later steps
+        run: echo /usr/local/cargo/bin >> "$GITHUB_PATH"
       - name: Stage source at /work/mosio
         run: mkdir -p /work && rsync -a "$GITHUB_WORKSPACE"/ /work/mosio/
       - uses: actions/cache@v4
         with:
           path: |
             /usr/local/cargo/registry
-            /work/mosio/target
             /root/.npm
-          key: cache-${{ matrix.profile }}-${{ hashFiles('Cargo.lock', 'package-lock.json', 'rust-toolchain.toml') }}-${{ matrix.name }}
+          key: deps-${{ hashFiles('Cargo.lock', 'package-lock.json') }}-${{ matrix.name }}
           restore-keys: |
-            cache-${{ matrix.profile }}-${{ hashFiles('Cargo.lock', 'package-lock.json', 'rust-toolchain.toml') }}-
-            cache-${{ matrix.profile }}-
+            deps-${{ hashFiles('Cargo.lock', 'package-lock.json') }}-
+            deps-
+      # Rust build cache (kache as RUSTC_WRAPPER). The Backblaze B2 bucket is used only when this repository's secrets
+      # and endpoint variable are present (pushes and same-repository pull requests); fork and Dependabot pull requests get
+      # no secrets, so they fall back to the GitHub Actions cache and can never write to the bucket.
+      - name: Rust build cache (kache)
+        uses: kunobi-ninja/kache-action@66f8e9fa2c4dc1d4e3e1b2018a2cd8161ae41288 # v1 (2026-12-16)
+        with:
+          version: v2.5.1   # pinned: the action otherwise downloads kache's latest release
+          s3-bucket: ${{ secrets.S3_ACCESS_KEY_ID != '' && vars.KACHE_S3_ENDPOINT != '' && 'mosio-ci-cache' || '' }}
+          s3-endpoint: ${{ vars.KACHE_S3_ENDPOINT }}
+          s3-region: ${{ vars.KACHE_S3_REGION }}
+          s3-access-key-id: ${{ secrets.S3_ACCESS_KEY_ID }}
+          s3-secret-access-key: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+          manifest-key: ci-${{ matrix.name }}
+          pr-comment: false   # every job would post its own comment; the stats are in each job's summary
+          # the build runs at /work/mosio inside the container: keep the store on the same filesystem so hits hardlink
+          cache-dir: /work/.kache
       - name: Unprivileged user namespaces
         run: sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: Run
