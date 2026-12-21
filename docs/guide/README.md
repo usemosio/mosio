@@ -7,6 +7,7 @@ Make a video with your own AI agent and turn it into an MP4 on your computer.
 3. [Find and use items from the registry](registry.md)
 4. [Make your first video in 5 minutes](first-video.md)
 5. [Troubleshoot common problems](troubleshooting.md)
+6. [Make a voice-over with the ElevenLabs MCP](elevenlabs-mcp.md)
 
 ## Mosio Cloud
 
