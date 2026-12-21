@@ -1,0 +1,120 @@
+name: npm-publish-from-run
+
+# Publish the npm tarballs an earlier npm-package run built (the run a GitHub release was made from) without building
+# again, for when a rebuild is stuck (a macOS runner that never comes). The platform tarballs are first repacked with
+# scripts/release-assets.sh and compared with the release's SHA256SUMS, so npm gets the same bits as the GitHub release.
+# Started by hand only; the publish step is the one in npm-package.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "npm-package run id whose npm-tarballs-* artifacts to publish (the run that made the GitHub release)"
+        type: string
+        required: true
+      version:
+        description: "Package version, e.g. 0.1.0 (the GitHub release v<version> must exist)"
+        type: string
+        required: true
+      dist_tag:
+        description: "npm dist-tag: latest, or next for a preview"
+        type: string
+        default: latest
+      dry_run:
+        description: "npm publish --dry-run (set false to really publish)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.repository == 'usemosio/mosio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read     # the artifacts of the other run
+      id-token: write   # npm trusted publishing and provenance
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: npm-tarballs-*
+          path: tarballs
+          merge-multiple: true
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: The same bits as the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          ls -l tarballs
+          for t in tarballs/usemosio-cli-*.tgz; do
+            v=$(tar xzf "$t" -O package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0)).version')
+            [ "$v" = "$VERSION" ] || { echo "::error::$t is version $v, not $VERSION"; exit 1; }
+          done
+          scripts/release-assets.sh tarballs out
+          gh release download "v$VERSION" -R "${{ github.repository }}" -p SHA256SUMS -D release
+          sort out/SHA256SUMS > a; sort release/SHA256SUMS > b
+          diff a b || { echo "::error::the tarballs do not repack to the SHA256SUMS of release v$VERSION"; exit 1; }
+          echo "every platform tarball matches release v$VERSION"
+      - name: npm with trusted publishing
+        run: npm install -g npm@11 && npm --version
+      - name: Publish with provenance
+        env:
+          DIST_TAG: ${{ inputs.dist_tag }}
+        run: |
+          tag="${DIST_TAG:-next}"
+          case "$tag" in *[!a-z0-9.-]*) echo "bad dist_tag"; exit 1;; esac
+          dry=false; [ "${{ inputs.dry_run }}" = "true" ] && dry=true
+          flags="--access public"
+          [ "$dry" = "true" ] && flags="$flags --dry-run"
+          spec_of() { tar xzf "$1" -O package/package.json | node -p 'const p=JSON.parse(require("fs").readFileSync(0));p.name+"@"+p.version'; }
+          # a rerun (after a maintainer approved a staged package) skips what the registry already has
+          publish() { # tarball, tag
+            if [ "$dry" != "true" ] && [ -n "$(npm view "$(spec_of "$1")" version 2>/dev/null)" ]; then echo "$(spec_of "$1") already published"; return 0; fi
+            npm publish "$1" $flags --tag "$2"
+          }
+          # ./ : without it npm reads tarballs/x.tgz as a GitHub user/repo
+          platforms="./tarballs/usemosio-cli-linux-x64-*.tgz ./tarballs/usemosio-cli-darwin-arm64-*.tgz ./tarballs/usemosio-cli-darwin-x64-*.tgz ./tarballs/usemosio-cli-win32-x64-*.tgz"
+          for t in $platforms; do publish "$t" "$tag"; done
+          # the launcher only after all 4 platform packages at this version are visible on the registry (up to ~30 min: npm has taken 12 minutes to show a version).
+          # A platform package that npm stages for approval is not visible yet: then the launcher is published under a
+          # side tag and latest/next stay where they were, so no install can resolve a launcher without its platform.
+          live=true; SECONDS=0   # one 30 minute budget for all four
+          if [ "$dry" != "true" ]; then
+            for t in $platforms; do
+              spec=$(spec_of "$t"); ok=false
+              while :; do
+                if [ -n "$(npm view "$spec" version 2>/dev/null)" ]; then ok=true; break; fi
+                [ "$SECONDS" -ge 1800 ] && break
+                sleep 20
+              done
+              if [ "$ok" != "true" ]; then live=false; echo "::warning::$spec is not visible on the registry (staged, awaiting approval?)"; fi
+            done
+          fi
+          for t in ./tarballs/usemosio-cli-[0-9]*.tgz; do
+            if [ "$live" = "true" ]; then publish "$t" "$tag"; else publish "$t" pending-platforms; fi
+          done
+          if [ "$dry" != "true" ] && [ "$live" = "true" ]; then
+            # every package gets both tags on the same version, so latest and next never disagree across packages
+            for t in ./tarballs/usemosio-cli-*.tgz; do
+              spec=$(spec_of "$t")
+              for tg in latest next; do npm dist-tag add "$spec" "$tg"; done
+            done
+          fi
+          if [ "$live" != "true" ]; then
+            echo "::error::Platform packages are not live yet, so latest and next were NOT moved. The launcher is published under the tag pending-platforms only. Approve the staged @usemosio/cli-* packages on npm, then rerun this workflow (publish=true, same dist_tag): it will move latest and next."
+            exit 1
+          fi
