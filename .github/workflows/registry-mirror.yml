@@ -33,7 +33,7 @@ jobs:
     timeout-minutes: 15
     if: github.repository == 'usemosio/mosio'
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # A scheduled run without the secret (a new repository before a maintainer adds it) skips the sync with a notice;
       # a run started by hand or by a dispatch still fails.
       - name: Check the token
@@ -48,7 +48,7 @@ jobs:
           echo "::error::$msg"; exit 1
       - name: Check out the mirror
         if: steps.token.outputs.ok == 'true'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: usemosio/registry
           token: ${{ secrets.REGISTRY_MIRROR_TOKEN }}

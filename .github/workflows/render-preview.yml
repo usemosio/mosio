@@ -30,10 +30,10 @@ jobs:
       KACHE_S3_CONCURRENCY: "8"   # see ci.yml
       KACHE_REMOTE_UPLOAD_MAX_ATTEMPTS: "10"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false   # the build runs dependency code: no token on disk for it
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
