@@ -128,7 +128,8 @@ jobs:
   mac-smoke:
     name: real-Mac smoke (${{ matrix.platform }}, non-blocking)
     needs: cross
-    if: inputs.smoke != 'no'
+    # the private mirror has no GitHub-hosted runners, and a Mac job that never starts would hold its run open
+    if: inputs.smoke != 'no' && github.repository != 'usemosio/mosio-private'
     continue-on-error: true
     runs-on: macos-latest
     timeout-minutes: 45
