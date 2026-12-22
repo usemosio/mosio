@@ -100,7 +100,8 @@ fn amz_date(secs: u64) -> String {
     format!("{y:04}{m:02}{d:02}T{:02}{:02}{:02}Z", rem / 3600, rem % 3600 / 60, rem % 60)
 }
 
-/// The SigV4 signature of a query-string-signed request (`query` without `X-Amz-Signature`, any order).
+/// The SigV4 signature of a query-string-signed request (`query` without `X-Amz-Signature`, any order), signing `host`
+/// and `headers` (lowercase names and their values).
 fn signature(
     secret: &str,
     region: &str,
@@ -108,22 +109,27 @@ fn signature(
     host: &str,
     path: &str,
     query: &[(String, String)],
-    content_length: Option<u64>,
+    headers: &[(String, String)],
 ) -> String {
     let date_time = query.iter().find(|(k, _)| k == "X-Amz-Date").map_or("", |(_, v)| v.as_str());
     let date = date_time.get(..8).unwrap_or("");
     let mut q: Vec<(String, String)> = query.iter().map(|(k, v)| (uri_encode(k, false), uri_encode(v, false))).collect();
     q.sort();
     let canonical_query = q.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("&");
-    let (headers, signed) = match content_length {
-        Some(n) => (format!("content-length:{n}\nhost:{host}\n"), "content-length;host"),
-        None => (format!("host:{host}\n"), "host"),
-    };
-    let canonical = format!("{method}\n{}\n{canonical_query}\n{headers}\n{signed}\nUNSIGNED-PAYLOAD", uri_encode(path, true));
+    let mut all: Vec<(String, String)> = headers.to_vec();
+    all.push(("host".into(), host.to_string()));
+    all.sort();
+    let canonical_headers: String = all.iter().map(|(k, v)| format!("{k}:{}\n", v.trim())).collect();
+    let signed = signed_names(&all);
+    let canonical = format!("{method}\n{}\n{canonical_query}\n{canonical_headers}\n{signed}\nUNSIGNED-PAYLOAD", uri_encode(path, true));
     let scope = format!("{date}/{region}/s3/aws4_request");
     let to_sign = format!("AWS4-HMAC-SHA256\n{date_time}\n{scope}\n{}", hex(&Sha256::digest(canonical.as_bytes())));
     let k = hmac(&hmac(&hmac(&hmac(format!("AWS4{secret}").as_bytes(), date), region), "s3"), "aws4_request");
     hex(&hmac(&k, &to_sign))
+}
+
+fn signed_names(headers: &[(String, String)]) -> String {
+    headers.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>().join(";")
 }
 
 impl S3 {
@@ -186,6 +192,16 @@ impl S3 {
     /// A URL that lets its holder `method` object `key` for [`EXPIRES`] from `now`, with extra query parameters, and
     /// for exactly `content_length` bytes when given.
     pub(crate) fn presign_at(&self, method: &str, key: &str, extra: &[(&str, &str)], content_length: Option<u64>, now: u64) -> String {
+        let headers: Vec<(String, String)> = content_length.map(|n| ("content-length".to_string(), n.to_string())).into_iter().collect();
+        self.presign_headers(method, key, extra, &headers, now)
+    }
+
+    /// [`S3::presign_at`] signing `headers` too (lowercase names; the request must carry them with these values).
+    fn presign_headers(&self, method: &str, key: &str, extra: &[(&str, &str)], headers: &[(String, String)], now: u64) -> String {
+        let mut all = headers.to_vec();
+        all.push(("host".into(), self.host.clone()));
+        all.sort();
+        let names = signed_names(&all);
         let path = format!("/{}/{key}", self.bucket);
         let date_time = amz_date(now);
         let mut q: Vec<(String, String)> = vec![
@@ -193,10 +209,10 @@ impl S3 {
             ("X-Amz-Credential".into(), format!("{}/{}/{}/s3/aws4_request", self.key_id, date_time.get(..8).unwrap_or(""), self.region)),
             ("X-Amz-Date".into(), date_time),
             ("X-Amz-Expires".into(), EXPIRES.to_string()),
-            ("X-Amz-SignedHeaders".into(), if content_length.is_some() { "content-length;host" } else { "host" }.into()),
+            ("X-Amz-SignedHeaders".into(), names),
         ];
         q.extend(extra.iter().map(|(k, v)| (k.to_string(), v.to_string())));
-        let sig = signature(&self.secret, &self.region, method, &self.host, &path, &q, content_length);
+        let sig = signature(&self.secret, &self.region, method, &self.host, &path, &q, headers);
         let query = q.iter().map(|(k, v)| format!("{}={}", uri_encode(k, false), uri_encode(v, false))).collect::<Vec<_>>().join("&");
         format!("{}{}?{query}&X-Amz-Signature={sig}", self.endpoint, uri_encode(&path, true))
     }
@@ -209,7 +225,7 @@ impl S3 {
     /// Whether a request to `path?query` (as a server receives it) carries a valid signature by this key (tests' fake
     /// storage; times are not checked).
     #[cfg(test)]
-    pub(crate) fn verify(&self, method: &str, path: &str, query: &str, content_length: Option<u64>) -> bool {
+    pub(crate) fn verify(&self, method: &str, path: &str, query: &str, headers: &std::collections::BTreeMap<String, String>) -> bool {
         let decode = |s: &str| -> String {
             let b = s.as_bytes();
             let mut out = Vec::new();
@@ -235,9 +251,13 @@ impl S3 {
                 q.push((decode(k), decode(v)));
             }
         }
-        let signed_len = q.iter().any(|(k, v)| k == "X-Amz-SignedHeaders" && v.contains("content-length"));
-        let len = if signed_len { content_length } else { None };
-        !sig.is_empty() && signature(&self.secret, &self.region, method, &self.host, &decode(path), &q, len) == sig
+        let names = q.iter().find(|(k, _)| k == "X-Amz-SignedHeaders").map(|(_, v)| v.clone()).unwrap_or_default();
+        let signed: Vec<(String, String)> = names
+            .split(';')
+            .filter(|n| *n != "host" && !n.is_empty())
+            .map(|n| (n.to_string(), headers.get(n).cloned().unwrap_or_default()))
+            .collect();
+        !sig.is_empty() && signature(&self.secret, &self.region, method, &self.host, &decode(path), &q, &signed) == sig
     }
 
     fn agent() -> ureq::Agent {
@@ -294,8 +314,54 @@ impl S3 {
         Ok(())
     }
 
-    fn delete(&self, key: &str) {
+    pub(crate) fn delete(&self, key: &str) {
         let _ = Self::agent().delete(&self.presign("DELETE", key, &[], None)).call();
+    }
+
+    /// Copy object `from` to `to` inside the bucket (no bytes go through the Hub).
+    fn copy(&self, from: &str, to: &str) -> Result<()> {
+        let source = format!("/{}/{}", self.bucket, uri_encode(from, true));
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let url = self.presign_headers("PUT", to, &[], &[("x-amz-copy-source".into(), source.clone())], now);
+        let resp = Self::agent().put(&url).header("x-amz-copy-source", &source).send_empty()?;
+        if resp.status().as_u16() != 200 {
+            return Err(Self::fail("copying the upload", resp));
+        }
+        let text = resp.into_body().with_config().limit(1 << 20).read_to_string()?;
+        if text.contains("<Error>") {
+            return Err(sync_err("E_REMOTE_STORE", "storage could not copy the upload"));
+        }
+        Ok(())
+    }
+
+    /// Upload the file at `path` as object `key` in one PUT.
+    pub(crate) fn put_file(&self, key: &str, path: &Path) -> Result<()> {
+        let f = std::fs::File::open(path).with_context(|| format!("opening {}", path.display()))?;
+        let len = f.metadata()?.len();
+        let mut reader = std::io::BufReader::new(f);
+        let resp = Self::agent()
+            .put(&self.presign("PUT", key, &[], Some(len)))
+            .header("Content-Length", len.to_string())
+            .send(ureq::SendBody::from_reader(&mut reader))?;
+        if !(200..300).contains(&resp.status().as_u16()) {
+            return Err(Self::fail("uploading a file", resp));
+        }
+        Ok(())
+    }
+
+    /// A one-hour GET of `key` (a download the Hub redirects to).
+    pub(crate) fn get_url(&self, key: &str) -> String {
+        self.presign("GET", key, &[], None)
+    }
+
+    /// The bucket key of a render's video.
+    pub(crate) fn video_key(&self, render: &str) -> String {
+        format!("{}renders/{render}/video.mp4", self.prefix)
+    }
+
+    /// The storage's origin, for a page's Content-Security-Policy.
+    pub(crate) fn origin(&self) -> &str {
+        &self.endpoint
     }
 }
 
@@ -303,8 +369,26 @@ impl S3 {
 pub(crate) struct Presign {
     pub(crate) s3: S3,
     jobs: PathBuf,
+    /// `ROOT/stored/{owner}/{project}/{id}`: an empty file for each checked blob whose copy is in storage
+    stored: PathBuf,
     /// jobs running in this process (one marked running that is not here was cut off by a restart)
     live: Mutex<HashSet<String>>,
+}
+
+/// What a presign route answers.
+pub(crate) enum Answer {
+    Json(u16, Value),
+    /// a 302 to this URL
+    Redirect(String),
+}
+
+/// An upload's nonce as the client sent it back (24 hex digits).
+fn nonce_of(n: &str) -> Result<String> {
+    if n.len() == 24 && n.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+        Ok(n.to_string())
+    } else {
+        Err(proto("not an upload"))
+    }
 }
 
 /// What a request to a presign route needs from the Hub.
@@ -330,26 +414,51 @@ impl Presign {
     pub(crate) fn new(s3: S3, root: &Path) -> Result<Presign> {
         let jobs = root.join("jobs");
         std::fs::create_dir_all(&jobs).with_context(|| format!("E_REMOTE_STORE: creating {}", jobs.display()))?;
-        Ok(Presign { s3, jobs, live: Mutex::new(HashSet::new()) })
+        Ok(Presign { s3, jobs, stored: root.join("stored"), live: Mutex::new(HashSet::new()) })
     }
 
-    fn key(&self, owner: &str, project: &str, id: &str) -> String {
-        format!("{}incoming/{owner}/{project}/{id}", self.s3.prefix)
+    /// Where one upload lands: unique per upload (`nonce`), so no other upload can change it while it is checked.
+    fn key(&self, owner: &str, project: &str, id: &str, nonce: &str) -> String {
+        format!("{}incoming/{owner}/{project}/{id}.{nonce}", self.s3.prefix)
+    }
+
+    /// Where a checked blob's copy is kept for downloads.
+    fn object_key(&self, owner: &str, project: &str, id: &str) -> String {
+        format!("{}objects/{owner}/{project}/{id}", self.s3.prefix)
+    }
+
+    fn marker(&self, owner: &str, project: &str, id: &str) -> PathBuf {
+        self.stored.join(owner).join(project).join(id)
     }
 
     fn live(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
         self.live.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// The presign routes; `None` for any other request (the sync protocol serves it).
-    pub(crate) fn route(self: &Arc<Self>, method: &str, rest: &str, body: &[u8], ctx: Ctx<'_>) -> Option<Result<(u16, Value)>> {
+    /// The presign routes, and the download of a big file whose copy is in storage; `None` for any other request (the
+    /// sync protocol serves it).
+    pub(crate) fn route(self: &Arc<Self>, method: &str, rest: &str, body: &[u8], ctx: Ctx<'_>) -> Option<Result<Answer>> {
         let parts: Vec<&str> = rest.split('?').next().unwrap_or("").split('/').collect();
+        let json = |r: Result<(u16, Value)>| r.map(|(status, v)| Answer::Json(status, v));
         match (method, parts.as_slice()) {
-            ("POST", ["uploads", id, "presign"]) => Some(self.sign(id, body, &ctx)),
-            ("POST", ["uploads", id, "complete"]) => Some(self.complete(id, body, ctx)),
-            ("GET", ["jobs", job]) => Some(self.job(job, ctx.owner, ctx.project)),
+            ("POST", ["uploads", id, "presign"]) => Some(json(self.sign(id, body, &ctx))),
+            ("POST", ["uploads", id, "complete"]) => Some(json(self.complete(id, body, ctx))),
+            ("GET", ["jobs", job]) => Some(json(self.job(job, ctx.owner, ctx.project))),
+            ("GET", ["objects", "blob", id]) => self.download(id, &ctx).map(Ok),
             _ => None,
         }
+    }
+
+    /// A 302 to the storage copy of a file of at least `stream_min` bytes that the Hub holds unchunked and has copied;
+    /// `None` (the Hub streams it) otherwise.
+    fn download(&self, id: &str, ctx: &Ctx<'_>) -> Option<Answer> {
+        if !crate::store::is_digest(id) || !self.marker(ctx.owner, ctx.project, id).is_file() {
+            return None;
+        }
+        let found = ctx.remote.stat(&[id.to_string()]).ok()?;
+        let f = found.get(id)?;
+        (!f.chunked && f.size >= ctx.remote.limits().stream_min)
+            .then(|| Answer::Redirect(self.s3.get_url(&self.object_key(ctx.owner, ctx.project, id))))
     }
 
     fn sizes(&self, id: &str, body: &[u8], ctx: &Ctx<'_>) -> Result<(Value, u64)> {
@@ -367,7 +476,15 @@ impl Presign {
 
     fn sign(&self, id: &str, body: &[u8], ctx: &Ctx<'_>) -> Result<(u16, Value)> {
         let (v, size) = self.sizes(id, body, ctx)?;
-        let key = self.key(ctx.owner, ctx.project, id);
+        let nonce = match v["upload"].as_str() {
+            Some(n) => nonce_of(n)?,
+            None => {
+                let mut raw = [0u8; 12];
+                crate::platform::fill_random(&mut raw).context("E_INTERNAL: no randomness")?;
+                hex(&raw)
+            }
+        };
+        let key = self.key(ctx.owner, ctx.project, id, &nonce);
         // one part's URL of an upload already started
         if let (Some(upload), Some(n)) = (v["upload_id"].as_str(), v["part"].as_u64()) {
             let parts = size.div_ceil(self.s3.part_size);
@@ -389,18 +506,20 @@ impl Presign {
         }
         if size <= self.s3.part_size {
             let url = self.s3.presign("PUT", &key, &[], Some(size));
-            return Ok((200, json!({ "ok": true, "mode": "single", "url": url })));
+            return Ok((200, json!({ "ok": true, "mode": "single", "upload": nonce, "url": url })));
         }
         let upload = self.s3.create_multipart(&key)?;
         Ok((
             200,
-            json!({ "ok": true, "mode": "multipart", "upload_id": upload, "part_size": self.s3.part_size, "parts": size.div_ceil(self.s3.part_size) }),
+            json!({ "ok": true, "mode": "multipart", "upload": nonce, "upload_id": upload, "part_size": self.s3.part_size,
+                "parts": size.div_ceil(self.s3.part_size) }),
         ))
     }
 
     fn complete(self: &Arc<Self>, id: &str, body: &[u8], ctx: Ctx<'_>) -> Result<(u16, Value)> {
         let (v, size) = self.sizes(id, body, &ctx)?;
-        let key = self.key(ctx.owner, ctx.project, id);
+        let nonce = nonce_of(v["upload"].as_str().ok_or_else(|| proto("the request has no upload"))?)?;
+        let key = self.key(ctx.owner, ctx.project, id, &nonce);
         if let Some(upload) = v["upload_id"].as_str() {
             let mut parts: Vec<(u64, String)> = v["parts"]
                 .as_array()
@@ -423,9 +542,10 @@ impl Presign {
         self.write_job(&job, &record)?;
         self.live().insert(job.clone());
         let (me, blob, jid) = (self.clone(), id.to_string(), job.clone());
+        let (keep, marker) = (self.object_key(ctx.owner, ctx.project, id), self.marker(ctx.owner, ctx.project, id));
         let (remote, added) = (ctx.remote, ctx.added);
         std::thread::spawn(move || {
-            let out = me.verify(&remote, &key, &blob, size);
+            let out = me.verify(&remote, &key, &blob, size, &keep, &marker);
             let mut rec = record;
             match &out {
                 Ok(()) => {
@@ -449,14 +569,23 @@ impl Presign {
         Ok((202, json!({ "ok": true, "job": { "id": job, "state": "running" } })))
     }
 
-    /// Read the incoming object back, store it through the hashing streamed put, drop the incoming copy.
-    fn verify(&self, remote: &FileRemote, key: &str, id: &str, size: u64) -> Result<()> {
+    /// Read the incoming object back and store it through the hashing streamed put; a file that checks out is copied to
+    /// `keep` for downloads (and `marker` written) when it is big enough to be streamed. The incoming copy always goes.
+    fn verify(&self, remote: &FileRemote, key: &str, id: &str, size: u64, keep: &str, marker: &Path) -> Result<()> {
         let resp = S3::agent().get(&self.s3.presign("GET", key, &[], None)).call()?;
         if resp.status().as_u16() != 200 {
             return Err(S3::fail("reading the upload back", resp));
         }
         let mut reader = resp.into_body().into_reader();
         let held = remote.put_blob_stream(id, size, 0, &mut reader as &mut dyn Read);
+        let checked = matches!(held, Ok(h) if h == size);
+        // a failed copy only means the Hub streams the file itself
+        if checked && size >= remote.limits().stream_min && self.s3.copy(key, keep).is_ok() {
+            if let Some(dir) = marker.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let _ = std::fs::write(marker, b"");
+        }
         self.s3.delete(key);
         let held = held?;
         if held != size {
@@ -523,7 +652,7 @@ pub(crate) mod tests {
             "examplebucket.s3.amazonaws.com",
             "/test.txt",
             &q,
-            None,
+            &[],
         );
         assert_eq!(sig, "aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404");
         assert_eq!(amz_date(1_369_353_600), "20130524T000000Z");
@@ -538,9 +667,10 @@ pub(crate) mod tests {
         let (path, query) = rest.split_once('?').unwrap();
         assert_eq!(path, "/b/hub/incoming/o/p/x");
         assert!(query.contains("X-Amz-SignedHeaders=content-length%3Bhost") && query.contains("uploadId=u%2F1"), "{query}");
-        assert!(s3.verify("PUT", path, query, Some(42)));
-        assert!(!s3.verify("PUT", path, query, Some(43)), "signed for its exact length");
-        assert!(!s3.verify("GET", path, query, Some(42)));
+        let len = |n: &str| std::collections::BTreeMap::from([("content-length".to_string(), n.to_string())]);
+        assert!(s3.verify("PUT", path, query, &len("42")));
+        assert!(!s3.verify("PUT", path, query, &len("43")), "signed for its exact length");
+        assert!(!s3.verify("GET", path, query, &len("42")));
         assert!(S3::new("http://storage.example", "b", "auto", "i", "s", "").is_err(), "https only, except locally");
         assert!(S3::new("https://storage.example/path", "b", "auto", "i", "s", "").is_err());
     }

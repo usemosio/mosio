@@ -341,11 +341,13 @@ impl Remote for HttpRemote {
         if v["have"] == true {
             return Ok(total);
         }
+        // the upload's own name in storage, sent back with each part and with complete
+        let nonce = v["upload"].as_str().ok_or_else(|| sync_err("E_SYNC_PROTOCOL", "the presign answer has no upload"))?;
         let done = match v["mode"].as_str() {
             Some("single") => {
                 let url = v["url"].as_str().ok_or_else(|| sync_err("E_SYNC_PROTOCOL", "the presign answer has no url"))?;
                 self.put_signed(url, total, src)?;
-                json!({ "size": total })
+                json!({ "size": total, "upload": nonce })
             }
             Some("multipart") => {
                 let upload = v["upload_id"].as_str().ok_or_else(|| sync_err("E_SYNC_PROTOCOL", "the presign answer has no upload id"))?;
@@ -354,13 +356,16 @@ impl Remote for HttpRemote {
                 let mut parts = Vec::new();
                 for n in 1..=count {
                     // each part's URL is asked for right before it goes, so a slow upload never meets an expired one
-                    let p = self.post_json(&format!("uploads/{id}/presign"), &json!({ "size": total, "upload_id": upload, "part": n }))?;
+                    let p = self.post_json(
+                        &format!("uploads/{id}/presign"),
+                        &json!({ "size": total, "upload": nonce, "upload_id": upload, "part": n }),
+                    )?;
                     let url = p["url"].as_str().ok_or_else(|| sync_err("E_SYNC_PROTOCOL", "the part answer has no url"))?;
                     let len = part_size.min(total - (n - 1) * part_size);
                     let etag = self.put_signed(url, len, &mut src.take(len))?;
                     parts.push(json!({ "n": n, "etag": etag }));
                 }
-                json!({ "size": total, "upload_id": upload, "parts": parts })
+                json!({ "size": total, "upload": nonce, "upload_id": upload, "parts": parts })
             }
             _ => return Err(sync_err("E_SYNC_PROTOCOL", "the presign answer has no mode")),
         };

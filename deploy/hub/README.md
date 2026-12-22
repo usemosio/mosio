@@ -69,7 +69,7 @@ line per request on stderr (`route`, `status`, `in`, `out`, `ms`, `ua`; never to
 `MOSIO_HUB_LOG=off` turns it off). Current clients send `User-Agent: mosio/<version>`, so `dokku logs $APP` shows when no
 old client uses the uploads path any more and the location can go.
 
-### Presigned uploads (optional)
+### Presigned uploads and downloads (optional)
 
 With S3-compatible storage (Cloudflare R2, S3, MinIO) the Hub lists `presign` in `GET /v1/limits` `features`, and
 current clients upload a big file straight to the storage through presigned URLs (one PUT up to 64 MiB, parts of 64 MiB
@@ -82,11 +82,21 @@ to the Hub carries the file. Set on the app:
 | `MOSIO_HUB_S3_BUCKET` | the bucket |
 | `MOSIO_HUB_S3_ACCESS_KEY_ID`, `MOSIO_HUB_S3_SECRET_ACCESS_KEY` | a key that may read, write and delete objects in it |
 | `MOSIO_HUB_S3_REGION` | default `auto` (R2); the bucket's region on S3 |
-| `MOSIO_HUB_S3_PREFIX` | default `hub/`; uploads go to `<prefix>incoming/<owner>/<project>/<id>` |
+| `MOSIO_HUB_S3_PREFIX` | default `hub/`; uploads land in `<prefix>incoming/`, kept copies in `<prefix>objects/` and `<prefix>renders/` |
+
+Downloads go the other way. A file of at least `stream_min` (8 MiB) that came in this way is copied to
+`<prefix>objects/<owner>/<project>/<id>` once checked (the Hub notes it under `ROOT/stored/`), and
+`GET /v1/objects/blob/<id>` for it answers `302` to a presigned GET of that copy (one hour, `Cache-Control: no-store`);
+the client keeps its `Range` and never sends its token to the storage. A finished render's video is uploaded to
+`<prefix>renders/<render>/video.mp4`, and `/api/v1/renders/<render>/video` and `/v/<share>.mp4` redirect to it; the
+review page then allows the storage's origin for the video, and the retention sweep deletes the copy with the render.
+Whatever has no copy (files pushed before, small files, a copy or an upload that failed) is streamed by the Hub as
+before. Clients 0.1.x follow the redirect too.
 
 Without all four of the first variables nothing changes. Add a lifecycle rule on the bucket that deletes objects under
 `<prefix>incoming/` after a day and aborts incomplete multipart uploads after a day: an upload that was never completed
-is not cleaned up by the Hub. The storage must accept the client's `PUT` from anywhere (presigned URLs carry their own
+is not cleaned up by the Hub. Do not put that rule on `objects/` or `renders/`: a copy that is gone while the Hub still
+redirects to it makes those downloads fail. The storage must accept the client's `PUT` from anywhere (presigned URLs carry their own
 permission; no CORS is needed, the CLI is not a browser). Check jobs are files in `ROOT/jobs/`. Tokens are managed afterwards with
 `docker exec` into the container (`mosio remote hub-token /data/root ...`); the Hub re-reads `access.json` on change.
 

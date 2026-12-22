@@ -21,6 +21,10 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 - **Presigned uploads.** A Hub with S3-compatible storage (`MOSIO_HUB_S3_*`) lists `presign` in `GET /v1/limits`, and
   `mosio push` then sends big files straight to that storage; the Hub checks and stores them. Older Hubs and older
   clients keep the streamed upload.
+- **Big downloads from storage.** On such a Hub a file of 8 MiB or more that came in through storage keeps a copy
+  there, and downloading it answers `302` to a one-hour presigned GET; a render's video is uploaded at the end of the
+  job and its links redirect the same way. The client keeps `Range` across the redirect and never sends its token to
+  the storage. Files without a copy are streamed as before.
 - The CLI sends `User-Agent: mosio/<version>` to remotes and the Hub, and the Hub logs one JSON line per request.
 
 ### Fixed

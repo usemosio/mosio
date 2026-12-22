@@ -252,3 +252,43 @@ fn a_refusal_says_when_the_environment_token_was_held_back() {
     let e = r.refs().unwrap_err().to_string();
     assert!(e.starts_with("E_REMOTE_AUTH") && e.contains("MOSIO_REMOTE_TOKEN was not sent") && e.contains(TOKEN_HOSTS_ENV), "{e}");
 }
+
+/// A server that answers one request with `answer` and hands back the request's head (lowercase header names).
+fn recording(answer: String) -> (String, std::sync::mpsc::Receiver<String>) {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", l.local_addr().unwrap());
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let Ok((mut s, _)) = l.accept() else { return };
+        let mut buf = [0u8; 8192];
+        let n = std::io::Read::read(&mut s, &mut buf).unwrap_or(0);
+        let _ = tx.send(String::from_utf8_lossy(&buf[..n]).to_ascii_lowercase());
+        let _ = std::io::Write::write_all(&mut s, answer.as_bytes());
+    });
+    (url, rx)
+}
+
+/// A Hub answers a big file's GET with a 302 to a presigned storage URL: the client follows it with its `Range` (a
+/// resumed download) and without its bearer (the URL is the permission, and the storage is another origin).
+#[test]
+fn a_blob_redirected_to_storage_keeps_its_range_and_never_the_bearer() {
+    let body = "0123456789";
+    let (storage, seen) = recording(format!(
+        "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 4-9/10\r\nContent-Length: 6\r\nConnection: close\r\n\r\n{}",
+        &body[4..]
+    ));
+    let target = format!("{storage}/bkt/hub/objects/o/p/x?X-Amz-Signature=abc");
+    let hub = canned(vec![format!(
+        "HTTP/1.1 302 Found\r\nLocation: {target}\r\nCache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    )]);
+    let r = HttpRemote::with_token(&format!("{hub}/sync/o/p"), Some("secret-token".into())).unwrap();
+    let id = blake3::hash(body.as_bytes()).to_hex().to_string();
+    let mut s = r.get_blob_stream(&id, 4).unwrap();
+    let head = seen.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert!(head.starts_with("get /bkt/hub/objects/o/p/x?x-amz-signature=abc "), "{head}");
+    assert!(head.contains("\r\nrange: bytes=4-\r\n"), "the range goes with the redirect: {head}");
+    assert!(!head.contains("authorization") && !head.contains("secret-token"), "no bearer to storage: {head}");
+    let mut got = String::new();
+    std::io::Read::read_to_string(&mut s.reader, &mut got).unwrap();
+    assert_eq!((s.start, s.total, got.as_str()), (4, 10, "456789"));
+}

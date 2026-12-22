@@ -78,6 +78,15 @@ pub(crate) fn json_resp(status: u16, v: &Value) -> Resp<'static> {
     Resp { status, ctype: "application/json", body: Body::Bytes(serde_json::to_vec(v).unwrap_or_default()), content_range: None }
 }
 
+/// A 302 to `url` that no cache keeps (a presigned URL expires), with the extra header lines to write after it.
+pub(crate) fn redirect_resp(url: &str) -> (Resp<'static>, String) {
+    let url = url.replace(['\r', '\n'], "");
+    (
+        Resp { status: 302, ctype: "text/plain", body: Body::Bytes(Vec::new()), content_range: None },
+        format!("Location: {url}\r\nCache-Control: no-store\r\n"),
+    )
+}
+
 pub(crate) fn error_resp(e: &anyhow::Error) -> Resp<'static> {
     let (code, message, details) = match e.downcast_ref::<SyncError>() {
         Some(s) => (s.code.clone(), s.message.clone(), s.details.clone()),
@@ -355,6 +364,7 @@ fn reason(status: u16) -> &'static str {
         202 => "Accepted",
         206 => "Partial Content",
         301 => "Moved Permanently",
+        302 => "Found",
         400 => "Bad Request",
         401 => "Unauthorized",
         402 => "Payment Required",

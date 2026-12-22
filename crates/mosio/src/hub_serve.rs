@@ -211,27 +211,28 @@ struct Hub {
 }
 
 impl Hub {
-    /// A presigned-upload request (`uploads/{id}/presign|complete`, `jobs/{id}`), answered; `None` for the rest of the
-    /// protocol, or when the Hub has no storage.
+    /// A presigned-upload request (`uploads/{id}/presign|complete`, `jobs/{id}`) or the download of a big file kept in
+    /// storage, answered with its extra header lines; `None` for the rest of the protocol, or when the Hub has no storage.
     fn presign_route(
         self: &Arc<Self>,
         req: &Req,
         remote: &Arc<FileRemote>,
         owner: &str,
         project: &str,
-    ) -> Option<crate::remote_serve::Resp<'static>> {
+    ) -> Option<(crate::remote_serve::Resp<'static>, String)> {
         let p = self.presign.as_ref()?;
         let rest = req.path.strip_prefix("/v1/")?;
         let room = match self.access() {
             Ok(a) => a.quota_of(owner).map(|limit| limit.saturating_sub(self.used(owner))),
-            Err(e) => return Some(error_resp(&e)),
+            Err(e) => return Some((error_resp(&e), String::new())),
         };
         let (hub, who) = (self.clone(), owner.to_string());
         let ctx = crate::hub_presign::Ctx { owner, project, remote: remote.clone(), room, added: Box::new(move |n| hub.add_used(&who, n)) };
         let out = p.route(&req.method, rest, &req.body, ctx)?;
         Some(match out {
-            Ok((status, v)) => json_resp(status, &v),
-            Err(e) => error_resp(&e),
+            Ok(crate::hub_presign::Answer::Json(status, v)) => (json_resp(status, &v), String::new()),
+            Ok(crate::hub_presign::Answer::Redirect(url)) => crate::remote_serve::redirect_resp(&url),
+            Err(e) => (error_resp(&e), String::new()),
         })
     }
 
@@ -271,9 +272,8 @@ impl Hub {
         } else {
             None
         };
-        let response = crate::hub_render::api(&self.renders, &self.root, caller.as_ref(), req)?
-            .unwrap_or_else(|| refuse(404, "E_HUB_NOT_FOUND", "no such path"));
-        Ok((response, String::new()))
+        Ok(crate::hub_render::api(&self.renders, &self.root, caller.as_ref(), req)?
+            .unwrap_or_else(|| (refuse(404, "E_HUB_NOT_FOUND", "no such path"), String::new())))
     }
 
     fn access(&self) -> Result<Arc<Access>> {
@@ -532,9 +532,9 @@ fn handle(stream: TcpStream, hub: &Arc<Hub>) {
             }
             Ok(Gate::Pass(remote, owner, project)) => {
                 let mut keep = keep;
-                if let Some(resp) = hub.presign_route(&req, &remote, &owner, &project) {
+                if let Some((resp, extra)) = hub.presign_route(&req, &remote, &owner, &project) {
                     let (status, n) = (resp.status, body_len(&resp));
-                    let sent = write_resp(&mut out, resp, keep).is_ok();
+                    let sent = write_resp_with(&mut out, resp, keep, &extra).is_ok();
                     log_request(&req, &class, status, n, started);
                     if !sent || !keep {
                         return;
@@ -644,6 +644,11 @@ fn serve_full(
     issuer: Option<&str>,
     s3: Option<crate::hub_presign::S3>,
 ) -> Result<()> {
+    let renders =
+        crate::hub_render::Renders::start(root, std::env::var("MOSIO_HUB_RENDER_WORKERS").ok().and_then(|n| n.parse().ok()).unwrap_or(1))?;
+    if let Some(s) = &s3 {
+        renders.set_storage(s.clone());
+    }
     let presign = s3.map(|s| crate::hub_presign::Presign::new(s, root)).transpose()?.map(Arc::new);
     let hub = Arc::new(Hub {
         root: root.to_path_buf(),
@@ -654,10 +659,7 @@ fn serve_full(
         rate: Mutex::new(HashMap::new()),
         limits: Limits::from_env()?,
         review: crate::hub_review::Review::new(crate::hub_review::Limits::from_env()),
-        renders: crate::hub_render::Renders::start(
-            root,
-            std::env::var("MOSIO_HUB_RENDER_WORKERS").ok().and_then(|n| n.parse().ok()).unwrap_or(1),
-        )?,
+        renders,
         presign,
     });
     hub.access()?; // a broken access.json fails at start, not on the first request
