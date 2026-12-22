@@ -10,8 +10,7 @@ name: mcp-registry
 # server.json also lists the local stdio server, `npx -y -p @usemosio/cli@<version> mosio mcp` (the package has two
 # bins, so plain `npx @usemosio/cli` cannot pick one). The registry checks that npm package's mcpName, so that entry is
 # kept only when @usemosio/cli@<version> is on npm with the same mcpName; a version without it (0.1.1) is listed with
-# the remote server alone. A version not on npm yet is not published at all, so the npm-publish-from-run run (or a run
-# by hand) can list it complete later.
+# the remote server alone. Wait up to 15 minutes for npm to show the version before failing the run.
 
 on:
   workflow_dispatch:
@@ -34,7 +33,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     if: github.repository == 'usemosio/mosio' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
     permissions:
       contents: read
@@ -68,12 +67,32 @@ jobs:
             echo "::notice::$name $v is already in the MCP Registry: nothing to publish"
             echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          npm_code="$(curl -sS -o npm.json -w '%{http_code}' "https://registry.npmjs.org/%40usemosio%2Fcli/$v")"
-          if [ "$npm_code" = 404 ]; then
-            echo "::notice::@usemosio/cli@$v is not on npm yet: nothing published (run again once it is)"
-            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          deadline=$((SECONDS + 900))
+          delay=5
+          while (( SECONDS < deadline )); do
+            remaining=$((deadline - SECONDS))
+            request_timeout=$((remaining < 15 ? remaining : 15))
+            if npm_code="$(curl -sS --max-time "$request_timeout" -o npm.json -w '%{http_code}' \
+              "https://registry.npmjs.org/%40usemosio%2Fcli/$v")"; then
+              case "$npm_code" in
+                200) break ;;
+                404|429|5??) ;;
+                *) echo "::error::npm answered HTTP $npm_code for @usemosio/cli@$v"; exit 1 ;;
+              esac
+            else
+              npm_code=000
+            fi
+            remaining=$((deadline - SECONDS))
+            if (( remaining <= 0 )); then break; fi
+            wait=$((delay < remaining ? delay : remaining))
+            echo "Waiting for @usemosio/cli@$v (npm HTTP ${npm_code:-000}); retrying in ${wait}s"
+            sleep "$wait"
+            delay=$((delay < 30 ? delay * 2 : 60))
+          done
+          if [ "${npm_code:-}" != 200 ]; then
+            echo "::error::Could not confirm @usemosio/cli@$v on npm within 15 minutes (last HTTP status: ${npm_code:-000})"
+            exit 1
           fi
-          [ "$npm_code" = 200 ] || { echo "::error::npm answered HTTP $npm_code for @usemosio/cli@$v"; exit 1; }
           npm_name="$(jq -r '.mcpName // ""' npm.json)"
           rm -f npm.json
           if [ "$npm_name" = "$name" ]; then
