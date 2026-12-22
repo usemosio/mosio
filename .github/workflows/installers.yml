@@ -1,5 +1,5 @@
 # The one-line installers, run the way a new user runs them, against the release they pick today (the version npm calls
-# latest): install.ps1 as a Windows user created for the job (its own profile, %LOCALAPPDATA% and user PATH, gh not
+# latest): the hosted install.ps1 as a Windows user created for the job (its own profile, %LOCALAPPDATA% and user PATH, gh not
 # signed in), in Windows PowerShell 5.1 and in PowerShell 7; install.sh as a fresh user on a bare Debian. Both must check
 # the release signature (cosign), and the installed `mosio --version` must be that version.
 # Runs for a change to an installer, weekly, and by hand after a release (gh workflow run installers.yml): a release
@@ -69,7 +69,7 @@ jobs:
           $want = (Invoke-RestMethod "https://registry.npmjs.org/@usemosio%2fcli/latest").version
           Write-Host "npm latest: $want"
           "WANT=$want" >> $env:GITHUB_ENV
-      - name: Install, open a new terminal, install again (each one a scheduled task of the new user)
+      - name: Install from mosio.me, check a new terminal, then reinstall from this checkout
         run: |
           $shell = if ("${{ matrix.shell }}" -eq "pwsh") { (Get-Command pwsh).Source } else { "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" }
           # every task is a new logon of mosioproof, like a new terminal: its own profile, %LOCALAPPDATA%, and PATH = machine + user
@@ -89,7 +89,13 @@ jobs:
           $env:MOSIO_SKIP_SETUP = "1"; $env:MOSIO_REQUIRE_SIGNATURE = "1"
           $env:Path += ";C:\mosio-proof\bin"   # cosign
           "user $env:USERNAME, LOCALAPPDATA $env:LOCALAPPDATA, PowerShell $($PSVersionTable.PSVersion)"
-          Invoke-Expression (Get-Content -Raw C:\mosio-proof\install.ps1)
+          if ($env:MOSIO_PROOF_SOURCE -eq "checkout") {
+            Invoke-Expression (Get-Content -Raw C:\mosio-proof\install.ps1)
+          } else {
+            # The first HTTPS request runs before the installer's own TLS setup.
+            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+            irm https://mosio.me/install.ps1 | iex
+          }
           '@
           Set-Content C:\mosio-proof\check-step.ps1 @'
           $ErrorActionPreference = "Stop"
@@ -99,7 +105,7 @@ jobs:
           if ($m -notlike (Join-Path $env:LOCALAPPDATA "mosio\kit\bin\*")) { throw "a new terminal finds $m, not the installed kit" }
           $hits = @([Environment]::GetEnvironmentVariable("Path", "User") -split ";" | Where-Object { $_ -like "*\mosio\kit\bin*" }).Count
           if ($hits -ne 1) { throw "the user PATH has $hits entries for mosio, want 1" }
-          $v = & $m --version
+          $v = mosio --version
           if ($LASTEXITCODE) { throw "mosio --version exited $LASTEXITCODE" }
           "version: $v"
           '@
@@ -129,7 +135,10 @@ jobs:
           if ($first -notmatch "signature checked \((cosign|gh)\)") { throw "the install did not check the release signature" }
           $want = "version: mosio $([regex]::Escape($env:WANT))( |\r?\n|$)"   # Windows builds add " (commit, date)"
           if ((As-User check-step new-terminal) -notmatch $want) { throw "new terminal: mosio --version is not 'mosio $env:WANT'" }
-          As-User install-step install-again | Out-Null
+          # Use a separate script because the next scheduled logon gets a fresh environment.
+          '$env:MOSIO_PROOF_SOURCE = "checkout"' | Set-Content C:\mosio-proof\reinstall-step.ps1
+          '& C:\mosio-proof\install-step.ps1' | Add-Content C:\mosio-proof\reinstall-step.ps1
+          As-User reinstall-step install-again | Out-Null
           if ((As-User check-step new-terminal-again) -notmatch $want) { throw "after reinstall: mosio --version is not 'mosio $env:WANT'" }
           Write-Host "proof: mosio $env:WANT installed as a new standard user with the signature checked; a new terminal runs it; reinstall OK"
 
