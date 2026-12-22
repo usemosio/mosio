@@ -67,6 +67,39 @@ fn a_partial_copy_is_kept_across_writers_published_whole_and_dropped_when_wrong(
 }
 
 #[test]
+fn a_partial_copy_is_hashed_as_it_is_written_and_a_resumed_one_hashes_its_prefix_once() {
+    use std::io::Write;
+    let (s, d) = tmp_store("partial-hash");
+    let data: Vec<u8> = (0..500_000u32).map(|i| (i.wrapping_mul(40503) >> 7) as u8).collect();
+    let id = blake3::hash(&data).to_hex().to_string();
+    {
+        let mut p = s.open_partial(&id).unwrap();
+        p.write_all(&data[..123_457]).unwrap();
+        assert_eq!((p.hashed(), p.held()), (123_457, 123_457), "the running hash covers every byte written");
+    }
+    let mut p = s.open_partial(&id).unwrap();
+    assert_eq!((p.hashed(), p.held()), (123_457, 123_457), "a resume hashes what it found once, when it opens the copy");
+    p.write_all(&data[123_457..]).unwrap();
+    assert_eq!(p.hashed(), data.len() as u64);
+    // the answer comes from the running hash: the copy on disk is not read again when it is published
+    assert_eq!(p.hasher.clone().finalize().to_hex().to_string(), id);
+    assert_eq!(s.finish_partial(p, data.len() as u64).unwrap(), PutOutcome::Stored);
+    assert_eq!(s.get(&id).unwrap(), data);
+    // a copy whose bytes are not the id's is refused and dropped, also after a resume
+    let bad = blake3::hash(b"something else").to_hex().to_string();
+    {
+        let mut p = s.open_partial(&bad).unwrap();
+        p.write_all(b"half").unwrap();
+    }
+    let mut p = s.open_partial(&bad).unwrap();
+    p.write_all(b" of the wrong file").unwrap();
+    assert!(matches!(s.finish_partial(p, 22), Err(StoreError::Mismatch { .. })));
+    assert_eq!(s.partial_len(&bad), 0);
+    assert!(!s.has(&bad).unwrap());
+    std::fs::remove_dir_all(d).ok();
+}
+
+#[test]
 fn read_from_streams_a_blob_from_an_offset() {
     let (s, d) = tmp_store("readfrom");
     let data: Vec<u8> = (0..70_000u32).map(|i| (i % 251) as u8).collect();

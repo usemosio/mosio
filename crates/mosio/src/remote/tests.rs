@@ -193,6 +193,30 @@ fn the_bare_store_rehashes_and_enforces_ref_rules() {
     assert!(e.starts_with("E_SYNC_PROTOCOL"), "{e}");
 }
 
+#[test]
+fn a_streamed_upload_resumes_in_two_parts_and_a_wrong_one_is_refused() {
+    let d = tempfile::tempdir().unwrap();
+    let r = FileRemote::open(&d.path().join("s"), true).unwrap();
+    let data: Vec<u8> = (0..300_000u32).map(|i| (i.wrapping_mul(2654435761) >> 11) as u8).collect();
+    let id = blake3::hash(&data).to_hex().to_string();
+    let total = data.len() as u64;
+    // the first request ends early (a dropped connection): the server keeps what came
+    assert_eq!(r.put_blob_stream(&id, total, 0, &mut &data[..100_000]).unwrap(), 100_000);
+    assert_eq!(r.upload_offset(&id).unwrap(), 100_000);
+    let e = r.put_blob_stream(&id, total, 5, &mut &data[5..]).unwrap_err();
+    assert_eq!(sync_code(&e), "E_SYNC_OFFSET");
+    assert_eq!(r.put_blob_stream(&id, total, 100_000, &mut &data[100_000..]).unwrap(), total);
+    assert_eq!(r.get(Kind::Blob, &id).unwrap(), data);
+    assert_eq!(r.upload_offset(&id).unwrap(), 0);
+    // bytes that are not the id's: refused, and nothing is left to resume
+    let other = blake3::hash(b"other").to_hex().to_string();
+    assert_eq!(r.put_blob_stream(&other, 10, 0, &mut &b"0123"[..]).unwrap(), 4);
+    let e = r.put_blob_stream(&other, 10, 4, &mut &b"456789"[..]).unwrap_err();
+    assert_eq!(sync_code(&e), "E_SYNC_HASH");
+    assert_eq!(r.upload_offset(&other).unwrap(), 0);
+    assert!(r.missing(Kind::Blob, std::slice::from_ref(&other)).unwrap().contains(&other));
+}
+
 /// `MOSIO_REMOTE_TOKEN` goes only to hosts the user chose: `.mosio/remotes.json` travels with a project, so a
 /// downloaded project could otherwise name any host and receive the token on the next push or pull.
 #[test]
