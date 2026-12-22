@@ -4,6 +4,26 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-22
+
+### Added
+
+- **The local MCP server is in the official MCP Registry.** `@usemosio/cli` carries `mcpName`
+  `io.github.usemosio/mosio`, so the registry entry lists the stdio server (`npx -y -p @usemosio/cli@0.1.2 mosio mcp`)
+  next to the Cloud server at `https://mcp.mosio.me/mcp`.
+- **Hub home page.** `GET /` on `mosio remote serve` and hub.mosio.me shows commands with the server's own address,
+  links to the source, the installers and the recipes, and carries meta tags and a favicon.
+- **Guide: voice-overs with the ElevenLabs MCP** (`docs/guide/elevenlabs-mcp.md`).
+- **Add to Cursor** button in the README for Mosio Cloud.
+
+### Changed
+
+- **Install docs use the short installers:** `curl -fsSL https://mosio.me/install | sh` and
+  `irm https://mosio.me/install.ps1 | iex`; the cloud connect steps agree everywhere.
+- **npx:** the docs run the CLI as `npx -p @usemosio/cli mosio …`. Plain `npx @usemosio/cli` cannot pick between the
+  package's two commands.
+- The voice skill no longer asks for a key.
+
 ## [0.1.1] - 2026-12-21
 
 ### Fixed
