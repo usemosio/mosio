@@ -30,13 +30,64 @@ install -d /etc/docker/seccomp && mosio internal seccomp-profile default.json > 
 dokku docker-options:add $APP deploy "--security-opt seccomp=/etc/docker/seccomp/mosio-chromium.json --security-opt no-new-privileges --cpus=4 --memory=6g --shm-size=1g"
 dokku ports:set $APP http:80:7878
 dokku domains:set $APP HOST
-dokku nginx:set $APP client-max-body-size 9g
-dokku nginx:set $APP proxy-read-timeout 1800s
+dokku nginx:set $APP client-max-body-size 300m
+dokku nginx:set $APP proxy-read-timeout 60s
 dokku git:from-image $APP dokku/my-hub:<tag>
 dokku letsencrypt:set $APP email you@example.com && dokku letsencrypt:enable $APP
 ```
 
-`--cpus` and `--memory` keep renders from starving other apps on a shared host. Tokens are managed afterwards with
+`--cpus` and `--memory` keep renders from starving other apps on a shared host.
+
+### Big files and the proxy's timeout
+
+No request to the Hub needs more than 60 s of `proxy-read-timeout`: renders are jobs (`202`, then polling), a streamed
+upload (`PUT /sync/.../v1/uploads/{id}`) is hashed while it arrives so the answer leaves as soon as its last byte
+lands, a `check` with `deep` goes in batches of 32 ids from current clients, and downloads stream. What still takes a
+long time is the transfer of a big file itself. With storage set up (below) current clients send big files straight to
+it; older clients (0.1.2 and before) still send the whole file in one request. Give that one path its own location,
+with the old body size and request buffering off (so nginx streams the body to the Hub, and an interrupted upload
+resumes):
+
+```sh
+mkdir -p /home/dokku/$APP/nginx.conf.d
+cat > /home/dokku/$APP/nginx.conf.d/uploads.conf <<'CONF'
+location ~ ^/sync/[^/]+/[^/]+/v1/uploads/[0-9a-f]+$ {
+  client_max_body_size 9g;
+  proxy_request_buffering off;
+  proxy_read_timeout 60s;
+  proxy_pass http://$APP-7878;
+  proxy_set_header Host $http_host;
+  proxy_set_header X-Forwarded-Proto $scheme;
+}
+CONF
+chown dokku:dokku /home/dokku/$APP/nginx.conf.d/uploads.conf
+dokku proxy:build-config $APP
+```
+
+`proxy_pass` names Dokku's upstream for the app (`<app>-<port>`, see `/home/dokku/$APP/nginx.conf`). The Hub logs one JSON
+line per request on stderr (`route`, `status`, `in`, `out`, `ms`, `ua`; never tokens or project names;
+`MOSIO_HUB_LOG=off` turns it off). Current clients send `User-Agent: mosio/<version>`, so `dokku logs $APP` shows when no
+old client uses the uploads path any more and the location can go.
+
+### Presigned uploads (optional)
+
+With S3-compatible storage (Cloudflare R2, S3, MinIO) the Hub lists `presign` in `GET /v1/limits` `features`, and
+current clients upload a big file straight to the storage through presigned URLs (one PUT up to 64 MiB, parts of 64 MiB
+above that); the Hub then reads it back, checks it hashes to its id, stores it and deletes the uploaded copy. No request
+to the Hub carries the file. Set on the app:
+
+| Variable | |
+|---|---|
+| `MOSIO_HUB_S3_ENDPOINT` | `https://<account>.r2.cloudflarestorage.com` (path-style; `http://` only for `127.0.0.1`/`localhost`) |
+| `MOSIO_HUB_S3_BUCKET` | the bucket |
+| `MOSIO_HUB_S3_ACCESS_KEY_ID`, `MOSIO_HUB_S3_SECRET_ACCESS_KEY` | a key that may read, write and delete objects in it |
+| `MOSIO_HUB_S3_REGION` | default `auto` (R2); the bucket's region on S3 |
+| `MOSIO_HUB_S3_PREFIX` | default `hub/`; uploads go to `<prefix>incoming/<owner>/<project>/<id>` |
+
+Without all four of the first variables nothing changes. Add a lifecycle rule on the bucket that deletes objects under
+`<prefix>incoming/` after a day and aborts incomplete multipart uploads after a day: an upload that was never completed
+is not cleaned up by the Hub. The storage must accept the client's `PUT` from anywhere (presigned URLs carry their own
+permission; no CORS is needed, the CLI is not a browser). Check jobs are files in `ROOT/jobs/`. Tokens are managed afterwards with
 `docker exec` into the container (`mosio remote hub-token /data/root ...`); the Hub re-reads `access.json` on change.
 
 ## Cloud accounts

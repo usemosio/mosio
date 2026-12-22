@@ -184,6 +184,9 @@ impl Uploader<'_> {
     /// A file of `size` bytes as a stream, from where the remote's partial copy ends (a second try when the offset the
     /// remote reported was stale).
     pub(super) fn put_stream(&self, id: &str, size: u64) -> Result<()> {
+        if self.rem.presigns() {
+            return self.put_presigned(id, size);
+        }
         for attempt in 0..2 {
             let held = self.rem.upload_offset(id)?;
             // a copy that already has every byte but was never published is sent again from the start
@@ -223,6 +226,31 @@ impl Uploader<'_> {
             }
         }
         Err(sync_err("E_SYNC_OFFSET", format!("the remote and this client cannot agree where the upload of {id} resumes")))
+    }
+
+    /// A file straight to the server's storage through presigned URLs (no request to the server carries it).
+    fn put_presigned(&self, id: &str, size: u64) -> Result<()> {
+        let reader = self.fs.open_reader(id).map_err(|e| anyhow::anyhow!("{e}"))?;
+        let mut meter = Meter {
+            inner: reader,
+            sent: 0,
+            tamper: self.tamper.swap(false, Ordering::SeqCst),
+            delay: self.delay_ms,
+            since_pause: 0,
+            failure: None,
+        };
+        match self.rem.put_blob_presigned(id, size, &mut meter) {
+            Ok(_) => {
+                self.bytes.fetch_add(meter.sent, Ordering::SeqCst);
+                self.streamed.fetch_add(1, Ordering::SeqCst);
+                self.count();
+                Ok(())
+            }
+            Err(e) => match meter.failure {
+                Some(f) => Err(anyhow::anyhow!("file {id} in this store is damaged: {f}")),
+                None => Err(e),
+            },
+        }
     }
 
     pub(super) fn run(&self, j: &Job) -> Result<()> {

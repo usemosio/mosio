@@ -100,6 +100,7 @@ mod font_probe;
 mod hardening_tests;
 mod hub_client;
 mod hub_cloud;
+mod hub_presign;
 mod hub_projects;
 mod hub_render;
 mod hub_review;

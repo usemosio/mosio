@@ -206,9 +206,35 @@ struct Hub {
     renders: Arc<crate::hub_render::Renders>,
     /// visitors of review links (`/review/{share}`): their rate windows and the comment writes
     review: crate::hub_review::Review,
+    /// presigned uploads to S3-compatible storage, when `MOSIO_HUB_S3_*` is set
+    presign: Option<Arc<crate::hub_presign::Presign>>,
 }
 
 impl Hub {
+    /// A presigned-upload request (`uploads/{id}/presign|complete`, `jobs/{id}`), answered; `None` for the rest of the
+    /// protocol, or when the Hub has no storage.
+    fn presign_route(
+        self: &Arc<Self>,
+        req: &Req,
+        remote: &Arc<FileRemote>,
+        owner: &str,
+        project: &str,
+    ) -> Option<crate::remote_serve::Resp<'static>> {
+        let p = self.presign.as_ref()?;
+        let rest = req.path.strip_prefix("/v1/")?;
+        let room = match self.access() {
+            Ok(a) => a.quota_of(owner).map(|limit| limit.saturating_sub(self.used(owner))),
+            Err(e) => return Some(error_resp(&e)),
+        };
+        let (hub, who) = (self.clone(), owner.to_string());
+        let ctx = crate::hub_presign::Ctx { owner, project, remote: remote.clone(), room, added: Box::new(move |n| hub.add_used(&who, n)) };
+        let out = p.route(&req.method, rest, &req.body, ctx)?;
+        Some(match out {
+            Ok((status, v)) => json_resp(status, &v),
+            Err(e) => error_resp(&e),
+        })
+    }
+
     fn caller(&self, req: &Req, access: &Access) -> Result<Option<Caller>> {
         let Some(raw) = req.auth.as_deref().and_then(|a| a.strip_prefix("Bearer ")).map(str::trim).filter(|t| !t.is_empty()) else {
             return Ok(None);
@@ -371,7 +397,67 @@ fn upload_bytes(req: &Req) -> u64 {
         .unwrap_or(req.len)
 }
 
-fn handle(stream: TcpStream, hub: &Hub) {
+/// What kind of request this is, for the log: never names, ids or tokens.
+fn route_class(method: &str, path: &str) -> String {
+    let path = path.split('?').next().unwrap_or("");
+    let lower = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_lowercase());
+    let class = if matches!(path, "/" | "/index.html") {
+        "home".to_string()
+    } else if path.starts_with("/review/") || path.starts_with("/r/") {
+        "review".to_string()
+    } else if path.starts_with("/v/") {
+        "video".to_string()
+    } else if let Some(api) = path.strip_prefix("/api/v1/") {
+        let segs: Vec<&str> = api.split('/').collect();
+        match segs.as_slice() {
+            ["projects", _, _, "renders"] => "api:renders.create".into(),
+            ["renders", _, "video"] => "api:renders.video".into(),
+            ["renders", _, _] => "api:renders.comments".into(),
+            ["renders", _] => "api:render".into(),
+            [first, ..] if lower(first) => format!("api:{first}"),
+            _ => "api:other".into(),
+        }
+    } else if let Some(i) = path.find("/v1/") {
+        let mut segs = path[i + 4..].split('/');
+        match (segs.next(), segs.next()) {
+            (Some("objects"), Some(kind)) if crate::remote::Kind::parse(kind).is_some() => format!("sync:objects.{kind}"),
+            (Some(first), _) if lower(first) => format!("sync:{first}"),
+            _ => "sync:other".into(),
+        }
+    } else {
+        "other".to_string()
+    };
+    format!("{} {class}", method.chars().filter(char::is_ascii_uppercase).take(7).collect::<String>())
+}
+
+/// One JSON line per request on stderr (`MOSIO_HUB_LOG=off` turns it off): the route class, status, bytes in and out,
+/// milliseconds and user agent, so the operator sees which requests are long and which clients still use an old path.
+/// Tokens, paths and addresses are left out.
+fn log_request(req: &Req, class: &str, status: u16, bytes_out: u64, started: Instant) {
+    if std::env::var("MOSIO_HUB_LOG").is_ok_and(|v| v == "off") {
+        return;
+    }
+    let at = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let line = json!({
+        "at": at,
+        "route": class,
+        "status": status,
+        "in": req.len,
+        "out": bytes_out,
+        "ms": u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+        "ua": req.user_agent.as_deref().unwrap_or(""),
+    });
+    eprintln!("{line}");
+}
+
+fn body_len(r: &crate::remote_serve::Resp<'_>) -> u64 {
+    match &r.body {
+        crate::remote_serve::Body::Bytes(b) => b.len() as u64,
+        crate::remote_serve::Body::Stream(_, n) => *n,
+    }
+}
+
+fn handle(stream: TcpStream, hub: &Arc<Hub>) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(120)));
     let _ = stream.set_nodelay(true);
     let Ok(mut out) = stream.try_clone() else { return };
@@ -387,6 +473,8 @@ fn handle(stream: TcpStream, hub: &Hub) {
             }
         };
         let keep = req.keep_alive;
+        let started = Instant::now();
+        let class = route_class(&req.method, &req.path);
         // the home page: what this server is and how to use it (a browser that opens the address gets a page, not an error)
         if req.method == "GET" && matches!(req.path.split('?').next(), Some("/" | "/index.html")) {
             let resp = crate::remote_serve::Resp {
@@ -396,7 +484,10 @@ fn handle(stream: TcpStream, hub: &Hub) {
                 content_range: None,
             };
             let extra = "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n";
-            if write_resp_with(&mut out, resp, keep, extra).is_err() || !keep {
+            let (status, n) = (resp.status, body_len(&resp));
+            let sent = write_resp_with(&mut out, resp, keep, extra);
+            log_request(&req, &class, status, n, started);
+            if sent.is_err() || !keep {
                 return;
             }
             continue;
@@ -404,7 +495,10 @@ fn handle(stream: TcpStream, hub: &Hub) {
         // review links: no token, the share id is the capability
         if req.path.starts_with("/review/") || req.path.starts_with("/r/") {
             let (resp, extra) = crate::hub_review::handle(&hub.review, &hub.renders, &req, peer);
-            if write_resp_with(&mut out, resp, keep, &extra).is_err() || !keep {
+            let (status, n) = (resp.status, body_len(&resp));
+            let sent = write_resp_with(&mut out, resp, keep, &extra);
+            log_request(&req, &class, status, n, started);
+            if sent.is_err() || !keep {
                 return;
             }
             continue;
@@ -412,7 +506,10 @@ fn handle(stream: TcpStream, hub: &Hub) {
         // the render API and public video links; everything else is the sync protocol
         if req.path.starts_with("/api/") || req.path.starts_with("/v/") {
             let (resp, extra) = hub.render_api(&req).unwrap_or_else(|e| (error_resp(&e), String::new()));
-            if write_resp_with(&mut out, resp, keep, &extra).is_err() || !keep {
+            let (status, n) = (resp.status, body_len(&resp));
+            let sent = write_resp_with(&mut out, resp, keep, &extra);
+            log_request(&req, &class, status, n, started);
+            if sent.is_err() || !keep {
                 return;
             }
             continue;
@@ -420,18 +517,33 @@ fn handle(stream: TcpStream, hub: &Hub) {
         let gate = authorize(hub, &mut req);
         let ok = match gate {
             Err(e) => {
-                let _ = write_resp(&mut out, error_resp(&e), false); // an upload body may be unread
+                let resp = error_resp(&e);
+                let (status, n) = (resp.status, body_len(&resp));
+                let _ = write_resp(&mut out, resp, false); // an upload body may be unread
+                log_request(&req, &class, status, n, started);
                 false
             }
             Ok(Gate::Refuse(r, wait)) => {
                 let extra = wait.map(|w| format!("Retry-After: {w}\r\n")).unwrap_or_default();
+                let (status, n) = (r.status, body_len(&r));
                 let _ = write_resp_with(&mut out, r, false, &extra);
+                log_request(&req, &class, status, n, started);
                 false
             }
-            Ok(Gate::Pass(remote, owner)) => {
+            Ok(Gate::Pass(remote, owner, project)) => {
                 let mut keep = keep;
+                if let Some(resp) = hub.presign_route(&req, &remote, &owner, &project) {
+                    let (status, n) = (resp.status, body_len(&resp));
+                    let sent = write_resp(&mut out, resp, keep).is_ok();
+                    log_request(&req, &class, status, n, started);
+                    if !sent || !keep {
+                        return;
+                    }
+                    continue;
+                }
+                let features: &[&str] = if hub.presign.is_some() { &["presign"] } else { &[] };
                 let mut body = (&mut reader).take(if req.stream { req.len } else { 0 });
-                let resp = route(&remote, &req, &mut body).unwrap_or_else(|e| {
+                let resp = route(&remote, &req, &mut body, features).unwrap_or_else(|e| {
                     keep = false;
                     error_resp(&e)
                 });
@@ -445,7 +557,10 @@ fn handle(stream: TcpStream, hub: &Hub) {
                         keep = false;
                     }
                 }
-                write_resp(&mut out, resp, keep).is_ok() && keep
+                let (status, n) = (resp.status, body_len(&resp));
+                let sent = write_resp(&mut out, resp, keep).is_ok();
+                log_request(&req, &class, status, n, started);
+                sent && keep
             }
         };
         if !ok {
@@ -455,7 +570,8 @@ fn handle(stream: TcpStream, hub: &Hub) {
 }
 
 enum Gate {
-    Pass(Arc<FileRemote>, String),
+    /// the project's store, its owner and its name
+    Pass(Arc<FileRemote>, String, String),
     /// the refusal, and the `Retry-After` seconds of a rate limit
     Refuse(crate::remote_serve::Resp<'static>, Option<u64>),
 }
@@ -507,16 +623,28 @@ fn authorize(hub: &Hub, req: &mut Req) -> Result<Gate> {
         req.body = serde_json::to_vec(&v)?;
     }
     req.path = format!("/v1/{rest}");
-    Ok(Gate::Pass(remote, owner.to_string()))
+    Ok(Gate::Pass(remote, owner.to_string(), project.to_string()))
 }
 
 /// Serve the Hub in `root` on `listener` until `stop` is set.
 pub fn serve_on(listener: TcpListener, root: &Path, stop: Arc<AtomicBool>) -> Result<()> {
     let issuer = std::env::var("MOSIO_HUB_CLOUD_ISSUER").ok();
-    serve_with_cloud(listener, root, stop, issuer.as_deref())
+    serve_full(listener, root, stop, issuer.as_deref(), crate::hub_presign::S3::from_env()?)
 }
 
+#[cfg(test)]
 fn serve_with_cloud(listener: TcpListener, root: &Path, stop: Arc<AtomicBool>, issuer: Option<&str>) -> Result<()> {
+    serve_full(listener, root, stop, issuer, None)
+}
+
+fn serve_full(
+    listener: TcpListener,
+    root: &Path,
+    stop: Arc<AtomicBool>,
+    issuer: Option<&str>,
+    s3: Option<crate::hub_presign::S3>,
+) -> Result<()> {
+    let presign = s3.map(|s| crate::hub_presign::Presign::new(s, root)).transpose()?.map(Arc::new);
     let hub = Arc::new(Hub {
         root: root.to_path_buf(),
         access: Mutex::new((None, Arc::new(Access::default()))),
@@ -530,6 +658,7 @@ fn serve_with_cloud(listener: TcpListener, root: &Path, stop: Arc<AtomicBool>, i
             root,
             std::env::var("MOSIO_HUB_RENDER_WORKERS").ok().and_then(|n| n.parse().ok()).unwrap_or(1),
         )?,
+        presign,
     });
     hub.access()?; // a broken access.json fails at start, not on the first request
     // retention: finished renders and throwaway ci-* takes go after MOSIO_HUB_RENDER_TTL_DAYS (default 14; 0 keeps them)
@@ -627,6 +756,9 @@ pub fn new_token(root: &Path, user: &str, grants: &[String]) -> Result<Value> {
 
 #[cfg(test)]
 mod projects_tests;
+
+#[cfg(test)]
+mod presign_tests;
 
 #[cfg(test)]
 mod tests {
@@ -1126,6 +1258,22 @@ mod tests {
     }
 
     #[test]
+    fn the_log_names_the_route_but_never_its_owner_project_or_id() {
+        let id = "a".repeat(64);
+        assert_eq!(route_class("GET", "/"), "GET home");
+        assert_eq!(route_class("PUT", &format!("/sync/acme/promo/v1/uploads/{id}")), "PUT sync:uploads");
+        assert_eq!(route_class("GET", &format!("/sync/acme/promo/v1/objects/blob/{id}")), "GET sync:objects.blob");
+        assert_eq!(route_class("POST", "/sync/acme/promo/v1/check?x=1"), "POST sync:check");
+        assert_eq!(route_class("POST", "/api/v1/projects/acme/promo/renders"), "POST api:renders.create");
+        assert_eq!(route_class("GET", "/api/v1/renders/r_secret/video"), "GET api:renders.video");
+        assert_eq!(route_class("GET", "/v/share123.mp4"), "GET video");
+        assert_eq!(route_class("GET", "/review/share123"), "GET review");
+        for c in [route_class("GET", "/api/v1/renders/r_secret"), route_class("PUT", "/sync/acme/promo/v1/Evil/x")] {
+            assert!(!c.contains("secret") && !c.contains("acme") && !c.contains("Evil"), "{c}");
+        }
+    }
+
+    #[test]
     fn upload_size_from_the_content_range_or_length() {
         let mut r = Req {
             method: "PUT".into(),
@@ -1139,6 +1287,7 @@ mod tests {
             range: None,
             host: None,
             browser: false,
+            user_agent: None,
         };
         assert_eq!(upload_bytes(&r), 900);
         r.content_range = None;

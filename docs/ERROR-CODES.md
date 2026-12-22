@@ -600,6 +600,7 @@ time and name the field or file involved.
 | `E_SYNC_MISSING` | `crates/mosio/src/remote/file.rs` |  |
 | `E_SYNC_NO_REF` | `crates/mosio/src/sync/fetch.rs` | the remote |
 | `E_SYNC_OFFSET` | `crates/mosio/src/hub_render.rs` | the blob has |
+| `E_SYNC_PENDING` | `crates/mosio/src/remote_serve.rs` |  |
 | `E_SYNC_PROTOCOL` | `crates/mosio/src/hub_projects.rs` | not a Mosio remote path |
 | `E_SYNC_TAG_EXISTS` | `crates/mosio/src/remote/mod.rs` |  |
 | `E_TAG_EXISTS` | `crates/mosio/src/takes.rs` | there is already a tag or take named |

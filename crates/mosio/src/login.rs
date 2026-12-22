@@ -129,6 +129,7 @@ impl Http {
             .timeout_connect(Some(timeout.min(Duration::from_secs(15))))
             // a token request must not be replayed at another host
             .max_redirects(0)
+            .user_agent(crate::remote::user_agent())
             .build();
         Http { agent: ureq::Agent::new_with_config(cfg) }
     }
