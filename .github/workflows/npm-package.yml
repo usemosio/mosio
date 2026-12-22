@@ -43,7 +43,7 @@ on:
         type: string
         default: latest
       npm:
-        description: "Publish to npm (false: only the GitHub release with its archives and attestation; Homebrew skips too)"
+        description: "Publish to npm (false: publish the GitHub release and update Homebrew without publishing to npm)"
         type: boolean
         default: true
 
@@ -560,9 +560,8 @@ jobs:
         run: |
           cp "$BUNDLE" out/release/mosio.sigstore.json
           gh release upload "v$VERSION" out/release/mosio.sigstore.json --clobber --repo "${{ github.repository }}"
-      # Skips cleanly without the HOMEBREW_TAP_TOKEN secret (a token with write access to usemosio/homebrew-tap) and for prereleases.
+      # Skips cleanly without the HOMEBREW_TAP_DEPLOY_KEY secret (a write deploy key on usemosio/homebrew-tap) and for prereleases.
       - name: Update the Homebrew formula
-        if: inputs.npm
         env:
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
         run: scripts/homebrew-formula.sh "$VERSION" out/release/SHA256SUMS --out out/release/mosio.rb --push

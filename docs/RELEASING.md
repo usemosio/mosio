@@ -17,7 +17,7 @@ a `-`). That one run:
    and moves `latest` and `next` together (npm trusted publishing; `NPM_TOKEN` is the fallback);
 3. creates the GitHub release `v0.1.0` with `mosio-<platform>.tar.gz` / `.zip`, `SHA256SUMS` and a build-provenance
    attestation (`mosio.sigstore.json`): what `install.sh` and `install.ps1` download and check;
-4. updates `Formula/mosio.rb` in `usemosio/homebrew-tap` (skipped without `HOMEBREW_TAP_TOKEN`, and for prereleases).
+4. updates `Formula/mosio.rb` in `usemosio/homebrew-tap` (skipped without `HOMEBREW_TAP_DEPLOY_KEY`, and for prereleases).
 
 Then prove the one-line installers against it: `gh workflow run installers.yml -R usemosio/mosio` runs `install.ps1` as a
 new Windows user (Windows PowerShell and PowerShell 7) and `install.sh` as a new user on a bare Debian, each requiring the
@@ -29,7 +29,7 @@ signature check (it also runs weekly; a release made by the workflow does not st
 |---|---|---|
 | `NPM_TOKEN` | npm-package.yml `publish` (fallback to trusted publishing) | trusted publishing only; a package npm does not know yet cannot be published |
 | `MOSIO_CLI_SENTRY_DSN` | npm-package.yml builds (crash reports of release binaries) | binaries carry no DSN, so no crash reports |
-| `HOMEBREW_TAP_TOKEN` | npm-package.yml `release` (write access to `usemosio/homebrew-tap`) | the Homebrew step skips |
+| `HOMEBREW_TAP_DEPLOY_KEY` | npm-package.yml `release` (a write deploy key on `usemosio/homebrew-tap`) | the Homebrew step skips |
 | `REGISTRY_MIRROR_TOKEN` | registry-mirror.yml (write access to `usemosio/registry`) | scheduled runs skip with a notice |
 
 Pull requests from forks never see these secrets; every job they run works without them.
