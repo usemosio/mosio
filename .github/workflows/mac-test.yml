@@ -9,6 +9,10 @@ name: mac-test
 on:
   workflow_dispatch:
     inputs:
+      homebrew:
+        description: "Run only the Homebrew install on Namespace macOS"
+        type: boolean
+        default: false
       cli:
         description: "npm spec to install, e.g. @usemosio/cli@next or @usemosio/cli@0.1.0-next.1"
         type: string
@@ -19,6 +23,7 @@ permissions:
 
 jobs:
   journey:
+    if: ${{ !inputs.homebrew }}
     name: ${{ matrix.name }}
     # Mac legs on Depot macOS when the repository variable USE_DEPOT_MACOS is 'true' (always in the private mirror), else
     # GitHub's macos-latest; Windows on Depot only in the private mirror. MACOS_RUNNER='namespace' puts the Mac legs on
@@ -54,3 +59,17 @@ jobs:
           name: ${{ matrix.name }}
           path: ${{ runner.temp }}/journey/out
           retention-days: 1
+
+  homebrew:
+    if: github.repository == 'usemosio/mosio' && inputs.homebrew
+    runs-on: nscloud-macos-sequoia-arm64-6x14
+    timeout-minutes: 15
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_ANALYTICS: "1"
+    steps:
+      - name: Install Mosio from the public tap
+        run: |
+          brew install usemosio/tap/mosio
+          "$(brew --prefix)/bin/mosio" --version
+          brew test usemosio/tap/mosio
