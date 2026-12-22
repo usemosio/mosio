@@ -37,10 +37,11 @@ https://github.com/user-attachments/assets/ff52deaf-bc49-4738-8338-4d36501fad1f
 ```sh
 curl -fsSL https://mosio.me/install | sh          # Linux x86-64, macOS 13.3+ (no Node needed)
 irm https://mosio.me/install.ps1 | iex            # Windows x64, in PowerShell (no Node needed)
+brew install usemosio/tap/mosio                  # macOS and Linux x86-64
 npm i -g @usemosio/cli                            # any of the three, with Node 22.12 or newer
 ```
 
-That installs the `mosio` command. The scripts check the download against the release's SHA-256 sums and then run `mosio setup`, which downloads a pinned Chromium, FFmpeg, fonts and scene libraries once (about 200 MB, each file checked against its SHA-256); after npm, run `mosio setup` yourself (the first render also does it). Then `mosio doctor` checks the machine and says how to fix anything missing, such as the one `apt-get install` line for Chromium's system libraries on a bare Linux. Details: [`docs/INSTALL.md`](docs/INSTALL.md).
+That installs the `mosio` command. The scripts check the download against the release's SHA-256 sums and then run `mosio setup`, which downloads a pinned Chromium, FFmpeg, fonts and scene libraries once (about 200 MB, each file checked against its SHA-256); after Homebrew or npm, run `mosio setup` yourself (the first render also does it). Then `mosio doctor` checks the machine and says how to fix anything missing, such as the one `apt-get install` line for Chromium's system libraries on a bare Linux. Details: [`docs/INSTALL.md`](docs/INSTALL.md).
 
 Mosio is in preview (`0.1.0-next`, see [`CHANGELOG.md`](CHANGELOG.md)). It runs on Linux x86-64, macOS 13.3+ (Apple silicon or Intel) and Windows x64. What works, what is experimental and what is not supported: [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md).
 

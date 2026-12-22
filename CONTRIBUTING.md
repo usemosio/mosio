@@ -157,7 +157,7 @@ To cut a release, see [`docs/RELEASING.md`](docs/RELEASING.md) (`scripts/release
   ```
 
 - Homebrew: `packaging/homebrew/mosio.rb.tmpl` is rendered by `scripts/homebrew-formula.sh VERSION SHA256SUMS` and pushed to
-  `usemosio/homebrew-tap` (`Formula/mosio.rb`) when the repository secret `HOMEBREW_TAP_TOKEN` (write access to that repo)
+  `usemosio/homebrew-tap` (`Formula/mosio.rb`) when the repository secret `HOMEBREW_TAP_DEPLOY_KEY` (a write deploy key on that repo)
   exists; without it the step is skipped. Prereleases never touch the formula. To render by hand:
   `scripts/homebrew-formula.sh 0.1.0 SHA256SUMS --out mosio.rb`.
 

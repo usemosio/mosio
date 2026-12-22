@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Render packaging/homebrew/mosio.rb.tmpl for one version from the release's SHA256SUMS and, with --push and a
-# HOMEBREW_TAP_TOKEN in the environment, commit it to usemosio/homebrew-tap as Formula/mosio.rb.
+# HOMEBREW_TAP_DEPLOY_KEY in the environment, commit it to usemosio/homebrew-tap as Formula/mosio.rb.
 #
 #   scripts/homebrew-formula.sh VERSION SHA256SUMS [--out FILE] [--push]
 #
@@ -30,26 +30,40 @@ for v in "$A" "$X" "$L"; do printf '%s' "$v" | grep -Eq '^[0-9a-f]{64}$' || { ec
 render() {
   sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA256_DARWIN_ARM64@/$A/" -e "s/@SHA256_DARWIN_X64@/$X/" -e "s/@SHA256_LINUX_X64@/$L/" "$HERE/../packaging/homebrew/mosio.rb.tmpl"
 }
-formula=$(mktemp)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+formula="$work/mosio.rb"
 render > "$formula"
 if grep -q '@[A-Z0-9_]*@' "$formula"; then echo "homebrew-formula: unreplaced placeholder in the formula" >&2; exit 1; fi
 if [ -n "$OUTF" ]; then cp "$formula" "$OUTF"; else cat "$formula"; fi
 
-if [ "$PUSH" != 1 ]; then rm -f "$formula"; exit 0; fi
-if [ -z "${HOMEBREW_TAP_TOKEN:-}" ]; then echo "homebrew-formula: HOMEBREW_TAP_TOKEN is not set; not updating $TAP" >&2; rm -f "$formula"; exit 0; fi
-case "$VERSION" in *-*) echo "homebrew-formula: $VERSION is a prerelease; not updating $TAP" >&2; rm -f "$formula"; exit 0 ;; esac
+if [ "$PUSH" != 1 ]; then exit 0; fi
+case "$VERSION" in *-*) echo "homebrew-formula: $VERSION is a prerelease; not updating $TAP"; exit 0 ;; esac
+if [ -z "${HOMEBREW_TAP_DEPLOY_KEY:-}" ]; then
+  echo "::warning::HOMEBREW_TAP_DEPLOY_KEY is not set; the Homebrew tap was not updated"
+  exit 0
+fi
 
-echo "::add-mask::$HOMEBREW_TAP_TOKEN" 2>/dev/null || true
-auth=$(printf 'x-access-token:%s' "$HOMEBREW_TAP_TOKEN" | base64 | tr -d '\n')
-g() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" -c user.name=mosio-release -c user.email=release@mosio.me "$@"; }
-work=$(mktemp -d)
-trap 'rm -rf "$work" "$formula"' EXIT
-g clone --quiet --depth 1 "https://github.com/$TAP.git" "$work/tap"
-mkdir -p "$work/tap/Formula"
-cp "$formula" "$work/tap/Formula/mosio.rb"
+(umask 077; printf '%s\n' "$HOMEBREW_TAP_DEPLOY_KEY" > "$work/deploy-key")
+unset HOMEBREW_TAP_DEPLOY_KEY
+# GitHub's published Ed25519 host key.
+printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$work/known-hosts"
+GIT_SSH_COMMAND="ssh -i $(printf '%q' "$work/deploy-key") -o UserKnownHostsFile=$(printf '%q' "$work/known-hosts") -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o BatchMode=yes"
+export GIT_SSH_COMMAND
+
+git clone --quiet --depth 1 "git@github.com:$TAP.git" "$work/tap"
 cd "$work/tap"
-if [ -z "$(git status --porcelain Formula/mosio.rb)" ]; then echo "homebrew-formula: $TAP already has mosio $VERSION"; exit 0; fi
+mkdir -p Formula
+cp "$formula" Formula/mosio.rb
 git add Formula/mosio.rb
-g commit --quiet -m "mosio $VERSION"
-g push --quiet origin HEAD
-echo "homebrew-formula: pushed mosio $VERSION to $TAP"
+if [ -n "${HOMEBREW_TAP_TEST_BRANCH:-}" ]; then
+  git -c user.name=bedulweb -c user.email=34524528+bedulweb@users.noreply.github.com \
+    commit --quiet --allow-empty -m "Test Homebrew formula update for $VERSION"
+  git push origin "HEAD:refs/heads/$HOMEBREW_TAP_TEST_BRANCH"
+elif git diff --cached --quiet -- Formula/mosio.rb; then
+  echo "homebrew-formula: $TAP already has mosio $VERSION"
+else
+  git -c user.name=bedulweb -c user.email=34524528+bedulweb@users.noreply.github.com \
+    commit --quiet -m "mosio $VERSION"
+  git push origin HEAD
+fi
