@@ -9,7 +9,7 @@
 #   3. starts .github/workflows/npm-package.yml on main with publish=true, version=VERSION and dist_tag latest (next for a
 #      version with a `-`). That run builds and proves every platform, publishes @usemosio/cli and its four platform
 #      packages to npm, then creates the GitHub release vVERSION (platform archives, SHA256SUMS, a build-provenance
-#      attestation) and updates the Homebrew tap when HOMEBREW_TAP_TOKEN is set.
+#      attestation) and updates the Homebrew tap when HOMEBREW_TAP_DEPLOY_KEY is set.
 #
 # --dry-run changes nothing locally or on GitHub except the workflow run, which packs and runs `npm publish --dry-run`
 # (no npm publish, no GitHub release). --no-npm makes only the GitHub release (archives, SHA256SUMS, attestation): no npm,

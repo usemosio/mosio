@@ -13,6 +13,10 @@ on:
         description: "Run only the Homebrew install on Namespace macOS"
         type: boolean
         default: false
+      homebrew_release_dry_run:
+        description: "Push a test formula to a temporary tap branch"
+        type: boolean
+        default: false
       cli:
         description: "npm spec to install, e.g. @usemosio/cli@next or @usemosio/cli@0.1.0-next.1"
         type: string
@@ -23,7 +27,7 @@ permissions:
 
 jobs:
   journey:
-    if: ${{ !inputs.homebrew }}
+    if: ${{ !inputs.homebrew && !inputs.homebrew_release_dry_run }}
     name: ${{ matrix.name }}
     # Mac legs on Depot macOS when the repository variable USE_DEPOT_MACOS is 'true' (always in the private mirror), else
     # GitHub's macos-latest; Windows on Depot only in the private mirror. MACOS_RUNNER='namespace' puts the Mac legs on
@@ -73,3 +77,31 @@ jobs:
           brew install usemosio/tap/mosio
           "$(brew --prefix)/bin/mosio" --version
           brew test usemosio/tap/mosio
+
+  homebrew-release-dry-run:
+    if: github.repository == 'usemosio/mosio' && inputs.homebrew_release_dry_run
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the latest stable release checksums
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Push a formula to a temporary branch
+        env:
+          HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+          HOMEBREW_TAP_TEST_BRANCH: homebrew-release-test-${{ github.run_id }}-${{ github.run_attempt }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          if [ -z "$HOMEBREW_TAP_DEPLOY_KEY" ]; then
+            echo "::error::HOMEBREW_TAP_DEPLOY_KEY is required for the tap push test"
+            exit 1
+          fi
+          scripts/homebrew-formula.sh "$RELEASE_TAG" SHA256SUMS --push

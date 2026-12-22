@@ -82,7 +82,7 @@ into `$MOSIO_HOME` and checks every file against `toolchain.lock.json` (built in
 can be run again any time (`--check` only reports, `--force` downloads again). Later commands find the default home on
 their own. The npm package is the same binary behind a small Node shim.
 
-Homebrew (macOS, Linux x86-64; stable releases only, once the tap exists):
+For stable releases on macOS or Linux x86-64, use Homebrew.
 
 ```sh
 brew install usemosio/tap/mosio
