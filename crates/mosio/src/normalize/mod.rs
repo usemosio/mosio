@@ -222,5 +222,22 @@ pub(crate) fn fix_cmd(dir: &Path) -> Result<Value> {
     if !is_project(dir) {
         anyhow::bail!("E_NO_PROJECT: {} has no mosio.json and no scenes/ folder", dir.display());
     }
-    Ok(run(dir)?.to_json())
+    // a scene at the project root (how imports used to lay out a single-HTML video) moves into scenes/, where the
+    // Studio can write it; only here, never in the automatic pass before a render (#39)
+    let (moved, _) = crate::scene_layout::relayout(dir)?;
+    let mut out = run(dir)?.to_json();
+    if !moved.is_empty() {
+        let note = json!({
+            "code": "W_NORMALIZED_LAYOUT",
+            "message": format!("moved {} scene(s) from the project root into scenes/ and gave their texts ids: {}", moved.len(),
+                moved.iter().filter_map(|m| Some(format!("{} -> {}", m["from"].as_str()?, m["to"].as_str()?))).collect::<Vec<_>>().join(", ")),
+            "fix": "nothing to do: the Studio can now edit the scene",
+        });
+        if let Some(w) = out.get_mut("warnings").and_then(Value::as_array_mut) {
+            w.insert(0, note);
+        }
+        out["moved"] = Value::Array(moved);
+        out["changed"] = Value::Bool(true);
+    }
+    Ok(out)
 }

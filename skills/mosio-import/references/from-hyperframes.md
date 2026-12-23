@@ -17,7 +17,10 @@ What it does:
   `data-composition-src` sub-composition) starts that does not span the whole video; with none of those, at a numeric
   GSAP label (`tl.addLabel("name", 3)`). Scenes go to `scenes/NN-<id>.html`, named after the clip's id or the label,
   and the JSON lists them in `scenes`. Clips that last the whole video are in every scene. With no boundary the project
-  stays one scene (id `main`, file `index.html`);
+  is one scene (id `main`, file `scenes/01-main.html`). Relative `src`, `href` and `url()` references become
+  root-absolute (`/a.png`), so they still point at the same files from `scenes/`;
+- gives text elements a `data-mosio-id` (`<scene>/<tag>-<n>`, as `mosio ids --write` does), so the Studio's inline
+  text edits can address them;
 - copies every other file into DST and declares it as an asset (skipping `node_modules`, `renders`, `out`, `.git`;
   links are never followed and are listed as `skipped_symlinks`);
 - points the GSAP script (a CDN URL, or a local `gsap.min.js` reference) at Mosio's pinned GSAP; a vendored copy is kept
@@ -43,7 +46,7 @@ Work through these in order; run `mosio check DST` after each.
    declare them anyway (`$SK/scripts/fonts.sh DST` from the `mosio-engine` skill) so the project renders the same
    elsewhere. Any other family without a file falls back, and `mosio inspect DST` reports `E_FONT_FALLBACK`: add the
    file, an `@font-face` with the family name stored in it, and declare it.
-3. **IDs.** `mosio ids DST --write` adds `data-mosio-id` to text and animated elements, but the ids are positional
+3. **IDs.** The import already added `data-mosio-id` to text elements (`mosio ids DST --write` adds any missing), but the ids are positional
    (`main/div-1`, `main/span-2`, ...). Rename the ones a person will edit to names (`main/headline`, `main/tagline`);
    per-letter spans can keep the generated ids.
 4. **Sub-compositions.** A project that mounts other compositions (`data-composition-src`) arrives as one page that

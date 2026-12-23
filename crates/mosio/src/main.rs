@@ -156,6 +156,7 @@ mod safefs;
 mod sandbox;
 mod scene_audio;
 mod scene_edit;
+mod scene_layout;
 mod seccomp;
 mod server;
 mod setup;
