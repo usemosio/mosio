@@ -97,28 +97,52 @@ impl FsBlobStore {
             if self.root.ident(&rel).ok().flatten() != Some(id_now) {
                 continue; // published or removed while this writer waited
             }
-            std::io::Seek::seek(&mut file, std::io::SeekFrom::End(0)).map_err(|e| io("seeking partial copy", e))?;
-            return Ok(Partial { file, id: id.to_ascii_lowercase() });
+            let end = std::io::Seek::seek(&mut file, std::io::SeekFrom::End(0)).map_err(|e| io("seeking partial copy", e))?;
+            let mut part = Partial { file, id: id.to_ascii_lowercase(), hasher: blake3::Hasher::new(), hashed: 0 };
+            if end > 0 {
+                // what an earlier writer left: hashed once here, so finishing never reads the whole copy again
+                self.hash_held(&rel, &mut part, end).map_err(|e| io("hashing partial copy", e))?;
+            }
+            return Ok(part);
         }
         Err(io("opening partial copy", "it keeps changing under the writer"))
     }
 
+    /// The first `len` bytes of the partial copy into `p`'s running hash.
+    fn hash_held(&self, rel: &Path, p: &mut Partial, len: u64) -> std::io::Result<()> {
+        // Unix: the lock is advisory and the copy is read by path (the held descriptor is write-only)
+        #[cfg(unix)]
+        let copied = {
+            let f = crate::safefs::open_nofollow(&self.dir.join(rel)).map_err(|e| std::io::Error::other(format!("{e:#}")))?;
+            std::io::copy(&mut f.take(len), &mut p.hasher)?
+        };
+        // Windows: the lock bars every other handle, this process's too, so the copy is read through the held one
+        #[cfg(windows)]
+        let copied = {
+            let _ = rel;
+            let mut f = &p.file;
+            std::io::Seek::seek(&mut f, std::io::SeekFrom::Start(0))?;
+            let n = std::io::copy(&mut f.take(len), &mut p.hasher)?;
+            std::io::Seek::seek(&mut f, std::io::SeekFrom::End(0))?;
+            n
+        };
+        if copied != len {
+            return Err(std::io::Error::new(std::io::ErrorKind::UnexpectedEof, "the partial copy shrank while it was read"));
+        }
+        p.hashed = len;
+        Ok(())
+    }
+
     /// Check the partial copy against `id` (the whole BLAKE3 and `total` bytes) and publish it as the blob; on a mismatch
-    /// the copy is deleted (a later transfer starts from nothing) and the error is `Mismatch`.
+    /// the copy is deleted (a later transfer starts from nothing) and the error is `Mismatch`. The hash is the one kept
+    /// while the copy was written; only a copy whose running hash fell behind (a failed write) is read again.
     pub fn finish_partial(&self, p: Partial, total: u64) -> Result<PutOutcome, StoreError> {
         let id = p.id.clone();
         let len = p.file.metadata().map_err(|e| io("stat partial copy", e))?.len();
-        // Unix: the lock is advisory and the copy is hashed by path (the held descriptor is write-only)
-        #[cfg(unix)]
-        let actual = hash_file(&self.dir.join(Self::rel_partial(&id))).map_err(|e| io("hashing partial copy", e))?;
-        // Windows: the lock bars every other handle, this process's too, so the copy is read through the held one
-        #[cfg(windows)]
-        let actual = {
-            let mut f = &p.file;
-            std::io::Seek::seek(&mut f, std::io::SeekFrom::Start(0)).map_err(|e| io("hashing partial copy", e))?;
-            let mut h = blake3::Hasher::new();
-            h.update_reader(&mut f).map_err(|e| io("hashing partial copy", e))?;
-            h.finalize().to_hex().to_string()
+        let actual = if p.hashed() == len {
+            p.hasher.finalize().to_hex().to_string()
+        } else {
+            self.rehash_partial(&p).map_err(|e| io("hashing partial copy", e))?
         };
         if len != total || actual != id {
             let _ = self.root.remove_file(&Self::rel_partial(&id));
@@ -132,6 +156,22 @@ impl FsBlobStore {
         p.file.sync_all().map_err(|e| io("syncing partial copy", e))?;
         self.root.rename(&Self::rel_partial(&id), &Self::rel(&id)).map_err(|e| io("publishing blob", format!("{e:#}")))?;
         Ok(PutOutcome::Stored)
+    }
+
+    /// The whole partial copy hashed from the disk (the slow path of [`Self::finish_partial`]).
+    fn rehash_partial(&self, p: &Partial) -> anyhow::Result<String> {
+        #[cfg(unix)]
+        {
+            hash_file(&self.dir.join(Self::rel_partial(&p.id)))
+        }
+        #[cfg(windows)]
+        {
+            let mut f = &p.file;
+            std::io::Seek::seek(&mut f, std::io::SeekFrom::Start(0))?;
+            let mut h = blake3::Hasher::new();
+            h.update_reader(&mut f)?;
+            Ok(h.finalize().to_hex().to_string())
+        }
     }
 
     /// Blob `id`, an unchunked one, as a stream from byte `offset`, with its size. A raw blob is read from `offset`

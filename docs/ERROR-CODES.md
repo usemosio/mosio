@@ -235,7 +235,7 @@ time and name the field or file involved.
 | `E_HUB_FORBIDDEN` | `crates/mosio/src/hub_render.rs` |  |
 | `E_HUB_INVALID` | `crates/mosio/src/hub_review.rs` |  |
 | `E_HUB_NOT_FOUND` | `crates/mosio/src/hub_projects.rs` |  |
-| `E_HUB_QUOTA` | `crates/mosio/src/hub_review.rs` | this video already has |
+| `E_HUB_QUOTA` | `crates/mosio/src/hub_presign.rs` | this video already has |
 | `E_HUB_RATE` | `crates/mosio/src/hub_review.rs` |  |
 | `E_IDEMPOTENCY_CONFLICT` | `crates/mosio/src/revision/store.rs` | key ' |
 | `E_IDEMPOTENCY_KEY` | `crates/mosio/src/revision/model.rs` | the key must be 8 to 128 characters of letters, digits, '.', '_', ':' or '-' |
@@ -495,7 +495,7 @@ time and name the field or file involved.
 | `E_REMOTE_CORRUPT` | `crates/mosio/src/remote/mod.rs` |  |
 | `E_REMOTE_EXISTS` | `crates/mosio/src/remote/config.rs` |  |
 | `E_REMOTE_NAME` | `crates/mosio/src/remote/config.rs` |  |
-| `E_REMOTE_STORE` | `crates/mosio/src/hub_review.rs` | the Hub's answer names no revision for render |
+| `E_REMOTE_STORE` | `crates/mosio/src/hub_presign.rs` | creating |
 | `E_REMOTE_UNKNOWN` | `crates/mosio/src/main.rs` |  |
 | `E_REMOTE_UNREACHABLE` | `crates/mosio/src/hub_cloud.rs` | accepting a connection: |
 | `E_REMOTE_URL` | `crates/mosio/src/compile.rs` | --hub is the Hub's base URL (http:// or https://), got |
@@ -597,10 +597,11 @@ time and name the field or file involved.
 | `E_SYNC_FORMAT` | `crates/mosio/src/sync/push.rs` |  |
 | `E_SYNC_HASH` | `crates/mosio/src/remote/file.rs` |  |
 | `E_SYNC_LIMIT` | `crates/mosio/src/remote/file_remote.rs` | the body is over the limit |
-| `E_SYNC_MISSING` | `crates/mosio/src/remote/file.rs` |  |
+| `E_SYNC_MISSING` | `crates/mosio/src/hub_presign.rs` |  |
 | `E_SYNC_NO_REF` | `crates/mosio/src/sync/fetch.rs` | the remote |
 | `E_SYNC_OFFSET` | `crates/mosio/src/hub_render.rs` | the blob has |
-| `E_SYNC_PROTOCOL` | `crates/mosio/src/hub_projects.rs` | not a Mosio remote path |
+| `E_SYNC_PENDING` | `crates/mosio/src/hub_presign.rs` | the Hub restarted while it checked this upload; upload the file again |
+| `E_SYNC_PROTOCOL` | `crates/mosio/src/hub_presign.rs` | not a Mosio remote path |
 | `E_SYNC_TAG_EXISTS` | `crates/mosio/src/remote/mod.rs` |  |
 | `E_TAG_EXISTS` | `crates/mosio/src/takes.rs` | there is already a tag or take named |
 | `E_TAG_NOT_FOUND` | `crates/mosio/src/takes.rs` | there is no tag |

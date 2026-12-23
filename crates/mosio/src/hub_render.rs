@@ -6,15 +6,18 @@
 //! POST /api/v1/projects/{owner}/{project}/renders {revision, priority: preview|final}   write   202 {job}
 //! GET  /api/v1/renders?limit=&cursor=                                                    token   200 {items, next_cursor}
 //! GET  /api/v1/renders/{id}                                                              read    200 {job}
-//! GET  /api/v1/renders/{id}/video                                                        read    200 video/mp4
+//! GET  /api/v1/renders/{id}/video                                                        read    200 video/mp4 (302 to storage)
 //! GET  /api/v1/renders/{id}/comments                                                     read    200 {job, comments}
-//! GET  /v/{share}.mp4                                                                    anyone  200 video/mp4 (done jobs, Range)
+//! GET  /v/{share}.mp4                                                                    anyone  200 video/mp4 (done jobs, Range; 302)
 //! GET  /review/{share}  (+ /comments; the old /r/{share} redirects)                      anyone  review page and comments (hub_review.rs)
 //! ```
 //!
 //! The executor here runs on the Hub's own machine, one child `mosio` process per step (as the Hub's user, which is never
 //! root). A Cloud Run executor replaces `run_job` without changing the API. Jobs are files under
 //! `ROOT/renders/{id}/job.json`: a queued job survives a restart; a running one is marked failed (interrupted).
+//!
+//! With S3-compatible storage (`MOSIO_HUB_S3_*`), a finished video is also uploaded there, and its two video routes
+//! answer 302 to a one-hour presigned GET of that copy; until the upload is done (or when it failed) the Hub streams it.
 
 use crate::remote_serve::{Body, Req, Resp, json_resp};
 use anyhow::{Context, Result};
@@ -24,7 +27,7 @@ use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Jobs one owner may have queued or running at once.
@@ -70,11 +73,17 @@ pub struct Job {
     pub error_code: Option<String>,
     #[serde(default)]
     pub error: Option<String>,
+    /// the video is in the Hub's S3-compatible storage too
+    #[serde(default)]
+    pub stored: bool,
 }
 
 impl Job {
     fn view(&self) -> Value {
         let mut v = serde_json::to_value(self).unwrap_or(Value::Null);
+        if let Some(o) = v.as_object_mut() {
+            o.remove("stored");
+        }
         if self.state == "done" {
             v["video_url"] = json!(format!("/api/v1/renders/{}/video", self.id));
             v["share_url"] = json!(format!("/v/{}.mp4", self.share));
@@ -89,6 +98,8 @@ pub struct Renders {
     exe: PathBuf,
     jobs: Mutex<HashMap<String, Job>>,
     wake: Condvar,
+    /// the Hub's S3-compatible storage, when it has one: finished videos are copied there and served from it
+    storage: OnceLock<crate::hub_presign::S3>,
 }
 
 fn final_quality() -> String {
@@ -135,6 +146,7 @@ impl Renders {
             exe: std::env::current_exe().context("E_INTERNAL: cannot find the mosio executable")?,
             jobs: Mutex::new(jobs),
             wake: Condvar::new(),
+            storage: OnceLock::new(),
         });
         for j in r.jobs.lock().unwrap_or_else(|e| e.into_inner()).values() {
             r.save(j);
@@ -144,6 +156,22 @@ impl Renders {
             std::thread::spawn(move || r2.work());
         }
         Ok(r)
+    }
+
+    /// Copy finished videos to `s3` from now on, and serve them from it.
+    pub(crate) fn set_storage(&self, s3: crate::hub_presign::S3) {
+        let _ = self.storage.set(s3);
+    }
+
+    /// The storage's origin, for the review page's Content-Security-Policy.
+    pub(crate) fn storage_origin(&self) -> Option<&str> {
+        self.storage.get().map(|s| s.origin())
+    }
+
+    /// A presigned GET of the stored copy of done job `j`'s video; `None`: the Hub streams it.
+    fn stored_url(&self, j: &Job) -> Option<String> {
+        let s3 = self.storage.get().filter(|_| j.stored && j.state == "done")?;
+        Some(s3.get_url(&s3.video_key(&j.id)))
     }
 
     fn save(&self, j: &Job) {
@@ -181,9 +209,15 @@ impl Renders {
             })
             .map(|j| j.id.clone())
             .collect();
+        let stored: Vec<String> = old.iter().filter(|id| g.remove(*id).is_some_and(|j| j.stored)).cloned().collect();
+        drop(g);
         for id in &old {
-            g.remove(id);
             let _ = std::fs::remove_dir_all(self.root.join("renders").join(id));
+        }
+        if let Some(s3) = self.storage.get() {
+            for id in &stored {
+                s3.delete(&s3.video_key(id));
+            }
         }
         old
     }
@@ -259,6 +293,7 @@ impl Renders {
             sha256: None,
             error_code: None,
             error: None,
+            stored: false,
         };
         g.insert(j.id.clone(), j.clone());
         drop(g);
@@ -313,6 +348,13 @@ impl Renders {
                 }
             });
             let _ = std::fs::remove_dir_all(self.root.join("renders").join(&j.id).join("work"));
+            // a failed upload only leaves the Hub streaming the video
+            if let Some(s3) = self.storage.get()
+                && self.get(&j.id).is_some_and(|x| x.state == "done")
+                && s3.put_file(&s3.video_key(&j.id), &self.job_dir(&j.id).join("video.mp4")).is_ok()
+            {
+                self.update(&j.id, |x| x.stored = true);
+            }
         }
     }
 
@@ -491,8 +533,37 @@ fn parse_cursor(s: &str) -> Option<(u64, String)> {
     Some((at.parse().ok()?, id.to_string())).filter(|(_, id)| is_hex(id, 16))
 }
 
-/// Serve `/api/v1/...` render paths and `/v/...` links. `None`: not a render path.
-pub(crate) fn api(renders: &Renders, root: &Path, caller: Option<&crate::hub_serve::Caller>, req: &Req) -> Result<Option<Resp<'static>>> {
+/// Serve `/api/v1/...` render paths and `/v/...` links, with the extra header lines to send; `None`: not a render path.
+pub(crate) fn api(
+    renders: &Renders,
+    root: &Path,
+    caller: Option<&crate::hub_serve::Caller>,
+    req: &Req,
+) -> Result<Option<(Resp<'static>, String)>> {
+    if let Some(url) = video_redirect(renders, caller, req) {
+        return Ok(Some(crate::remote_serve::redirect_resp(&url)));
+    }
+    Ok(serve(renders, root, caller, req)?.map(|r| (r, String::new())))
+}
+
+/// The presigned URL a video route answers with when the video is in storage: `GET /v/{share}.mp4` of a done job, or
+/// `GET /api/v1/renders/{id}/video` for a caller who can read its project.
+fn video_redirect(renders: &Renders, caller: Option<&crate::hub_serve::Caller>, req: &Req) -> Option<String> {
+    if req.method != "GET" || renders.storage.get().is_none() {
+        return None;
+    }
+    let path = req.path.split('?').next().unwrap_or("");
+    let job = if let Some(rest) = path.strip_prefix("/v/") {
+        let share = rest.strip_suffix(".mp4").unwrap_or(rest);
+        renders.by_share(share).filter(|_| is_hex(share, 32))?
+    } else {
+        let id = path.strip_prefix("/api/v1/renders/")?.strip_suffix("/video")?;
+        renders.get(id).filter(|j| caller.is_some_and(|c| c.role(&j.owner, &j.project).is_some()))?
+    };
+    renders.stored_url(&job)
+}
+
+fn serve(renders: &Renders, root: &Path, caller: Option<&crate::hub_serve::Caller>, req: &Req) -> Result<Option<Resp<'static>>> {
     let path = req.path.split('?').next().unwrap_or("");
     if let Some(rest) = path.strip_prefix("/v/") {
         if req.method != "GET" {

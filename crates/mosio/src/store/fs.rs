@@ -57,10 +57,14 @@ pub struct PackRewrite {
 }
 
 /// A partial copy of a blob being received (or uploaded): a locked file, written at its end, published by
-/// [`FsBlobStore::finish_partial`] once it is whole and hashes to the blob's id.
+/// [`FsBlobStore::finish_partial`] once it is whole and hashes to the blob's id. Bytes are hashed as they are written
+/// (what an earlier writer left is hashed once, when the copy is opened), so publishing does not read the file again.
 pub struct Partial {
     pub(super) file: std::fs::File,
     pub(super) id: String,
+    /// the BLAKE3 of the first `hashed` bytes of the copy
+    pub(super) hasher: blake3::Hasher,
+    pub(super) hashed: u64,
 }
 
 impl Partial {
@@ -69,17 +73,29 @@ impl Partial {
         self.file.metadata().map_or(0, |m| m.len())
     }
 
+    /// Bytes the running hash covers: all that is held unless a write failed half way.
+    pub fn hashed(&self) -> u64 {
+        self.hashed
+    }
+
     /// Start over: drop what is held.
     pub fn restart(&mut self) -> Result<(), StoreError> {
         self.file.set_len(0).map_err(|e| io("truncating partial copy", e))?;
         std::io::Seek::seek(&mut self.file, std::io::SeekFrom::Start(0)).map_err(|e| io("seeking partial copy", e))?;
+        self.hasher.reset();
+        self.hashed = 0;
         Ok(())
     }
 }
 
 impl std::io::Write for Partial {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        std::io::Write::write(&mut self.file, buf)
+        let n = std::io::Write::write(&mut self.file, buf)?;
+        if let Some(written) = buf.get(..n) {
+            self.hasher.update(written);
+            self.hashed += n as u64;
+        }
+        Ok(n)
     }
 
     fn flush(&mut self) -> std::io::Result<()> {

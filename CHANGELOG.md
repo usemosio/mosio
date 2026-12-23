@@ -12,6 +12,21 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   atomically, so a render stopped by Ctrl-C, SIGTERM or a kill captures only the rest next time, with the same bytes.
   `mosio plan` shows `frames_cached` and `pieces_cached`, and the render report shows `frames_resumed` (#35).
 
+### Changed
+
+- **Hub uploads no longer need a long proxy timeout.** A file streamed to `mosio remote serve --hub` is hashed while
+  it arrives, so the Hub answers as soon as the last byte lands instead of reading the whole file again; `mosio fsck
+  --deep` asks a remote in batches of 32 files. A Hub behind nginx can go back to `proxy-read-timeout 60s`
+  (`deploy/hub/README.md`).
+- **Presigned uploads.** A Hub with S3-compatible storage (`MOSIO_HUB_S3_*`) lists `presign` in `GET /v1/limits`, and
+  `mosio push` then sends big files straight to that storage; the Hub checks and stores them. Older Hubs and older
+  clients keep the streamed upload.
+- **Big downloads from storage.** On such a Hub a file of 8 MiB or more that came in through storage keeps a copy
+  there, and downloading it answers `302` to a one-hour presigned GET; a render's video is uploaded at the end of the
+  job and its links redirect the same way. The client keeps `Range` across the redirect and never sends its token to
+  the storage. Files without a copy are streamed as before.
+- The CLI sends `User-Agent: mosio/<version>` to remotes and the Hub, and the Hub logs one JSON line per request.
+
 ### Fixed
 
 - **`mosio import-hyperframes` keeps the sound.** Each `<audio>` clip (and the sound of a `<video data-has-audio>`)

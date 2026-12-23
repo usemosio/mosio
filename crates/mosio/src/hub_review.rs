@@ -226,14 +226,18 @@ fn sha256_source(text: &str) -> String {
 /// the comments, and nothing else (no images, fonts, frames, forms, plugins or other origins).
 pub fn csp() -> &'static str {
     static CSP: OnceLock<String> = OnceLock::new();
-    CSP.get_or_init(|| {
-        format!(
-            "default-src 'none'; script-src {}; style-src {}; media-src 'self'; connect-src 'self'; base-uri 'none'; \
-             form-action 'none'; frame-ancestors 'none'; object-src 'none'",
-            sha256_source(between(PAGE, "<script>", "</script>")),
-            sha256_source(between(PAGE, "<style>", "</style>"))
-        )
-    })
+    CSP.get_or_init(|| csp_with(None))
+}
+
+/// [`csp`], letting the video come from `storage` too (the origin the Hub's video links redirect to, when it has one).
+pub(crate) fn csp_with(storage: Option<&str>) -> String {
+    let media = storage.map_or_else(|| "'self'".to_string(), |o| format!("'self' {o}"));
+    format!(
+        "default-src 'none'; script-src {}; style-src {}; media-src {media}; connect-src 'self'; base-uri 'none'; \
+         form-action 'none'; frame-ancestors 'none'; object-src 'none'",
+        sha256_source(between(PAGE, "<script>", "</script>")),
+        sha256_source(between(PAGE, "<style>", "</style>"))
+    )
 }
 
 fn html_escape(s: &str) -> String {
@@ -305,7 +309,11 @@ pub(crate) fn handle(review: &Review, renders: &Renders, req: &Req, peer: IpAddr
         ("GET", None) => {
             let body = page(share, job.fps.unwrap_or(30.0), job.frames.unwrap_or(0));
             let resp = Resp { status: 200, ctype: "text/html; charset=utf-8", body: Body::Bytes(body.into_bytes()), content_range: None };
-            (resp, format!("Content-Security-Policy: {}\r\n{COMMON}", csp()))
+            let policy = match renders.storage_origin() {
+                Some(o) => csp_with(Some(o)),
+                None => csp().to_string(),
+            };
+            (resp, format!("Content-Security-Policy: {policy}\r\n{COMMON}"))
         }
         ("GET", Some("comments")) => {
             let v = json!({ "ok": true, "fps": job.fps, "frames": job.frames, "comments": list(&dir) });
@@ -455,6 +463,13 @@ mod tests {
         assert!(page("a", 30.0, 1).contains("<a href=\"https://mosio.me\" rel=\"noopener noreferrer\">Dibuat dengan Mosio</a>"));
         // every comment is written with textContent
         assert!(PAGE.contains("body.textContent = c.text") && PAGE.contains("who.textContent = c.name"));
+    }
+
+    #[test]
+    fn the_csp_lets_the_video_come_from_storage_only_when_there_is_one() {
+        assert!(csp().contains("media-src 'self';"), "{}", csp());
+        let c = csp_with(Some("https://storage.example"));
+        assert!(c.contains("media-src 'self' https://storage.example;") && c.contains("connect-src 'self';"), "{c}");
     }
 
     #[test]
