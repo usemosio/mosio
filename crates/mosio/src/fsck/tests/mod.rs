@@ -1,4 +1,5 @@
 mod gc;
+mod trim;
 
 use super::*;
 use crate::revision::{Base, CommitMeta};

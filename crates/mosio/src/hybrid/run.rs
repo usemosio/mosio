@@ -32,6 +32,8 @@ pub struct HReport {
     pub profile: HProfile,
     pub windows: Vec<Window>,
     pub cache_bytes: u64,
+    /// scene runs dropped after the render to stay in the frame budget; null when nothing was checked
+    pub frames_trimmed: Option<crate::fsck::Trimmed>,
 }
 
 pub fn export(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, progress_jsonl: bool) -> Result<HReport> {
@@ -40,6 +42,7 @@ pub fn export(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, progr
     // temp dirs use the Core's sweepable prefixes and are removed on every exit path
     let tmp_cache = crate::lifecycle::TempDir::new("mosio-clean-")?;
     let cache = if opts.no_cache { Cache::open(tmp_cache.path())? } else { Cache::open_for(dir, opts.cache_dir.as_deref())? };
+    let frames_held = cache.hold_frames();
     let mut plan = plan(p, dir, env, &cache, opts)?;
     if opts.fresh {
         // --fresh: the scene runs are rendered again too (the steps below render a scene run only when it is missing)
@@ -357,7 +360,7 @@ pub fn export(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, progr
     prof.wall_ms = t0.elapsed().as_secs_f64() * 1000.0;
     let reused = plan.windows.iter().filter(|w| w.status == "hit" || w.status == "dedup").count();
     let copied = plan.windows.iter().filter(|w| w.status == "miss" && w.path == "stream_copy").count();
-    let rep = HReport {
+    let mut rep = HReport {
         ok: true,
         mode: "hybrid",
         output: out.to_path_buf(),
@@ -392,10 +395,10 @@ pub fn export(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, progr
         }),
         profile: prof,
         windows: plan.windows.clone(),
-        cache_bytes: if opts.no_cache { 0 } else { cache.size_bytes() },
+        cache_bytes: 0,
+        frames_trimmed: None,
     };
     drop(work_dir);
-    drop(tmp_cache);
     if !opts.no_cache {
         let ws: Vec<Value> = plan.windows.iter().map(|w| json!({ "id": w.id, "key": w.key, "inputs": w.inputs })).collect();
         crate::safefs::Root::open(dir)?.write_atomic(
@@ -403,7 +406,17 @@ pub fn export(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, progr
             &serde_json::to_vec(&json!({ "windows": ws }))?,
             false,
         )?;
+        // a cache directory the caller chose may be shared, so only the project's own is trimmed
+        drop(frames_held);
+        if opts.cache_dir.is_none() {
+            match crate::fsck::trim_scene_runs(dir, &plan.scene_keys, crate::fsck::frame_budget()) {
+                Ok(t) => rep.frames_trimmed = t,
+                Err(e) => eprintln!("mosio: W_FRAME_CACHE: old scene frames were not removed: {e:#}"), // the video is done
+            }
+        }
+        rep.cache_bytes = cache.size_bytes();
     }
+    drop(tmp_cache);
     progress.emit("done", "", json!({ "output": out }));
     Ok(rep)
 }
@@ -412,6 +425,7 @@ pub fn export(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, progr
 pub fn compose_one(p: &Project, dir: &Path, env: &Env, f: u64, out: &Path, opts: &Opts) -> Result<Value> {
     ensure!(f < p.total_frames(), "E_FRAME_RANGE: frame {f} of {}", p.total_frames());
     let cache = Cache::open_project(dir)?;
+    let _frames_held = cache.hold_frames();
     let plan = plan(p, dir, env, &cache, opts)?;
     let progress = ProgressSink { enabled: false, frames_total: 0, frames_done: AtomicU64::new(0), t0: Instant::now() };
     // a TempDir with the sweepable prefix: removed on every exit path, and by the stale-temp sweep after a kill

@@ -4,6 +4,13 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+
+- **The frame cache of renders with footage no longer grows without limit.** Every edit of a scene stored a whole new
+  run of lossless frames and nothing removed the old ones, so a short video could fill several gigabytes. After each
+  render the runs are cut back to 1 GiB per project, the current render's first; `MOSIO_FRAME_CACHE_MB` sets another
+  budget (`0` keeps none). The report shows `frames_trimmed`. Encoded windows and revisions are not touched.
+
 ## [0.1.4] - 2026-12-23
 
 ### Fixed
