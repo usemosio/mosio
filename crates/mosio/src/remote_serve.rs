@@ -57,6 +57,8 @@ pub(crate) struct Req {
     pub(crate) host: Option<String>,
     /// the request came from a web page: it carries `Origin` or `Sec-Fetch-Site` (a sync client sends neither)
     pub(crate) browser: bool,
+    /// the User-Agent header (logged by the Hub, at most 200 characters)
+    pub(crate) user_agent: Option<String>,
 }
 
 pub(crate) enum Body<'a> {
@@ -76,13 +78,22 @@ pub(crate) fn json_resp(status: u16, v: &Value) -> Resp<'static> {
     Resp { status, ctype: "application/json", body: Body::Bytes(serde_json::to_vec(v).unwrap_or_default()), content_range: None }
 }
 
+/// A 302 to `url` that no cache keeps (a presigned URL expires), with the extra header lines to write after it.
+pub(crate) fn redirect_resp(url: &str) -> (Resp<'static>, String) {
+    let url = url.replace(['\r', '\n'], "");
+    (
+        Resp { status: 302, ctype: "text/plain", body: Body::Bytes(Vec::new()), content_range: None },
+        format!("Location: {url}\r\nCache-Control: no-store\r\n"),
+    )
+}
+
 pub(crate) fn error_resp(e: &anyhow::Error) -> Resp<'static> {
     let (code, message, details) = match e.downcast_ref::<SyncError>() {
         Some(s) => (s.code.clone(), s.message.clone(), s.details.clone()),
         None => (crate::render::error_code(e).unwrap_or_else(|| "E_REMOTE_STORE".into()), format!("{e:#}"), None),
     };
     let status = match code.as_str() {
-        "E_SYNC_DIVERGED" | "E_SYNC_TAG_EXISTS" | "E_SYNC_OFFSET" => 409,
+        "E_SYNC_DIVERGED" | "E_SYNC_TAG_EXISTS" | "E_SYNC_OFFSET" | "E_SYNC_PENDING" => 409,
         "E_SYNC_HASH" => 422,
         "E_SYNC_MISSING" => 404,
         "E_SYNC_LIMIT" => 413,
@@ -131,7 +142,8 @@ pub(crate) fn parse_range(v: &str) -> Option<(u64, Option<u64>)> {
     Some((s.parse().ok()?, if e.is_empty() { None } else { Some(e.parse().ok()?) }))
 }
 
-pub(crate) fn route<'a>(remote: &'a FileRemote, req: &Req, body: &mut dyn Read) -> Result<Resp<'a>> {
+/// One protocol request. `features` are what `GET /v1/limits` lists beyond the base protocol (a Hub's `presign`).
+pub(crate) fn route<'a>(remote: &'a FileRemote, req: &Req, body: &mut dyn Read, features: &[&str]) -> Result<Resp<'a>> {
     let path = req.path.split('?').next().unwrap_or("");
     let Some(rest) = path.strip_prefix("/v1/") else {
         return Ok(json_resp(404, &json!({ "ok": false, "code": "E_SYNC_PROTOCOL", "error": "E_SYNC_PROTOCOL: not a Mosio remote path" })));
@@ -145,7 +157,7 @@ pub(crate) fn route<'a>(remote: &'a FileRemote, req: &Req, body: &mut dyn Read) 
             Ok(json_resp(
                 200,
                 &json!({ "ok": true, "protocol": 1, "max_blob": l.max_blob, "stream_min": l.stream_min, "max_object": MAX_OBJECT,
-                    "max_json": MAX_JSON, "batch": BATCH, "features": [] }),
+                    "max_json": MAX_JSON, "batch": BATCH, "features": features }),
             ))
         }
         ("POST", ["negotiate"]) => {
@@ -269,6 +281,7 @@ pub(crate) fn read_request(r: &mut BufReader<TcpStream>, max_blob: u64) -> Resul
     let (mut auth, mut keep_alive) = (None, ver == "HTTP/1.1");
     let (mut content_range, mut range) = (None, None);
     let (mut host, mut browser) = (None, false);
+    let mut user_agent: Option<String> = None;
     for _ in 0..=MAX_HEADERS {
         let Ok(Some(h)) = read_line(r) else { return Err(bad("malformed headers")) };
         if h.is_empty() {
@@ -302,6 +315,7 @@ pub(crate) fn read_request(r: &mut BufReader<TcpStream>, max_blob: u64) -> Resul
                     range,
                     host,
                     browser,
+                    user_agent,
                 };
                 return Ok(Some(req));
             }
@@ -321,6 +335,7 @@ pub(crate) fn read_request(r: &mut BufReader<TcpStream>, max_blob: u64) -> Resul
                 range,
                 host,
                 browser,
+                user_agent,
             }));
         }
         let Some((k, v)) = h.split_once(':') else { return Err(bad("malformed header")) };
@@ -333,6 +348,7 @@ pub(crate) fn read_request(r: &mut BufReader<TcpStream>, max_blob: u64) -> Resul
             "host" if host.is_some() => return Err(bad("more than one Host header")),
             "host" => host = Some(v.to_string()),
             "origin" | "sec-fetch-site" | "sec-fetch-mode" => browser = true,
+            "user-agent" => user_agent = Some(v.chars().take(200).collect()),
             "connection" => keep_alive = v.eq_ignore_ascii_case("keep-alive") || (keep_alive && !v.eq_ignore_ascii_case("close")),
             "transfer-encoding" => return Err(bad("chunked request bodies are not supported; send Content-Length")),
             _ => {}
@@ -348,6 +364,7 @@ fn reason(status: u16) -> &'static str {
         202 => "Accepted",
         206 => "Partial Content",
         301 => "Moved Permanently",
+        302 => "Found",
         400 => "Bad Request",
         401 => "Unauthorized",
         402 => "Payment Required",
@@ -464,7 +481,7 @@ fn handle(stream: TcpStream, remote: &FileRemote, token: Option<&str>, port: u16
             )
         } else {
             let mut body = (&mut reader).take(if req.stream { req.len } else { 0 });
-            let resp = route(remote, &req, &mut body).unwrap_or_else(|e| {
+            let resp = route(remote, &req, &mut body, &[]).unwrap_or_else(|e| {
                 keep = false; // the rest of an upload body, if any, is still on the connection
                 error_resp(&e)
             });

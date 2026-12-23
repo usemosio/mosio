@@ -286,6 +286,16 @@ pub trait Remote: Send + Sync {
     /// File blob `id` as a stream from byte `offset`. The remote may start earlier than asked (`start`, at most
     /// `offset`; it then ignored the offset). The caller hashes what it receives.
     fn get_blob_stream(&self, id: &str, offset: u64) -> Result<BlobStream<'_>>;
+    /// Whether file blobs go up through presigned storage URLs (the server lists `presign` in its limits' features;
+    /// known after [`Remote::server_limits`]).
+    fn presigns(&self) -> bool {
+        false
+    }
+    /// Upload file blob `id` of `total` bytes from `src` (from its first byte) through presigned storage URLs, and wait
+    /// until the server has checked and stored it. Only when [`Remote::presigns`].
+    fn put_blob_presigned(&self, id: &str, _total: u64, _src: &mut dyn Read) -> Result<u64> {
+        Err(sync_err("E_SYNC_PROTOCOL", format!("this remote takes no presigned upload of {id}")))
+    }
     /// The server's own transfer limits (`GET /v1/limits`), when it publishes them; `None` means "the defaults". A push
     /// refuses a file over the server's `max_blob` before sending a byte of it.
     fn server_limits(&self) -> Result<Option<Limits>> {

@@ -2,6 +2,14 @@ use super::*;
 
 // ------------------------------------------------------------------------------------------------ http remote
 
+/// Ids per `check` request when it re-hashes them (`deep`).
+pub(crate) const DEEP_BATCH: usize = 32;
+
+/// `mosio/<version>`: lets a server tell which clients still use an old path.
+pub(crate) fn user_agent() -> String {
+    format!("mosio/{}", env!("CARGO_PKG_VERSION"))
+}
+
 /// A remote that speaks the HTTP protocol of `remote_serve` (paths below `<base>/v1`).
 pub struct HttpRemote {
     pub(super) base: String,
@@ -9,6 +17,8 @@ pub struct HttpRemote {
     pub(super) token: Option<String>,
     /// `MOSIO_REMOTE_TOKEN` was set but not sent: the project named a host the user did not choose.
     pub(super) held_back: bool,
+    /// what the server's `GET /v1/limits` lists in `features` (`presign`), once asked
+    pub(super) features: std::sync::OnceLock<Vec<String>>,
 }
 
 impl HttpRemote {
@@ -26,14 +36,68 @@ impl HttpRemote {
             .timeout_connect(Some(Duration::from_secs(20)))
             .timeout_recv_response(Some(Duration::from_secs(600)))
             .redirect_auth_headers(redirect_auth)
+            .user_agent(user_agent())
             .build();
-        Ok(HttpRemote { base: base.to_string(), agent: ureq::Agent::new_with_config(cfg), token, held_back: false })
+        Ok(HttpRemote {
+            base: base.to_string(),
+            agent: ureq::Agent::new_with_config(cfg),
+            token,
+            held_back: false,
+            features: std::sync::OnceLock::new(),
+        })
     }
 
     /// Mark that `MOSIO_REMOTE_TOKEN` was held back from this remote, so a refusal says why and what to do.
     pub fn token_held_back(mut self, held_back: bool) -> Self {
         self.held_back = held_back;
         self
+    }
+
+    /// PUT `len` bytes of `src` to a presigned storage URL (no bearer: the URL is the permission); its ETag.
+    fn put_signed(&self, url: &str, len: u64, src: &mut dyn Read) -> Result<String> {
+        let plain: ureq::Agent = mosio_telemetry::net::agent_config()
+            .http_status_as_error(false)
+            .timeout_connect(Some(Duration::from_secs(20)))
+            .timeout_recv_response(Some(Duration::from_secs(600)))
+            .max_redirects(0)
+            .user_agent(user_agent())
+            .build()
+            .into();
+        let resp = plain
+            .put(url)
+            .header("Content-Length", len.to_string())
+            .send(ureq::SendBody::from_reader(src))
+            .map_err(|e| self.unreachable(format!("uploading to storage: {e}")))?;
+        let status = resp.status().as_u16();
+        if !(200..300).contains(&status) {
+            return Err(sync_err("E_REMOTE_UNREACHABLE", format!("storage refused the upload ({status})")));
+        }
+        Ok(resp.headers().get("etag").and_then(|v| v.to_str().ok()).unwrap_or("").to_string())
+    }
+
+    /// Wait for the server's check of an upload (`GET /v1/jobs/{id}`): `Ok` once it is stored, its error when it failed.
+    fn wait_job(&self, job: &str) -> Result<()> {
+        let deadline = std::time::Instant::now() + Duration::from_secs(30 * 60);
+        let mut wait = Duration::from_millis(250);
+        loop {
+            let v: Value = serde_json::from_slice(&self.call("GET", &format!("jobs/{job}"), None, MAX_JSON)?)
+                .map_err(|_| sync_err("E_SYNC_PROTOCOL", "the job answer is not JSON"))?;
+            match v["job"]["state"].as_str() {
+                Some("done") => return Ok(()),
+                Some("failed") => {
+                    let code = v["job"]["code"].as_str().unwrap_or("E_REMOTE_STORE").to_string();
+                    let msg = v["job"]["error"].as_str().unwrap_or("the server could not store the upload");
+                    return Err(sync_err(&code, msg.strip_prefix(&format!("{code}: ")).unwrap_or(msg)));
+                }
+                _ if std::time::Instant::now() > deadline => {
+                    return Err(sync_err("E_REMOTE_UNREACHABLE", format!("the server is still checking upload {job}; push again later")));
+                }
+                _ => {
+                    std::thread::sleep(wait);
+                    wait = (wait * 2).min(Duration::from_secs(5));
+                }
+            }
+        }
     }
 
     pub(super) fn unreachable(&self, e: impl std::fmt::Display) -> anyhow::Error {
@@ -88,7 +152,7 @@ impl HttpRemote {
             .limit(limit.max(1 << 20))
             .read_to_vec()
             .map_err(|e| self.unreachable(format!("reading the answer: {e}")))?;
-        if status == 200 {
+        if status == 200 || status == 202 {
             return Ok(bytes);
         }
         Err(self.failure(status, &bytes))
@@ -178,6 +242,8 @@ impl Remote for HttpRemote {
         let v: Value = serde_json::from_slice(&self.answer(resp, MAX_JSON)?)
             .map_err(|_| sync_err("E_SYNC_PROTOCOL", "the limits answer is not JSON"))?;
         let d = Limits::default();
+        let features = v["features"].as_array().into_iter().flatten().filter_map(|f| f.as_str().map(String::from)).collect();
+        let _ = self.features.set(features);
         Ok(Some(Limits {
             max_blob: v["max_blob"].as_u64().filter(|n| *n > 0).unwrap_or(d.max_blob),
             stream_min: v["stream_min"].as_u64().filter(|n| *n > 0).unwrap_or(d.stream_min),
@@ -266,6 +332,49 @@ impl Remote for HttpRemote {
         Ok(v["offset"].as_u64().unwrap_or(0))
     }
 
+    fn presigns(&self) -> bool {
+        self.features.get().is_some_and(|f| f.iter().any(|x| x == "presign"))
+    }
+
+    fn put_blob_presigned(&self, id: &str, total: u64, src: &mut dyn Read) -> Result<u64> {
+        let v = self.post_json(&format!("uploads/{id}/presign"), &json!({ "size": total }))?;
+        if v["have"] == true {
+            return Ok(total);
+        }
+        // the upload's own name in storage, sent back with each part and with complete
+        let nonce = v["upload"].as_str().ok_or_else(|| sync_err("E_SYNC_PROTOCOL", "the presign answer has no upload"))?;
+        let done = match v["mode"].as_str() {
+            Some("single") => {
+                let url = v["url"].as_str().ok_or_else(|| sync_err("E_SYNC_PROTOCOL", "the presign answer has no url"))?;
+                self.put_signed(url, total, src)?;
+                json!({ "size": total, "upload": nonce })
+            }
+            Some("multipart") => {
+                let upload = v["upload_id"].as_str().ok_or_else(|| sync_err("E_SYNC_PROTOCOL", "the presign answer has no upload id"))?;
+                let part_size = v["part_size"].as_u64().filter(|n| *n > 0).ok_or_else(|| sync_err("E_SYNC_PROTOCOL", "no part size"))?;
+                let count = total.div_ceil(part_size);
+                let mut parts = Vec::new();
+                for n in 1..=count {
+                    // each part's URL is asked for right before it goes, so a slow upload never meets an expired one
+                    let p = self.post_json(
+                        &format!("uploads/{id}/presign"),
+                        &json!({ "size": total, "upload": nonce, "upload_id": upload, "part": n }),
+                    )?;
+                    let url = p["url"].as_str().ok_or_else(|| sync_err("E_SYNC_PROTOCOL", "the part answer has no url"))?;
+                    let len = part_size.min(total - (n - 1) * part_size);
+                    let etag = self.put_signed(url, len, &mut src.take(len))?;
+                    parts.push(json!({ "n": n, "etag": etag }));
+                }
+                json!({ "size": total, "upload": nonce, "upload_id": upload, "parts": parts })
+            }
+            _ => return Err(sync_err("E_SYNC_PROTOCOL", "the presign answer has no mode")),
+        };
+        let job = self.post_json(&format!("uploads/{id}/complete"), &done)?;
+        let job = job["job"]["id"].as_str().ok_or_else(|| sync_err("E_SYNC_PROTOCOL", "the complete answer has no job"))?.to_string();
+        self.wait_job(&job)?;
+        Ok(total)
+    }
+
     fn get_blob_stream(&self, id: &str, offset: u64) -> Result<BlobStream<'_>> {
         let url = format!("{}/v1/objects/blob/{id}", self.base);
         let mut r = self.agent.get(&url);
@@ -309,7 +418,8 @@ impl Remote for HttpRemote {
 
     fn check(&self, kind: Kind, ids: &[String], deep: bool) -> Result<Vec<Defect>> {
         let mut out = Vec::new();
-        for part in ids.chunks(BATCH) {
+        // a deep check re-hashes every id on the server: small batches keep each request short behind a proxy's timeout
+        for part in ids.chunks(if deep { DEEP_BATCH } else { BATCH }) {
             let v = self.post_json("check", &json!({ "kind": kind.name(), "ids": part, "deep": deep }))?;
             for d in v["bad"].as_array().into_iter().flatten() {
                 if let (Some(id), Some(state)) = (d["id"].as_str(), d["state"].as_str()) {
