@@ -13,19 +13,45 @@ use std::sync::LazyLock;
 /// The folder scene documents live in.
 pub const DIR: &str = "scenes";
 
-static REL_ATTR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"\b(src|href)="(?:\./)?([^"/:#?][^":]*)""#).unwrap());
-static REL_URL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"url\((['"]?)(?:\./)?([^/'")#:][^'")]*)(['"]?)\)"#).unwrap());
+// a relative reference: not root-absolute, no scheme (`data:`, `https:`), not a fragment or a query alone
+static REL_ATTR_DQ: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"\b(src|href)(\s*=\s*)"(?:\./)?([^"/:#?\s][^":]*)""#).unwrap());
+static REL_ATTR_SQ: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"\b(src|href)(\s*=\s*)'(?:\./)?([^'/:#?\s][^':]*)'"#).unwrap());
+static REL_URL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"url\((['"]?)(?:\./)?([^/'")#:\s][^'"):]*)(['"]?)\)"#).unwrap());
+static SCRIPT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?is)(<script\b[^>]*>)(.*?)(</script\s*>)").unwrap());
+static JS_STRING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(["'`])(?:\./)?([^"'`\s/\\:][^"'`\s\\:]*)(["'`])"#).unwrap());
 
-/// Relative `src`/`href` attributes and CSS `url()`s made root-absolute: a document written at the project root keeps
-/// resolving them to the same files once it sits in `scenes/`.
-pub fn root_absolute(html: &str) -> String {
-    let doc = REL_ATTR.replace_all(html, r#"$1="/$2""#);
-    REL_URL.replace_all(&doc, "url($1/$2$3)").into_owned()
+/// Relative `src`/`href` attributes, CSS `url()`s and, inside scripts, string literals that name one of the project's
+/// `assets` exactly (`fetch("data.json")`) made root-absolute: a document written at the project root keeps resolving
+/// them to the same files once it sits in `scenes/`.
+pub fn root_absolute(html: &str, assets: &[String]) -> String {
+    let doc = REL_ATTR_DQ.replace_all(html, r#"$1$2"/$3""#);
+    let doc = REL_ATTR_SQ.replace_all(&doc, "$1$2'/$3'");
+    let doc = REL_URL.replace_all(&doc, "url($1/$2$3)");
+    if assets.is_empty() {
+        return doc.into_owned();
+    }
+    SCRIPT
+        .replace_all(&doc, |c: &regex::Captures| {
+            let body = JS_STRING.replace_all(&c[2], |s: &regex::Captures| {
+                if s[1] == s[3] && assets.iter().any(|a| a == &s[2]) { format!("{}/{}{}", &s[1], &s[2], &s[3]) } else { s[0].to_string() }
+            });
+            format!("{}{body}{}", &c[1], &c[3])
+        })
+        .into_owned()
 }
 
 /// The file of the `n`th scene (counted from 1) with id `id`: `scenes/01-main.html`.
 pub fn file_for(n: usize, id: &str) -> String {
     format!("{DIR}/{n:02}-{id}.html")
+}
+
+/// The first of `scenes/01-main.html`, `scenes/01-main-2.html`, ... for which `taken` is false.
+pub fn free_file(n: usize, id: &str, taken: impl Fn(&str) -> bool) -> String {
+    let first = file_for(n, id);
+    if !taken(&first) {
+        return first;
+    }
+    (2..).map(|k| file_for(n, &format!("{id}-{k}"))).find(|f| !taken(f)).unwrap_or(first)
 }
 
 /// A scene document directly at the project root (`index.html`), which the editor cannot write.
@@ -69,7 +95,13 @@ pub fn migrate(dir: &Path) -> Result<Option<Value>> {
         if todo.is_empty() {
             return Ok(None);
         }
-        if st.head_tree().is_some_and(|head| revision::tree_token(dir).is_ok_and(|now| now != head)) {
+        // a HEAD whose tree cannot be read counts as changed: nothing is moved without a recorded original
+        let clean = match (st.head(), st.head_tree()) {
+            (None, _) => true,
+            (Some(_), None) => false,
+            (Some(_), Some(head)) => revision::tree_token(dir).is_ok_and(|now| now == head),
+        };
+        if !clean {
             return Ok(Some(json!({ "moved": [], "skipped": "the working tree has changes that are not recorded yet" })));
         }
         let root = crate::safefs::Root::open(dir)?;
@@ -81,6 +113,8 @@ pub fn migrate(dir: &Path) -> Result<Option<Value>> {
                 before.push((s.to_string(), root.read(Path::new(s), MAX_BYTES)?));
             }
         }
+        let assets: Vec<String> =
+            manifest["assets"].as_array().into_iter().flatten().filter_map(|a| a.as_str().map(str::to_string)).collect();
         let mut new_text = text;
         let mut moved = Vec::new();
         for (i, id, src) in &todo {
@@ -101,7 +135,7 @@ pub fn migrate(dir: &Path) -> Result<Option<Value>> {
         let result = (|| -> Result<Value> {
             root.mkdir_all(Path::new(DIR))?;
             for (_, _, to, html) in &moved {
-                root.write_atomic(Path::new(to), root_absolute(html).as_bytes(), false)?;
+                root.write_atomic(Path::new(to), root_absolute(html, &assets).as_bytes(), false)?;
             }
             root.write_atomic(Path::new("mosio.json"), new_text.as_bytes(), false)?;
             let now: Value = serde_json::from_str(&new_text)?;
@@ -135,7 +169,7 @@ mod tests {
 
     const OLD: &str = r#"<!doctype html><html><head><link rel="stylesheet" href="style.css"><style>.b{background:url('./bg.png')}</style></head>
 <body><div data-composition-id="main" data-width="640" data-height="360" data-duration="2"><h1 class="b">Hello</h1><img src="logo.png">
-<a href="https://example.com/x">link</a></div><script>document.title = "<span>not an element</span>";</script></body></html>"#;
+<a href="https://example.com/x">link</a></div><script>document.title = "<span>not an element</span>"; fetch("data.json");</script></body></html>"#;
 
     /// a project as `mosio import-hyperframes` laid it out before #39: the one scene at the root, recorded in history
     fn old_project() -> (tempfile::TempDir, PathBuf) {
@@ -150,7 +184,7 @@ mod tests {
   "width": 640,
   "height": 360,
   "fps": 30,
-  "assets": ["bg.png", "logo.png", "style.css"],
+  "assets": ["bg.png", "data.json", "logo.png", "style.css"],
   "scenes": [
     {
       "id": "main",
@@ -162,7 +196,7 @@ mod tests {
         )
         .unwrap();
         std::fs::write(d.join("index.html"), OLD).unwrap();
-        for f in ["bg.png", "logo.png", "style.css"] {
+        for f in ["bg.png", "data.json", "logo.png", "style.css"] {
             std::fs::write(d.join(f), "x").unwrap();
         }
         revision::guarded(&d, &Base::default(), |st| st.commit("Import")).unwrap();
@@ -177,9 +211,11 @@ mod tests {
         assert!(!d.join("index.html").exists());
         let m: Value = serde_json::from_str(&std::fs::read_to_string(d.join("mosio.json")).unwrap()).unwrap();
         assert_eq!(m["scenes"][0]["src"], "scenes/01-main.html");
-        assert_eq!(m["assets"], json!(["bg.png", "logo.png", "style.css"]), "the rest of the manifest is left as written");
+        assert_eq!(m["assets"], json!(["bg.png", "data.json", "logo.png", "style.css"]), "the rest of the manifest is left as written");
         let html = std::fs::read_to_string(d.join("scenes/01-main.html")).unwrap();
-        for want in [r#"href="/style.css""#, "url('/bg.png')", r#"src="/logo.png""#, r#"href="https://example.com/x""#] {
+        for want in
+            [r#"href="/style.css""#, "url('/bg.png')", r#"src="/logo.png""#, r#"href="https://example.com/x""#, r#"fetch("/data.json")"#]
+        {
             assert!(html.contains(want), "{want} in {html}");
         }
         assert!(html.contains(r#"<h1 data-mosio-id="main/h1-1" class="b">Hello</h1>"#), "{html}");
@@ -196,6 +232,36 @@ mod tests {
         assert_eq!(saved["changed"], true);
         // once is enough
         assert!(migrate(&d).unwrap().is_none());
+    }
+
+    #[test]
+    fn relative_references_become_root_absolute_and_nothing_else_changes() {
+        let assets = vec!["data.json".to_string(), "img/a.png".to_string()];
+        let html = r##"<img src='img/a.png'><img src = "./img/a.png"><link href="/shared/x.css"><a href="#top">t</a>
+<div style="background:url(data:image/png;base64,AAAA)"></div><i style="background:url('https://cdn.example/x.png')"></i>
+<b style="background:url(img/a.png)"></b><script>fetch("data.json"); fetch('./img/a.png'); const s = "data.json "; const t = `other.json`;</script>"##;
+        let out = root_absolute(html, &assets);
+        for want in [
+            "src='/img/a.png'",
+            r#"src = "/img/a.png""#,
+            r#"href="/shared/x.css""#,
+            r##"href="#top""##,
+            "url(data:image/png;base64,AAAA)",
+            "url('https://cdn.example/x.png')",
+            "url(/img/a.png)",
+            r#"fetch("/data.json")"#,
+            "fetch('/img/a.png')",
+            r#""data.json ""#,
+            "`other.json`",
+        ] {
+            assert!(out.contains(want), "{want} in {out}");
+        }
+    }
+
+    #[test]
+    fn a_taken_scene_file_name_gets_a_suffix() {
+        assert_eq!(free_file(1, "main", |_| false), "scenes/01-main.html");
+        assert_eq!(free_file(1, "main", |f| f == "scenes/01-main.html"), "scenes/01-main-2.html");
     }
 
     #[test]

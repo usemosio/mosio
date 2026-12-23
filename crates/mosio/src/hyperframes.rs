@@ -85,12 +85,13 @@ pub fn import(src: &Path, dst: &Path, fps: u32) -> Result<serde_json::Value> {
     // sound clips go to mosio.json audio tracks (a page's own media never reaches the render's sound track)
     let carried = crate::scene_audio::carry(&html, dur, fps, &assets);
     html = carried.html;
-    let split = HF_ROOT.find(&html).and_then(|m| split_scenes(&html, (m.start(), m.end()), dur, fps));
+    let split = HF_ROOT.find(&html).and_then(|m| split_scenes(&html, (m.start(), m.end()), dur, fps, &assets));
     // a composition with no boundary is still a normal scene in scenes/, where the Studio can edit it (#39)
-    let single = crate::scene_layout::file_for(1, "main");
+    // (a file of that name copied from SRC is an asset and stays as it is)
+    let single = crate::scene_layout::free_file(1, "main", |f| dst.join(f).exists());
     if split.is_none() {
         std::fs::create_dir_all(dst.join(crate::scene_layout::DIR))?;
-        std::fs::write(dst.join(&single), crate::scene_layout::root_absolute(&html))?;
+        std::fs::write(dst.join(&single), crate::scene_layout::root_absolute(&html, &assets))?;
     }
     assets.sort();
     let name = src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "imported".into());
@@ -291,7 +292,7 @@ fn pieces(html: &str, kids: &[Child], dur: f64) -> Option<Vec<Piece>> {
 
 /// A scene's document: the composition without the top-level clips that are not on screen in `[start, end)`, clip
 /// starts and the root duration made scene-local, and a script that shifts the timelines to the scene's start.
-fn scene_doc(html: &str, root_open: (usize, usize), kids: &[Child], p: &Piece) -> String {
+fn scene_doc(html: &str, root_open: (usize, usize), kids: &[Child], p: &Piece, assets: &[String]) -> String {
     const EPS: f64 = 0.01;
     let mut edits: Vec<(usize, usize, String)> = Vec::new();
     for k in kids {
@@ -313,7 +314,7 @@ fn scene_doc(html: &str, root_open: (usize, usize), kids: &[Child], p: &Piece) -
         doc.replace_range(a..b, &r);
     }
     // the scene sits in scenes/, the source's relative paths were relative to its root
-    doc = crate::scene_layout::root_absolute(&doc);
+    doc = crate::scene_layout::root_absolute(&doc, assets);
     if p.start > 0.0 {
         let shift = format!(
             "<script>(function(){{var O={};var s=window.__timelines;if(!s)return;Object.keys(s).forEach(function(k){{var tl=s[k];if(!tl||typeof tl.totalTime!==\"function\"||tl.__mosioOff)return;tl.__mosioOff=1;var f=tl.totalTime;tl.totalTime=function(t){{return arguments.length&&t!==undefined?f.apply(this,[t+O].concat([].slice.call(arguments,1))):f.apply(this,arguments)}}}})}})();</script>\n",
@@ -334,7 +335,7 @@ fn fmt_s(x: f64) -> String {
 
 /// The scenes of an imported composition: `(id, document, frames)` per scene, or `None` for a composition with no
 /// boundary. `root` is the span of the root element's opening tag.
-fn split_scenes(html: &str, root: (usize, usize), dur: f64, fps: u32) -> Option<Vec<(String, String, u32)>> {
+fn split_scenes(html: &str, root: (usize, usize), dur: f64, fps: u32, assets: &[String]) -> Option<Vec<(String, String, u32)>> {
     let (kids, _) = children_of(html, root.1)?;
     let is_code = |k: &Child| html[k.start..k.open_end].starts_with("<script") || html[k.start..k.open_end].starts_with("<style");
     let timed = kids.iter().filter(|k| k.timing.is_some_and(|(s, d)| !(s <= 0.01 && s + d >= dur - 0.01))).count();
@@ -350,7 +351,7 @@ fn split_scenes(html: &str, root: (usize, usize), dur: f64, fps: u32) -> Option<
         ps.iter()
             .map(|p| {
                 let frames = (frame(p.end) - frame(p.start)).max(1) as u32;
-                (p.id.clone(), scene_doc(html, root, &kids, p), frames)
+                (p.id.clone(), scene_doc(html, root, &kids, p, assets), frames)
             })
             .collect(),
     )
