@@ -22,11 +22,16 @@ What it does:
   links are never followed and are listed as `skipped_symlinks`);
 - points the GSAP script (a CDN URL, or a local `gsap.min.js` reference) at Mosio's pinned GSAP; a vendored copy is kept
   only when the file actually exists in SRC;
-- adapts `window.__timelines` and `data-start` / `data-duration` clip visibility at runtime.
+- adapts `window.__timelines` and `data-start` / `data-duration` clip visibility at runtime;
+- carries every `<audio>` clip (and the sound of a `<video data-has-audio="true">`) into mosio.json audio `tracks`:
+  `data-start`, `data-duration`, `data-media-start` (in-point), `data-playback-rate`, `data-volume` (gain; 0 mutes) and
+  `data-fade-in` / `data-fade-out`. The `<audio>` elements leave the scenes (a page's own media never reaches the
+  render's sound), the output's `audio` lists each clip, and `notes` name anything that could not be carried (a URL or
+  a missing file, a rate outside 0.25 to 8, volume automation, `loop`).
 
 Its output `notes` name two limits: fonts without an `@font-face` fall back, and runtime features beyond
-`__timelines` and clip visibility are not emulated. It does not move media to tracks (section 2), and a composition
-without clip boundaries or numeric labels arrives as one scene: split that by hand (section 2, step 4).
+`__timelines` and clip visibility are not emulated. It does not move `<video>` pictures to tracks (section 2), and a
+composition without clip boundaries or numeric labels arrives as one scene: split that by hand (section 2, step 4).
 
 ## 2. Make it a proper Mosio project
 
@@ -45,9 +50,10 @@ Work through these in order; run `mosio check DST` after each.
    cannot load them. Turn each mounted composition into its own scene file with its own paused timeline registered with
    `__mosio.timeline(tl)`, and list the scenes in order with their frames. One scene per shot is also what makes later
    edits re-render only the shot that changed.
-5. **Media.** `<video>` and `<audio>` elements play outside Mosio's frame clock. Move each to a clip on a track
-   (`mosio media import`, then a `tracks` entry with the same start and length); keep the HTML for what is drawn. See the
-   `mosio-media` skill.
+5. **Media.** The import already moved the sound to audio tracks; `mosio check` reports `W_SCENE_AUDIO_NOT_MIXED` for
+   any sound a scene still holds that mosio.json does not mix (it would be silent in the render). `<video>` pictures
+   play outside Mosio's frame clock: move each to a clip on a video track (`mosio media import`, then a `tracks` entry
+   with the same start and length); keep the HTML for what is drawn. See the `mosio-media` skill.
 6. **Variables.** Values the source exposed as variables (`data-var-*`, CSS custom properties fed from outside) become
    literals in the scene or tokens in a shared CSS file.
 7. **Determinism.** `mosio check` flags anything the source got away with: unseeded random (`W_GSAP_RANDOM`), endless

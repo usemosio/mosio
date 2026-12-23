@@ -153,6 +153,7 @@ mod revision;
 mod robustness_tests;
 mod safefs;
 mod sandbox;
+mod scene_audio;
 mod scene_edit;
 mod seccomp;
 mod server;

@@ -1,6 +1,9 @@
 # SHA-256 of generated fixture assets. Generator: scripts/gen-assets.sh, toolchain: toolchain.lock.json
 9fc6261e817d0b1b2bf1953d8799bb1c837d11aeebbf83ae352e7b4d6de6425d  ./faults/f1-slow-font/assets/fonts/Inter-Bold.otf
 1f70c3b4911eb9856f7b520005cd894a203d684b62cd607c739d6caceee2b5b3  ./faults/f3-broken-image/assets/img/broken.png
+8477f788a8b68f015d6198326a05720d73e896743a4c317419a033e55c042b4d  ./hyperframes-import/a3/assets/s1.wav
+f0a060ec3be28ea3da044fdc6186e9a996affffd473404117e7e83bcd425e1ba  ./hyperframes-import/a3/assets/s2.wav
+b5b04a841c5dd992ff99cbf8185da1d9a640e92d4a6ea3209e9a492d0e647954  ./hyperframes-import/a3/assets/s3.wav
 2f5df366e997dcaa33084e803133bfb4a320623399758e70a81d58230a9fe3c2  ./hyperframes-import/b3/assets/logo-aurora.png
 cacbf4a56878d430316e01710be2d168e464dc048cfaff8615c71101c17269e3  ./hyperframes-import/b3/assets/product-aurora-buds.png
 9fc6261e817d0b1b2bf1953d8799bb1c837d11aeebbf83ae352e7b4d6de6425d  ./inspect-defects/assets/fonts/Inter-Bold.otf

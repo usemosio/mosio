@@ -10,3 +10,7 @@ mosio import-hyperframes fixtures/hyperframes-import/b1 /tmp/b1 && mosio check /
 
 `b4` is a three-beat composition (`hook`, `problem-beat`, `cta` clips): the importer splits it into three scenes, named
 after the clips (a composition with no clip or label boundary stays one scene).
+
+`a3` is three one-second beats with one `<audio>` voice-over clip each (`data-volume`, `data-media-start`): the
+importer carries the clips into mosio.json audio tracks and removes the elements from the scenes, so the render has
+the sound (issue #33).
