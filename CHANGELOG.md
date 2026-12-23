@@ -4,6 +4,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-23
+
 ### Added
 
 - **`mosio render --start S --end E`** renders one time range of the video. The output starts at 0, holds the audio of
