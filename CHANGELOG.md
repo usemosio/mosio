@@ -4,6 +4,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-23
+
 ### Fixed
 
 - **Videos made from a single HTML file can be edited in the Studio.** `mosio import-hyperframes` now writes a
