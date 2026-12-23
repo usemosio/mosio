@@ -2,19 +2,26 @@
 //! at 1080x1920), and every edit of a scene stores a whole new run, so without a limit a short video fills gigabytes.
 //! After each render the runs are cut back to a byte budget: the runs of the current render are kept first, then the
 //! newest. The encoded windows stay, so an unchanged video (or an undo) still renders from the cache; a scene whose run
-//! was dropped is captured again only when a window that shows it changes.
+//! was dropped is captured again when a window that shows it changes (or under `--fresh`).
 
 use super::*;
+use crate::store::{BlobStore, StoreError};
 
 /// Bytes of scene-run frames a project keeps (`MOSIO_FRAME_CACHE_MB` overrides it).
 pub const DEFAULT_FRAME_BUDGET: u64 = 1 << 30;
+
+/// The largest scene-run manifest the trim reads: a run of 2,400,000 frames (the project limit) lists about 160 MB.
+const MAX_RUN_MANIFEST: u64 = 256 << 20;
 
 #[derive(Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub struct Trimmed {
     /// scene runs dropped
     pub runs: usize,
+    /// loose blobs removed, and their bytes
     pub blobs: u64,
     pub bytes: u64,
+    /// blobs of dropped runs that stay for `mosio gc`: held in a pack, or not removable now
+    pub left: u64,
 }
 
 struct Run {
@@ -37,8 +44,9 @@ pub(super) fn parse_budget(v: Option<&str>) -> u64 {
 /// Drop the scene runs of `dir`'s own cache that do not fit in `budget`. `current` are the scene keys of the render that
 /// just finished. Does nothing (`None`) while another process holds the project lock or another render uses the frames
 /// (it never waits: the render is already done), or when the revision store has an error (what its records need is then
-/// unknown). A frame that a kept run, another entry or a revision names stays, and so does one written or reused after the
-/// run was stored.
+/// unknown), or when a run's manifest or the revision records cannot be read completely (what they name is then unknown).
+/// A frame that a kept run, another entry or a revision names stays, and so does one written or reused after the run was
+/// stored. A budget of 0 drops every run.
 pub fn trim_scene_runs(dir: &Path, current: &[String], budget: u64) -> Result<Option<Trimmed>> {
     let st = Store::open(dir)?;
     let Some(_lock) = revision::try_lock(dir)? else { return Ok(None) };
@@ -50,13 +58,8 @@ pub fn trim_scene_runs(dir: &Path, current: &[String], budget: u64) -> Result<Op
     for ef in cache.list_entries() {
         let Some(e) = cache.read_entry(&ef.key) else { continue };
         if e.inputs["unit"] == "scene_frames" {
-            runs.push(Run {
-                current: current.contains(&ef.key),
-                key: ef.key,
-                written: ef.modified,
-                frames: scene_manifest(&st, &e).into_iter().chain(e.head).chain(e.tail).collect(),
-                manifest: e.blob,
-            });
+            let Some(frames) = run_frames(store, &e) else { return Ok(None) };
+            runs.push(Run { current: current.contains(&ef.key), key: ef.key, written: ef.modified, frames, manifest: e.blob });
         } else {
             keep.insert(e.blob);
             keep.extend(e.head);
@@ -68,7 +71,7 @@ pub fn trim_scene_runs(dir: &Path, current: &[String], budget: u64) -> Result<Op
     let mut dropped = Vec::new();
     for r in runs {
         let new: u64 = r.frames.iter().filter(|d| !keep.contains(*d)).map(|d| store.size(d).unwrap_or(0)).sum();
-        if held.saturating_add(new) <= budget {
+        if budget > 0 && held.saturating_add(new) <= budget {
             held += new;
             keep.extend(r.frames);
             keep.insert(r.manifest);
@@ -81,7 +84,7 @@ pub fn trim_scene_runs(dir: &Path, current: &[String], budget: u64) -> Result<Op
     }
     let mut f = Findings::default();
     let (recs, _) = revision_records(&st, &mut f);
-    if f.count(Sev::Error) > 0 {
+    if f.count(Sev::Error) > 0 || !revisions_listed(dir) {
         return Ok(None);
     }
     keep.extend(recs.into_values().flat_map(|r| r.blobs));
@@ -100,10 +103,51 @@ pub fn trim_scene_runs(dir: &Path, current: &[String], budget: u64) -> Result<Op
     }
     for (d, written) in free {
         let Ok(m) = store.stat(&d) else { continue };
-        if m.modified <= written && store.delete(&d).is_ok() {
-            out.blobs += 1;
-            out.bytes += m.size;
+        if m.modified > written {
+            continue; // written or reused after the run was stored
+        }
+        if !m.loose {
+            out.left += 1; // only in a pack: `mosio gc` drops it when it rewrites the pack
+            continue;
+        }
+        match store.delete(&d) {
+            Ok(()) => {
+                out.blobs += 1;
+                out.bytes += m.size;
+                out.left += u64::from(m.packed);
+            }
+            Err(e) => {
+                out.left += 1;
+                eprintln!("mosio: W_FRAME_CACHE: frame {d} of a dropped scene run was not removed ({e}); `mosio gc` frees it later");
+            }
         }
     }
     Ok(Some(out))
+}
+
+/// The frames a scene run names: its manifest, head and tail. `None` when the manifest is there but cannot be read
+/// completely: what the run needs is then unknown, so nothing may be deleted. A run whose manifest is gone is already a
+/// miss and names nothing.
+fn run_frames(store: &dyn BlobStore, e: &Entry) -> Option<BTreeSet<String>> {
+    let mut out: BTreeSet<String> = e.head.iter().chain(&e.tail).filter(|d| is_digest(d)).cloned().collect();
+    if !is_digest(&e.blob) {
+        return Some(out);
+    }
+    match store.size(&e.blob) {
+        Err(StoreError::Missing(_)) => return Some(out),
+        Ok(n) if n <= MAX_RUN_MANIFEST => {}
+        _ => return None,
+    }
+    let list: Vec<String> = serde_json::from_slice(&store.get(&e.blob).ok()?).ok()?;
+    out.extend(list.into_iter().filter(|d| is_digest(d)));
+    Some(out)
+}
+
+/// Every revision record could be listed (or there is none yet). `revision_records` reads an unreadable directory as an
+/// empty history, which must not let a blob a hidden record names go.
+fn revisions_listed(dir: &Path) -> bool {
+    match std::fs::read_dir(dir.join(".mosio/revs")) {
+        Ok(rd) => rd.into_iter().all(|e| e.is_ok()),
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+    }
 }

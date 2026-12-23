@@ -48,6 +48,11 @@ fn has(d: &Path, key: &str) -> bool {
     Store::open(d).unwrap().cache().get(key).is_some()
 }
 
+/// The entry file is there (`has` also needs its blob to be a valid one).
+fn has_entry(d: &Path, key: &str) -> bool {
+    Store::open(d).unwrap().cache().read_entry(key).is_some()
+}
+
 #[test]
 fn trim_keeps_the_current_run_then_the_newest_within_the_budget() {
     let d = project("trim-order");
@@ -125,6 +130,57 @@ fn trim_does_not_wait_for_the_project_lock() {
     assert!(has(&d, &r));
     drop(held);
     assert_eq!(trim_scene_runs(&d, &[], 0).unwrap().unwrap().runs, 1);
+    fs::remove_dir_all(d).ok();
+}
+
+#[test]
+fn trim_deletes_nothing_when_a_run_cannot_be_read() {
+    let d = project("trim-unreadable");
+    commit(&d, "one");
+    let old = run(&d, "old", &[&[1; 100], &[2; 100]], 5);
+    // a run whose manifest is there but is not a frame list: the frames it needs are unknown
+    let bad = Store::open(&d).unwrap().cache().put_bytes(b"[\"not a complete list").unwrap();
+    let odd = entry(&d, "odd", "scene_frames", &bad);
+    assert_eq!(trim_scene_runs(&d, &[], 0).unwrap(), None);
+    assert!(has_entry(&d, &old) && has_entry(&d, &odd));
+    assert!(blob(&d, &id(&[1; 100])).exists() && blob(&d, &id(&[2; 100])).exists());
+    fs::remove_dir_all(d).ok();
+}
+
+#[test]
+fn trim_with_budget_zero_drops_a_run_whose_frames_are_used_elsewhere() {
+    let d = project("trim-zero");
+    commit(&d, "one");
+    let r = run(&d, "run", &[&[1; 100]], 5);
+    let window = entry(&d, "window", "window", &id(&[1; 100]));
+    let t = trim_scene_runs(&d, std::slice::from_ref(&r), 0).unwrap().unwrap();
+    assert_eq!((t.runs, t.blobs), (1, 1), "the entry and its manifest go: {t:?}");
+    assert!(!has(&d, &r) && has(&d, &window));
+    assert!(blob(&d, &id(&[1; 100])).exists(), "the frame a window names stays");
+    fs::remove_dir_all(d).ok();
+}
+
+#[cfg(unix)]
+#[test]
+fn trim_deletes_nothing_when_the_revision_records_cannot_be_listed() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = project("trim-revs");
+    fs::write(d.join("scenes/still.png"), [7; 64]).unwrap();
+    commit(&d, "a frame saved as an asset");
+    let r = run(&d, "run", &[&[7; 64]], 3);
+    let revs = d.join(".mosio/revs");
+    fs::set_permissions(&revs, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::read_dir(&revs).is_ok() {
+        // root reads it anyway: nothing to check here
+        fs::set_permissions(&revs, fs::Permissions::from_mode(0o755)).unwrap();
+        fs::remove_dir_all(d).ok();
+        return;
+    }
+    let t = trim_scene_runs(&d, &[], 0);
+    fs::set_permissions(&revs, fs::Permissions::from_mode(0o755)).unwrap();
+    // refused (an error, so a warning after the render) or skipped: either way nothing is removed
+    assert!(!matches!(t, Ok(Some(_))), "{t:?}");
+    assert!(has(&d, &r) && blob(&d, &id(&[7; 64])).exists());
     fs::remove_dir_all(d).ok();
 }
 
