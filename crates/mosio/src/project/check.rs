@@ -14,6 +14,9 @@ impl Project {
         let declared = self.check_structure(&mut errors);
         self.check_paths_and_outputs(dir, check_files, &declared, &mut errors, &mut warnings);
         warnings.extend(crate::timing::check_warnings(self));
+        if check_files {
+            warnings.extend(crate::scene_audio::unmixed_issues(self, dir));
+        }
         let total = self.total_frames();
         CheckReport {
             project: self.name.clone(),
