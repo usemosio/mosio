@@ -110,9 +110,15 @@ pub(super) fn finish_run(
         tail.append(&mut o.tail);
         stateful |= o.stateful;
     }
-    for p in pieces {
-        let p = p.lock_or_recover().take().context("E_INTERNAL: piece without encoder")?;
-        let mut d = finish_piece(p, local)?;
+    for p in &pieces {
+        let mut d = match std::mem::replace(&mut *p.lock_or_recover(), Piece::Idle) {
+            Piece::Done(d) => d,
+            Piece::Open(e) => {
+                let d = finish_piece(e, local)?;
+                PieceFile { file: d.file, hashes: d.hashes }
+            }
+            Piece::Idle => bail!("E_INTERNAL: piece without encoder"),
+        };
         files.push(d.file);
         hashes.append(&mut d.hashes);
     }
@@ -136,6 +142,7 @@ pub(super) fn finish_run(
     let _ = std::fs::remove_file(&out);
     let e = Entry { schema: KEY_SCHEMA.into(), blob, frames: hashes, stateful, inputs: seg.inputs.clone(), head, tail };
     sh.cache.put(&seg.key, &e)?;
+    drop_pieces(sh.cache, seg, n);
     local.cache_store_ms += t.elapsed().as_secs_f64() * 1000.0;
     Ok(e)
 }

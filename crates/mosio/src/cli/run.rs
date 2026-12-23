@@ -195,16 +195,42 @@ pub(crate) fn dispatch(cli: &Cli) -> Result<Step> {
             let (p, sel) = videos::load(project, v.video.as_deref())?;
             let mut o = opts(r, false, true)?;
             o.last_render = sel.state_path();
+            // the capture `mosio render` would use with the same flags (its default quality, png for alpha), so the plan
+            // names the units that render would reuse
+            if r.capture.is_none() && r.quality.is_none() {
+                super::render_quality::apply_quality(&mut o, render_quality_default()?)?;
+            }
+            o.capture = super::render_path::decide(&o.capture, p.background == "transparent", false).capture;
             let (env, renders) = blender::project_env(&lock_path(cli.lock.as_deref())?, &p, project, o.render_quality, false, None)?;
             let cache = cache::Cache::open_project(project)?;
             let plan = export::plan(&p, project, &env, Some(&cache), &o)?;
-            let miss: Vec<&export::Segment> = plan.segments.iter().filter(|s| s.status == "miss").collect();
-            let frames: u64 = miss.iter().map(|s| s.frames as u64).sum();
+            // a unit not cached as a whole may hold pieces an interrupted render stored: render takes those too
+            let partial: Vec<(u32, usize)> = plan
+                .segments
+                .iter()
+                .map(|s| if s.status == "miss" { export::cached_piece_frames(&cache, &plan, s) } else { (0, 0) })
+                .collect();
+            let miss = plan.segments.iter().filter(|s| s.status == "miss").count();
+            let frames: u64 =
+                plan.segments.iter().zip(&partial).filter(|(s, _)| s.status == "miss").map(|(s, pf)| (s.frames - pf.0) as u64).sum();
             json!({
                 "ok": true,
                 "total_frames": plan.total_frames,
                 "frames_to_render": frames,
-                "units": plan.segments.iter().map(|s| json!({ "id": s.id, "status": s.status, "frames": s.frames, "reason": s.reason })).collect::<Vec<_>>(),
+                "frames_cached": plan.total_frames - frames,
+                "units_cached": plan.segments.len() - miss,
+                "units_to_render": miss,
+                "capture": o.capture,
+                "units": plan.segments.iter().zip(&partial).map(|(s, &(pf, pn))| {
+                    let mut u = json!({ "id": s.id, "status": s.status, "frames": s.frames, "reason": s.reason });
+                    if pf > 0 {
+                        // pieces an interrupted render stored: rendering resumes after them
+                        u["frames_cached"] = json!(pf);
+                        u["pieces_cached"] = json!(pn);
+                        u["reason"] = json!(format!("{}; {pf} of {} frames cached from an interrupted render", s.reason, s.frames));
+                    }
+                    u
+                }).collect::<Vec<_>>(),
                 "opaque_scenes": plan.deps.values().filter(|d| d.opaque()).map(|d| d.scene.clone()).collect::<Vec<_>>(),
                 "renders": renders,
                 "video": sel.json(&p),
@@ -221,8 +247,8 @@ pub(crate) fn dispatch(cli: &Cli) -> Result<Step> {
                 false => eprintln!("W_HUB_RETIRED: {notice}"),
             }
             anyhow::ensure!(
-                split.plan.is_none() && split.part.is_none(),
-                "E_SPLIT_ARGS: --cloud renders in Mosio Cloud (it splits there); leave out --plan and --part"
+                split.plan.is_none() && split.part.is_none() && split.start.is_none() && split.end.is_none(),
+                "E_SPLIT_ARGS: --cloud renders in Mosio Cloud (it splits there); leave out --plan, --part, --start and --end"
             );
             let session = share::Session::open()?;
             let mut o = share::Opts::new(title.clone(), *new_video, !*hub_final, jsonl);
@@ -232,8 +258,8 @@ pub(crate) fn dispatch(cli: &Cli) -> Result<Step> {
         }
         Cmd::Render { project, cloud: true, draft, title, new_video, timeout, out, progress, split, force, .. } => {
             anyhow::ensure!(
-                split.plan.is_none() && split.part.is_none(),
-                "E_SPLIT_ARGS: --cloud renders in Mosio Cloud (it splits there); leave out --plan and --part"
+                split.plan.is_none() && split.part.is_none() && split.start.is_none() && split.end.is_none(),
+                "E_SPLIT_ARGS: --cloud renders in Mosio Cloud (it splits there); leave out --plan, --part, --start and --end"
             );
             let session = share::Session::open()?;
             let mut o = share::Opts::new(title.clone(), *new_video, *draft, progress.is_some());
@@ -269,8 +295,8 @@ pub(crate) fn dispatch(cli: &Cli) -> Result<Step> {
             // --share: the login, and newer edits in Studio, are checked before anything is rendered
             let session = if *share {
                 anyhow::ensure!(
-                    split.plan.is_none() && split.part.is_none(),
-                    "E_SPLIT_ARGS: --share needs a whole video; leave out --plan and --part"
+                    split.plan.is_none() && split.part.is_none() && split.start.is_none() && split.end.is_none(),
+                    "E_SPLIT_ARGS: --share needs a whole video; leave out --plan, --part, --start and --end"
                 );
                 let session = share::Session::open()?;
                 share::guard(&session, project, &share_opts())?;
