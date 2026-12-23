@@ -617,10 +617,20 @@
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "end_s": {
+            "description": "render only up to this second (exclusive; default the end)",
+            "minimum": 0,
+            "type": "number"
+          },
           "preset": {
             "description": "output preset from mosio.json (default: default). `draft` is a quick preview (built in: half size, quick encode): use it while iterating and render the default preset once, at the end",
             "maxLength": 64,
             "type": "string"
+          },
+          "start_s": {
+            "description": "render only from this second (with end_s: a time range; the video starts at 0 and carries that range's audio, so ranges join into the whole video)",
+            "minimum": 0,
+            "type": "number"
           },
           "wait_s": {
             "description": "seconds to wait for the result (default 45)",

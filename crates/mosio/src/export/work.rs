@@ -51,8 +51,8 @@ pub(super) struct SliceOut {
     pub(super) canary: Option<crate::render::Frame>,
 }
 
-/// The encoder of one piece of a run, started by the first page that captures a frame of it.
-pub(super) type PieceSlot = Arc<Mutex<Option<PieceEnc>>>;
+/// The encoder of one piece of a run, started by the first page that captures a frame of it (`resume::Piece`).
+pub(super) type PieceSlot = Arc<Mutex<Piece>>;
 
 pub(super) struct RunWork {
     pub(super) slices: Vec<(u32, u32)>,
@@ -329,15 +329,26 @@ pub(super) fn render_slice<'b>(
         }
         let p = ((f - start) / len) as usize;
         let mut slot = pieces.get(p).context("E_INTERNAL: frame outside the run's pieces")?.lock_or_recover();
-        if slot.is_none() {
+        if matches!(*slot, Piece::Idle) {
             let tmp = sh.work.join(format!("{}.{p}.{}", seg.key, sh.plan.preset.container()));
             let first = start + p as u32 * len;
             let spill = sh.work.join(format!("{}.{p}.early", seg.key));
             let enc = SliceEnc::start(sh, tmp, capture, jpeg_direct(&sh.plan.ctxs[scene].capture, &sh.plan.preset))?;
-            *slot = Some(PieceEnc::new(enc, first, (first + len).min(end), spill));
+            *slot = Piece::Open(PieceEnc::new(enc, first, (first + len).min(end), spill));
         }
-        slot.as_mut().expect("started above").put(f, png)?;
+        // a piece taken from the cache (or already encoded) needs no frame: this slice renders transition edge frames
+        let completed = match &mut *slot {
+            Piece::Open(e) => {
+                e.put(f, png)?;
+                e.order.next == e.order.end
+            }
+            _ => false,
+        };
         drop(slot);
+        if completed {
+            // the pieces that were complete before this one are stored now: an interrupted render keeps them
+            checkpoint_pieces(sh, seg_idx, p, &pieces, local)?;
+        }
         sh.tick(tick_key(seg_idx, k), 1, false);
     }
     out.stateful = !o.page.why.is_empty();

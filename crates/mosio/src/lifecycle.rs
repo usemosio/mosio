@@ -19,7 +19,8 @@
 //!   output written next to its destination under a unique hidden name and renamed into place.
 //! - **Fault injection** (tests only): `MOSIO_FAULT=<kind>@<stage>:<n>` fires on the n-th hit of a stage
 //!   (`cancel@encode:3` raises SIGTERM, `crash@frame:30` kills the page's renderer, `kill@write:1` SIGKILLs mosio
-//!   between a temp write and its rename). Inert unless the variable is set.
+//!   between a temp write and its rename, `kill@piece:1` / `cancel@piece:1` right after a render stored a piece of a
+//!   scene run). Inert unless the variable is set.
 
 use anyhow::{Context, Result, anyhow, bail};
 use std::collections::HashMap;

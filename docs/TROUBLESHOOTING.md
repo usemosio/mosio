@@ -222,7 +222,9 @@ object); calls it cannot resolve, such as computed selectors, label positions or
 | `E_RENDERER_CRASHED`, `E_TARGET_CLOSED`, `E_BROWSER_CRASHED` | The renderer process, the page or the browser died. Mosio already retried the unit once. | Check memory (`dmesg`), simplify the scene, reduce `--workers`. Scenes with huge blurs or textures are the usual cause. |
 | `E_ENCODE` | FFmpeg failed while encoding. | Read the message for FFmpeg's reason. Check disk space. |
 | `E_CACHE` | A cached unit is missing or corrupt and could not be rebuilt. Corrupt entries are normally treated as a miss and repaired. | Re-run the render. If it persists, delete `<project>/.mosio/cache`. It is only a cache. |
-| `E_CANCELLED` | The command was interrupted (Ctrl-C or SIGTERM). Exit code 130. | Run it again. Finished units are reused and no partial output was written. |
+| `E_CANCELLED` | The command was interrupted (Ctrl-C or SIGTERM). Exit code 130. | Run it again. Finished units, and the finished pieces of a long scene, are reused (`mosio plan` shows them) and no partial output was written. |
+| `E_RANGE` | `mosio render --start/--end` names a range with no frame: `--start` at or past the end of the video, or `--end` not after `--start`. | Give times inside the video (`mosio plan` prints `total_frames`). |
+| `E_RANGE_UNSUPPORTED` | A time range was asked for a project with video clips on tracks or with burned-in captions. | Render the whole video and cut it, or render without captions. |
 | `E_PANIC`, `E_INTERNAL` | A bug in Mosio. | Report it with the full JSON output. |
 | `W_LOW_POWER_MODE` | `mosio render` on a Mac in Low Power Mode. macOS then throttles the CPU, GPU and media engines, so a render can take several times longer (the x264 encode and the page raster most of all). The render result reports `execution.power` (`low_power_mode`, `on_battery`, and `caffeinate`: whether mosio kept the Mac from idling during the render). | Turn Low Power Mode off in System Settings > Battery > Low Power Mode and plug in the charger, then render again. Include `execution.power` when reporting render speed. |
 

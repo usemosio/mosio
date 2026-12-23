@@ -56,6 +56,14 @@ pub(crate) struct SplitArgs {
     /// part's segments are read from and written to
     #[arg(long, value_name = "DIR")]
     pub(crate) cache_dir: Option<PathBuf>,
+    /// render only the time range from SECONDS (default 0) to --end: the output starts at 0 and carries the audio of
+    /// that range, so ranges rendered one after another join into the whole video (docs/CLI.md, "Time ranges").
+    /// Rounded to the nearest frame; the units it needs are cached as in a whole render
+    #[arg(long, value_name = "SECONDS")]
+    pub(crate) start: Option<f64>,
+    /// with or without --start: render only up to SECONDS (exclusive; default the end of the video)
+    #[arg(long, value_name = "SECONDS")]
+    pub(crate) end: Option<f64>,
 }
 
 #[derive(clap::Args, Clone)]

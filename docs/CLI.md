@@ -48,8 +48,9 @@ Used by `frames`, `plan`, `render`, `preview`, `inspect`, `inspect3d`, and `medi
 
 | Command | Purpose |
 |---|---|
-| `mosio plan P [--video ID]` | Dry run: which units are reused or re-rendered, and why. |
+| `mosio plan P [--video ID]` | Dry run: which units are reused or re-rendered, and why. It uses the capture `mosio render` would use with the same flags (its default quality), so after a render every unit is `hit`. `{total_frames, frames_to_render, frames_cached, units_cached, units_to_render, capture, units: [{id, status, frames, reason, frames_cached?, pieces_cached?}]}`: a unit with `pieces_cached` was cut short by an interrupted render, and the next render captures only the frames after them (see [Interrupted renders](#interrupted-renders)). |
 | `mosio render P [--video ID] [-o FILE] [--fresh \| --no-cache] [--no-canary] [-m MSG] [--progress jsonl] [--base-tree T] [--base-rev R]` | Incremental render and export, recorded as a revision. The cache is on by default (`.mosio/cache`): a scene or transition whose cache key did not change since a render that stored it is reused, so a re-render after editing one scene renders that scene and its transitions only (`segments[].status` says `hit` or `miss` and `reason` why). The key covers the scene document and every file it reads (stylesheets and what they import, fonts, images, data, modules; an opaque scene: every project file), its params, timing overrides, seed, size, fps, capture, the libraries and their versions, the transition settings, the encoder, the Chromium build and runtime, the engine build (`engine`) and the system fonts (`system_fonts`); `mosio cache explain` lists them. `--fresh` renders every unit again but still stores the results and records a revision. `--no-cache` ignores and does not touch the cache (a clean reference render). `--no-canary` skips the per-scene determinism check. `--progress jsonl` streams progress events as JSON lines on stderr. |
+| `mosio render P --start S [--end E] [-o FILE]` | Render only the part of the video from `S` to `E` seconds (default: to the end). The output starts at 0 and holds the audio of that range; ranges that meet at a time join cleanly. See [Time ranges](#time-ranges). Not with `--plan`, `--part`, `--cloud` or `--share` (`E_SPLIT_ARGS`). |
 | `mosio render P --plan [FILE] [--parts K] [--max-frames N] [-o plan.json]` | Split render, step 1 (no revision is recorded, no frame is rendered). Writes a plan that divides the timeline into parts and prints it: `{ok, plan_path, content_hash, units, parts: [{index, units, first_frame, frames, est_cost, halo}], estimate, warnings}`. The plan never depends on the cache. See "Split render" below. |
 | `mosio render P --part N --plan plan.json -o partN.mp4 [--workers W]` | Split render, step 2: renders only part `N` (0-based): video only, no audio. Writes `partN.mp4` and, next to it, `partN.frames.json` (the raw frame hashes) and `partN.part.json` (plan hash, index, size, BLAKE3). The report is the usual render report for that part, plus `part`. |
 | `mosio render P --plan --cache-dir DIR` / `--part N --cache-dir DIR` / `render-assemble --cache-dir DIR` | Segment cache (see "Segment cache" below): the plan marks the units and parts DIR already holds (`cached`), a part reads and writes its segments there, and the assembler takes the parts it covers from there, so a part file is optional for them. |
@@ -110,6 +111,44 @@ files score 98 to 99). In the promo every frame but one stretch of 44 is at leas
 stretch starts CSS transitions from `requestAnimationFrame` and caught a different phase in each fast render, a capture
 timing race that `--fast` does not touch (its capture is the same code). The encode stops being the bottleneck; what is left is Chromium's capture (and, on the hybrid
 path, decoding and compositing the clips), so the gain is largest where x264 was busiest and on a machine with a GPU.
+
+### Time ranges
+
+`mosio render P --start S --end E` renders the part of the video from `S` up to `E` seconds, as HyperFrames' `--start`
+and `--end` do. Either may be left out (`--start` defaults to 0, `--end` to the end of the video).
+
+- **Frames.** `S` and `E` are rounded to the nearest frame. The range holds the frames `[S, E)`, so `--start 0 --end 4.5`
+  and `--start 4.5` together hold every frame of the video once.
+- **Output.** The MP4 starts at time 0. Its audio is the project's audio over the range: the whole timeline is mixed as
+  a full render mixes it, then cut to the range at the sample. Without `-o` the file is `out/NAME-Ss-Es.mp4`. The report
+  adds `range: {start_frame, end_frame, frames, start_s, end_s, units_frames, cut}`.
+- **Cache.** A range renders only the scenes and transitions it touches, through the same cache as a full render: units
+  already cached are reused, and the units it renders are stored for the next render. When `S` and `E` fall on unit
+  edges (`cut: false`) the output is those cached units joined by stream copy, the same frames as the full render.
+  Otherwise (`cut: true`) the touched units are joined and re-encoded at the cut, so the frames match the full render
+  visually (SSIM about 0.99) but are not bit-exact.
+- **Joining chunks.** Ranges that meet at the same time join with `ffmpeg -f concat` into the full video's frames and
+  audio. Each chunk's AAC stream starts with the encoder's usual priming (about 21 ms).
+- **Revision.** Like any render, a range render snapshots the working tree and reports that revision. It does not
+  update `.mosio/last-render.json`, so the reasons of the next full render still compare against the last full render.
+- **Limits.** Not for split renders, `--cloud` or `--share` (`E_SPLIT_ARGS`). Projects with video clips on tracks and
+  burned-in captions are refused (`E_RANGE_UNSUPPORTED`); a project whose tracks hold only audio is fine. A range with no
+  frame (`S >= E`, or `S` past the end) is `E_RANGE`.
+
+The MCP `render` tool takes the same range as `start_s` and `end_s`.
+
+### Interrupted renders
+
+A render stores its work in the cache as it goes, so a render that is stopped (Ctrl-C, SIGTERM, a crash, a killed
+process or machine) starts again from what it finished:
+
+- Every scene run and transition is stored when it finishes.
+- Inside a long scene, every finished piece (one GOP, 2 s at the default settings) is stored too, written to a temporary
+  file and renamed into place, so a piece is either whole in the cache or missing.
+- The next render of the same project and settings reuses the finished units and captures only the frames after the
+  stored pieces. The result is byte-identical to an uninterrupted render. The report says `frames_resumed`, and
+  `mosio plan` shows `frames_cached` and `pieces_cached` for the unit before you render.
+- Once the scene is stored whole, its pieces are removed; `mosio gc` collects the blobs nothing refers to any more.
 
 ### Split render
 

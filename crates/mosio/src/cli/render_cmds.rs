@@ -92,7 +92,9 @@ pub(crate) fn render_cmd(
     if defaulted {
         apply_quality(&mut o, quality)?;
     }
+    let ranged = split.start.is_some() || split.end.is_some();
     if split.plan.is_some() || split.part.is_some() || split.parts.is_some() || split.max_frames.is_some() {
+        anyhow::ensure!(!ranged, "E_SPLIT_ARGS: --start/--end render one range of the video; leave out --plan and --part");
         anyhow::ensure!(
             r.encoder.as_deref().is_none_or(|e| e == "libx264"),
             "E_SPLIT_ARGS: a split render encodes with libx264; leave out --encoder"
@@ -129,9 +131,19 @@ pub(crate) fn render_cmd(
     // external renders (Blender) of the snapshot's manifest; part of the Env and of every scene key
     let (env, renders) = blender::project_env(&lock_path(cli_lock)?, &p, project, o.render_quality, true, None)?;
     let preset = encode::OutputPreset::from_project(&p.output, &o.preset, p.fps_int())?;
+    // --start/--end: the timeline frames of the range (rounded to the nearest frame); its own default output name
+    if ranged {
+        o.range = Some(time_range(&p, split.start, split.end)?);
+    }
     let out = match out {
         Some(o) => o.to_path_buf(),
-        None => sel.out_file(project, &p.name, &format!(".{}", preset.container()))?,
+        None => {
+            let stem: std::borrow::Cow<str> = match o.range {
+                Some((a, b)) => format!("{}-{}s-{}s", p.name, secs(a, &p), secs(b, &p)).into(),
+                None => p.name.as_str().into(),
+            };
+            sel.out_file(project, &stem, &format!(".{}", preset.container()))?
+        }
     };
     // audio tracks only (no video track, no captions): the pictures take the scene pipeline at every quality (png too:
     // no per-frame composite), and the timeline's audio is mixed as a hybrid render mixes it
@@ -166,6 +178,11 @@ pub(crate) fn render_cmd(
             v["warnings"] = json!(ws);
         }
     };
+    if o.range.is_some() && ((p.is_hybrid() && !audio_only) || shot_captioned) {
+        bail!(
+            "E_RANGE_UNSUPPORTED: --start/--end render Chromium scenes with audio (the audio list or audio tracks); this project has video tracks or captions. Render it whole"
+        );
+    }
     // native-media timelines render through hybrid::export (its own per-unit progress lines on stderr), captions
     // over scenes alone burn into the scene pipeline's render instead
     if p.is_hybrid() && !audio_only && !shot_captioned {
@@ -215,6 +232,32 @@ pub(crate) fn render_cmd(
         v["warnings"] = json!(ws);
     }
     Ok(v)
+}
+
+/// Timeline frames `[a, b)` of `--start S --end E` (seconds; `--start` defaults to 0, `--end` to the end), each rounded to
+/// the nearest frame.
+pub(crate) fn time_range(p: &project::Project, start: Option<f64>, end: Option<f64>) -> Result<(u32, u32)> {
+    let total = p.total_frames();
+    let fps = p.fps.as_f64().max(1.0);
+    let s = start.unwrap_or(0.0);
+    let e = end.unwrap_or(total as f64 / fps);
+    anyhow::ensure!(
+        s.is_finite() && e.is_finite() && s >= 0.0 && e >= 0.0,
+        "E_RANGE: --start and --end are seconds from the start of the video (0 or more)"
+    );
+    let (a, b) = ((s * fps).round() as u64, ((e * fps).round() as u64).min(total));
+    anyhow::ensure!(
+        a < b,
+        "E_RANGE: --start {s} --end {e} hold no frame of the video ({} s, {total} frames at {fps} fps): --start must be before --end and the end",
+        total as f64 / fps
+    );
+    Ok((a as u32, b as u32))
+}
+
+/// Timeline frame `f` as seconds for a file name (`12`, `12.5`).
+fn secs(f: u32, p: &project::Project) -> String {
+    let s = format!("{:.3}", f as f64 / p.fps.as_f64().max(1.0));
+    s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
 /// `mosio render --plan` and `mosio render --part N --plan FILE`. Neither records a revision: a part is a piece of one
@@ -472,6 +515,7 @@ pub(crate) fn opts(r: &RenderArgs, no_cache: bool, canary: bool) -> Result<expor
         last_render: ".mosio/last-render.json".into(),
         timeline_audio: false,
         direct_seek: false,
+        range: None,
     })
 }
 

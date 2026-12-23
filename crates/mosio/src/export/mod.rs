@@ -24,6 +24,8 @@ use std::time::Instant;
 
 mod audio;
 mod plan;
+mod range;
+mod resume;
 mod rss;
 mod slice_enc;
 mod stitch;
@@ -31,6 +33,8 @@ mod work;
 
 pub(crate) use audio::{audio_key, mix_project_audio};
 pub use plan::*;
+pub(crate) use resume::cached_piece_frames;
+use resume::*;
 pub(crate) use rss::{available_mb, rss_tree_mb};
 use slice_enc::*;
 pub(crate) use stitch::blend;
@@ -102,6 +106,9 @@ pub struct Opts {
     /// single frames (`stills`, `preview`, `frames`, `media frame`) seek straight to the frame instead of replaying
     /// from frame 0 (`--direct`, or a scene's `"seek": "direct"`); renders never read it
     pub direct_seek: bool,
+    /// `render --start/--end`: only timeline frames `[a, b)`, the output starting at 0 with the audio of that range
+    /// (`range.rs`)
+    pub range: Option<(u32, u32)>,
 }
 
 /// The only colour pipeline this engine renders (output.color defaults: BT.709 primaries and transfer, limited range,
@@ -142,6 +149,9 @@ pub struct Report {
     pub segments_rendered: usize,
     pub frames_rendered: u64,
     pub frames_reused: u64,
+    /// frames of scene runs that an interrupted render had stored as pieces and this one took from the cache (part of
+    /// `frames_reused`; their runs count as rendered)
+    pub frames_resumed: u64,
     pub audio_pcm: Option<String>,
     /// EBU R128 loudness of the mix (output.<preset>.audio.loudness), null without audio
     pub loudness: Value,
@@ -153,6 +163,9 @@ pub struct Report {
     pub profile: Profile,
     pub segments: Vec<Segment>,
     pub cache_bytes: u64,
+    /// `render --start/--end`: the range rendered (`start_frame`, `end_frame`, seconds), null for a whole render
+    #[serde(skip_serializing_if = "Value::is_null")]
+    pub range: Value,
 }
 
 const WORKER_MB: u64 = 1200;
@@ -275,13 +288,20 @@ fn export_inner(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, par
     crate::lifecycle::checkpoint(cancel, "prepare")?;
     let plan = plan(p, dir, env, Some(&cache), opts)?;
     let plan_ms = t0.elapsed().as_secs_f64() * 1000.0;
-    // a split render owns only some units; its transitions may need the edge frames of a scene it does not own
-    let range = match part {
-        Some(ps) => {
+    // a split render owns only some units; its transitions may need the edge frames of a scene it does not own. A time
+    // range renders the units that overlap it, covering timeline frames `span`
+    let mut span = (0, plan.total_frames as u32);
+    let range = match (part, opts.range) {
+        (Some(ps), _) => {
             parts::verify(&ps.file, &plan, p, dir)?;
             ps.range()
         }
-        None => 0..plan.segments.len(),
+        (None, Some(fr)) => {
+            let (r, first, end) = range::range_units(&plan, fr)?;
+            span = (first, end);
+            r
+        }
+        (None, None) => 0..plan.segments.len(),
     };
     let misses: Vec<usize> =
         plan.segments.iter().enumerate().filter(|(i, s)| range.contains(i) && s.status == "miss").map(|(i, _)| i).collect();
@@ -299,9 +319,13 @@ fn export_inner(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, par
             }
         }
     }
+    let work_dir = crate::lifecycle::TempDir::new("mosio-work-")?;
+    let work = work_dir.path().to_path_buf();
     // every scene run is split into its slices, captured on separate pages, and its pieces, encoded separately (a halo
-    // is one slice without pieces: it renders only edge frames)
+    // is one slice without pieces: it renders only edge frames). Pieces an interrupted render stored are taken from the
+    // cache, and the slices that hold only their frames are not captured again (`resume`)
     let mut sched = Sched::default();
+    let mut resumed: HashMap<usize, u32> = HashMap::new();
     for &i in &run_misses {
         let slices = match plan.segments[i].kind {
             SegKind::Body { scene, start, end } if !halo.contains(&i) => {
@@ -311,15 +335,18 @@ fn export_inner(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, par
             _ => vec![(0, 0)],
         };
         let n = slices.len();
-        let pieces = match plan.segments[i].kind {
-            SegKind::Body { start, end, .. } if !halo.contains(&i) => (end - start).div_ceil(plan.slice_frames.max(1)) as usize,
-            _ => 0,
+        let (pieces, taken, outs) = if halo.contains(&i) {
+            (Vec::new(), vec![false; n], (0..n).map(|_| None).collect())
+        } else {
+            let (pieces, taken, outs, frames) = resume_run(&plan, &cache, i, &slices, &work, opts.fresh);
+            if frames > 0 {
+                resumed.insert(i, frames);
+            }
+            (pieces, taken, outs)
         };
-        let pieces = (0..pieces).map(|_| Arc::new(Mutex::new(None))).collect();
-        sched
-            .runs
-            .insert(i, RunWork { slices, pieces, taken: vec![false; n], outs: (0..n).map(|_| None).collect(), pages: 0, serial: false });
+        sched.runs.insert(i, RunWork { slices, pieces, taken, outs, pages: 0, serial: false });
     }
+    let frames_resumed: u64 = resumed.values().map(|&f| f as u64).sum();
     // direct seeks cost no replay, so a run can take as many pages as there are workers; replaying pages stop paying off
     // at about two CPUs each (`pages_per_run`)
     let direct = plan.slice_seek == SliceSeek::Direct;
@@ -335,9 +362,7 @@ fn export_inner(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, par
         sched.max_pages = workers;
     }
     let server = AssetServer::start(dir, &env.lib_dir, opts.delays.clone(), &env.renders)?;
-    let work_dir = crate::lifecycle::TempDir::new("mosio-work-")?;
     crate::tmpspace::ensure(p)?;
-    let work = work_dir.path().to_path_buf();
     crate::lifecycle::checkpoint(cancel, "prepare")?;
     let sh = Shared {
         plan: &plan,
@@ -362,13 +387,13 @@ fn export_inner(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, par
         t0,
         progress: opts.progress.clone(),
         ticks: Mutex::new(HashMap::new()),
-        frames_to_render: misses.iter().map(|&i| plan.segments[i].frames as u64).sum(),
+        frames_to_render: misses.iter().map(|&i| plan.segments[i].frames as u64).sum::<u64>() - frames_resumed,
         last_progress: Mutex::new((Instant::now(), 0)),
         halo,
         sched: Mutex::new(sched),
     };
     sh.emit(json!({
-        "event": "plan", "frames_total": plan.total_frames, "frames_to_render": sh.frames_to_render,
+        "event": "plan", "frames_total": plan.total_frames, "frames_to_render": sh.frames_to_render, "frames_resumed": frames_resumed,
         "segments_total": plan.segments.len(), "segments_to_render": misses.len(), "workers": workers,
     }));
     let peak = Arc::new(Mutex::new(0f64));
@@ -420,7 +445,7 @@ fn export_inner(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, par
     for (i, s) in plan.segments.iter().enumerate().filter(|(i, _)| range.contains(i)) {
         let (e, path) = match done.remove(&i) {
             Some(e) => {
-                frames_rendered += s.frames as u64;
+                frames_rendered += (s.frames - resumed.get(&i).copied().unwrap_or(0)) as u64;
                 let pth = cache.verified_blob(&e.blob).ok_or_else(|| anyhow!("E_CACHE: blob for {} vanished", s.id))?;
                 (e, pth)
             }
@@ -439,6 +464,8 @@ fn export_inner(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, par
     // a part carries video only: the assembler mixes the audio once over the whole timeline
     let (audio, loudness, audio_report) = if part.is_some() {
         (None, Value::Null, Value::Null)
+    } else if let Some(fr) = opts.range {
+        range::range_audio(p, dir, &plan, opts, &work, fr)?
     } else if opts.timeline_audio {
         crate::hybrid::timeline_audio(p, dir, &plan.preset, &work, cancel)?
     } else {
@@ -449,6 +476,15 @@ fn export_inner(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, par
     crate::lifecycle::checkpoint(cancel, "finalize")?;
     sh.emit(json!({ "event": "finalize", "stage": "mux" }));
     let t = Instant::now();
+    // a time range: the units cut to its exact frames
+    let out_frames = match opts.range {
+        Some((a, b)) => {
+            seg_files = range::cut_video(seg_files, &plan.preset, p.fps_int(), span, (a, b), &work, cancel)?;
+            frames = frames.drain((a - span.0) as usize..(b - span.0) as usize).collect();
+            (b - a) as u64
+        }
+        None => plan.total_frames,
+    };
     if let Some(parent) = out.parent() {
         std::fs::create_dir_all(parent).with_context(|| format!("E_OUTPUT: cannot create the output directory {}", parent.display()))?;
     }
@@ -486,7 +522,7 @@ fn export_inner(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, par
         height: hh,
         frames,
         audio_pcm: audio.as_ref().map(|a| a.1.clone()),
-        audio_samples: audio.as_ref().map(|_| plan.total_frames * 48000 / p.fps_int() as u64),
+        audio_samples: audio.as_ref().map(|_| out_frames * 48000 / p.fps_int() as u64),
     };
     std::fs::write(manifest_st.path(), serde_json::to_vec(&manifest)?)?;
     std::fs::write(trace_st.path(), serde_json::to_vec(&json!({ "traceEvents": *sh.trace.lock_or_recover() }))?)?;
@@ -503,16 +539,25 @@ fn export_inner(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, par
     prof.wall_ms = t0.elapsed().as_secs_f64() * 1000.0;
     let reused = plan.segments[range.clone()].iter().filter(|s| s.status == "hit").count();
     let scope_frames: u64 = plan.segments[range.clone()].iter().map(|s| s.frames as u64).sum();
+    let range_report = match opts.range {
+        Some((a, b)) => {
+            let fps = p.fps.as_f64().max(1.0);
+            json!({ "start_frame": a, "end_frame": b, "frames": b - a, "start_s": a as f64 / fps, "end_s": b as f64 / fps,
+                "units_frames": [span.0, span.1], "cut": a != span.0 || b != span.1 })
+        }
+        None => Value::Null,
+    };
     let report = Report {
         ok: true,
         output: out.to_path_buf(),
         frames_manifest: manifest_path,
-        total_frames: scope_frames,
+        total_frames: if opts.range.is_some() { out_frames } else { scope_frames },
         segments_total: range.len(),
         segments_reused: reused,
         segments_rendered: range.len() - reused,
         frames_rendered,
         frames_reused: scope_frames - frames_rendered,
+        frames_resumed,
         audio_pcm: audio.map(|a| a.1),
         loudness,
         audio: audio_report,
@@ -535,12 +580,13 @@ fn export_inner(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, par
         profile: prof,
         segments: plan.segments.clone(),
         cache_bytes: if opts.no_cache { 0 } else { cache.size_bytes() },
+        range: range_report,
     };
     drop(server);
     drop(work_dir);
     if opts.no_cache {
         drop(tmp_cache);
-    } else if part.is_none() {
+    } else if part.is_none() && opts.range.is_none() {
         crate::safefs::Root::open(dir)?
             .write_atomic(Path::new(&opts.last_render), &serde_json::to_vec_pretty(&json!({ "segments": plan.segments }))?, false)
             .with_context(|| format!("writing {}", opts.last_render))?;

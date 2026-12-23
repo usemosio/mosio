@@ -758,8 +758,20 @@ impl Direct {
         if !valid_ident(&preset, 64) || preset.starts_with('-') {
             return Err(bad("invalid preset"));
         }
+        // a time range (`mosio render --start/--end`): seconds, finite and not negative
+        let mut range = Vec::new();
+        for (k, flag) in [("start_s", "--start"), ("end_s", "--end")] {
+            if let Some(v) = a.get(k).filter(|v| !v.is_null()) {
+                let x = v
+                    .as_f64()
+                    .filter(|x| x.is_finite() && *x >= 0.0)
+                    .ok_or_else(|| bad(format!("{k} must be a number of seconds >= 0")))?;
+                range.extend([flag.to_string(), x.to_string()]);
+            }
+        }
         let (id, cancel) = self.jobs.start(SESSION, "render")?;
-        let args = vec!["render".into(), core::s(&self.project), "--preset".into(), preset, "-m".into(), "render via mosio mcp".into()];
+        let mut args = vec!["render".into(), core::s(&self.project), "--preset".into(), preset, "-m".into(), "render via mosio mcp".into()];
+        args.extend(range);
         let (core, jobs, jid, root) = (self.core.clone(), self.jobs.clone(), id.clone(), self.project.clone());
         let slots = self.core_slots.clone();
         tokio::spawn(async move {
