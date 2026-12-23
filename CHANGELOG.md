@@ -4,6 +4,13 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+
+- **`mosio import-hyperframes` keeps the sound.** Each `<audio>` clip (and the sound of a `<video data-has-audio>`)
+  becomes an audio track clip in mosio.json, with its start, duration, in-point, rate, volume and fades. The import
+  notes name anything it could not carry. `mosio check` and `mosio render` warn (`W_SCENE_AUDIO_NOT_MIXED`) about
+  sound in a scene that mosio.json does not mix, instead of rendering a silent video (#33).
+
 ## [0.1.2] - 2026-12-22
 
 ### Added

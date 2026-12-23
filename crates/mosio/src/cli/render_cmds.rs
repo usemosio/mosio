@@ -352,6 +352,10 @@ pub(crate) fn add_render_warnings(
     }
     // Chromium ran without its sandbox (auto mode fell back)
     ws.extend(crate::sandbox::warning());
+    // <audio> in a scene that mosio.json does not mix: the render has no sound from it
+    ws.extend(
+        crate::scene_audio::unmixed_issues(p, project).into_iter().map(|i| json!({ "code": i.code, "message": i.message, "fix": i.fix })),
+    );
     // text drawn with another font than it asked for; canary frames accepted within tolerance (GPU profiles)
     ws.extend(crate::font_probe::take().into_iter().chain(crate::canary::warnings(&v["execution"]["determinism"])));
     if let Some(base) = base

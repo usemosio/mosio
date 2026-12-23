@@ -82,6 +82,9 @@ pub fn import(src: &Path, dst: &Path, fps: u32) -> Result<serde_json::Value> {
         html = GSAP_SRC.replace_all(&html, r#"src="/_lib/gsap@3.15.1/gsap.min.js""#).into_owned();
         libraries.push("gsap@3.15.1");
     }
+    // sound clips go to mosio.json audio tracks (a page's own media never reaches the render's sound track)
+    let carried = crate::scene_audio::carry(&html, dur, fps, &assets);
+    html = carried.html;
     let split = HF_ROOT.find(&html).and_then(|m| split_scenes(&html, (m.start(), m.end()), dur, fps));
     if split.is_none() {
         std::fs::write(dst.join("index.html"), &html)?;
@@ -111,11 +114,18 @@ pub fn import(src: &Path, dst: &Path, fps: u32) -> Result<serde_json::Value> {
         }
         manifest["scenes"] = serde_json::Value::Array(list);
     }
+    if !carried.tracks.is_empty() {
+        manifest["tracks"] = serde_json::Value::Array(carried.tracks);
+    }
     std::fs::write(dst.join("mosio.json"), serde_json::to_string_pretty(&manifest)?)?;
+    let mut notes = vec![
+        "fonts not declared with @font-face fall back to system fonts (pinned via toolchain.lock fonts); run `mosio inspect` to see E_FONT_FALLBACK".to_string(),
+        "HyperFrames runtime features beyond __timelines and data-start/data-duration clips are not emulated".into(),
+    ];
+    notes.extend(carried.notes);
     Ok(serde_json::json!({
         "ok": true, "project": dst, "frames": frames, "scenes": scene_ids, "libraries": libraries, "skipped_symlinks": skipped_links,
-        "notes": ["fonts not declared with @font-face fall back to system fonts (pinned via toolchain.lock fonts); run `mosio inspect` to see E_FONT_FALLBACK",
-                  "HyperFrames runtime features beyond __timelines and data-start/data-duration clips are not emulated"],
+        "audio": carried.clips, "notes": notes,
         "next": "mosio check, then mosio ids --write to add semantic IDs"
     }))
 }
@@ -211,7 +221,7 @@ struct Piece {
     end: f64,
 }
 
-fn scene_id(raw: &str) -> String {
+pub(crate) fn scene_id(raw: &str) -> String {
     let s: String =
         raw.to_ascii_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' }).collect();
     let s = s.trim_matches(|c| c == '-' || c == '_').to_string();

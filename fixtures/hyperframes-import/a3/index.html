@@ -1,0 +1,12 @@
+<!doctype html><html><head><style>html,body{margin:0;background:#101418}.scene{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:64px sans-serif}</style></head><body>
+<!-- three beats with one voice-over clip each, declared the HyperFrames way (issue #33) -->
+<div id="root" data-composition-id="main" data-start="0" data-duration="3" data-width="320" data-height="180">
+  <section class="clip scene" id="s1" data-start="0" data-duration="1" data-track-index="0"><p id="t1">One</p></section>
+  <audio class="clip" id="a1" data-start="0" data-duration="1" data-track-index="1" src="assets/s1.wav"></audio>
+  <section class="clip scene" id="s2" data-start="1" data-duration="1" data-track-index="0"><p id="t2">Two</p></section>
+  <audio class="clip" id="a2" data-start="1" data-duration="1" data-track-index="1" data-volume="0.5" src="assets/s2.wav"></audio>
+  <section class="clip scene" id="s3" data-start="2" data-duration="1" data-track-index="0"><p id="t3">Three</p></section>
+  <audio class="clip" id="a3" data-start="2" data-duration="1" data-track-index="1" data-media-start="0.25" src="assets/s3.wav"></audio>
+</div>
+<script>window.__timelines = {};</script>
+</body></html>
