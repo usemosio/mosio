@@ -583,6 +583,9 @@ static TEXT_EL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"<(h1|h2|h3|h4|h5|h6|p|span|div|button|a|li|b|strong|em|label)(\s[^>]*)?>([^<]*[^<\s][^<]*)</"#).unwrap()
 });
 
+static RAW_TEXT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?is)<script\b.*?</script\s*>|<style\b.*?</style\s*>|<!--.*?-->").unwrap());
+
 /// `mosio ids`: list semantic IDs per scene, report duplicates and text elements without an ID;
 /// with `write`, add `data-mosio-id="<scene>/<tag>-<n>"` to those elements in the source.
 pub fn ids(p: &Project, dir: &Path, write: bool) -> Result<serde_json::Value> {
@@ -602,9 +605,12 @@ pub fn ids(p: &Project, dir: &Path, write: bool) -> Result<serde_json::Value> {
         let mut n = 0;
         let mut out = String::new();
         let mut last = 0;
+        // markup inside a script, a style or a comment (`el.innerHTML = "<span>x</span>"`) is not an element
+        let raw: Vec<(usize, usize)> = RAW_TEXT.find_iter(&html).map(|m| (m.start(), m.end())).collect();
         for c in TEXT_EL.captures_iter(&html) {
+            let at = c.get(0).map_or(0, |m| m.start());
             let attrs = c.get(2).map_or("", |m| m.as_str());
-            if attrs.contains("data-mosio-id") {
+            if attrs.contains("data-mosio-id") || raw.iter().any(|&(a, b)| a <= at && at < b) {
                 continue;
             }
             n += 1;

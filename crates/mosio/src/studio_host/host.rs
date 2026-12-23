@@ -613,6 +613,12 @@ impl StudioHost {
                     Some(J::Str(s)) => s.clone(),
                     _ => real.file_name().map_or(dir.clone(), |n| n.to_string_lossy().into_owned()),
                 };
+                // a project imported before scenes always went into scenes/ has its scene at the root, which the
+                // editor cannot write: move it once (#39). Templates are only ever copied, never changed in place.
+                let template = crate::platform::canonicalize(&self.o.templates_dir).is_ok_and(|t| real.starts_with(t));
+                if !template && let Err(e) = crate::scene_layout::migrate(&real) {
+                    eprintln!("[studio host] {dir}: the scene stays at the project root: {e}");
+                }
                 let b = self.launcher.start(&real, &core_bin).map_err(|e| HostError::raw(format!("{}: {}", e.code, e.message)))?;
                 let out = (name.clone(), b.ws_url.clone(), b.token.clone(), b.url.clone());
                 lock(&self.bridges).push(Open {

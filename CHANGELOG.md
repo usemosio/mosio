@@ -4,6 +4,15 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+
+- **Videos made from a single HTML file can be edited in the Studio.** `mosio import-hyperframes` now writes a
+  composition with no scene boundary as a normal scene, `scenes/01-main.html`, instead of `index.html` at the project
+  root, outside the folders the code editor may write. Every imported scene gets `data-mosio-id`s, so inline text
+  edits work. A project imported the old way is moved once when the Studio opens it, recorded as a revision (only when
+  it has no unrecorded changes). `mosio ids` no longer mistakes markup inside a script, a style or a comment for an
+  element (#39).
+
 ## [0.1.3] - 2026-12-23
 
 ### Added
