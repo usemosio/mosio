@@ -429,6 +429,8 @@ time and name the field or file involved.
 | `E_PULL_WRITE` | `crates/mosio/src/share.rs` | cannot create |
 | `E_QUALITY` | `crates/mosio/src/cli/render_quality.rs` | --quality (or $MOSIO_QUALITY) must be fast or high, not |
 | `E_QUARANTINE` | `crates/mosio/src/revision/migrate.rs` | a migration is in progress (.mosio/revs/MIGRATING); run any mosio command to finish it fir |
+| `E_RANGE` | `crates/mosio/src/cli/render_cmds.rs` | --start and --end are seconds from the start of the video (0 or more) |
+| `E_RANGE_UNSUPPORTED` | `crates/mosio/src/cli/render_cmds.rs` | --start/--end render Chromium scenes with audio (the audio list or audio tracks); this pro |
 | `E_RATE` | `crates/mosio/src/studio_host/preview.rs` |  |
 | `E_RATIONAL` | `crates/mosio/src/media.rs` | denominator |
 | `E_REFLOG_SELECTOR` | `crates/mosio/src/refs.rs` |  |
@@ -574,7 +576,7 @@ time and name the field or file involved.
 | `E_SIZE_LIMIT` | `crates/mosio/src/project/check.rs` |  |
 | `E_SOURCE_IN` | `crates/mosio/src/media_edit.rs` | trim would start ' |
 | `E_SPEED` | `crates/mosio/src/audio.rs` | audio speed |
-| `E_SPLIT_ARGS` | `crates/mosio/src/cli/render_cmds.rs` | a split render encodes with libx264; leave out --encoder |
+| `E_SPLIT_ARGS` | `crates/mosio/src/cli/render_cmds.rs` | --start/--end render one range of the video; leave out --plan and --part |
 | `E_SPLIT_MISMATCH` | `crates/mosio/src/cli/render_cmds.rs` | the plan was made for preset ' |
 | `E_SPLIT_PART` | `crates/mosio/src/parts.rs` | part |
 | `E_SPLIT_PLAN` | `crates/mosio/src/parts.rs` | cannot read the plan |

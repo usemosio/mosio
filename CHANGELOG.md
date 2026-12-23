@@ -4,12 +4,22 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+
+- **`mosio render --start S --end E`** renders one time range of the video. The output starts at 0, holds the audio of
+  that range, and ranges that meet join cleanly. The MCP `render` tool takes `start_s` and `end_s` (#34).
+- **Interrupted renders resume inside a scene.** Every finished piece (one GOP) of a long scene is stored in the cache
+  atomically, so a render stopped by Ctrl-C, SIGTERM or a kill captures only the rest next time, with the same bytes.
+  `mosio plan` shows `frames_cached` and `pieces_cached`, and the render report shows `frames_resumed` (#35).
+
 ### Fixed
 
 - **`mosio import-hyperframes` keeps the sound.** Each `<audio>` clip (and the sound of a `<video data-has-audio>`)
   becomes an audio track clip in mosio.json, with its start, duration, in-point, rate, volume and fades. The import
   notes name anything it could not carry. `mosio check` and `mosio render` warn (`W_SCENE_AUDIO_NOT_MIXED`) about
   sound in a scene that mosio.json does not mix, instead of rendering a silent video (#33).
+- **`mosio plan` uses the capture `mosio render` uses by default**, so after a render it reports the units as cached
+  instead of listing every unit as changed (#35).
 
 ## [0.1.2] - 2026-12-22
 
