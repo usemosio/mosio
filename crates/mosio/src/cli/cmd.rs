@@ -106,8 +106,9 @@ pub(crate) enum Cmd {
         base: BaseArgs,
         #[command(flatten)]
         r: RenderArgs,
+        // boxed: the variant is otherwise over clippy's large_enum_variant limit on Windows, where a PathBuf is larger
         #[command(flatten)]
-        split: SplitArgs,
+        split: Box<SplitArgs>,
         /// retired: renders in Mosio Cloud instead (same as --cloud; a draft unless --final) and prints W_HUB_RETIRED. The
         /// REMOTE is ignored. Goes away in the next release
         #[arg(long, value_name = "REMOTE", conflicts_with_all = ["no_cache", "fresh", "no_canary"], hide = true)]

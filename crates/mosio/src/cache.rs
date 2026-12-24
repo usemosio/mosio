@@ -15,6 +15,9 @@ pub const KEY_SCHEMA: &str = "mosio-key/1";
 /// The engine that wrote an entry (informational header next to `schema`).
 pub const ENGINE_VERSION: &str = mosio_telemetry::release_version!();
 
+/// Renders hold this file shared, the scene-run trim exclusively.
+const FRAMES_LOCK: &str = "frames.lock";
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Entry {
     pub schema: String,
@@ -77,6 +80,24 @@ impl Cache {
     /// Write a small side file below the cache directory (atomic, no link followed).
     pub fn write_aux(&self, rel: &Path, bytes: &[u8]) -> Result<()> {
         self.base.write_atomic(rel, bytes, false)
+    }
+
+    /// Hold the scene-run frames of this cache while a render reads and writes them (shared, best effort: a file system
+    /// without locks refuses `claim_frames` too). Released on drop.
+    pub fn hold_frames(&self) -> Option<std::fs::File> {
+        let f = self.base.open_lock(Path::new(FRAMES_LOCK)).ok()?;
+        f.lock_shared().ok()?;
+        Some(f)
+    }
+
+    /// Claim the scene-run frames to delete some; `None` while a render holds them.
+    pub fn claim_frames(&self) -> Result<Option<std::fs::File>> {
+        let f = self.base.open_lock(Path::new(FRAMES_LOCK))?;
+        match f.try_lock() {
+            Ok(()) => Ok(Some(f)),
+            Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+            Err(std::fs::TryLockError::Error(e)) => Err(e.into()),
+        }
     }
 
     /// The blob store (`cas/`).

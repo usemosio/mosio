@@ -39,11 +39,13 @@ mod report;
 mod scan;
 #[cfg(test)]
 mod tests;
+mod trim;
 
 use self::gc::*;
 use self::records::*;
 pub use self::report::*;
 use self::scan::*;
+pub use self::trim::*;
 
 /// Unreachable blobs younger than this are kept (and so are cache entries): 14 days, the ADR's grace period.
 pub const DEFAULT_EXPIRE_TEXT: &str = "14d";
