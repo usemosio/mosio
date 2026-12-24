@@ -5,7 +5,7 @@
 //! was dropped is captured again when a window that shows it changes (or under `--fresh`).
 
 use super::*;
-use crate::store::{BlobStore, StoreError};
+use crate::store::BlobStore;
 
 /// Bytes of scene-run frames a project keeps (`MOSIO_FRAME_CACHE_MB` overrides it).
 pub const DEFAULT_FRAME_BUDGET: u64 = 1 << 30;
@@ -82,9 +82,12 @@ pub fn trim_scene_runs(dir: &Path, current: &[String], budget: u64) -> Result<Op
     if dropped.is_empty() {
         return Ok(Some(Trimmed::default()));
     }
+    // every record listed strictly first (the project lock keeps new ones out), then each of them must be among those
+    // `revision_records` read: it skips a directory entry it cannot read, which must not let a blob that record names go
+    let Some(listed) = listed_revisions(dir) else { return Ok(None) };
     let mut f = Findings::default();
     let (recs, _) = revision_records(&st, &mut f);
-    if f.count(Sev::Error) > 0 || !revisions_listed(dir) {
+    if f.count(Sev::Error) > 0 || !listed.iter().all(|id| recs.contains_key(id)) {
         return Ok(None);
     }
     keep.extend(recs.into_values().flat_map(|r| r.blobs));
@@ -103,12 +106,12 @@ pub fn trim_scene_runs(dir: &Path, current: &[String], budget: u64) -> Result<Op
     }
     for (d, written) in free {
         let Ok(m) = store.stat(&d) else { continue };
+        if !m.loose {
+            out.left += 1; // only in a pack (whose time may be newer): `mosio gc` drops it when it rewrites the pack
+            continue;
+        }
         if m.modified > written {
             continue; // written or reused after the run was stored
-        }
-        if !m.loose {
-            out.left += 1; // only in a pack: `mosio gc` drops it when it rewrites the pack
-            continue;
         }
         match store.delete(&d) {
             Ok(()) => {
@@ -125,29 +128,33 @@ pub fn trim_scene_runs(dir: &Path, current: &[String], budget: u64) -> Result<Op
     Ok(Some(out))
 }
 
-/// The frames a scene run names: its manifest, head and tail. `None` when the manifest is there but cannot be read
-/// completely: what the run needs is then unknown, so nothing may be deleted. A run whose manifest is gone is already a
-/// miss and names nothing.
+/// The frames a scene run names: its manifest, head and tail. `None` when the manifest cannot be read completely (an
+/// unreadable file can look missing to the store, so a missing one counts too): what the run needs is then unknown, so
+/// nothing may be deleted. `mosio fsck` reports such a run.
 fn run_frames(store: &dyn BlobStore, e: &Entry) -> Option<BTreeSet<String>> {
     let mut out: BTreeSet<String> = e.head.iter().chain(&e.tail).filter(|d| is_digest(d)).cloned().collect();
-    if !is_digest(&e.blob) {
-        return Some(out);
-    }
-    match store.size(&e.blob) {
-        Err(StoreError::Missing(_)) => return Some(out),
-        Ok(n) if n <= MAX_RUN_MANIFEST => {}
-        _ => return None,
+    if store.size(&e.blob).ok()? > MAX_RUN_MANIFEST {
+        return None;
     }
     let list: Vec<String> = serde_json::from_slice(&store.get(&e.blob).ok()?).ok()?;
     out.extend(list.into_iter().filter(|d| is_digest(d)));
     Some(out)
 }
 
-/// Every revision record could be listed (or there is none yet). `revision_records` reads an unreadable directory as an
-/// empty history, which must not let a blob a hidden record names go.
-fn revisions_listed(dir: &Path) -> bool {
-    match std::fs::read_dir(dir.join(".mosio/revs")) {
-        Ok(rd) => rd.into_iter().all(|e| e.is_ok()),
-        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+/// The ids of every revision record (none when there is no `.mosio/revs` yet); `None` when the directory or one of its
+/// entries cannot be read (`revision_records` reads that as fewer records, or an empty history).
+fn listed_revisions(dir: &Path) -> Option<BTreeSet<String>> {
+    let rd = match std::fs::read_dir(dir.join(".mosio/revs")) {
+        Ok(rd) => rd,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(BTreeSet::new()),
+        Err(_) => return None,
+    };
+    let mut ids = BTreeSet::new();
+    for e in rd {
+        let n = e.ok()?.file_name().to_string_lossy().into_owned();
+        if let Some(id) = n.strip_suffix(".json").filter(|i| is_rev_id(i)) {
+            ids.insert(id.to_string());
+        }
     }
+    Some(ids)
 }

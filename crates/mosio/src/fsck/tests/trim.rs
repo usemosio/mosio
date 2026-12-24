@@ -148,6 +148,21 @@ fn trim_deletes_nothing_when_a_run_cannot_be_read() {
 }
 
 #[test]
+fn trim_deletes_nothing_when_a_run_manifest_looks_missing() {
+    let d = project("trim-nomanifest");
+    commit(&d, "one");
+    let old = run(&d, "old", &[&[1; 100], &[2; 100]], 5);
+    // a manifest the store cannot see (gone, or unreadable): what that run needs is unknown
+    let gone = run(&d, "gone", &[&[3; 100]], 4);
+    let manifest = Store::open(&d).unwrap().cache().read_entry(&gone).unwrap().blob;
+    fs::remove_file(blob(&d, &manifest)).unwrap();
+    assert_eq!(trim_scene_runs(&d, &[], 0).unwrap(), None);
+    assert!(has_entry(&d, &old) && has_entry(&d, &gone));
+    assert!(blob(&d, &id(&[1; 100])).exists() && blob(&d, &id(&[3; 100])).exists());
+    fs::remove_dir_all(d).ok();
+}
+
+#[test]
 fn trim_with_budget_zero_drops_a_run_whose_frames_are_used_elsewhere() {
     let d = project("trim-zero");
     commit(&d, "one");
