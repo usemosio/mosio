@@ -178,7 +178,7 @@ pub fn lock(dir: &Path) -> Result<ProjectLock> {
 }
 
 /// The project lock if it is free right now (no waiting); `None` when another process holds it.
-fn try_lock(dir: &Path) -> Result<Option<ProjectLock>> {
+pub(crate) fn try_lock(dir: &Path) -> Result<Option<ProjectLock>> {
     if std::env::var("MOSIO_LOCK_FD").is_ok() {
         return inherited_lock(dir).map(|l| l.or(Some(ProjectLock { _file: None })));
     }

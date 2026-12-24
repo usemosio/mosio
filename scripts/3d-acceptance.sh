@@ -191,12 +191,17 @@ if want bscene-check; then
 fi
 
 if want resume; then
-  rm -rf "$TMP/bres"; mkdir -p "$TMP/bres"; cp -r "$F/b1-blender/." "$TMP/bres/"; rm -rf "$TMP/bres/.mosio"; chmod -R a+rwX "$TMP/bres"
-  U "mosio renders $TMP/bres --render cycles --timeout-s 25 --retries 0" > "$EVID/bres-timeout.json"
+  rm -rf "$TMP/bres" "$TMP/bres1"; mkdir -p "$TMP/bres" "$TMP/bres1"
+  for d in "$TMP/bres" "$TMP/bres1"; do cp -r "$F/b1-blender/." "$d/"; rm -rf "$d/.mosio"; chmod -R a+rwX "$d"; done
+  # the timeout lets about one and a half of the 24 frames finish on this machine (a fixed 25 s let none finish on a
+  # GitHub-hosted runner, where one Cycles frame takes about 25 s): one frame's wall time, start-up included, first
+  t0=$(date +%s); U "mosio renders $TMP/bres1 --render cycles --frames 0" > "$EVID/bres-one.json"; one=$(( $(date +%s) - t0 ))
+  limit=$(( one * 3 / 2 + 1 ))
+  U "mosio renders $TMP/bres --render cycles --timeout-s $limit --retries 0" > "$EVID/bres-timeout.json"
   U "mosio renders $TMP/bres --render cycles --frames 0,1,2,3,4,5" > "$EVID/bres-resume.json"
   t=$(jq_ "$EVID/bres-timeout.json" "d.get('code')")
   re=$(jq_ "$EVID/bres-resume.json" "d['renders'][0]['stats']['reused'] if d.get('ok') else d")
-  [ "$t" = E_BLENDER_TIMEOUT ] && [ "$re" -ge 1 ] 2>/dev/null && ok blender-timeout-resume || bad blender-timeout-resume "timeout=$t reused=$re"
+  [ "$t" = E_BLENDER_TIMEOUT ] && [ "$re" -ge 1 ] 2>/dev/null && ok blender-timeout-resume || bad blender-timeout-resume "timeout=$t reused=$re limit=${limit}s"
 fi
 
 if want sandbox; then
