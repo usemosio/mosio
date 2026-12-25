@@ -333,7 +333,7 @@ pub fn plan(p: &Project, dir: &Path, env: &Env, cache: &Cache, opts: &Opts) -> R
 /// a canvas whose halves are not even (4:2:0 needs even sides), captions (libass sizes), and a `fit: "none"` clip with
 /// transform keys (its scale keys are relative to the source size).
 pub(super) fn draft_half(p: &Project) -> Option<Project> {
-    if p.width % 4 != 0 || p.height % 4 != 0 || !p.captions.is_empty() {
+    if !p.width.is_multiple_of(4) || !p.height.is_multiple_of(4) || !p.captions.is_empty() {
         return None;
     }
     let mut h = p.clone();
