@@ -22,9 +22,9 @@ background captures PNG too, because JPEG has no alpha. The capture of each scen
 
 ## Pipeline
 
-- The JPEG bytes go to FFmpeg through `image2pipe` (JFIF is BT.601 full range; the filter names the matrices). The host
-  does not decode them, so the frame hash is the hash of the JPEG bytes: hold-skip, the segment cache and transitions
-  work as before.
+- The JPEG bytes go to FFmpeg through `image2pipe` (JFIF is BT.601 full range; the filter names the matrices:
+  `colorspace` for the default `yuv420p` output, swscale for any other pixel format). The host does not decode them,
+  so the frame hash is the hash of the JPEG bytes: hold-skip, the segment cache and transitions work as before.
 - Scenes render as segments (a scene run in slices, and each transition) that are cached by content, so a re-render
   after an edit captures only what changed.
 - Default workers: one fewer than the CPUs (at least 1, at most 8), fewer when memory is short (about 1.2 GB each at 1080x1920).
@@ -57,7 +57,7 @@ as in the hybrid path.
 
 A GPU raster or GPU WebGL profile changes who rasterises the page (`renderer.raster`, `docs/3d/RENDERERS.md`), not the
 quality: the default stays master. `--encoder auto|nvenc|vaapi|qsv|videotoolbox` moves the x264 encode to the GPU;
-`--fast` does that when it can, and also converts to YUV without exact rounding (docs/CLI.md, "Fast renders").
+`--fast` does that when it can, and also skips the exact rounding where swscale converts to YUV, which no longer includes JPEG captures to the default `yuv420p` output (docs/CLI.md, "Fast renders").
 
 ## Measured
 
