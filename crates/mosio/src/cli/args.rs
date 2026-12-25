@@ -69,7 +69,8 @@ pub(crate) struct SplitArgs {
 #[derive(clap::Args, Clone)]
 pub(crate) struct RenderArgs {
     /// output preset from mosio.json "output"; `draft` is built in when the project defines none: half size, quick encode
-    /// (a fast preview; a project with video tracks is halved too unless it has captions or an odd half size)
+    /// (a fast preview; a project with video tracks is halved too unless it has captions, an odd half size or a
+    /// `fit: "none"` clip with transform keys)
     #[arg(long, default_value = "default")]
     pub(crate) preset: String,
     /// `mosio render` on this machine: the H.264 encoder. libx264 (default, deterministic; `auto` with --fast), auto (the

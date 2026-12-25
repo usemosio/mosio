@@ -180,6 +180,9 @@ mod scene_flag_tests {
         assert!(planning::draft_half(&project(1082, serde_json::json!({}))).is_none(), "541 is odd");
         let captions = serde_json::json!({ "captions": [{ "id": "cc", "src": "c.srt" }] });
         assert!(planning::draft_half(&project(1080, captions)).is_none());
+        let mut keyed = project(1080, serde_json::json!({}));
+        keyed.tracks[0].clips[1].transform_keys = keyed.tracks[0].clips[0].transform_keys.clone();
+        assert!(planning::draft_half(&keyed).is_none(), "the scale keys of an unfitted clip are relative to its source");
     }
 }
 

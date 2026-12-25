@@ -1163,7 +1163,13 @@ mod tests {
         assert_eq!(e.replace(exact.sws_flags(), ""), f.replace(fast.sws_flags(), ""), "only the flags differ");
         // JPEG to 8-bit 4:2:0 is the same direct, exact conversion with and without --fast
         assert_eq!(exact.jpeg_convert_filter(), fast.jpeg_convert_filter());
-        assert!(exact.jpeg_convert_filter().starts_with("colorspace=ispace=bt470bg:irange=pc:"), "{}", exact.jpeg_convert_filter());
+        assert_eq!(
+            exact.jpeg_convert_filter(),
+            format!(
+                "colorspace=ispace=bt470bg:irange=pc:iprimaries=bt709:itrc=bt709:space=bt709:range=tv:primaries=bt709:trc=bt709:format=yuv420p,{}",
+                exact.setparams()
+            )
+        );
         // any other output format keeps swscale with the matrices named
         let mut wide = exact.clone();
         wide.pix_fmt = "yuv444p".into();
