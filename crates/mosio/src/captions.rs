@@ -795,7 +795,11 @@ struct Prepared {
     ass: String,
 }
 
-fn prepare(dir: &Path, c: &CaptionTrack, w: u32, h: u32, fps: u32, work: &Path) -> Result<Prepared> {
+/// The script and filter of one track, laid out for `layout` (line breaks, sizes and margins in its pixels) and drawn on a
+/// `raster` of the same shape: libass scales a script from its PlayRes to the frame, so a half-size draft shows the
+/// captions of the full-size render.
+fn prepare_scaled(dir: &Path, c: &CaptionTrack, layout: (u32, u32), raster: (u32, u32), fps: u32, work: &Path) -> Result<Prepared> {
+    let (w, h) = layout;
     let c = &script_track(dir, c)?;
     // ffmpeg runs in the work directory; the fontconfig file it is given must not depend on that
     let work = &std::path::absolute(work)?;
@@ -843,18 +847,26 @@ fn prepare(dir: &Path, c: &CaptionTrack, w: u32, h: u32, fps: u32, work: &Path) 
     };
     let sub_name = format!("subs-{tag}-{}.ass", &blake3::hash(script.as_bytes()).to_hex()[..16]);
     write_replace(&work.join(&sub_name), script.as_bytes())?;
-    let ass = format!("ass=filename='{sub_name}':fontsdir='fonts-{tag}':alpha=1:original_size={w}x{h}");
+    let ass = format!("ass=filename='{sub_name}':fontsdir='fonts-{tag}':alpha=1:original_size={}x{}", raster.0, raster.1);
     Ok(Prepared { conf, shift, unshift, ass })
 }
 
-/// The filter text that burns every caption track into a `w`x`h` video (libass, the same images as
-/// [`CaptionRender`]), and the fontconfig file the FFmpeg that runs it must be given. Paths in the filter are relative
-/// to `work`, where that FFmpeg runs. None without tracks.
-pub fn burn_filter(dir: &Path, tracks: &[CaptionTrack], w: u32, h: u32, fps: u32, work: &Path) -> Result<Option<(String, PathBuf)>> {
+/// The filter text that burns every caption track into a `raster` video (libass, the same images as
+/// [`CaptionRender`]), and the fontconfig file the FFmpeg that runs it must be given. The captions are laid out for
+/// `layout`, as in [`prepare_scaled`]. Paths in the filter are relative to `work`, where that FFmpeg runs. None
+/// without tracks.
+pub fn burn_filter(
+    dir: &Path,
+    tracks: &[CaptionTrack],
+    layout: (u32, u32),
+    raster: (u32, u32),
+    fps: u32,
+    work: &Path,
+) -> Result<Option<(String, PathBuf)>> {
     let mut chain = Vec::new();
     let mut conf = None;
     for c in tracks {
-        let p = prepare(dir, c, w, h, fps, work)?;
+        let p = prepare_scaled(dir, c, layout, raster, fps, work)?;
         let parts = [p.shift.trim_start_matches(','), &p.ass, p.unshift.trim_start_matches(',')];
         chain.push(parts.iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(","));
         conf.get_or_insert(p.conf);
@@ -863,10 +875,26 @@ pub fn burn_filter(dir: &Path, tracks: &[CaptionTrack], w: u32, h: u32, fps: u32
 }
 
 impl CaptionRender {
+    #[cfg(test)]
     #[expect(clippy::too_many_arguments)]
     pub fn start(dir: &Path, c: &CaptionTrack, w: u32, h: u32, fps: u32, f0: u64, f1: u64, work: &Path) -> Result<CaptionRender> {
+        Self::start_scaled(dir, c, (w, h), (w, h), fps, f0, f1, work)
+    }
+
+    /// [`CaptionRender::start`] for a raster smaller than the size the captions are laid out for (the half-size draft).
+    #[expect(clippy::too_many_arguments)]
+    pub fn start_scaled(
+        dir: &Path,
+        c: &CaptionTrack,
+        layout: (u32, u32),
+        (w, h): (u32, u32),
+        fps: u32,
+        f0: u64,
+        f1: u64,
+        work: &Path,
+    ) -> Result<CaptionRender> {
         let work = &std::path::absolute(work)?;
-        let Prepared { conf, shift, unshift, ass } = prepare(dir, c, w, h, fps, work)?;
+        let Prepared { conf, shift, unshift, ass } = prepare_scaled(dir, c, layout, (w, h), fps, work)?;
         let vf = format!("trim=start_frame={f0}:end_frame={f1}{shift},{ass}{unshift},format=rgba");
         let mut cmd = crate::childenv::command("ffmpeg");
         cmd.args(["-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "1", "-f", "lavfi", "-i"])
@@ -1211,6 +1239,31 @@ mod tests {
         for k in 0..11 {
             assert_eq!(frames[k][5..], frames[k + 1][..5], "window {k} and {} differ where they overlap", k + 1);
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The built-in draft of a scenes-and-captions project burns its captions into the half-size render: the script
+    /// keeps the full-size layout and libass draws it on the smaller raster. Needs the font like the tests around it.
+    #[test]
+    fn the_burn_filter_lays_out_for_the_full_size_on_a_smaller_raster() {
+        let font = std::env::var("MOSIO_TEST_FONT").unwrap_or_else(|_| "/usr/share/fonts/opentype/inter/Inter-Bold.otf".into());
+        if !Path::new(&font).is_file() {
+            eprintln!("SKIPPED the_burn_filter_lays_out_for_the_full_size_on_a_smaller_raster: needs {font}");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("mosio-capburn-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("assets")).unwrap();
+        std::fs::copy(&font, dir.join("f.otf")).unwrap();
+        std::fs::write(dir.join("assets/w.json"), WORDS).unwrap();
+        let c = words_track("assets/w.json", serde_json::json!({ "outline_px": 2, "size_px": 22 }));
+        let work = dir.join("work");
+        std::fs::create_dir_all(&work).unwrap();
+        let (vf, _) = burn_filter(&dir, std::slice::from_ref(&c), (360, 640), (180, 320), 30, &work).unwrap().unwrap();
+        assert!(vf.contains("original_size=180x320"), "{vf}");
+        let name = vf.split("filename='").nth(1).unwrap().split('\'').next().unwrap();
+        let script = std::fs::read_to_string(work.join(name)).unwrap();
+        assert!(script.contains("PlayResX: 360\nPlayResY: 640"), "{script}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

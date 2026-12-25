@@ -502,7 +502,8 @@ pub(super) fn render_window<'a>(sh: &'a Shared, wi: usize, wm: &mut WorkerMedia,
             None => true,
         };
         if any {
-            caps_r.push((ti, CaptionRender::start(sh.dir, c, w, hh, sh.p.fps_int(), win.start, win.end, &sh.work)?));
+            caps_r
+                .push((ti, CaptionRender::start_scaled(sh.dir, c, sh.plan.layout, (w, hh), sh.p.fps_int(), win.start, win.end, &sh.work)?));
         }
     }
     prof.captions_ms += t.elapsed().as_secs_f64() * 1000.0;
