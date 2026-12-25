@@ -4,6 +4,20 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+
+- **A render converts its JPEG captures to video about six times faster.** The 8-bit 4:2:0 output now goes through
+  FFmpeg's `colorspace` filter, one integer matrix and range change, instead of swscale's detour through 16-bit RGB,
+  which was the largest single cost of a render (19 against 3 ms per 1080x1920 frame; a 20 s video went from 16-20 s
+  to 14-15 s on four cores). The picture is the same to within the JPEG's own loss (57.2 against 57.7 dB to the
+  lossless route) and stays identical on every machine, but the bytes differ from 0.1.5, so the first render after
+  the update starts from an empty cache. Other pixel formats keep the swscale route.
+- **`--draft` is half size on projects with video tracks too.** A footage project used to render its draft at full
+  size, so the draft took nearly as long as the final (28-32 s against 11 s for 20 s of 1080x1920 on four cores, and
+  2.9 against 1.9 GB of memory). The pages keep their layout and are captured at half the device scale; decoding,
+  compositing and encoding run at half size. A project with captions, a width or height that is not a multiple of 4,
+  or a `fit: "none"` clip with transform keys still drafts at full size.
+
 ## [0.1.5] - 2026-12-24
 
 ### Fixed

@@ -30,6 +30,8 @@ pub struct HybridPlan {
     pub ctxs: Vec<SceneCtx>,
     pub bg: [u8; 4],
     pub reference_extradata: Option<String>,
+    /// the halved project the native side renders for the built-in draft ([`draft_half`]); None at 1x
+    pub media: Option<Project>,
 }
 
 pub(super) fn layer_desc(tl: &Timeline, scene_keys: &[String], l: &LayerRef) -> Value {
@@ -160,22 +162,28 @@ pub(super) fn stream_copy_check(
 pub fn plan(p: &Project, dir: &Path, env: &Env, cache: &Cache, opts: &Opts) -> Result<HybridPlan> {
     let mut preset = OutputPreset::from_project(&p.output, &opts.preset, p.fps_int())?;
     preset.hw = opts.hw.clone();
-    // the built-in draft keeps its faster encode; hybrid projects render at 1x only
+    // the built-in draft keeps its faster encode
     if opts.capture_requested == "fast" {
         preset.speed_up_for_draft();
     }
     if opts.fast {
         preset.make_fast();
     }
-    if preset.builtin_draft {
+    // The built-in draft renders at half size when the project can be halved ([`draft_half`]): the pages keep their
+    // layout and are captured at a device scale of 0.5, and everything native (decode, composite, encode) runs on the
+    // halved project. Any other preset, and a project that cannot be halved, renders at 1x.
+    let half = if preset.builtin_draft && !fast::enabled() { draft_half(p) } else { None };
+    if half.is_none() && preset.builtin_draft {
         preset.scale = 1.0;
     }
-    ensure!(preset.scale == 1.0, "E_PRESET: hybrid projects render at 1x (preset scale {})", preset.scale);
+    ensure!(half.is_some() || preset.scale == 1.0, "E_PRESET: hybrid projects render at 1x (preset scale {})", preset.scale);
+    let layout = p;
+    let p = half.as_ref().unwrap_or(p);
     let bg = parse_color(&p.background).ok_or_else(|| anyhow!("E_BACKGROUND: '{}' is not #RRGGBB[AA] or transparent", p.background))?;
     let tl = resolve(p, dir)?;
     // HTML scene runs: page background transparent so footage below shows through
-    let deps = crate::compile::all_deps(p, dir)?;
-    let mut pt = p.clone();
+    let deps = crate::compile::all_deps(layout, dir)?;
+    let mut pt = layout.clone();
     pt.background = "transparent".into();
     let mut scene_inputs = Vec::new();
     let mut scene_keys = Vec::new();
@@ -185,7 +193,7 @@ pub fn plan(p: &Project, dir: &Path, env: &Env, cache: &Cache, opts: &Opts) -> R
         let inputs = json!({ "v": HVER, "schema": KEY_SCHEMA, "unit": "scene_frames", "scene": si, "scene_frames": s.frames });
         scene_keys.push(h(&inputs));
         scene_inputs.push(inputs);
-        let mut c = SceneCtx::new(&pt, s, &deps[&s.id], 1.0, opts.timeout_ms, &opts.capture);
+        let mut c = SceneCtx::new(&pt, s, &deps[&s.id], preset.scale, opts.timeout_ms, &opts.capture);
         c.transparent = true;
         c.capture = opts.capture.clone();
         ctxs.push(c);
@@ -317,7 +325,38 @@ pub fn plan(p: &Project, dir: &Path, env: &Env, cache: &Cache, opts: &Opts) -> R
         windows.push(win);
         ws = we;
     }
-    Ok(HybridPlan { tl, windows, scene_keys, scene_inputs, preset, ctxs, bg, reference_extradata: ref_ed })
+    Ok(HybridPlan { tl, windows, scene_keys, scene_inputs, preset, ctxs, bg, reference_extradata: ref_ed, media: half })
+}
+
+/// The project at half size, for the built-in draft: the canvas and every length given in output pixels are halved, so
+/// the clips land where they do at full size. `None` when halving would change the picture or is not worked out:
+/// a canvas whose halves are not even (4:2:0 needs even sides), captions (libass sizes), and a `fit: "none"` clip with
+/// transform keys (its scale keys are relative to the source size).
+pub(super) fn draft_half(p: &Project) -> Option<Project> {
+    if !p.width.is_multiple_of(4) || !p.height.is_multiple_of(4) || !p.captions.is_empty() {
+        return None;
+    }
+    let mut h = p.clone();
+    (h.width, h.height) = (p.width / 2, p.height / 2);
+    for c in h.tracks.iter_mut().flat_map(|t| t.clips.iter_mut()) {
+        let unfitted = c.fit.as_deref() == Some("none");
+        if unfitted && !c.transform_keys.is_empty() {
+            return None;
+        }
+        if unfitted && c.transform.is_none() {
+            c.transform = Some(crate::project::Transform { x: 0.0, y: 0.0, scale: 1.0, rotation: 0.0 });
+        }
+        if let Some(t) = c.transform.as_mut() {
+            (t.x, t.y) = (t.x / 2.0, t.y / 2.0);
+            if unfitted {
+                t.scale /= 2.0;
+            }
+        }
+        for k in &mut c.transform_keys {
+            (k.x, k.y) = (k.x.map(|v| v / 2.0), k.y.map(|v| v / 2.0));
+        }
+    }
+    Some(h)
 }
 
 /// Which layers changed, by id ("clip c2", "html", "captions:0"), instead of JSON paths.
