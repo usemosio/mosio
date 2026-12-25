@@ -254,8 +254,14 @@ pub fn plan(p: &Project, dir: &Path, env: &Env, cache: &Cache, opts: &Opts) -> R
                     Some(cs) => json!(captions::cues_in(cs, p.fps_int(), c.offset_frames, ws, we)),
                     None => json!(hash_file(&dir.join(&c.src))?),
                 };
-                Ok(json!({ "id": c.id, "style": c.style, "offset": c.offset_frames, "fonts": fonts, "families": families,
-                    "font_isolation": "fontconfig-private-dir-v1", "renderer": renderer, "cues": cues, "z": c.z }))
+                let mut v = json!({ "id": c.id, "style": c.style, "offset": c.offset_frames, "fonts": fonts, "families": families,
+                    "font_isolation": "fontconfig-private-dir-v1", "renderer": renderer, "cues": cues, "z": c.z });
+                // the half-size draft draws captions laid out for the full size: not the picture of a render whose
+                // own size is this raster, so not its cache entry either
+                if half.is_some() {
+                    v["layout"] = json!([layout.width, layout.height]);
+                }
+                Ok(v)
             })
             .collect::<Result<_>>()?;
         // MOSIO_NO_STREAM_COPY=1: benchmark switch for equal-work comparisons (decode + composite + encode everything)
