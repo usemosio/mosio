@@ -498,8 +498,15 @@ fn export_inner(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, par
     );
     // an audio + captions timeline rendered by screenshots: the joined render goes through libass once (captions over
     // the finished frames, transitions included)
-    let (w0, h0) = sh.out_size();
-    match opts.timeline_audio.then(|| crate::captions::burn_filter(dir, &p.captions, w0, h0, p.fps_int(), &work)).transpose()?.flatten() {
+    // the built-in draft keeps the captions of the full size (line breaks, sizes), drawn on its smaller frames
+    let raster = sh.out_size();
+    let layout = if plan.preset.builtin_draft { (p.width, p.height) } else { raster };
+    match opts
+        .timeline_audio
+        .then(|| crate::captions::burn_filter(dir, &p.captions, layout, raster, p.fps_int(), &work))
+        .transpose()?
+        .flatten()
+    {
         Some((vf, conf)) => {
             let joined = work.join(format!("joined.{}", plan.preset.container()));
             encode::concat_mux(&seg_files, audio.as_ref().map(|a| a.0.as_path()), &plan.preset, &joined, &work, cancel)?;

@@ -501,7 +501,7 @@ pub fn compose_one(p: &Project, dir: &Path, env: &Env, f: u64, out: &Path, opts:
     let mut prof = HProfile::default();
     let mut caps = HashMap::new();
     for (ti, c) in p.captions.iter().enumerate() {
-        let mut r = CaptionRender::start(dir, c, p.width, p.height, p.fps_int(), f, f + 1, &sh.work)?;
+        let mut r = CaptionRender::start_scaled(dir, c, plan.layout, (p.width, p.height), p.fps_int(), f, f + 1, &sh.work)?;
         caps.insert(ti, r.next()?);
     }
     let rgba = compose_frame(&sh, &mut wm, f, &caps, &mut prof)?;

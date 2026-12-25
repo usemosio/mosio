@@ -12,11 +12,12 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   to 14-15 s on four cores). The picture is the same to within the JPEG's own loss (57.2 against 57.7 dB to the
   lossless route) and stays identical on every machine, but the bytes differ from 0.1.5, so the first render after
   the update starts from an empty cache. Other pixel formats keep the swscale route.
-- **`--draft` is half size on projects with video tracks too.** A footage project used to render its draft at full
-  size, so the draft took nearly as long as the final (28-32 s against 11 s for 20 s of 1080x1920 on four cores, and
-  2.9 against 1.9 GB of memory). The pages keep their layout and are captured at half the device scale; decoding,
-  compositing and encoding run at half size. A project with captions, a width or height that is not a multiple of 4,
-  or a `fit: "none"` clip with transform keys still drafts at full size.
+- **`--draft` is half size on projects with video tracks and captions too.** Such a project used to render its
+  draft at full size, so the draft took nearly as long as the final (28-32 s against 11 s for 20 s of 1080x1920 on
+  four cores, and 2.9 against 1.9 GB of memory). The pages keep their layout and are captured at half the device
+  scale; decoding, compositing and encoding run at half size. Captions are laid out for the full size and drawn
+  smaller, so their line breaks and positions are those of the final. Only a project whose width or height is not a
+  multiple of 4 still drafts at full size.
 
 ## [0.1.5] - 2026-12-24
 

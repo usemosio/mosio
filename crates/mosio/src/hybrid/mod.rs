@@ -178,11 +178,18 @@ mod scene_flag_tests {
         assert_eq!((a.transform_keys[0].x, a.transform_keys[1].y, a.transform_keys[1].scale), (Some(-150.0), Some(300.0), Some(2.0)));
         assert_eq!(b.transform.as_ref().unwrap().scale, 0.5, "an unfitted clip is drawn at half its source size");
         assert!(planning::draft_half(&project(1082, serde_json::json!({}))).is_none(), "541 is odd");
+        // captions are laid out at full size and drawn smaller, so they do not hold the draft back
         let captions = serde_json::json!({ "captions": [{ "id": "cc", "src": "c.srt" }] });
-        assert!(planning::draft_half(&project(1080, captions)).is_none());
+        assert_eq!(planning::draft_half(&project(1080, captions)).map(|h| h.width), Some(540));
+        // an unfitted clip's scale keys are relative to its source size: halved with the canvas
         let mut keyed = project(1080, serde_json::json!({}));
-        keyed.tracks[0].clips[1].transform_keys = keyed.tracks[0].clips[0].transform_keys.clone();
-        assert!(planning::draft_half(&keyed).is_none(), "the scale keys of an unfitted clip are relative to its source");
+        keyed.tracks[0].clips[1].transform_keys = vec![
+            crate::project::TransformKey { frame: 0, scale: Some(3.0), ..Default::default() },
+            crate::project::TransformKey { frame: 9, x: Some(40.0), ..Default::default() },
+        ];
+        let k = &planning::draft_half(&keyed).unwrap().tracks[0].clips[1];
+        assert_eq!((k.transform.as_ref().unwrap().scale, k.transform_keys[0].scale, k.transform_keys[1].scale), (0.5, Some(1.5), None));
+        assert_eq!(k.transform_keys[1].x, Some(20.0));
     }
 }
 
