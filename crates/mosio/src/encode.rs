@@ -361,9 +361,21 @@ impl OutputPreset {
         )
     }
 
-    /// JPEG (JFIF: BT.601, full range) to the output pixel format. The matrices are named because swscale does not
-    /// guess them for a YUV to YUV conversion: with them it matches the RGB route to within the JPEG's own loss.
+    /// JPEG (JFIF: BT.601, full range, 4:2:0) to the output pixel format. Chromium's JPEG is already 4:2:0, so for the
+    /// 8-bit 4:2:0 limited-range output this is one matrix and range change per sample: the `colorspace` filter does it
+    /// directly in integer arithmetic. Its C and SIMD code give the same bytes (checked with `-cpuflags 0` and with 1
+    /// and 3 filter threads), so the output stays the same on every machine. swscale has no YUV to YUV path between two
+    /// matrices: it cascades through 16-bit RGB at full size, the single largest cost of a render (19 against 3 ms per
+    /// 1080x1920 frame; 57.7 against 57.2 dB to the lossless RGB route on Chromium's own q95 JPEGs, where swscale
+    /// without exact rounding gives 49.0 dB). Every other output format keeps the swscale route, whose matrices are
+    /// named because swscale does not guess them for a YUV to YUV conversion.
     fn jpeg_convert_filter(&self) -> String {
+        if self.pix_fmt == "yuv420p" && self.range() == "tv" {
+            return format!(
+                "colorspace=ispace=bt470bg:irange=pc:iprimaries=bt709:itrc=bt709:space=bt709:range=tv:primaries=bt709:trc=bt709:format=yuv420p,{}",
+                self.setparams()
+            );
+        }
         format!(
             "scale=in_color_matrix=bt601:in_range=pc:out_color_matrix=bt709:out_range={}:flags={},format={},{}",
             self.range(),
@@ -1145,11 +1157,23 @@ mod tests {
         assert_ne!(exact.key(), fast.key());
         assert!(fast.key().ends_with("|fast"), "{}", fast.key());
         assert_eq!(fast.preset, DRAFT_X264);
-        for (e, f) in [(exact.convert_filter(), fast.convert_filter()), (exact.jpeg_convert_filter(), fast.jpeg_convert_filter())] {
-            assert!(e.contains("accurate_rnd") && !f.contains("accurate_rnd"), "{e} / {f}");
-            assert!(f.contains("bitexact"), "{f}");
-            assert_eq!(e.replace(exact.sws_flags(), ""), f.replace(fast.sws_flags(), ""), "only the flags differ");
-        }
+        let (e, f) = (exact.convert_filter(), fast.convert_filter());
+        assert!(e.contains("accurate_rnd") && !f.contains("accurate_rnd"), "{e} / {f}");
+        assert!(f.contains("bitexact"), "{f}");
+        assert_eq!(e.replace(exact.sws_flags(), ""), f.replace(fast.sws_flags(), ""), "only the flags differ");
+        // JPEG to 8-bit 4:2:0 is the same direct, exact conversion with and without --fast
+        assert_eq!(exact.jpeg_convert_filter(), fast.jpeg_convert_filter());
+        assert_eq!(
+            exact.jpeg_convert_filter(),
+            format!(
+                "colorspace=ispace=bt470bg:irange=pc:iprimaries=bt709:itrc=bt709:space=bt709:range=tv:primaries=bt709:trc=bt709:format=yuv420p,{}",
+                exact.setparams()
+            )
+        );
+        // any other output format keeps swscale with the matrices named
+        let mut wide = exact.clone();
+        wide.pix_fmt = "yuv444p".into();
+        assert!(wide.jpeg_convert_filter().starts_with("scale=in_color_matrix=bt601:in_range=pc:"), "{}", wide.jpeg_convert_filter());
         // a project's faster x264 preset stays
         let mut quick = exact.clone();
         quick.preset = "superfast".into();

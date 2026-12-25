@@ -44,6 +44,9 @@ pub fn export(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, progr
     let cache = if opts.no_cache { Cache::open(tmp_cache.path())? } else { Cache::open_for(dir, opts.cache_dir.as_deref())? };
     let frames_held = cache.hold_frames();
     let mut plan = plan(p, dir, env, &cache, opts)?;
+    // the built-in draft composites a halved project; the scenes keep their own layout (`plan.ctxs`)
+    let media = plan.media.clone();
+    let p = media.as_ref().unwrap_or(p);
     if opts.fresh {
         // --fresh: the scene runs are rendered again too (the steps below render a scene run only when it is missing)
         for k in &plan.scene_keys {
@@ -213,7 +216,7 @@ pub fn export(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, progr
                 let b = if sh.fast.is_some() {
                     None
                 } else {
-                    match Browser::launch_with(&env.chrome, &scene_browser_flags(env), sh.cancel.clone()) {
+                    match Browser::launch_with(&env.chrome, &scaled_browser_flags(env, sh.plan.preset.scale), sh.cancel.clone()) {
                         Ok(b) => Some(b),
                         Err(e) => return sh.fail(e),
                     }
@@ -427,6 +430,7 @@ pub fn compose_one(p: &Project, dir: &Path, env: &Env, f: u64, out: &Path, opts:
     let cache = Cache::open_project(dir)?;
     let _frames_held = cache.hold_frames();
     let plan = plan(p, dir, env, &cache, opts)?;
+    let p = plan.media.as_ref().unwrap_or(p);
     let progress = ProgressSink { enabled: false, frames_total: 0, frames_done: AtomicU64::new(0), t0: Instant::now() };
     // a TempDir with the sweepable prefix: removed on every exit path, and by the stale-temp sweep after a kill
     let work = crate::lifecycle::TempDir::new("mosio-work-")?;
@@ -474,7 +478,7 @@ pub fn compose_one(p: &Project, dir: &Path, env: &Env, f: u64, out: &Path, opts:
         if cache.get(&plan.scene_keys[i]).is_none() {
             let server = AssetServer::start(dir, &env.lib_dir, opts.delays.clone(), &env.renders)?;
             ORIGIN.with(|o| *o.borrow_mut() = server.origin.clone());
-            let b = Browser::launch_with(&env.chrome, &scene_browser_flags(env), sh.cancel.clone())?;
+            let b = Browser::launch_with(&env.chrome, &scaled_browser_flags(env, sh.plan.preset.scale), sh.cancel.clone())?;
             let id = p.scenes[i].id.clone();
             if opts.direct_seek || p.scenes[i].seek_direct() {
                 if seek_scene_frames(&sh, i, &local, &b)? {
@@ -513,6 +517,7 @@ pub fn compose_one(p: &Project, dir: &Path, env: &Env, f: u64, out: &Path, opts:
 pub fn plan_json(p: &Project, dir: &Path, env: &Env, opts: &Opts) -> Result<Value> {
     let cache = Cache::open_project(dir)?;
     let pl = plan(p, dir, env, &cache, opts)?;
+    let p = pl.media.as_ref().unwrap_or(p);
     let miss = |path: &str| pl.windows.iter().filter(|w| w.status == "miss" && w.path == path).map(|w| w.end - w.start).sum::<u64>();
     let scene_cached: Vec<Value> =
         p.scenes.iter().enumerate().map(|(i, s)| json!({ "scene": s.id, "cached": cache.get(&pl.scene_keys[i]).is_some() })).collect();
@@ -533,4 +538,14 @@ pub fn plan_json(p: &Project, dir: &Path, env: &Env, opts: &Opts) -> Result<Valu
 /// (`renderer.webgl = "gpu"` must not fall back to SwiftShader here).
 pub(super) fn scene_browser_flags(env: &Env) -> Vec<String> {
     env.extra_flags.clone()
+}
+
+/// [`scene_browser_flags`] for pages captured at a device scale other than 1 (the built-in draft): the compositor
+/// surface must scale too, as in a plain render (`export::work`), or the screenshots keep the layout size.
+pub(super) fn scaled_browser_flags(env: &Env, dsf: f64) -> Vec<String> {
+    let mut f = scene_browser_flags(env);
+    if (dsf - 1.0).abs() > f64::EPSILON {
+        f.push(format!("--force-device-scale-factor={dsf}"));
+    }
+    f
 }

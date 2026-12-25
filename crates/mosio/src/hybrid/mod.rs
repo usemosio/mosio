@@ -153,6 +153,37 @@ mod scene_flag_tests {
         };
         assert_eq!(scene_browser_flags(&env), expected);
     }
+
+    /// The built-in draft halves a hybrid project: the canvas and every output-pixel length, and the source scale of an
+    /// unfitted clip. Captions, an odd half size and keyed unfitted clips keep 1x.
+    #[test]
+    fn the_draft_halves_the_canvas_and_what_is_given_in_output_pixels() {
+        let project = |w: u32, extra: serde_json::Value| -> Project {
+            let mut v = serde_json::json!({
+                "mosio": 1, "name": "t", "width": w, "height": 1920, "fps": 30, "scenes": [],
+                "tracks": [{ "id": "v", "kind": "video", "clips": [
+                    { "id": "a", "src": "a.mp4", "start": 0, "frames": 30, "fit": "cover", "transform": { "x": 200.0, "y": -500.0, "scale": 1.5 },
+                      "transform_keys": [{ "frame": 0, "x": -300.0 }, { "frame": 29, "y": 600.0, "scale": 2.0 }] },
+                    { "id": "b", "src": "a.mp4", "start": 30, "frames": 30, "fit": "none" }
+                ] }]
+            });
+            v.as_object_mut().unwrap().extend(extra.as_object().cloned().unwrap_or_default());
+            serde_json::from_value(v).unwrap()
+        };
+        let h = planning::draft_half(&project(1080, serde_json::json!({}))).unwrap();
+        assert_eq!((h.width, h.height), (540, 960));
+        let (a, b) = (&h.tracks[0].clips[0], &h.tracks[0].clips[1]);
+        let t = a.transform.as_ref().unwrap();
+        assert_eq!((t.x, t.y, t.scale), (100.0, -250.0, 1.5), "a fitted clip keeps its scale");
+        assert_eq!((a.transform_keys[0].x, a.transform_keys[1].y, a.transform_keys[1].scale), (Some(-150.0), Some(300.0), Some(2.0)));
+        assert_eq!(b.transform.as_ref().unwrap().scale, 0.5, "an unfitted clip is drawn at half its source size");
+        assert!(planning::draft_half(&project(1082, serde_json::json!({}))).is_none(), "541 is odd");
+        let captions = serde_json::json!({ "captions": [{ "id": "cc", "src": "c.srt" }] });
+        assert!(planning::draft_half(&project(1080, captions)).is_none());
+        let mut keyed = project(1080, serde_json::json!({}));
+        keyed.tracks[0].clips[1].transform_keys = keyed.tracks[0].clips[0].transform_keys.clone();
+        assert!(planning::draft_half(&keyed).is_none(), "the scale keys of an unfitted clip are relative to its source");
+    }
 }
 
 #[cfg(test)]
