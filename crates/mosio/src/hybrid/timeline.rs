@@ -150,6 +150,12 @@ pub(super) fn even(v: f64) -> u32 {
 }
 
 pub fn resolve(p: &Project, dir: &Path) -> Result<Timeline> {
+    resolve_for(p, dir, (p.width, p.height))
+}
+
+/// [`resolve`] with the captions laid out for `caption_canvas` instead of the project's own size: the half-size draft
+/// keeps the pages and line breaks of the full-size render.
+pub fn resolve_for(p: &Project, dir: &Path, caption_canvas: (u32, u32)) -> Result<Timeline> {
     let mut clips = Vec::new();
     let mut probes: HashMap<String, (Arc<MediaInfo>, Option<Arc<FrameIndex>>)> = HashMap::new();
     let (w, hh) = (p.width, p.height);
@@ -258,7 +264,7 @@ pub fn resolve(p: &Project, dir: &Path) -> Result<Timeline> {
             });
         }
     }
-    let cues = p.captions.iter().map(|c| captions::load(dir, c, p.width, p.height)).collect::<Result<Vec<_>>>()?;
+    let cues = p.captions.iter().map(|c| captions::load(dir, c, caption_canvas.0, caption_canvas.1)).collect::<Result<Vec<_>>>()?;
     let mut scene_starts = Vec::new();
     let mut at = 0u64;
     let mut transitions = Vec::new();

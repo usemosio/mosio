@@ -32,6 +32,8 @@ pub struct HybridPlan {
     pub reference_extradata: Option<String>,
     /// the halved project the native side renders for the built-in draft ([`draft_half`]); None at 1x
     pub media: Option<Project>,
+    /// the size the pages and captions are laid out for: the project's own, also when `media` is halved
+    pub layout: (u32, u32),
 }
 
 pub(super) fn layer_desc(tl: &Timeline, scene_keys: &[String], l: &LayerRef) -> Value {
@@ -180,7 +182,7 @@ pub fn plan(p: &Project, dir: &Path, env: &Env, cache: &Cache, opts: &Opts) -> R
     let layout = p;
     let p = half.as_ref().unwrap_or(p);
     let bg = parse_color(&p.background).ok_or_else(|| anyhow!("E_BACKGROUND: '{}' is not #RRGGBB[AA] or transparent", p.background))?;
-    let tl = resolve(p, dir)?;
+    let tl = resolve_for(p, dir, (layout.width, layout.height))?;
     // HTML scene runs: page background transparent so footage below shows through
     let deps = crate::compile::all_deps(layout, dir)?;
     let mut pt = layout.clone();
@@ -325,24 +327,33 @@ pub fn plan(p: &Project, dir: &Path, env: &Env, cache: &Cache, opts: &Opts) -> R
         windows.push(win);
         ws = we;
     }
-    Ok(HybridPlan { tl, windows, scene_keys, scene_inputs, preset, ctxs, bg, reference_extradata: ref_ed, media: half })
+    Ok(HybridPlan {
+        tl,
+        windows,
+        scene_keys,
+        scene_inputs,
+        preset,
+        ctxs,
+        bg,
+        reference_extradata: ref_ed,
+        layout: (layout.width, layout.height),
+        media: half,
+    })
 }
 
 /// The project at half size, for the built-in draft: the canvas and every length given in output pixels are halved, so
-/// the clips land where they do at full size. `None` when halving would change the picture or is not worked out:
-/// a canvas whose halves are not even (4:2:0 needs even sides), captions (libass sizes), and a `fit: "none"` clip with
-/// transform keys (its scale keys are relative to the source size).
+/// the clips land where they do at full size. A `fit: "none"` clip is drawn at its source size, so its scale is
+/// halved too, in the static transform and in every key that sets one. Captions are not touched here: they are laid
+/// out for the full size and drawn smaller ([`HybridPlan::layout`]). `None` for a canvas whose halves are not even
+/// (4:2:0 needs even sides).
 pub(super) fn draft_half(p: &Project) -> Option<Project> {
-    if !p.width.is_multiple_of(4) || !p.height.is_multiple_of(4) || !p.captions.is_empty() {
+    if !p.width.is_multiple_of(4) || !p.height.is_multiple_of(4) {
         return None;
     }
     let mut h = p.clone();
     (h.width, h.height) = (p.width / 2, p.height / 2);
     for c in h.tracks.iter_mut().flat_map(|t| t.clips.iter_mut()) {
         let unfitted = c.fit.as_deref() == Some("none");
-        if unfitted && !c.transform_keys.is_empty() {
-            return None;
-        }
         if unfitted && c.transform.is_none() {
             c.transform = Some(crate::project::Transform { x: 0.0, y: 0.0, scale: 1.0, rotation: 0.0 });
         }
@@ -354,6 +365,9 @@ pub(super) fn draft_half(p: &Project) -> Option<Project> {
         }
         for k in &mut c.transform_keys {
             (k.x, k.y) = (k.x.map(|v| v / 2.0), k.y.map(|v| v / 2.0));
+            if unfitted {
+                k.scale = k.scale.map(|v| v / 2.0);
+            }
         }
     }
     Some(h)

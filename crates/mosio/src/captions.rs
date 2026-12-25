@@ -796,6 +796,14 @@ struct Prepared {
 }
 
 fn prepare(dir: &Path, c: &CaptionTrack, w: u32, h: u32, fps: u32, work: &Path) -> Result<Prepared> {
+    prepare_scaled(dir, c, (w, h), (w, h), fps, work)
+}
+
+/// [`prepare`] with the script laid out for `layout` (line breaks, sizes and margins in its pixels) and drawn on a
+/// `raster` of the same shape: libass scales a script from its PlayRes to the frame, so a half-size draft shows the
+/// captions of the full-size render.
+fn prepare_scaled(dir: &Path, c: &CaptionTrack, layout: (u32, u32), raster: (u32, u32), fps: u32, work: &Path) -> Result<Prepared> {
+    let (w, h) = layout;
     let c = &script_track(dir, c)?;
     // ffmpeg runs in the work directory; the fontconfig file it is given must not depend on that
     let work = &std::path::absolute(work)?;
@@ -843,7 +851,7 @@ fn prepare(dir: &Path, c: &CaptionTrack, w: u32, h: u32, fps: u32, work: &Path) 
     };
     let sub_name = format!("subs-{tag}-{}.ass", &blake3::hash(script.as_bytes()).to_hex()[..16]);
     write_replace(&work.join(&sub_name), script.as_bytes())?;
-    let ass = format!("ass=filename='{sub_name}':fontsdir='fonts-{tag}':alpha=1:original_size={w}x{h}");
+    let ass = format!("ass=filename='{sub_name}':fontsdir='fonts-{tag}':alpha=1:original_size={}x{}", raster.0, raster.1);
     Ok(Prepared { conf, shift, unshift, ass })
 }
 
@@ -863,10 +871,26 @@ pub fn burn_filter(dir: &Path, tracks: &[CaptionTrack], w: u32, h: u32, fps: u32
 }
 
 impl CaptionRender {
+    #[cfg(test)]
     #[expect(clippy::too_many_arguments)]
     pub fn start(dir: &Path, c: &CaptionTrack, w: u32, h: u32, fps: u32, f0: u64, f1: u64, work: &Path) -> Result<CaptionRender> {
+        Self::start_scaled(dir, c, (w, h), (w, h), fps, f0, f1, work)
+    }
+
+    /// [`CaptionRender::start`] for a raster smaller than the size the captions are laid out for (the half-size draft).
+    #[expect(clippy::too_many_arguments)]
+    pub fn start_scaled(
+        dir: &Path,
+        c: &CaptionTrack,
+        layout: (u32, u32),
+        (w, h): (u32, u32),
+        fps: u32,
+        f0: u64,
+        f1: u64,
+        work: &Path,
+    ) -> Result<CaptionRender> {
         let work = &std::path::absolute(work)?;
-        let Prepared { conf, shift, unshift, ass } = prepare(dir, c, w, h, fps, work)?;
+        let Prepared { conf, shift, unshift, ass } = prepare_scaled(dir, c, layout, (w, h), fps, work)?;
         let vf = format!("trim=start_frame={f0}:end_frame={f1}{shift},{ass}{unshift},format=rgba");
         let mut cmd = crate::childenv::command("ffmpeg");
         cmd.args(["-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "1", "-f", "lavfi", "-i"])
