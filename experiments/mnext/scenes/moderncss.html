@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1280px;height:720px;overflow:hidden;background:#101018}#root{position:relative;width:1280px;height:720px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff;background:linear-gradient(135deg,#1b1030,#3a1420 60%,#f08a5c)}
+@property --ang{syntax:"<angle>";inherits:false;initial-value:0deg}
+@property --p{syntax:"<percentage>";inherits:false;initial-value:0%}
+.wrap{position:absolute;inset:40px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:auto 1fr;gap:24px;container-type:inline-size}
+.title{grid-column:1/-1;font-size:64px;text-wrap:balance;background:linear-gradient(90deg,oklch(80% 0.2 30),oklch(85% 0.2 130),oklch(75% 0.2 270));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 12px rgb(0 0 0 / .6))}
+.card{border-radius:28px;padding:24px;display:grid;grid-template-rows:subgrid;grid-row:2;place-items:center;font-size:30px;background:color-mix(in oklch,oklch(60% 0.25 var(--h)) 70%,black);box-shadow:0 20px 50px rgb(0 0 0 / .5);aspect-ratio:1;
+ &:has(.dot){outline:4px solid oklch(95% 0.1 var(--h))}
+ .dot{width:40cqw;max-width:120px;aspect-ratio:1;border-radius:50%;background:conic-gradient(from var(--ang),oklch(90% 0.2 var(--h)),transparent 70%,oklch(90% 0.2 var(--h)))}
+}
+.c1{--h:30}.c2{--h:150;clip-path:polygon(var(--p) 0,100% 0,100% 100%,0 100%,0 var(--p))}.c3{--h:280}
+.ring{width:140px;aspect-ratio:1;border-radius:50%;background:conic-gradient(oklch(85% 0.2 150) var(--p),rgb(255 255 255 / .15) 0);mask:radial-gradient(closest-side,transparent 62%,#000 64%)}
+@container (min-width:900px){.card{font-size:36px}}
+</style></head><body><div id="root"><div class="wrap"><div class="title">Modern CSS without a browser, balanced across two lines</div>
+<div class="card c1"><div class="dot" id="dot"></div></div><div class="card c2" id="c2">clip-path</div><div class="card c3"><div class="ring" id="ring"></div></div></div></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>const tl=gsap.timeline({paused:true});
+tl.fromTo('.title',{opacity:0,y:-40},{opacity:1,y:0,duration:.5,ease:"power3.out"},0);
+tl.fromTo('.card',{opacity:0,scale:.7,rotate:-8},{opacity:1,scale:1,rotate:0,duration:.5,stagger:.12,ease:"back.out(1.6)"},.2);
+tl.to('#dot',{'--ang':'360deg',duration:2,ease:"none"},0);tl.to('#ring',{'--p':'100%',duration:1.8,ease:"power1.inOut"},.2);tl.to('#c2',{'--p':'30%',duration:1.2,ease:"power2.inOut"},.6);window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

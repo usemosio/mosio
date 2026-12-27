@@ -1,0 +1,320 @@
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/anyrender_skia/src/scene.rs b/vendor/anyrender_skia/src/scene.rs
+--- a/vendor/anyrender_skia/src/scene.rs
++++ b/vendor/anyrender_skia/src/scene.rs
+@@ -1433,9 +1433,10 @@
+             peniko::ImageQuality::Low => {
+                 SkSamplingOptions::new(skia_safe::FilterMode::Nearest, skia_safe::MipmapMode::None)
+             }
++            // prototype: plain bilinear, no mipmaps (they were rebuilt for every frame)
+             peniko::ImageQuality::Medium => SkSamplingOptions::new(
+                 skia_safe::FilterMode::Linear,
+-                skia_safe::MipmapMode::Nearest,
++                skia_safe::MipmapMode::None,
+             ),
+             peniko::ImageQuality::High => {
+                 SkSamplingOptions::new(skia_safe::FilterMode::Linear, skia_safe::MipmapMode::Linear)
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
+--- a/vendor/blitz-dom/src/document.rs
++++ b/vendor/blitz-dom/src/document.rs
+@@ -3025,6 +3025,12 @@
+ 
+     /// Invalidate the styles that a change to the stylist's device affects.
+     /// `viewport_units_changed` is whether styles that used viewport units need recomputing.
++    /// Recompute every element's style at the next resolve. For what style depends on and the engine does not track,
++    /// such as the size a container query reads.
++    pub fn restyle_all(&mut self) {
++        self.stylist.force_stylesheet_origins_dirty(style::stylesheets::OriginSet::all());
++    }
++
+     fn restyle_for_device_change(&mut self, viewport_units_changed: bool) {
+         let origins = {
+             let guard = &self.guard;
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/layout/inline/layout.rs
+--- a/vendor/blitz-dom/src/layout/inline/layout.rs
++++ b/vendor/blitz-dom/src/layout/inline/layout.rs
+@@ -121,13 +121,41 @@
+ #[cfg(feature = "floats")]
+ const FIT_TOLERANCE: f32 = 0.001;
+ 
+-/// Lay out the next line into `slot` (content-box relative, in CSS px)
++thread_local! {
++    /// While an inline box is being broken into lines: the line width `text-wrap: balance` allows, and the share of
++    /// the width it leaves free that goes before the line (0 start-aligned, 0.5 centred, 1 end-aligned).
++    static BALANCE_CAP: std::cell::Cell<Option<(f32, f32)>> = const { std::cell::Cell::new(None) };
++}
++
++/// The narrowest line width that breaks the text into as many lines as the full width does, which is what makes the
++/// lines of `text-wrap: balance` come out about equally long. Like browsers, only for a few lines (2 to 6).
++fn balanced_advance(layout: &mut parley::Layout<crate::text::parley::TextBrush>, max_advance: f32) -> Option<f32> {
++    layout.break_all_lines(Some(max_advance));
++    let lines = layout.len();
++    if !(2..=6).contains(&lines) {
++        return None;
++    }
++    let (mut lo, mut hi) = (max_advance / lines as f32, max_advance);
++    while hi - lo > 0.5 {
++        let mid = (lo + hi) / 2.0;
++        layout.break_all_lines(Some(mid));
++        if layout.len() > lines { lo = mid } else { hi = mid }
++    }
++    Some(hi)
++}
++
+ #[cfg(feature = "floats")]
++/// Lay out the next line into `slot` (content-box relative, in CSS px)
+ fn set_line_slot(state: &mut BreakerState, slot: &ContentSlot, scale: f32, slack: f32) {
+     // With huge insets, f32 rounding can make the slot slightly wider than the layout
+     let max_advance = (slot.width * scale + slack).min(state.layout_max_advance());
+-    state.set_line_max_advance(max_advance);
+-    state.set_line_x(slot.x * scale);
++    // `text-wrap: balance` breaks lines at a narrower width than the box has (see `balanced_advance`)
++    // Lines are aligned within the width they were broken at, so the narrower line is also moved to where its
++    // alignment puts it in the full width.
++    let (cap, before) = BALANCE_CAP.with(|c| c.get()).unwrap_or((max_advance, 0.0));
++    let shift = (max_advance - cap).max(0.0) * before;
++    state.set_line_max_advance(max_advance.min(cap));
++    state.set_line_x(slot.x * scale + shift);
+     state.set_line_y((slot.y * scale) as f64);
+ }
+ 
+@@ -854,9 +882,31 @@
+             },
+         );
+ 
++        let balance = self.nodes[node_id].primary_styles().is_some_and(|s| {
++            s.get_inherited_text().text_wrap_style == style::computed_values::text_wrap_style::T::Balance
++                && s.clone_text_wrap_mode() == stylo_to_parley::stylo::TextWrapMode::Wrap
++        });
++        let before = match alignment {
++            parley::layout::Alignment::Center => 0.5,
++            parley::layout::Alignment::End | parley::layout::Alignment::Right => 1.0,
++            _ => 0.0,
++        };
++        BALANCE_CAP.with(|c| {
++            c.set(if balance { balanced_advance(&mut inline_layout.layout, max_advance).map(|cap| (cap, before)) } else { None })
++        });
+         #[cfg(not(feature = "floats"))]
+-        {
+-            inline_layout.layout.break_all_lines(Some(max_advance));
++        match BALANCE_CAP.with(|c| c.get()) {
++            // every line gets the balanced width, placed in the full width as the alignment says
++            Some((cap, before)) => {
++                let mut breaker = inline_layout.layout.break_lines();
++                let state = breaker.state_mut();
++                state.set_layout_max_advance(max_advance);
++                state.set_line_max_advance(cap);
++                state.set_line_x((max_advance - cap).max(0.0) * before);
++                while breaker.break_next().is_some() {}
++                breaker.finish();
++            }
++            None => inline_layout.layout.break_all_lines(Some(max_advance)),
+         }
+ 
+         // Out-of-flow candidates bubbled up from this container and its in-flow subtree.
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/stylo/dom.rs b/vendor/blitz-dom/src/stylo/dom.rs
+--- a/vendor/blitz-dom/src/stylo/dom.rs
++++ b/vendor/blitz-dom/src/stylo/dom.rs
+@@ -712,8 +712,15 @@
+         &self,
+         _display: &style::values::specified::Display,
+     ) -> euclid::default::Size2D<Option<app_units::Au>> {
+-        // FIXME: Implement container queries. For now this effectively disables them without panicking.
+-        Default::default()
++        // The size the container had at its last layout (its content box). Style runs before layout, so a container
++        // that has not been laid out yet answers nothing and its queries do not match until the next style pass.
++        let l = self.0.final_layout();
++        if l.size.width <= 0.0 && l.size.height <= 0.0 {
++            return Default::default();
++        }
++        let w = l.size.width - l.padding.left - l.padding.right - l.border.left - l.border.right;
++        let h = l.size.height - l.padding.top - l.padding.bottom - l.border.top - l.border.bottom;
++        euclid::default::Size2D::new(Some(app_units::Au::from_f32_px(w.max(0.0))), Some(app_units::Au::from_f32_px(h.max(0.0))))
+     }
+ 
+     fn each_custom_state<F>(&self, _callback: F)
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/stylo/prefs.rs b/vendor/blitz-dom/src/stylo/prefs.rs
+--- a/vendor/blitz-dom/src/stylo/prefs.rs
++++ b/vendor/blitz-dom/src/stylo/prefs.rs
+@@ -10,6 +10,10 @@
+         style_config::set_pref!("layout.css.background-clip.text.enabled", true);
+         style_config::set_pref!("layout.css.webkit-text-fill-color.enabled", true);
+         style_config::set_pref!("layout.css.columns.enabled", true);
++        style_config::set_pref!("layout.css.has-selector.enabled", true);
++        style_config::set_pref!("layout.css.grid-template-subgrid-value.enabled", true);
++        style_config::set_pref!("layout.css.container-queries.enabled", true);
++        style_config::set_pref!("layout.css.text-wrap-style.balance.enabled", true);
+         style_config::set_pref!("layout.css.basic-shape-shape.enabled", true);
+         style_config::set_pref!("layout.css.tree-counting-functions.enabled", true);
+         style_config::set_pref!("layout.css.progress-function.enabled", true);
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/Cargo.toml b/vendor/blitz-paint/Cargo.toml
+--- a/vendor/blitz-paint/Cargo.toml
++++ b/vendor/blitz-paint/Cargo.toml
+@@ -44,6 +44,10 @@
+ name = "blitz_paint"
+ path = "src/lib.rs"
+ 
++[dependencies.resvg]
++version = "0.51"
++default-features = false
++
+ [dependencies.anyrender]
+ version = "0.16.0"
+ 
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
+--- a/vendor/blitz-paint/src/render.rs
++++ b/vendor/blitz-paint/src/render.rs
+@@ -1356,7 +1356,11 @@
+                 x_offset.px(),
+                 y_offset.px(),
+                 |scene| {
+-                    self.draw_svg_image(scene, &svg.tree, transform);
++                    // prototype: a static inline SVG (marked by the host) is rastered once and then drawn as an image
++                    match self.node.attr(blitz_dom::LocalName::from("data-static")) {
++                        Some(key) => draw_svg_cached(scene, key, &svg.tree, transform),
++                        None => self.draw_svg_image(scene, &svg.tree, transform),
++                    }
+                 },
+             );
+             return;
+@@ -1618,3 +1622,33 @@
+         _ => frame.padding_box_shape(),
+     }
+ }
++
++
++thread_local! {
++    static SVG_CACHE: RefCell<HashMap<String, (f64, peniko::ImageBrush)>> = RefCell::new(HashMap::new());
++}
++
++fn draw_svg_cached(scene: &mut impl PaintScene, key: &str, tree: &anyrender_svg::usvg::Tree, transform: Affine) {
++    let c = transform.as_coeffs();
++    let need = (c[0] * c[0] + c[1] * c[1]).sqrt().max((c[2] * c[2] + c[3] * c[3]).sqrt()).max(0.01);
++    SVG_CACHE.with(|cache| {
++        let mut cache = cache.borrow_mut();
++        let stale = cache.get(key).is_none_or(|(have, _)| *have < need * 0.999);
++        if stale {
++            let size = tree.size();
++            let mut rs = need * 1.15;
++            let cap = 6000.0 / (size.width().max(size.height()) as f64);
++            if rs > cap { rs = cap; }
++            let (w, h) = ((size.width() as f64 * rs).ceil().max(1.0) as u32, (size.height() as f64 * rs).ceil().max(1.0) as u32);
++            let mut pm = resvg::tiny_skia::Pixmap::new(w, h).unwrap();
++            resvg::render(tree, resvg::tiny_skia::Transform::from_scale(rs as f32, rs as f32), &mut pm.as_mut());
++            let img = peniko::ImageBrush {
++                image: ImageData { data: peniko::Blob::new(Arc::new(pm.take())), format: peniko::ImageFormat::Rgba8, alpha_type: peniko::ImageAlphaType::AlphaPremultiplied, width: w, height: h },
++                sampler: ImageSampler { x_extend: peniko::Extend::Pad, y_extend: peniko::Extend::Pad, quality: peniko::ImageQuality::Medium, alpha: 1.0 },
++            };
++            cache.insert(key.to_string(), (rs, img));
++        }
++        let (rs, img) = cache.get(key).unwrap();
++        scene.draw_image(img.as_ref(), transform * Affine::scale(1.0 / *rs));
++    });
++}
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/stylesheets/rule_parser.rs b/vendor/stylo/stylesheets/rule_parser.rs
+--- a/vendor/stylo/stylesheets/rule_parser.rs
++++ b/vendor/stylo/stylesheets/rule_parser.rs
+@@ -283,7 +283,7 @@
+             "counter-style" if cfg!(feature = "gecko") => Self::CounterStyle,
+             "media" => Self::Media,
+             "custom-media" if crate::pref!("layout.css.custom-media.enabled") => Self::CustomMedia,
+-            "container" if cfg!(feature = "gecko") => Self::Container,
++            "container" => Self::Container,
+             "supports" => Self::Supports,
+             "keyframes" => Self::Keyframes(None),
+             "-webkit-keyframes" => Self::Keyframes(Some(VendorPrefix::WebKit)),
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/values/specified/length.rs b/vendor/stylo/values/specified/length.rs
+--- a/vendor/stylo/values/specified/length.rs
++++ b/vendor/stylo/values/specified/length.rs
+@@ -186,12 +186,12 @@
+             "dvi" if !in_page_rule => Self::Dvi,
+             // Container query lengths. Inherit the limitation from viewport units since
+             // we may fall back to them.
+-            "cqw" if !in_page_rule && cfg!(feature = "gecko") => Self::Cqw,
+-            "cqh" if !in_page_rule && cfg!(feature = "gecko") => Self::Cqh,
+-            "cqi" if !in_page_rule && cfg!(feature = "gecko") => Self::Cqi,
+-            "cqb" if !in_page_rule && cfg!(feature = "gecko") => Self::Cqb,
+-            "cqmin" if !in_page_rule && cfg!(feature = "gecko") => Self::Cqmin,
+-            "cqmax" if !in_page_rule && cfg!(feature = "gecko") => Self::Cqmax,
++            "cqw" if !in_page_rule => Self::Cqw,
++            "cqh" if !in_page_rule => Self::Cqh,
++            "cqi" if !in_page_rule => Self::Cqi,
++            "cqb" if !in_page_rule => Self::Cqb,
++            "cqmin" if !in_page_rule => Self::Cqmin,
++            "cqmax" if !in_page_rule => Self::Cqmax,
+             _ => return Err(()),
+         })
+     }
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo_taffy/src/wrapper.rs b/vendor/stylo_taffy/src/wrapper.rs
+--- a/vendor/stylo_taffy/src/wrapper.rs
++++ b/vendor/stylo_taffy/src/wrapper.rs
+@@ -276,6 +276,12 @@
+ 
+     #[inline]
+     fn aspect_ratio(&self) -> Option<f32> {
++        // A subgrid is stretched over its subgridded tracks, and an item with a ratio and no size of its own is
++        // stretched in the inline axis: with both sizes given by the parent's tracks the ratio has nothing to decide.
++        #[cfg(feature = "grid")]
++        if self.is_subgrid(true) || self.is_subgrid(false) {
++            return None;
++        }
+         let ratio = convert::aspect_ratio(self.style.get_position().aspect_ratio);
+         self.layout_wm().logical_aspect_ratio(ratio)
+     }
+@@ -700,6 +706,13 @@
+ /// given Taffy role in the layout writing mode (rows and columns swap in a vertical one).
+ #[cfg(feature = "grid")]
+ impl<T: Deref<Target = ComputedValues>> TaffyStyloStyle<T> {
++    /// Whether this box takes its row (or column) tracks from its parent grid.
++    #[inline]
++    fn is_subgrid(&self, rows: bool) -> bool {
++        let p = self.style.get_position();
++        matches!(if rows { &p.grid_template_rows } else { &p.grid_template_columns }, stylo::GenericGridTemplateComponent::Subgrid(_))
++    }
++
+     #[inline]
+     fn template_rows_source(&self) -> &stylo::GenericGridTemplateComponent<LengthPercentage, i32> {
+         let position_styles = self.style.get_position();
+@@ -949,6 +962,10 @@
+ 
+     #[inline]
+     fn align_self(&self) -> Option<taffy::AlignSelf> {
++        // a subgrid always fills the tracks it subgrids
++        if self.is_subgrid(true) {
++            return Some(taffy::AlignSelf::STRETCH);
++        }
+         self.self_alignment(
+             self.style.get_position().align_self.0,
+             !self.align_axis_is_inline(),
+@@ -957,6 +974,9 @@
+ 
+     #[inline]
+     fn justify_self(&self) -> Option<taffy::AlignSelf> {
++        if self.is_subgrid(false) {
++            return Some(taffy::AlignSelf::STRETCH);
++        }
+         self.self_alignment(
+             self.style.get_position().justify_self.0,
+             self.align_axis_is_inline(),
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/taffy/src/compute/grid/types/grid_item.rs b/vendor/taffy/src/compute/grid/types/grid_item.rs
+--- a/vendor/taffy/src/compute/grid/types/grid_item.rs
++++ b/vendor/taffy/src/compute/grid/types/grid_item.rs
+@@ -715,8 +715,17 @@
+     ) -> Option<f32> {
+         let box_sizing_adjustment =
+             if self.box_sizing == BoxSizing::ContentBox { padding_border_size } else { Size::ZERO };
+-        self.size
+-            .maybe_resolve(grid_area_size, |val, basis| tree.calc(val, basis))
++        let mut preferred = self.size.maybe_resolve(grid_area_size, |val, basis| tree.calc(val, basis));
++        // A size that comes through the aspect ratio comes from the other axis's size after that one was clamped by its
++        // own minimum and maximum (`width: 300px; max-width: 120px; aspect-ratio: 1` is 120 high, not 300).
++        if self.aspect_ratio.is_some() && preferred.get(axis).is_none() {
++            let other = axis.other();
++            let basis = grid_area_size.get(other);
++            let min = self.min_size.get(other).maybe_resolve(basis, |val, basis| tree.calc(val, basis));
++            let max = self.max_size.get(other).maybe_resolve(basis, |val, basis| tree.calc(val, basis));
++            preferred.set(other, preferred.get(other).map(|size| size.maybe_clamp(min, max)));
++        }
++        preferred
+             .maybe_apply_aspect_ratio(self.aspect_ratio)
+             .maybe_add(box_sizing_adjustment)
+             .get(axis)

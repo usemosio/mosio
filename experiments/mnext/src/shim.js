@@ -1,0 +1,179 @@
+// The browser a page's scripts see: a DOM that lives in the Rust document. An element here is a handle on a node id.
+// Reads that need style or layout go to the host (which first applies what the script changed), writes are queued and
+// handed over at the end of a frame.
+(function (g) {
+  const host = g.__host; delete g.__host;
+  let ops = []; const dirty = new Set();
+  const pend = () => {
+    for (const e of dirty) ops.push([e.__id, 'style', e.__attrs.style || '']);
+    dirty.clear(); if (!ops.length) return ''; const s = JSON.stringify(ops); ops = []; return s;
+  };
+  const H = (cmd, a, b) => host(cmd, a == null ? '' : String(a), b == null ? '' : String(b), pend());
+  const kebab = (s) => (s[0] === '-' ? s : s.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase()).replace(/^(webkit|moz|ms)-/, '-$1-'));
+  const propOk = new Map();
+  const isProp = (k) => { let v = propOk.get(k); if (v === undefined) { v = host('isprop', k, '', '') === '1'; propOk.set(k, v); } return v; };
+  const decls = (text) => {
+    const out = []; let depth = 0, start = 0, q = '';
+    const push = (s) => { const i = s.indexOf(':'); if (i > 0) out.push([s.slice(0, i).trim().toLowerCase().startsWith('--') ? s.slice(0, i).trim() : s.slice(0, i).trim().toLowerCase(), s.slice(i + 1).trim()]); };
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === q) q = ''; } else if (c === '"' || c === "'") q = c; else if (c === '(') depth++; else if (c === ')') depth--; else if (c === ';' && depth === 0) { push(text.slice(start, i)); start = i + 1; }
+    }
+    push(text.slice(start)); return out;
+  };
+  function mkStyle(el) {
+    const map = new Map(decls(el.__attrs.style || ''));
+    const write = () => { let s = ''; for (const [k, v] of map) s += k + ':' + v + ';'; el.__attrs.style = s; if (el.__id >= 0) dirty.add(el); };
+    const api = {
+      setProperty(k, v) { k = kebab(k); if (v === '' || v == null) map.delete(k); else map.set(k, String(v)); write(); },
+      getPropertyValue(k) { return map.get(kebab(k)) ?? ''; },
+      removeProperty(k) { k = kebab(k); const o = map.get(k) ?? ''; map.delete(k); write(); return o; },
+    };
+    return new Proxy(api, {
+      get(t, k) { if (typeof k !== 'string') return undefined; if (k in t) return t[k]; if (k === 'cssText') return el.__attrs.style || ''; if (k === 'length') return map.size; return map.get(kebab(k)) ?? ''; },
+      set(t, k, v) { if (k === 'cssText') { map.clear(); for (const [a, b] of decls(String(v))) map.set(a, b); write(); } else t.setProperty(k, v); return true; },
+      has(t, k) { return typeof k === 'string' && (k in t || k === 'cssText' || isProp(kebab(k))); },
+    });
+  }
+  const els = new Map();
+  const node = (id) => { let e = els.get(id); if (!e) { const i = JSON.parse(host('info', String(id), '', '')); e = i.t === 1 ? new Element(id, i) : new Text(id, i); els.set(id, e); } return e; };
+  class Node { addEventListener() {} removeEventListener() {} dispatchEvent() { return true; } get ownerDocument() { return document; } }
+  class Text extends Node {
+    constructor(id, i) { super(); this.__id = id; this.nodeType = 3; this.nodeName = '#text'; this.__text = i.text || ''; this.__p = i.p; }
+    get nodeValue() { return this.__text; } set nodeValue(v) { this.__text = String(v); if (this.__id >= 0) ops.push([this.__id, '#node', this.__text]); }
+    get textContent() { return this.__text; } set textContent(v) { this.nodeValue = v; } get data() { return this.__text; } set data(v) { this.nodeValue = v; }
+    get parentNode() { return this.__pobj || (this.__p != null ? node(this.__p) : null); }
+  }
+  class Element extends Node {
+    constructor(id, i) { super(); this.__id = id; this.nodeType = 1; this.__tag = i.tag; this.__svg = !!i.svg; this.__attrs = i.attrs || {}; this.__kids = i.kids || []; this.__p = i.p; this.__style = null; }
+    get tagName() { return this.__svg ? this.__tag : this.__tag.toUpperCase(); } get nodeName() { return this.tagName; } get localName() { return this.__tag; }
+    get namespaceURI() { return this.__svg ? 'http://www.w3.org/2000/svg' : 'http://www.w3.org/1999/xhtml'; }
+    get style() { return this.__style || (this.__style = mkStyle(this)); } set style(v) { this.style.cssText = v; }
+    getAttribute(k) { return k in this.__attrs ? this.__attrs[k] : null; } hasAttribute(k) { return k in this.__attrs; }
+    setAttribute(k, v) { v = String(v); this.__attrs[k] = v; if (k === 'style') { this.__style = null; dirty.delete(this); } if (this.__id >= 0) ops.push([this.__id, k, v]); }
+    removeAttribute(k) { delete this.__attrs[k]; if (k === 'style') this.__style = null; if (this.__id >= 0) ops.push([this.__id, k, null]); }
+    getAttributeNS(n, k) { return this.getAttribute(k); } setAttributeNS(n, k, v) { this.setAttribute(k, v); }
+    get id() { return this.__attrs.id || ''; } set id(v) { this.setAttribute('id', v); }
+    get className() { return this.__attrs.class || ''; } set className(v) { this.setAttribute('class', v); }
+    get classList() { const e = this, get = () => (e.__attrs.class || '').split(/\s+/).filter(Boolean), put = (a) => e.setAttribute('class', a.join(' '));
+      return { contains: (c) => get().includes(c), add: (...c) => put([...new Set([...get(), ...c])]), remove: (...c) => put(get().filter((x) => !c.includes(x))),
+        toggle: (c, on) => { const has = get().includes(c); if (on ?? !has) { put([...new Set([...get(), c])]); return true; } put(get().filter((x) => x !== c)); return false; }, get length() { return get().length; } }; }
+    get dataset() { const e = this; return new Proxy({}, { get: (t, k) => e.__attrs['data-' + kebab(String(k))], set: (t, k, v) => (e.setAttribute('data-' + kebab(String(k)), v), true) }); }
+    get parentNode() { return this.__pobj || (this.__p != null ? node(this.__p) : this.__id === 0 ? null : null); } get parentElement() { const p = this.parentNode; return p && p.nodeType === 1 ? p : null; }
+    get childNodes() { return this.__kids.map((k) => (typeof k === 'number' ? node(k) : k)); } get children() { return this.childNodes.filter((n) => n.nodeType === 1); }
+    get firstChild() { return this.childNodes[0] || null; } get lastChild() { const c = this.childNodes; return c[c.length - 1] || null; }
+    get firstElementChild() { return this.children[0] || null; } get childElementCount() { return this.children.length; }
+    get nextSibling() { const p = this.parentNode; if (!p) return null; const c = p.childNodes; return c[c.indexOf(this) + 1] || null; }
+    get previousSibling() { const p = this.parentNode; if (!p) return null; const c = p.childNodes; return c[c.indexOf(this) - 1] || null; }
+    get ownerSVGElement() { if (!this.__svg || this.__tag === 'svg') return null; let p = this.parentNode; while (p && p.__tag !== 'svg') p = p.parentNode; return p || null; }
+    get textContent() { return this.__id >= 0 ? H('text', this.__id) : this.childNodes.map((n) => n.textContent).join(''); }
+    set textContent(v) { v = String(v); if (this.__id >= 0) { const r = H('settext', this.__id, v); this.__kids = r ? [Number(r)] : []; for (const k of this.__kids) els.delete(k); } else { const t = new Text(-1, { text: v }); t.__pobj = this; this.__kids = [t]; } }
+    get innerText() { return this.textContent; } set innerText(v) { this.textContent = v; }
+    get innerHTML() { return this.textContent; } set innerHTML(v) { if (/[<&]/.test(v)) unsup('innerHTML with markup'); this.textContent = v; }
+    querySelectorAll(s) { if (this.__id < 0) return []; const r = H('qsa', this.__id, s); return r ? r.split(',').map((x) => node(Number(x))) : []; }
+    querySelector(s) { return this.querySelectorAll(s)[0] || null; }
+    getElementsByTagName(t) { return this.querySelectorAll(t); } getElementsByClassName(c) { return this.querySelectorAll('.' + c.trim().split(/\s+/).join('.')); }
+    matches(s) { return this.__id >= 0 && H('matches', this.__id, s) === '1'; } closest(s) { let e = this; while (e && e.nodeType === 1) { if (e.matches(s)) return e; e = e.parentNode; } return null; }
+    contains(o) { while (o) { if (o === this) return true; o = o.parentNode; } return false; }
+    getBoundingClientRect() { const [x, y, w, h] = (this.__id >= 0 ? H('rect', this.__id) : '0,0,0,0').split(',').map(Number); return { x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h }; }
+    getClientRects() { return [this.getBoundingClientRect()]; }
+    getBBox() { const r = this.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }
+    get offsetWidth() { return Math.round(this.__box()[2]); } get offsetHeight() { return Math.round(this.__box()[3]); } get clientWidth() { return this.offsetWidth; } get clientHeight() { return this.offsetHeight; }
+    get offsetLeft() { return Math.round(this.__box()[0]); } get offsetTop() { return Math.round(this.__box()[1]); } get offsetParent() { return this.parentElement; } get scrollWidth() { return this.offsetWidth; } get scrollHeight() { return this.offsetHeight; }
+    __box() { return (this.__id >= 0 ? H('box', this.__id) : '0,0,0,0').split(',').map(Number); }
+    appendChild(c) { return this.insertBefore(c, null); }
+    insertBefore(c, ref) {
+      if (c.parentNode) c.parentNode.removeChild(c);
+      const at = ref ? this.__kids.findIndex((k) => (typeof k === 'number' ? node(k) : k) === ref) : -1;
+      if (this.__id >= 0) { attach(c, this.__id, ref && ref.__id >= 0 ? ref.__id : -1); c.__p = this.__id; c.__pobj = null; if (at < 0) this.__kids.push(c.__id); else this.__kids.splice(at, 0, c.__id); }
+      else { c.__pobj = this; if (at < 0) this.__kids.push(c); else this.__kids.splice(at, 0, c); }
+      return c;
+    }
+    append(...n) { for (const c of n) this.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); } prepend(...n) { for (const c of n.reverse()) this.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, this.firstChild); }
+    removeChild(c) { const i = this.__kids.findIndex((k) => (typeof k === 'number' ? node(k) : k) === c); if (i >= 0) this.__kids.splice(i, 1); if (c.__id >= 0 && this.__id >= 0) { H('remove', c.__id); els.delete(c.__id); detach(c); } c.__p = null; c.__pobj = null; return c; }
+    remove() { const p = this.parentNode; if (p) p.removeChild(this); }
+    cloneNode() { unsup('cloneNode'); return document.createElement(this.__tag); }
+    focus() {} blur() {} getContext() { unsup('canvas.getContext'); return null; } animate() { unsup('element.animate'); return { cancel() {}, finished: Promise.resolve(), pause() {}, play() {} }; }
+    getAnimations() { return []; }
+  }
+  // a subtree made by the script and never in the document gets its nodes when it is put in
+  const attach = (c, parent, before) => {
+    if (c.__id >= 0) { H('move', c.__id, parent + ',' + before); return; }
+    if (c.nodeType === 3) { c.__id = Number(H('newtext', parent + ',' + before, c.__text)); els.set(c.__id, c); return; }
+    c.__id = Number(H('new', parent + ',' + before, JSON.stringify({ tag: c.__tag, svg: c.__svg, attrs: c.__attrs }))); els.set(c.__id, c); dirty.delete(c);
+    const kids = c.__kids; c.__kids = [];
+    for (const k of kids) { attach(k, c.__id, -1); k.__p = c.__id; k.__pobj = null; c.__kids.push(k.__id); }
+  };
+  const detach = (c) => { c.__id = -1; if (c.nodeType === 1) c.__kids = c.childNodes.map((k) => (detach(k), k.__pobj = c, k)); };
+  const unsupSeen = new Set(); const unsup = (w) => { if (!unsupSeen.has(w)) { unsupSeen.add(w); host('unsup', w, '', ''); } };
+
+  const root = () => node(Number(host('root', '', '', '')));
+  const document = {
+    nodeType: 9, readyState: 'complete', hidden: false, visibilityState: 'visible', currentScript: null, defaultView: g,
+    get documentElement() { return root(); }, get body() { return root().querySelector('body'); }, get head() { return root().querySelector('head'); },
+    createElement(t) { return new Element(-1, { tag: String(t).toLowerCase(), attrs: {}, kids: [] }); },
+    createElementNS(ns, t) { return new Element(-1, { tag: String(t), svg: /svg/.test(ns), attrs: {}, kids: [] }); },
+    createTextNode(t) { return new Text(-1, { text: String(t) }); }, createDocumentFragment() { return new Element(-1, { tag: '#fragment', attrs: {}, kids: [] }); },
+    getElementById(id) { return root().querySelector('[id="' + String(id).replace(/"/g, '\\"') + '"]'); },
+    querySelector(s) { return root().querySelector(s); }, querySelectorAll(s) { const r = root(); return (r.matches(s) ? [r] : []).concat(r.querySelectorAll(s)); },
+    getElementsByTagName(t) { return root().querySelectorAll(t); }, getElementsByClassName(c) { return root().getElementsByClassName(c); },
+    addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; }, fonts: { ready: Promise.resolve(), load: () => Promise.resolve([]), check: () => true, addEventListener() {} },
+  };
+  // a computed transform is a list of functions in Stylo and a matrix in a browser
+  const toMatrix = (s) => {
+    if (!s || s === 'none') return 'none'; if (/^matrix/.test(s)) return s;
+    let m = [1, 0, 0, 1, 0, 0]; const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+    const ang = (v) => (/rad$/.test(v) ? parseFloat(v) : /turn$/.test(v) ? parseFloat(v) * 2 * Math.PI : /grad$/.test(v) ? parseFloat(v) * Math.PI / 200 : parseFloat(v) * Math.PI / 180);
+    for (const f of s.matchAll(/([a-zA-Z0-9]+)\(([^)]*)\)/g)) {
+      const a = f[2].split(',').map((x) => x.trim()), n = a.map(parseFloat); let t;
+      switch (f[1]) {
+        case 'translate': t = [1, 0, 0, 1, n[0] || 0, n[1] || 0]; break; case 'translateX': t = [1, 0, 0, 1, n[0], 0]; break; case 'translateY': t = [1, 0, 0, 1, 0, n[0]]; break;
+        case 'scale': t = [n[0], 0, 0, n.length > 1 ? n[1] : n[0], 0, 0]; break; case 'scaleX': t = [n[0], 0, 0, 1, 0, 0]; break; case 'scaleY': t = [1, 0, 0, n[0], 0, 0]; break;
+        case 'rotate': { const r = ang(a[0]); t = [Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0]; break; }
+        case 'skewX': t = [1, 0, Math.tan(ang(a[0])), 1, 0, 0]; break; case 'skewY': t = [1, Math.tan(ang(a[0])), 0, 1, 0, 0]; break;
+        case 'skew': t = [1, Math.tan(ang(a[1] || '0')), Math.tan(ang(a[0])), 1, 0, 0]; break;
+        case 'matrix': t = n; break; default: unsup('computed transform ' + f[1]); t = [1, 0, 0, 1, 0, 0];
+      }
+      m = mul(m, t);
+    }
+    return 'matrix(' + m.map((v) => +v.toFixed(6)).join(', ') + ')';
+  };
+  g.getComputedStyle = (el) => {
+    const val = (k) => { if (!el || el.nodeType !== 1) return ''; if (el.__id < 0) return el.style.getPropertyValue(k); const r = H('cs', el.__id, k); return k === 'transform' ? toMatrix(r) : r; };
+    return new Proxy({}, { get: (t, k) => (typeof k !== 'string' ? undefined : k === 'getPropertyValue' ? (p) => val(kebab(p)) : val(kebab(k))), has: (t, k) => typeof k === 'string' && isProp(kebab(k)) });
+  };
+
+  // time: the frame is the clock
+  let now = 0; const timers = new Map(); let seq = 1, rafs = [];
+  g.performance = { now: () => now, timeOrigin: 0, mark() {}, measure() {} };
+  g.requestAnimationFrame = (f) => { rafs.push([seq, f]); return seq++; }; g.cancelAnimationFrame = (id) => { rafs = rafs.filter((r) => r[0] !== id); };
+  g.setTimeout = (f, ms, ...a) => { timers.set(seq, [now + (ms || 0), f, a, 0]); return seq++; }; g.clearTimeout = (id) => timers.delete(id);
+  g.setInterval = (f, ms, ...a) => { timers.set(seq, [now + (ms || 0), f, a, Math.max(1, ms || 0)]); return seq++; }; g.clearInterval = g.clearTimeout;
+  g.queueMicrotask = g.queueMicrotask || ((f) => Promise.resolve().then(f));
+  const [vw, vh] = host('win', '', '', '').split(',').map(Number);
+  Object.assign(g, { window: g, self: g, document, innerWidth: vw, innerHeight: vh, outerWidth: vw, outerHeight: vh, devicePixelRatio: 1, scrollX: 0, scrollY: 0, pageXOffset: 0, pageYOffset: 0,
+    navigator: { userAgent: 'mosio-next', platform: 'Linux', maxTouchPoints: 0, hardwareConcurrency: 1, language: 'en-US' }, location: { href: 'http://mosio.local/', protocol: 'http:', search: '', hash: '', origin: 'http://mosio.local' },
+    screen: { width: vw, height: vh }, matchMedia: () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }),
+    addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; }, scrollTo() {},
+    Node, Element, HTMLElement: Element, SVGElement: class SVGElement {}, Text, Image: class Image {},
+    MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } }, ResizeObserver: class { observe() {} unobserve() {} disconnect() {} }, IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
+    CSS: { supports: (p, v) => (v === undefined ? false : isProp(kebab(p))), escape: (s) => String(s).replace(/[^a-zA-Z0-9_-]/g, (c) => '\\' + c) } });
+  const say = (lvl) => (...a) => host('log', lvl, a.map((x) => { try { return typeof x === 'string' ? x : x instanceof Error ? x.stack || String(x) : JSON.stringify(x); } catch (e) { return String(x); } }).join(' '), '');
+  g.console = { log: say('log'), info: say('log'), debug: () => {}, warn: say('warn'), error: say('error'), trace() {}, group() {}, groupEnd() {}, table() {}, time() {}, timeEnd() {}, assert() {} };
+
+  // what Mosio and HyperFrames pages register their timelines with
+  const tls = [], seekFns = [];
+  g.__mosio = { timeline(tl) { if (tl && typeof tl.totalTime === 'function' && !tls.includes(tl)) { tl.pause(); tls.push(tl); } return tl; }, onSeek(fn) { if (typeof fn === 'function') { seekFns.push(fn); fn(now / 1000, 0); } },
+    delayFrame() { return { done() {} }; }, get frame() { return g.__f || 0; }, seed: 1 };
+  g.__timelines = g.__timelines || {};
+  g.__frame = (f, fps) => {
+    const t = f / fps; now = t * 1000; g.__f = f;
+    for (const k in g.__timelines) g.__mosio.timeline(g.__timelines[k]);
+    for (const [id, tm] of [...timers]) if (tm[0] <= now) { if (tm[3]) tm[0] += tm[3]; else timers.delete(id); tm[1](...tm[2]); }
+    const r = rafs; rafs = []; for (const [, fn] of r) fn(now);
+    for (const tl of tls) tl.totalTime(t > 0 ? t : 1e-7);
+    for (const fn of seekFns) fn(t, f);
+    return pend();
+  };
+  g.__flush = pend;
+})(globalThis);
