@@ -94,6 +94,17 @@ impl Checker {
                     if display == "none" { continue; }
                     let tag = el.name.local.as_ref() as &str;
                     let whose = || match el.attr(blitz_dom::local_name!("id")) { Some(i) => format!("<{tag} id=\"{i}\">"), None => format!("<{tag}>") };
+                    // Inside an <svg> the drawing is the SVG renderer's, which is handed the painting properties and
+                    // nothing else of CSS: a transform has to be the `transform` attribute there.
+                    if el.name.ns == blitz_dom::ns!(svg) && tag != "svg" {
+                        for p in ["transform", "translate", "rotate", "scale", "filter", "mix-blend-mode", "clip-path", "mask-image"] {
+                            // the `transform` attribute is in the computed style too: with the attribute there, only a
+                            // `transform` in the element's own `style` is known to be CSS
+                            if p == "transform" && el.attr(blitz_dom::local_name!("transform")).is_some()
+                                && !el.attr(blitz_dom::local_name!("style")).is_some_and(|st| st.split(';').any(|d| d.trim_start().starts_with("transform:") || d.trim_start().starts_with("transform "))) { continue; }
+                            if longhand(p).map(get).is_some_and(|v| v != "none" && v != "normal") { self.found.insert(format!("css: {p} set by CSS on an element inside <svg> (the attribute is drawn, the property is not)")); }
+                        }
+                    }
                     if display == "table-caption" { self.found.insert("css: a table caption".into()); }
                     // Collapsed borders are drawn as one grid in the border of the first cell: every cell has to have
                     // that border on its four sides, and the table, its rows and groups none or the same.

@@ -96,7 +96,42 @@
     contains(o) { while (o) { if (o === this) return true; o = o.parentNode; } return false; }
     getBoundingClientRect() { const [x, y, w, h] = (this.__id >= 0 ? H('rect', this.__id) : '0,0,0,0').split(',').map(Number); return { x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h }; }
     getClientRects() { return [this.getBoundingClientRect()]; }
-    getBBox() { const r = this.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }
+    // The box of an SVG shape in its own units, from its attributes: what GSAP asks before it moves a part of an SVG
+    // (and what tells it the element is SVG, so that it writes the `transform` attribute, which is what is drawn).
+    getBBox() {
+      if (!this.__svg || this.__tag === 'svg') { const r = this.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }
+      const n = (k) => parseFloat(this.getAttribute(k)) || 0, of = (x0, y0, x1, y1) => ({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 });
+      switch (this.__tag) {
+        case 'rect': case 'image': case 'foreignObject': return of(n('x'), n('y'), n('x') + n('width'), n('y') + n('height'));
+        case 'circle': return of(n('cx') - n('r'), n('cy') - n('r'), n('cx') + n('r'), n('cy') + n('r'));
+        case 'ellipse': return of(n('cx') - n('rx'), n('cy') - n('ry'), n('cx') + n('rx'), n('cy') + n('ry'));
+        case 'line': return of(Math.min(n('x1'), n('x2')), Math.min(n('y1'), n('y2')), Math.max(n('x1'), n('x2')), Math.max(n('y1'), n('y2')));
+        case 'polygon': case 'polyline': { const p = (this.getAttribute('points') || '').trim().split(/[\s,]+/).map(Number).filter((v) => !isNaN(v)); if (p.length < 2) return of(0, 0, 0, 0);
+          let x0 = 1 / 0, y0 = 1 / 0, x1 = -1 / 0, y1 = -1 / 0; for (let i = 0; i + 1 < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); } return of(x0, y0, x1, y1); }
+        case 'path': { const b = host('pathbox', this.getAttribute('d') || '', '', '').split(',').map(Number); return of(b[0], b[1], b[2], b[3]); }
+        case 'g': case 'a': { let x0 = 1 / 0, y0 = 1 / 0, x1 = -1 / 0, y1 = -1 / 0;
+          for (const c of this.children) { if (!c.__svg) continue; const b = c.getBBox(), m = c.__svgMatrix(); if (!b.width && !b.height) continue;
+            for (const [px, py] of [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]]) { const X = m.a * px + m.c * py + m.e, Y = m.b * px + m.d * py + m.f; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); } }
+          return x0 === 1 / 0 ? of(0, 0, 0, 0) : of(x0, y0, x1, y1); }
+        default: unsup('svg: the box (getBBox) of <' + this.__tag + '>'); return of(0, 0, 0, 0);
+      }
+    }
+    // the `transform` attribute as one matrix
+    __svgMatrix() {
+      let m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+      const mul = (p, q) => ({ a: p.a * q.a + p.c * q.b, b: p.b * q.a + p.d * q.b, c: p.a * q.c + p.c * q.d, d: p.b * q.c + p.d * q.d, e: p.a * q.e + p.c * q.f + p.e, f: p.b * q.e + p.d * q.f + p.f });
+      for (const t of (this.getAttribute('transform') || '').matchAll(/(\w+)\s*\(([^)]*)\)/g)) {
+        const v = t[2].trim().split(/[\s,]+/).map(Number), r = (v[0] || 0) * Math.PI / 180;
+        const q = t[1] === 'matrix' ? { a: v[0], b: v[1], c: v[2], d: v[3], e: v[4], f: v[5] } : t[1] === 'translate' ? { a: 1, b: 0, c: 0, d: 1, e: v[0] || 0, f: v[1] || 0 }
+          : t[1] === 'scale' ? { a: v[0], b: 0, c: 0, d: v.length > 1 ? v[1] : v[0], e: 0, f: 0 } : t[1] === 'skewX' ? { a: 1, b: 0, c: Math.tan(r), d: 1, e: 0, f: 0 } : t[1] === 'skewY' ? { a: 1, b: Math.tan(r), c: 0, d: 1, e: 0, f: 0 }
+          : t[1] === 'rotate' ? (() => { const c = Math.cos(r), s = Math.sin(r), x = v[1] || 0, y = v[2] || 0; return { a: c, b: s, c: -s, d: c, e: x - c * x + s * y, f: y - s * x - c * y }; })() : null;
+        if (q) m = mul(m, q);
+      }
+      return m;
+    }
+    get transform() { const el = this; return { baseVal: { get numberOfItems() { return el.getAttribute('transform') ? 1 : 0; }, consolidate() { return { matrix: el.__svgMatrix() }; }, clear() { el.removeAttribute('transform'); } } }; }
+    getCTM() { if (!this.__svg) return null; let m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }; const chain = []; for (let p = this; p && p.__svg && p.__tag !== 'svg'; p = p.parentNode) chain.unshift(p);
+      for (const p of chain) { const q = p.__svgMatrix(); m = { a: m.a * q.a + m.c * q.b, b: m.b * q.a + m.d * q.b, c: m.a * q.c + m.c * q.d, d: m.b * q.c + m.d * q.d, e: m.a * q.e + m.c * q.f + m.e, f: m.b * q.e + m.d * q.f + m.f }; } return m; }
     get offsetWidth() { return Math.round(this.__box()[2]); } get offsetHeight() { return Math.round(this.__box()[3]); } get clientWidth() { return this.offsetWidth; } get clientHeight() { return this.offsetHeight; }
     get offsetLeft() { return Math.round(this.__box()[0]); } get offsetTop() { return Math.round(this.__box()[1]); } get offsetParent() { return this.parentElement; } get scrollWidth() { return this.offsetWidth; } get scrollHeight() { return this.offsetHeight; }
     __box() { return (this.__id >= 0 ? H('box', this.__id) : '0,0,0,0').split(',').map(Number); }

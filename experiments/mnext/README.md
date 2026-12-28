@@ -125,6 +125,7 @@ exit code is 3 (4 when a worker died). The caller renders that page with Chromiu
 | CSS the engine did not understand: a property, a value, a rule, a selector | Stylo's parse errors, which the patch now reports, `-webkit-` properties included. Properties no frame shows (`cursor`, `user-select`, scroll bars, other engines' prefixes) are let through |
 | CSS it understands and does not draw: columns, `writing-mode`, `box-decoration-break`, `hyphens`, a table caption, a table whose collapsed borders are not the same on every cell, a `border-image` that is not a gradient stretched over the box, list markers outside the ones listed below, a tab after other text on its line in text that keeps its white space | The computed style of every shown element, on each frame whose document changed |
 | `iframe`, `object`, `embed`, form controls | The same walk |
+| Inside an `<svg>`: a `transform`, `filter`, `mix-blend-mode`, `clip-path` or mask set by CSS and not by the attribute; an inline `<svg>` that cannot be read; `getBBox` of an element that has no simple geometry (`<text>`, `<use>`) | The same walk, where the SVG is read, and where it is called |
 | Canvas text in a family no font file was given for; canvas text drawn while the page loads by a page that did not wait for its fonts, and left as it is (Chromium shows a font of the machine there) | Where the text is drawn |
 | A place scrolled to while the page loads, by a page that did not wait for its fonts, and not scrolled again (Chromium keeps what is in view in place when the font comes in, so it ends up somewhere else there) | Where it is scrolled |
 | Text in a family the page names but did not bring, or a character neither its fonts nor the machine's have a glyph for | Each text node against the files of the page's `@font-face` rules, `--font`, and the machine's fonts for generic names, emoji and other scripts |
@@ -135,7 +136,7 @@ The first frame is looked at before anything is drawn or encoded, so most pages 
 `--check` looks at nine frames across the video and renders nothing. `--allow <start of a line>[,...]` accepts
 findings (`--allow "font:"`, `--allow all`), for a difference the author has looked at and does not mind.
 
-Of 84 one-feature pages rendered in both engines, 10 are refused, each naming its feature, and the 74 that render
+Of 87 one-feature pages rendered in both engines, 11 are refused, each naming its feature, and the 76 that render
 have a worst frame of SSIM 0.987 or more and no 64x64 part of a frame under 0.82. Before the checks, 20 of the 61
 rendered wrong with an empty list. The walk costs under 0.2 ms a frame on the scenes here.
 
@@ -168,6 +169,14 @@ fitted to one picture:
 - Tables: a cell of a table with collapsed borders counted its border twice in layout, a border ran through a cell
   that spans columns or rows, and a `border-box` width was one border too wide.
 - `:nth-child(odd of .x)` (a Stylo preference), which the page for nesting and `@layer` was refused for.
+- SVG styled by CSS. **This had been passing the walk and was wrong**: a shape whose `fill` or `stroke` came from a
+  class was drawn black, a line drawn in with `stroke-dashoffset` did not move, and GSAP moving a part of an SVG
+  moved nothing. The painting properties CSS gives an SVG element (`fill`, `stroke` and its width, dashes, caps,
+  joins, the opacities, `fill-rule`, `opacity`, `visibility`, `display: none`) now reach the SVG renderer, CSS
+  animations included, and the shim has `getBBox`, `getCTM` and `transform.baseVal`, so GSAP writes the
+  `transform` attribute as it does in a browser. A `transform`, `filter`, `mix-blend-mode`, `clip-path` or mask
+  given to an element inside an `<svg>` by CSS is refused (the attribute is drawn, the property is not), and so is
+  an inline `<svg>` that cannot be read, which used to be left out without a word.
 
 #### The guard: frames next to Chromium's
 
@@ -374,3 +383,6 @@ away stayed on screen. That was the Stylo bug in the patch notes below.
   `::before` and `::after` (the document is walked in order up to the pseudo-element); leading tabs written out as
   spaces (`util::leading_tabs`, which the checker asks too); a table cell knows its spans; the Stylo preference for
   `:nth-child(... of ...)`. stylo_taffy: a cell of a table with collapsed borders has no border in layout.
+- blitz-dom, inline SVG: the source handed to the SVG renderer carries, at the end of each element's `style`, the
+  painting properties whose computed value is not the parent's (`Node::svg_css`; a paint server keeps its
+  `url(#id)` as written), and a source that cannot be read is put in `util::SVG_ERRORS`.

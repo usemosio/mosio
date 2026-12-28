@@ -234,6 +234,7 @@ impl State {
         self.unsup.extend(REJECTED.with(|r| r.borrow_mut().drain(..).map(|x| format!("script error: unhandled promise rejection: {}", x.1)).collect::<Vec<_>>()));
         self.unsup.extend(std::mem::take(&mut self.check.found));
         self.unsup.append(&mut canvas2d::MISSING_FONTS.lock().unwrap());
+        for e in blitz_dom::util::SVG_ERRORS.lock().unwrap().drain(..) { let what = format!("svg: an inline <svg> that cannot be read, and so is not drawn ({e})"); if !self.unsup.contains(&what) { self.unsup.push(what); } }
         self.unsup.sort(); self.unsup.dedup();
         if self.allow.iter().any(|a| a == "all") { return vec![]; }
         self.unsup.iter().filter(|u| !self.allow.iter().any(|a| u.starts_with(a.as_str()))).cloned().collect()
@@ -288,6 +289,8 @@ impl State {
             "info" => self.info(id()),
             "root" => self.doc.root_element().id.as_u64().to_string(),
             "win" => format!("{},{}", self.w, self.h),
+            // the box of an SVG path's geometry: left, top, right, bottom
+            "pathbox" => skia_safe::Path::from_svg(a).map(|p| { let b = p.compute_tight_bounds(); format!("{},{},{},{}", b.left, b.top, b.right, b.bottom) }).unwrap_or("0,0,0,0".into()),
             "isprop" => (PropertyId::parse_enabled_for_all_content(a).is_ok() as u8).to_string(),
             "cs" => self.computed(id(), b),
             "rect" => { self.fresh(); self.doc.get_client_bounding_rect(id()).map(|r| format!("{},{},{},{}", r.x, r.y, r.width, r.height)).unwrap_or("0,0,0,0".into()) }
