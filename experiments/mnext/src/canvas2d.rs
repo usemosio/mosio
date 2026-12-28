@@ -14,22 +14,40 @@ struct Gradient { kind: [f32; 7], stops: Vec<(f32, Color4f)> }
 #[derive(Clone)]
 struct State {
     fill: Style, stroke: Style, line_width: f32, cap: sk::PaintCap, join: sk::PaintJoin, miter: f32, dash: Vec<f32>, dash_offset: f32,
-    alpha: f32, blend: BlendMode, shadow_color: Color4f, shadow_blur: f32, shadow_offset: (f32, f32), font: Font, align: u8, baseline: u8, /* families of the font when none has a file */ nofont: Option<String>,
+    alpha: f32, blend: BlendMode, shadow_color: Color4f, shadow_blur: f32, shadow_offset: (f32, f32), font: Font, /* its place in `Fonts` */ face: usize, /* letterSpacing */ spacing: f32, align: u8, baseline: u8, /* families of the font when none has a file */ nofont: Option<String>,
 }
 
 /// Canvas text asked for in a family no font file was given for: Chromium would take a font of the machine.
 pub static MISSING_FONTS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-pub struct Fonts { faces: Vec<(String, i32, Typeface)> }
+/// A font file: its family in lower case (a generic name or "*" for one of the machine's fonts), weight, whether it
+/// is italic, and the same file for shaping.
+struct Face { family: String, weight: i32, italic: bool, system: bool, tf: Typeface, shaper: Option<harfrust::font::Font> }
+pub struct Fonts { faces: Vec<Face> }
+
+/// Text shaped as Chromium's canvas does it: runs of glyphs, each in the font that has its letters, with their
+/// places from the start of the text on the baseline; the advance of all of it; and the box of its ink.
+pub struct Shaped { runs: Vec<(Font, Vec<sk::GlyphId>, Vec<sk::Point>)>, width: f32, ink: Rect }
+
+/// A font's lines, as `measureText` reports them and `textBaseline` uses them.
+struct Lines { ascent: f32, descent: f32, em_ascent: f32, em_descent: f32 }
+
 impl Fonts {
-    pub fn new(files: &[Vec<u8>]) -> Self {
+    /// `files` are the page's fonts; `system` the machine's, under the names they stand in for.
+    pub fn new(files: &[Vec<u8>], system: &[(String, Vec<u8>)]) -> Self {
         let mgr = FontMgr::new();
-        let faces = files.iter().filter_map(|f| mgr.new_from_data(Data::new_copy(f), None)).map(|t| (t.family_name().to_lowercase(), *t.font_style().weight(), t)).collect();
-        Fonts { faces }
+        let face = |name: Option<&str>, f: &Vec<u8>| {
+            let tf = mgr.new_from_data(Data::new_copy(f), None)?;
+            let style = tf.font_style();
+            Some(Face { family: name.map(str::to_string).unwrap_or_else(|| tf.family_name().to_lowercase()), weight: *style.weight(), italic: style.slant() != sk::font_style::Slant::Upright,
+                system: name.is_some(), shaper: harfrust::font::Font::new(f.clone(), 0), tf })
+        };
+        Fonts { faces: files.iter().filter_map(|f| face(None, f)).chain(system.iter().filter_map(|(n, f)| face(Some(n), f))).collect() }
     }
     /// A CSS font shorthand as canvas takes it: `[style] [weight] <size>px <family>[, ...]`.
-    /// The font, and the families asked for when none of them has a font file (the first file is used then).
-    fn font(&self, css: &str) -> Option<(Font, Option<String>)> {
-        let mut weight = 400;
+    /// The font, its face, and the families asked for when none of them has a font file that can stand for it as
+    /// Chromium's would (the first file is used then).
+    fn font(&self, css: &str) -> Option<(Font, usize, Option<String>)> {
+        let (mut weight, mut italic) = (400, false);
         let mut size = None;
         let mut rest = "";
         let mut it = css.split_whitespace();
@@ -40,21 +58,90 @@ impl Fonts {
                 rest = css[css.find(tok).unwrap() + tok.len()..].trim();
                 break;
             }
-            match t { "bold" => weight = 700, "normal" | "italic" | "oblique" => {}, _ => { if let Ok(w) = t.parse::<i32>() { weight = w } } }
+            match t { "bold" => weight = 700, "italic" | "oblique" => italic = true, "normal" => {}, _ => { if let Ok(w) = t.parse::<i32>() { weight = w } } }
         }
         let size = size?;
-        let face = rest.split(',').map(|f| f.trim().trim_matches(|c| c == '"' || c == '\'').to_lowercase()).find_map(|fam| {
-            self.faces.iter().filter(|f| f.0 == fam).min_by_key(|f| (f.1 - weight).abs()).map(|f| f.2.clone())
+        let found = rest.split(',').map(|f| f.trim().trim_matches(|c| c == '"' || c == '\'').to_lowercase()).find_map(|fam| {
+            self.faces.iter().enumerate().filter(|(_, f)| f.family == fam).min_by_key(|(_, f)| ((f.italic != italic) as i32, (f.weight - weight).abs())).map(|(i, _)| i)
         });
-        let missing = face.is_none().then(|| rest.trim().to_string());
-        let face = face.or_else(|| self.faces.first().map(|f| f.2.clone())).or_else(|| FontMgr::new().legacy_make_typeface(None, Default::default()))?;
-        let mut font = Font::new(face, size);
+        let i = found.or((!self.faces.is_empty()).then_some(0));
+        let (tf, face_weight, face_italic) = match i {
+            Some(i) => (self.faces[i].tf.clone(), self.faces[i].weight, self.faces[i].italic),
+            None => (FontMgr::new().legacy_make_typeface(None, Default::default())?, 400, false),
+        };
+        // Chromium makes the bold and the slant a family has no file for; of the machine's fonts it has those files
+        let (bold, slant) = (weight >= 600 && face_weight < 600, italic && !face_italic);
+        let missing = (found.is_none() || (self.faces[found.unwrap()].system && (bold || slant))).then(|| rest.trim().to_string());
+        let mut font = Font::new(tf, size);
         font.set_subpixel(true);
         font.set_edging(sk::font::Edging::AntiAlias);
         font.set_hinting(sk::FontHinting::None);
         font.set_linear_metrics(true);
-        Some((font, missing))
+        font.set_embolden(bold);
+        if slant { font.set_skew_x(-0.25); }
+        Some((font, i.unwrap_or(usize::MAX), missing))
     }
+    /// The face a letter is drawn in: the font's own when it has the letter, else the first that has it.
+    fn face_for(&self, own: usize, c: char) -> usize {
+        let has = |f: &Face| f.tf.unichar_to_glyph(c as i32) != 0;
+        if self.faces.get(own).is_none_or(has) { return own; }
+        self.faces.iter().position(|f| f.family == "*" && has(f)).or_else(|| self.faces.iter().position(has)).unwrap_or(own)
+    }
+    fn shape(&self, font: &Font, own: usize, spacing: f32, text: &str) -> Shaped {
+        let mut out = Shaped { runs: vec![], width: 0.0, ink: Rect::new_empty() };
+        // letters that join the one before them stay in its run: marks, joiners, variation selectors
+        let joins = |c: char| matches!(c as u32, 0x200D | 0xFE00..=0xFE0F | 0x300..=0x36F | 0x1F3FB..=0x1F3FF | 0xE0020..=0xE007F);
+        let mut parts: Vec<(usize, String)> = vec![];
+        for c in text.chars().map(|c| if matches!(c, '\n' | '\r' | '\t') { ' ' } else { c }) {
+            let face = if joins(c) && !parts.is_empty() { parts.last().unwrap().0 } else { self.face_for(own, c) };
+            match parts.last_mut() { Some(p) if p.0 == face => p.1.push(c), _ => parts.push((face, c.to_string())) }
+        }
+        for (face, part) in parts {
+            let mut run_font = font.clone();
+            if face != own { run_font = Font::new(self.faces[face].tf.clone(), font.size()); run_font.set_subpixel(true); run_font.set_hinting(sk::FontHinting::None); run_font.set_linear_metrics(true); }
+            let (mut glyphs, mut at) = (vec![], vec![]);
+            let shaped = self.faces.get(face).and_then(|f| f.shaper.as_ref()).and_then(|shaper| {
+                let mut buffer = harfrust::Buffer::new();
+                buffer.push_str(&part);
+                buffer.guess_segment_properties();
+                harfrust::shape(&harfrust::ShaperFont::new(shaper), &mut buffer, harfrust::ShapeOptions::new()).ok()?;
+                Some(buffer)
+            });
+            match shaped {
+                Some(buffer) => {
+                    let scale = font.size() / run_font.typeface().units_per_em().unwrap_or(1000) as f32;
+                    for (g, p) in buffer.glyph_infos().iter().zip(buffer.glyph_positions()) {
+                        glyphs.push(g.glyph_id as sk::GlyphId);
+                        at.push(sk::Point::new(out.width + p.x_offset as f32 * scale, -p.y_offset as f32 * scale));
+                        out.width += p.x_advance as f32 * scale + spacing;
+                    }
+                }
+                None => {
+                    glyphs = part.chars().map(|c| run_font.unichar_to_glyph(c as i32)).collect();
+                    let mut widths = vec![0.0; glyphs.len()];
+                    run_font.get_widths(&glyphs, &mut widths);
+                    for w in widths { at.push(sk::Point::new(out.width, 0.0)); out.width += w + spacing; }
+                }
+            }
+            let mut boxes = vec![Rect::new_empty(); glyphs.len()];
+            run_font.get_bounds(&glyphs, &mut boxes, None);
+            for (b, p) in boxes.iter().zip(&at) { if !b.is_empty() { let b = b.with_offset(*p); if out.ink.is_empty() { out.ink = b } else { out.ink.join(b); } } }
+            out.runs.push((run_font, glyphs, at));
+        }
+        out
+    }
+}
+
+/// Chromium rounds a font's ascent and descent to whole pixels, and takes the em box from the OS/2 table's typo
+/// lines, made as tall as the font size.
+fn lines(font: &Font) -> Lines {
+    let (_, m) = font.metrics();
+    let (ascent, descent) = ((-m.ascent).round(), m.descent.round());
+    let os2 = font.typeface().copy_table_data(u32::from_be_bytes(*b"OS/2"));
+    let typo = os2.as_ref().map(|d| d.as_bytes()).filter(|b| b.len() >= 72).map(|b| (i16::from_be_bytes([b[68], b[69]]) as f32, -(i16::from_be_bytes([b[70], b[71]]) as f32)));
+    let (a, d) = typo.filter(|t| t.0 + t.1 > 0.0).unwrap_or((ascent, descent));
+    let em_ascent = if a + d > 0.0 { (a * font.size() / (a + d) * 64.0).round() / 64.0 } else { font.size() };
+    Lines { ascent, descent, em_ascent, em_descent: font.size() - em_ascent }
 }
 
 pub struct Canvas2D {
@@ -93,8 +180,10 @@ impl Canvas2D {
         let st = State {
             fill: Style::Color(black), stroke: Style::Color(black), line_width: 1.0, cap: sk::PaintCap::Butt, join: sk::PaintJoin::Miter, miter: 10.0, dash: vec![], dash_offset: 0.0,
             alpha: 1.0, blend: BlendMode::SrcOver, shadow_color: Color4f::new(0.0, 0.0, 0.0, 0.0), shadow_blur: 0.0, shadow_offset: (0.0, 0.0),
-            font: fonts.font("10px sans-serif").map(|f| f.0).unwrap_or_default(), align: 0, baseline: 0, nofont: Some("sans-serif".into()),
+            font: Font::default(), face: usize::MAX, spacing: 0.0, align: 0, baseline: 0, nofont: None,
         };
+        let mut st = st;
+        if let Some((font, face, missing)) = fonts.font("10px sans-serif") { st.font = font; st.face = face; st.nofont = missing; }
         Canvas2D { surface, w, h, sw, sh, scale, path: PathBuilder::new(), st, stack: vec![], gradients: HashMap::new(), dirty: true, unsup: vec![] }
     }
 
@@ -143,10 +232,17 @@ impl Canvas2D {
             tmp.read_pixels(&info, data, (w * 4) as usize, (0, 0));
         }
     }
-    pub fn measure(&self, text: &str) -> String {
-        let (w, _) = self.st.font.measure_str(text, None);
-        let (_, m) = self.st.font.metrics();
-        format!("{},{},{}", w, -m.ascent, m.descent)
+    /// How far below the point a text is drawn at its alphabetic baseline is, for the `textBaseline` set.
+    fn baseline(&self, l: &Lines) -> f32 {
+        match self.st.baseline { 1 => l.em_ascent, 2 => (l.em_ascent - l.em_descent) / 2.0, 3 => -l.em_descent, 4 => l.ascent * 0.8, 5 => -l.descent, _ => 0.0 }
+    }
+    /// What `measureText` gives: width, the ink's left, right, ascent and descent, the font's ascent and descent,
+    /// and the hanging, alphabetic and ideographic baselines.
+    pub fn measure(&self, text: &str, fonts: &Fonts) -> String {
+        let t = fonts.shape(&self.st.font, self.st.face, self.st.spacing, text);
+        let l = lines(&self.st.font);
+        let (by, dx) = (self.baseline(&l), match self.st.align { 1 => t.width / 2.0, 2 => t.width, _ => 0.0 });
+        [t.width, dx - t.ink.left, t.ink.right - dx, -t.ink.top - by, t.ink.bottom + by, l.ascent - by, l.descent + by, l.ascent * 0.8 - by, -by, -l.descent - by].map(|v| (v as f64).to_string()).join(",")
     }
     pub fn image(&mut self) -> sk::Image { self.surface.image_snapshot() }
 
@@ -301,22 +397,30 @@ impl Canvas2D {
                 52 => { self.st.shadow_color = color(&strs[buf[a] as usize]); 1 }
                 53 => { self.st.shadow_blur = f(a); 1 }
                 54 => { self.st.shadow_offset = (f(a), f(a + 1)); 2 }
-                55 => { if let Some((font, missing)) = fonts.font(&strs[buf[a] as usize]) { self.st.font = font; self.st.nofont = missing; } 1 }
+                55 => { if let Some((font, face, missing)) = fonts.font(&strs[buf[a] as usize]) { self.st.font = font; self.st.face = face; self.st.nofont = missing; } 1 }
                 56 => { self.st.align = buf[a] as u8; 1 }
                 57 => { self.st.baseline = buf[a] as u8; 1 }
+                58 => { self.st.spacing = f(a); 1 }
                 60 => { self.gradients.insert(buf[a] as u32, Gradient { kind: [0.0, f(a + 1), f(a + 2), f(a + 3), f(a + 4), 0.0, 0.0], stops: vec![] }); 5 }
                 61 => { self.gradients.insert(buf[a] as u32, Gradient { kind: [1.0, f(a + 1), f(a + 2), f(a + 3), f(a + 4), f(a + 5), f(a + 6)], stops: vec![] }); 7 }
                 62 => { self.gradients.insert(buf[a] as u32, Gradient { kind: [2.0, f(a + 1), f(a + 2), f(a + 3), 0.0, 0.0, 0.0], stops: vec![] }); 4 }
                 63 => { let c = color(&strs[buf[a + 2] as usize]); if let Some(g) = self.gradients.get_mut(&(buf[a] as u32)) { g.stops.push((f(a + 1), c)); } 3 }
                 70 | 71 => {
                     let text = &strs[buf[a] as usize];
-                    let font = self.st.font.clone();
-                    let (width, _) = font.measure_str(text, None);
-                    let (_, m) = font.metrics();
-                    let x = f(a + 1) - match self.st.align { 1 => width / 2.0, 2 => width, _ => 0.0 };
-                    let y = f(a + 2) + match self.st.baseline { 1 => -m.ascent, 2 => -(m.ascent + m.descent) / 2.0, 3 => -m.descent, _ => 0.0 };
+                    let t = fonts.shape(&self.st.font, self.st.face, self.st.spacing, text);
+                    let by = self.baseline(&lines(&self.st.font));
+                    // a text wider than its `maxWidth` is squeezed to it
+                    let squeeze = if f(a + 3) > 0.0 && t.width > f(a + 3) { f(a + 3) / t.width } else { 1.0 };
+                    let x = f(a + 1) - squeeze * match self.st.align { 1 => t.width / 2.0, 2 => t.width, _ => 0.0 };
+                    let y = f(a + 2) + by;
                     if let Some(fam) = &self.st.nofont { let mut m = MISSING_FONTS.lock().unwrap(); let what = format!("font: no font file for the canvas font {fam}"); if !m.contains(&what) { m.push(what); } }
-                    self.draw(op == 71, |c, p| { c.draw_str(text, (x, y), &font, p); });
+                    self.draw(op == 71, |c, p| {
+                        c.save();
+                        c.translate((x, y));
+                        c.scale((squeeze, 1.0));
+                        for (font, glyphs, at) in &t.runs { c.draw_glyphs_at(glyphs, at.as_slice(), (0.0, 0.0), font, p); }
+                        c.restore();
+                    });
                     4
                 }
                 80 => {

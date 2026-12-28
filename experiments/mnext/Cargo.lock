@@ -1725,6 +1725,7 @@ dependencies = [
  "csscolorparser",
  "data-url",
  "deno_core_icudata",
+ "harfrust",
  "image",
  "libc",
  "libloading",

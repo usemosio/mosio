@@ -199,8 +199,10 @@ impl Gl {
         }
     }
 
-    /// The drawing buffer as unpremultiplied RGBA8, top row first.
-    pub fn pixels(&mut self, d: &mut Driver) -> Vec<u8> {
+    /// Whether the drawing buffer holds colours multiplied by their alpha.
+    pub fn premultiplied(&self) -> bool { self.alpha && self.premul }
+    /// The drawing buffer as RGBA8, top row first: unpremultiplied, or with `raw` as it is (see `premultiplied`).
+    pub fn pixels(&mut self, d: &mut Driver, raw: bool) -> Vec<u8> {
         self.make_current(d);
         let (w, h) = (self.w as usize, self.h as usize);
         let mut buf = vec![0u8; w * h * 4];
@@ -218,7 +220,7 @@ impl Gl {
         let mut out = vec![0u8; w * h * 4];
         for y in 0..h { out[y * w * 4..(y + 1) * w * 4].copy_from_slice(&buf[(h - 1 - y) * w * 4..(h - y) * w * 4]); }
         for px in out.chunks_exact_mut(4) {
-            if !self.alpha { px[3] = 255; } else if self.premul && px[3] != 0 && px[3] != 255 {
+            if !self.alpha { px[3] = 255; } else if !raw && self.premul && px[3] != 0 && px[3] != 255 {
                 let a = px[3] as u32;
                 for c in &mut px[..3] { *c = ((*c as u32 * 255 + a / 2) / a).min(255) as u8; }
             }

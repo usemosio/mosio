@@ -4,7 +4,7 @@
   const host = g.__c2d; delete g.__c2d;
   const contexts = []; let nextId = 1, nextGrad = 1;
   const CAP = { butt: 0, round: 1, square: 2 }, JOIN = { miter: 0, round: 1, bevel: 2 };
-  const ALIGN = { start: 0, left: 0, center: 1, right: 2, end: 2 }, BASE = { alphabetic: 0, top: 1, hanging: 1, middle: 2, bottom: 3, ideographic: 3 };
+  const ALIGN = { start: 0, left: 0, center: 1, right: 2, end: 2 }, BASE = { alphabetic: 0, top: 1, middle: 2, bottom: 3, hanging: 4, ideographic: 5 };
   class ImageData { constructor(a, b, c) { if (typeof a === 'number') { this.width = a; this.height = b; this.data = new Uint8ClampedArray(a * b * 4); } else { this.data = a; this.width = b; this.height = c || a.length / 4 / b; } this.colorSpace = 'srgb'; } }
   g.ImageData = ImageData;
   class CanvasGradient { constructor(cx, id) { this.__cx = cx; this.__id = id; } addColorStop(o, c) { this.__cx.__p(63, this.__id, o, this.__cx.__s(String(c))); } }
@@ -41,8 +41,8 @@
     // frame shows: the canvas is in the page and nothing was drawn on it again by the end of the first frame.
     __early() { if (g.__loading && !g.__fontsAsked) { this.__earlyText = true; early.add(this); } }
     fillText(t, x, y, m) { this.__early(); this.__p(70, this.__s(String(t)), x, y, m === undefined ? -1 : m); } strokeText(t, x, y, m) { this.__early(); this.__p(71, this.__s(String(t)), x, y, m === undefined ? -1 : m); }
-    measureText(t) { this.__flush(); const [w, asc, desc] = host('measure', this.__cid, String(t)).split(',').map(Number);
-      return { width: w, actualBoundingBoxAscent: asc, actualBoundingBoxDescent: desc, fontBoundingBoxAscent: asc, fontBoundingBoxDescent: desc, actualBoundingBoxLeft: 0, actualBoundingBoxRight: w }; }
+    measureText(t) { this.__flush(); const m = host('measure', this.__cid, String(t)).split(',').map(Number);
+      return { width: m[0], actualBoundingBoxLeft: m[1], actualBoundingBoxRight: m[2], actualBoundingBoxAscent: m[3], actualBoundingBoxDescent: m[4], fontBoundingBoxAscent: m[5], fontBoundingBoxDescent: m[6], hangingBaseline: m[7], alphabeticBaseline: m[8], ideographicBaseline: m[9] }; }
     createLinearGradient(a, b, c, d) { const id = nextGrad++; this.__p(60, id, a, b, c, d); return new CanvasGradient(this, id); }
     createRadialGradient(a, b, c, d, e, f) { const id = nextGrad++; this.__p(61, id, a, b, c, d, e, f); return new CanvasGradient(this, id); }
     createConicGradient(a, x, y) { const id = nextGrad++; this.__p(62, id, a, x, y); return new CanvasGradient(this, id); }
@@ -71,7 +71,7 @@
   prop('globalCompositeOperation', (cx, v) => cx.__p(51, cx.__s(String(v)))); prop('shadowColor', (cx, v) => cx.__p(52, cx.__s(String(v))));
   prop('shadowOffsetX', (cx, v) => cx.__p(54, +v, cx.__v.shadowOffsetY)); prop('shadowOffsetY', (cx, v) => cx.__p(54, cx.__v.shadowOffsetX, +v));
   prop('font', (cx, v) => cx.__p(55, cx.__s(String(v)))); prop('textAlign', (cx, v) => (v in ALIGN ? cx.__p(56, ALIGN[v]) : false)); prop('textBaseline', (cx, v) => (v in BASE ? cx.__p(57, BASE[v]) : false));
-  prop('imageSmoothingEnabled', () => {}); prop('filter', (cx, v) => { if (v !== 'none') unsup('context.filter'); }); prop('direction', () => {}); prop('letterSpacing', () => {});
+  prop('imageSmoothingEnabled', () => {}); prop('filter', (cx, v) => { if (v !== 'none') unsup('context.filter'); }); prop('direction', () => {}); prop('letterSpacing', (cx, v) => { const n = parseFloat(v); if (!isFinite(n)) return false; cx.__p(58, n); });
   const unsup = (w) => host('unsup', w);
 
   const E = g.Element.prototype;

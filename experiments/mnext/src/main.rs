@@ -134,10 +134,10 @@ impl State {
             if !g.dirty { continue; }
             g.dirty = false;
             let t = Instant::now();
-            let px = g.pixels(d);
+            let (px, premultiplied) = (g.pixels(d, true), g.premultiplied());
             self.canvas_ms += t.elapsed().as_secs_f64() * 1e3;
             let Some(el) = self.doc.get_node_mut(NodeId::from_u64(node)).and_then(|n| n.element_data_mut()) else { continue };
-            el.special_data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData::new(g.w as u32, g.h as u32, Arc::new(px)))));
+            el.special_data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData { premultiplied, ..RasterImageData::new(g.w as u32, g.h as u32, Arc::new(px)) })));
             self.dirty = true;
         }
     }
@@ -156,7 +156,7 @@ impl State {
                 self.canvases.insert(cid, c);
                 String::new()
             }
-            "measure" => self.canvases.get(&cid).map(|c| c.measure(strs)).unwrap_or("0,0,0".into()),
+            "measure" => self.canvases.get(&cid).map(|c| c.measure(strs, &self.fonts)).unwrap_or("0,0,0,0,0,0,0,0,0,0".into()),
             _ => panic!("c2d: {cmd}"),
         };
         self.canvas_ms += t.elapsed().as_secs_f64() * 1e3;
@@ -639,7 +639,8 @@ fn system_fonts(ctx: &mut FontContext, html: &str) -> Vec<(String, Vec<u8>)> {
         for style in ["", ":bold", ":italic", ":bold:italic"] {
             let Some((_, bytes)) = fc(&format!("{asked}{style}")) else { continue };
             if seen.contains(&bytes) { continue; }
-            if style.is_empty() { out.push((css.to_string(), bytes.clone())); }
+            // the regular file first: the checker reads a family's letters from it, canvas text takes all four
+            out.push((css.to_string(), bytes.clone()));
             seen.push(bytes.clone());
             ctx.collection.register_fonts(bytes.into(), Some(FontInfoOverride { family_name: Some(&name), ..Default::default() }));
         }
@@ -874,7 +875,7 @@ fn main() {
     // ANGLE's libraries (libEGL.so, libGLESv2.so, libvk_swiftshader.so, vk_swiftshader_icd.json), as in a Chromium install
     let gl_dir: PathBuf = opt("--gl").or(std::env::var("MNEXT_GL").ok()).map(Into::into).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().join("gl"));
     MOD_FILES.with(|f| *f.borrow_mut() = Some(files.clone()));
-    let state = Box::leak(Box::new(State { css_waiting: Vec::new(), gpu: None, real_gpu: gpu, baselined: false, check: check::Checker::new(), page_fonts: Default::default(), allow: opt("--allow").map(|a| a.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(), media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl: gpu, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
+    let state = Box::leak(Box::new(State { css_waiting: Vec::new(), gpu: None, real_gpu: gpu, baselined: false, check: check::Checker::new(), page_fonts: Default::default(), allow: opt("--allow").map(|a| a.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(), media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl: gpu, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files, &system), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
     for f in &font_files { state.page_fonts.add(None, f); }
     for (name, bytes) in &system { state.page_fonts.add(Some(name), bytes); }
     unsafe { ST = state };
