@@ -69,6 +69,22 @@ difference is the text: Chromium drew it before the page's font had loaded and u
 the start. WebGL scenes gain little from more processes: SwiftShader already uses every core, and every worker opens
 the page again.
 
+Images and video, same machine (worst-frame SSIM against a Chromium render made by one browser; wall time with
+`--workers auto` and Mosio's default settings):
+
+| Scene | Frames | Worst-frame SSIM | mnext | Mosio (Chromium) |
+|---|---|---|---|---|
+| images: `<img>` with `object-fit`, a CSS background image, an `<img>` made by the script, `new Image()` drawn on a canvas | 60 | 0.992 | 0.7 s | 1.8 s |
+| video: a full-screen `<video>` under animated text, two clips with `data-start`, `data-media-start`, `data-playback-rate` | 90 | 0.972 | 2.2 s | 5.1 s |
+| a video and an image as canvas `drawImage` sources and as WebGL textures | 90 | 0.996 | | |
+
+A `<video>` shows the frame its time says, by the rule of Mosio's runtime: a clip (`data-start`) is at
+`data-media-start + (t - data-start) * data-playback-rate` inside its window and hidden outside, any other video is at
+the time of the frame. One FFmpeg per video decodes in order and each worker starts it at its first frame; there is no
+sound. In the video scene the two frames below 0.99 are the first frame of each clip, where Chromium had not painted
+the video yet and mnext has. With three browsers Mosio's render of these scenes also showed a wrong video frame on the
+first frame of the second and third browser; mnext with four processes gives the same frames as with one.
+
 The still layer and draft, same machine, 4 processes, wall time:
 
 | Scene | Without the still layer | With it | Draft | Worst-frame SSIM, full / draft |
@@ -113,19 +129,21 @@ it loads.
 
 Not there yet:
 
-- Canvas 2D: no `Path2D`, `createPattern`, `drawImage` of anything but another 2D canvas, `filter`, `toDataURL`; text
+- Canvas 2D: no `Path2D`, `createPattern`, `drawImage` of an SVG image or an `ImageBitmap`, `filter`, `toDataURL`; text
   is drawn without shaping (no kerning, no ligatures, one font per string) and `maxWidth` is ignored.
-- WebGL: textures from images or video, compressed textures, queries, transform feedback and the WebGL 1 extensions
+- WebGL: compressed textures, queries, transform feedback and the WebGL 1 extensions
   that add functions (vertex array objects, instancing, draw buffers) are missing; a buffer drawn without
   `preserveDrawingBuffer` is not cleared between frames. Only the three scenes above have been run.
 - ES modules: relative and absolute paths only; no import maps, no dynamic `import()`, no top-level await across frames.
-- No `element.animate`, no `<video>`, no images loaded by script.
+- No `element.animate`. No sound from a `<video>`, no `<audio>`; `srcset`, `<picture>`, `<source>` inside a video,
+  an SVG file as an image set by script or drawn on a canvas, and animated GIF or WebP (the first frame is shown) are missing. A video with a variable frame
+  rate is read as if its rate were constant. Media files are read from the project only, not from the network.
 - Subgrid only where the subgrid spans one track of its parent.
 - Container sizes are read from the layout before the style pass, so an animated container is one pass behind.
 - `getBoundingClientRect` ignores transforms; CSS `float` is off in this build of Blitz.
 - `min-height` with `max-width` and `aspect-ratio` in block layout still differs from Chromium.
 - Draft does not make a WebGL canvas smaller (a shader reads the canvas size), so those scenes gain only the quicker encode.
-- Only these seven short scenes have been run.
+- Only these ten short scenes have been run.
 
 ## What the patch changes
 

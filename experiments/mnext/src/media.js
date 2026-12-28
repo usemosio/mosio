@@ -1,0 +1,62 @@
+// <img> and <video> for mnext: what the page reads from them (sizes, events) and, every frame, the place each video is
+// at. A video's time follows the frame being rendered, by the rule of Mosio's runtime: a clip (`data-start`) shows
+// media time data-media-start + (t - data-start) * data-playback-rate inside its window, any other video shows t.
+(function (g) {
+  const host = g.__media; delete g.__media;
+  const E = g.Element.prototype, isMedia = (el) => el.__tag === 'img' || el.__tag === 'video';
+  const emit = (el, type) => { const e = { type, target: el, currentTarget: el, preventDefault() {}, stopPropagation() {} };
+    const on = el['on' + type]; if (typeof on === 'function') on.call(el, e);
+    for (const l of ((el.__ev && el.__ev[type]) || []).slice()) { if (l.once) el.removeEventListener(type, l.fn); if (l.fn.handleEvent) l.fn.handleEvent(e); else l.fn.call(el, e); } };
+  const later = (el, ...types) => Promise.resolve().then(() => { for (const t of types) emit(el, t); });
+  E.addEventListener = function (t, fn, o) { if (fn) ((this.__ev || (this.__ev = {}))[t] || (this.__ev[t] = [])).push({ fn, once: !!(o && o.once) }); };
+  E.removeEventListener = function (t, fn) { const l = this.__ev && this.__ev[t]; if (l) { const i = l.findIndex((x) => x.fn === fn); if (i >= 0) l.splice(i, 1); } };
+  E.dispatchEvent = function (e) { emit(this, e.type); return true; };
+  // [width, height, image index] of an image, [width, height, duration] of a video; null when it cannot be read
+  const info = (el) => { const src = el.__attrs.src; if (!src) return null;
+    if (el.__msrc !== src) { el.__msrc = src; const r = host(el.__tag, src); el.__m = r ? r.split(',').map(Number) : null; if (!r) host('unsup', el.__tag + ' ' + src + ' cannot be read'); }
+    return el.__m; };
+  const videos = new Set(); let nextVid = 1;
+  const loaded = (el) => { const m = info(el); if (el.__tag === 'video') { videos.add(el); if (m) later(el, 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough'); else later(el, 'error'); } else later(el, m ? 'load' : 'error'); };
+  const setAttribute = E.setAttribute;
+  E.setAttribute = function (k, v) { setAttribute.call(this, k, v); if (k === 'src' && isMedia(this)) loaded(this); };
+  const def = (k, get, set) => { const old = Object.getOwnPropertyDescriptor(E, k);
+    Object.defineProperty(E, k, { configurable: true, get() { return isMedia(this) ? get(this) : old && old.get ? old.get.call(this) : undefined; },
+      set(v) { if (isMedia(this)) { if (set) set(this, v); } else if (old && old.set) old.set.call(this, v); } }); };
+  def('src', (e) => e.__attrs.src || '', (e, v) => e.setAttribute('src', v)); def('currentSrc', (e) => e.__attrs.src || '');
+  def('naturalWidth', (e) => (info(e) || [0])[0]); def('naturalHeight', (e) => (info(e) || [0, 0])[1]);
+  def('videoWidth', (e) => (info(e) || [0])[0]); def('videoHeight', (e) => (info(e) || [0, 0])[1]);
+  def('width', (e) => ('width' in e.__attrs ? parseInt(e.__attrs.width) || 0 : e.__tag === 'img' ? (info(e) || [0])[0] : 0), (e, v) => e.setAttribute('width', String(v | 0)));
+  def('height', (e) => ('height' in e.__attrs ? parseInt(e.__attrs.height) || 0 : e.__tag === 'img' ? (info(e) || [0, 0])[1] : 0), (e, v) => e.setAttribute('height', String(v | 0)));
+  def('complete', (e) => true); def('duration', (e) => (info(e) || [0, 0, NaN])[2]);
+  def('currentTime', (e) => e.__t || 0, (e, v) => { e.__t = +v || 0; later(e, 'seeking', 'timeupdate', 'seeked'); });
+  def('readyState', (e) => (info(e) ? 4 : 0)); def('paused', () => true); def('ended', () => false); def('seeking', () => false);
+  for (const [k, d] of [['muted', false], ['volume', 1], ['loop', false], ['playbackRate', 1], ['crossOrigin', null], ['preload', ''], ['playsInline', false], ['autoplay', false], ['alt', ''], ['decoding', ''], ['loading', '']]) def(k, (e) => (('__p_' + k) in e ? e['__p_' + k] : d), (e, v) => { e['__p_' + k] = v; });
+  E.decode = function () { return info(this) ? Promise.resolve() : Promise.reject(new Error('The source image cannot be decoded.')); };
+  E.play = function () { return Promise.resolve(); }; E.pause = function () {}; E.load = function () { if (isMedia(this) && this.__attrs.src) loaded(this); };
+  E.requestVideoFrameCallback = function () { return 0; }; E.cancelVideoFrameCallback = function () {};
+  const kind = (tag) => { const K = function () { throw new TypeError('Illegal constructor'); }; Object.defineProperty(K, Symbol.hasInstance, { value: (o) => !!o && o.__tag === tag }); K.prototype = E; return K; };
+  g.HTMLImageElement = kind('img'); g.HTMLVideoElement = kind('video'); g.HTMLCanvasElement = kind('canvas');
+  g.Image = function Image(w, h) { const e = document.createElement('img'); if (w != null) e.setAttribute('width', String(w)); if (h != null) e.setAttribute('height', String(h)); return e; };
+  g.Image.prototype = E;
+
+  const clipOf = (v, s) => { if (!v.hasAttribute('data-start')) return { on: true, at: s };
+    const st = +v.getAttribute('data-start') || 0, du = v.hasAttribute('data-duration') ? +v.getAttribute('data-duration') : Infinity;
+    const rate = +v.getAttribute('data-playback-rate') > 0 ? +v.getAttribute('data-playback-rate') : 1;
+    return { on: s >= st && s < st + du, at: (+v.getAttribute('data-media-start') || 0) + (s - st) * rate }; };
+  let last = [0, 30];
+  const seek = (v) => { const m = info(v); if (!m) return false; const [t, fps] = last, clip = clipOf(v, t); if (!clip.on) return !!v.__vid;
+    v.__t = Math.min(clip.at + 0.5 / fps, Math.max(0, m[2] - 0.5 / fps));
+    v.__vid = v.__vid || nextVid++; host('seek', v.__vid, v.__id, v.__attrs.src, v.__t); return true; };
+  // before the page's own code runs for the frame: clips outside their window are hidden, every video is at its frame
+  g.__before.push((t, fps) => { last = [t, fps];
+    for (const el of document.querySelectorAll('[data-start][data-duration]')) { if (el.hasAttribute('data-composition-id')) continue;
+      const st = +el.getAttribute('data-start'), du = +el.getAttribute('data-duration'); el.style.visibility = t >= st && t < st + du ? '' : 'hidden'; }
+    for (const v of document.querySelectorAll('video')) videos.add(v);
+    for (const v of videos) seek(v); });
+  // a video put in the document after its frame was read still has to be shown there
+  g.__hooks.push(() => { for (const v of videos) if (v.__vid && v.__id !== v.__node) { v.__node = v.__id; host('show', v.__vid, v.__id); } });
+  // what drawImage and texImage2D take from an image or a video: [source id, width, height]
+  g.__mediaSource = (el) => { if (!el || !isMedia(el)) return null; const m = info(el); if (!m) return null;
+    if (el.__tag === 'img') return [1e6 + m[2], m[0], m[1]];
+    if (!el.__vid) { videos.add(el); if (!seek(el)) return null; } return [2e6 + el.__vid, m[0], m[1]]; };
+})(globalThis);

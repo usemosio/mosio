@@ -2,6 +2,7 @@
 //! Blitz document (Stylo, Taffy, Parley), Skia draws it, raw frames go to FFmpeg.
 //!   mnext <scene.html> --project <dir> --lib <dir> --size WxH --fps N --frames N [--font f]... [--out f.mp4] [--crf N]
 mod canvas2d;
+mod media;
 mod gl;
 use anyrender::ImageRenderer;
 use blitz_dom::node::{ImageData, RasterImageData, SpecialElementData};
@@ -18,6 +19,7 @@ use std::sync::Arc;
 use std::time::Instant;
 use style::properties::{PropertyDeclarationId, PropertyId};
 
+#[derive(Clone)]
 struct Files { project: PathBuf, lib: PathBuf }
 impl Files {
     fn path(&self, p: &str) -> PathBuf {
@@ -33,7 +35,7 @@ impl NetProvider for Files {
     }
 }
 
-struct State { skia_with_webgl: bool, gr: Option<gl::SkiaGl>, canvas_scale: f32, scale: f64, layers: bool, gl_dir: PathBuf, driver: Option<gl::Driver>, gls: HashMap<u32, gl::Gl>, gl_nodes: HashMap<u32, u64>, canvases: HashMap<u32, canvas2d::Canvas2D>, canvas_nodes: HashMap<u32, u64>, fonts: canvas2d::Fonts, canvas_ms: f64, doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
+struct State { media: media::Media, files: Files, media_ms: f64, skia_with_webgl: bool, gr: Option<gl::SkiaGl>, canvas_scale: f32, scale: f64, layers: bool, gl_dir: PathBuf, driver: Option<gl::Driver>, gls: HashMap<u32, gl::Gl>, gl_nodes: HashMap<u32, u64>, canvases: HashMap<u32, canvas2d::Canvas2D>, canvas_nodes: HashMap<u32, u64>, fonts: canvas2d::Fonts, canvas_ms: f64, doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
 static mut ST: *mut State = std::ptr::null_mut();
 fn st() -> &'static mut State { unsafe { &mut *ST } }
 
@@ -107,7 +109,7 @@ impl State {
                 let moved = node >= 0.0 && self.canvas_nodes.insert(cid, node as u64) != Some(node as u64);
                 let mut c = match self.canvases.remove(&cid) { Some(c) if c.w == w.max(1) && c.h == h.max(1) => c, _ => canvas2d::Canvas2D::new(w, h, self.canvas_scale, &self.fonts, self.gr.as_mut().map(|g| &mut g.ctx)) };
                 let strs: Vec<String> = serde_json::from_str(strs).unwrap();
-                c.run(buf, &strs, &self.fonts, &mut self.canvases);
+                c.run(buf, &strs, &self.fonts, &mut self.canvases, &mut self.media);
                 c.dirty |= moved;
                 self.canvases.insert(cid, c);
                 String::new()
@@ -121,17 +123,44 @@ impl State {
     fn apply(&mut self, ops: &str) {
         if ops.is_empty() { return; }
         let ops: Value = serde_json::from_str(ops).unwrap();
+        let mut srcs = vec![];
         let mut m = self.doc.mutate();
         for c in ops.as_array().unwrap() {
             let id = NodeId::from_u64(c[0].as_u64().unwrap());
             let name = c[1].as_str().unwrap();
             match (name, c[2].as_str()) {
                 ("#node", Some(v)) => m.set_node_text(id, v),
-                (_, Some(v)) => m.set_attribute(id, attr_name(name), v),
+                (_, Some(v)) => { m.set_attribute(id, attr_name(name), v); if name == "src" { srcs.push((id, v.to_string())); } }
                 (_, None) => m.clear_attribute(id, attr_name(name)),
             }
         }
         drop(m);
+        for (id, src) in srcs { self.show_img(id, &src); }
+        self.dirty = true;
+    }
+    /// The file a page's URL names.
+    fn file(&self, src: &str) -> PathBuf {
+        let src = src.strip_prefix("http://mosio.local").unwrap_or(src);
+        let src = src.split(['?', '#']).next().unwrap_or(src);
+        self.files.path(&module_path("/scenes/s.html", src))
+    }
+    /// An <img> whose `src` the script set: Blitz loads the images of the document it parsed, not these.
+    fn show_img(&mut self, id: NodeId, src: &str) {
+        if !self.doc.get_node(id).and_then(|n| n.element_data()).is_some_and(|e| &*e.name.local == "img") { return; }
+        let path = self.file(src);
+        let Some(i) = self.media.pic(&path) else { return };
+        let p = &self.media.pics[i];
+        let data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData::new(p.w, p.h, p.rgba.clone()))));
+        if let Some(el) = self.doc.get_node_mut(id).and_then(|n| n.element_data_mut()) { el.special_data = data; }
+        self.dirty = true;
+    }
+    /// The frame a video is at, put on the node that shows it.
+    fn show_video(&mut self, vid: u32, node: i64) {
+        let Some(v) = self.media.videos.get_mut(&vid) else { return };
+        if node < 0 || v.cur < 0 || v.shown == (node, v.cur) { return; }
+        v.shown = (node, v.cur);
+        let data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData::new(v.pic.w, v.pic.h, v.pic.rgba.clone()))));
+        if let Some(el) = self.doc.get_node_mut(NodeId::from_u64(node as u64)).and_then(|n| n.element_data_mut()) { el.special_data = data; }
         self.dirty = true;
     }
     fn place(&mut self, id: NodeId, at: &str) {
@@ -205,6 +234,7 @@ impl State {
                 let mut m = self.doc.mutate();
                 let n = m.create_element(qual(j["tag"].as_str().unwrap(), j["svg"].as_bool().unwrap_or(false)), attrs);
                 drop(m);
+                if let Some(src) = j["attrs"]["src"].as_str() { self.show_img(n, src); }
                 self.place(n, a);
                 n.as_u64().to_string()
             }
@@ -225,6 +255,31 @@ fn host(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv
     st.calls += 1;
     st.apply(&ops);
     let out = st.host(&cmd, &a, &b);
+    let v = v8::String::new(scope, &out).unwrap();
+    rv.set(v.into());
+}
+
+/// What media.js asks: an image's or a video's size, and to bring a video to its frame.
+fn mediacall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
+    let st = st();
+    let t = Instant::now();
+    let cmd = args.get(0).to_rust_string_lossy(scope);
+    let s = |i, scope: &mut v8::HandleScope| args.get(i).to_rust_string_lossy(scope);
+    let n = |i, scope: &mut v8::HandleScope| args.get(i).number_value(scope).unwrap_or(-1.0);
+    let out = match cmd.as_str() {
+        "img" => { let p = st.file(&s(1, scope)); st.media.pic(&p).map(|i| format!("{},{},{}", st.media.pics[i].w, st.media.pics[i].h, i)).unwrap_or_default() }
+        "video" => { let p = st.file(&s(1, scope)); st.media.probe(&p).map(|(w, h, d)| format!("{w},{h},{d}")).unwrap_or_default() }
+        "seek" => {
+            let (vid, node, p, at) = (n(1, scope) as u32, n(2, scope) as i64, st.file(&s(3, scope)), n(4, scope));
+            if st.media.video(vid, &p, at).is_none() { st.unsup.push(format!("video {} cannot be decoded", p.display())); }
+            st.show_video(vid, node);
+            String::new()
+        }
+        "show" => { st.show_video(n(1, scope) as u32, n(2, scope) as i64); String::new() }
+        "unsup" => { st.unsup.push(s(1, scope)); String::new() }
+        c => panic!("media: {c}"),
+    };
+    st.media_ms += t.elapsed().as_secs_f64() * 1e3;
     let v = v8::String::new(scope, &out).unwrap();
     rv.set(v.into());
 }
@@ -288,7 +343,7 @@ fn glcall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut 
         eprintln!("gl {op} {}", a.iter().map(|x| match x { gl::Arg::Num(n) => n.to_string(), gl::Arg::Str(s) => format!("{:?}", &s[..s.len().min(40)]), gl::Arg::Bytes(_, l) => format!("<{l} bytes>"), gl::Arg::Null => "null".into() }).collect::<Vec<_>>().join(" "));
     }
     let num = |i: usize| match a.get(i) { Some(gl::Arg::Num(n)) => *n, _ => 0.0 };
-    let State { gl_dir, driver, gls, gl_nodes, canvases, unsup, canvas_ms, gr, skia_with_webgl, .. } = st();
+    let State { gl_dir, driver, gls, gl_nodes, canvases, unsup, canvas_ms, gr, skia_with_webgl, media, .. } = st();
     let ret = match op.as_str() {
         "unsup" => { if let Some(gl::Arg::Str(s)) = a.first() { unsup.push(s.clone()); } gl::Ret::None }
         "new" => {
@@ -306,8 +361,8 @@ fn glcall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut 
             (Some(g), Some(d)) => match {
                 // a 2D canvas as a texture: with Skia on the card its pixels are read under Skia's context, before this one takes over
                 let mut pre = None;
-                if let (Some(gr), Some(gl::Arg::Str(_)), Some(gl::Arg::Num(c))) = (gr.as_ref(), a.get(8), a.get(9)) { d.use_skia(gr); pre = canvases.get_mut(&(*c as u32)).map(|c| (c.w, c.h, c.page_pixels())); }
-                g.call(d, &op, &a, &mut |c| if pre.is_some() { pre.take() } else { canvases.get_mut(&c).map(|c| (c.w, c.h, c.page_pixels())) })
+                if let (Some(gr), Some(gl::Arg::Str(_)), Some(gl::Arg::Num(c))) = (gr.as_ref(), a.get(8), a.get(9).filter(|c| matches!(c, gl::Arg::Num(c) if *c < 1e6))) { d.use_skia(gr); pre = canvases.get_mut(&(*c as u32)).map(|c| (c.w, c.h, c.page_pixels())); }
+                g.call(d, &op, &a, &mut |c| if pre.is_some() { pre.take() } else if c >= 1_000_000 { media.source(c).map(|p| (p.w as i32, p.h as i32, p.rgba.to_vec())) } else { canvases.get_mut(&c).map(|c| (c.w, c.h, c.page_pixels())) })
             } {
                 gl::Ret::Str(s) if s.starts_with('\u{1}') => { unsup.push(format!("webgl.{op}")); gl::Ret::None }
                 r => r,
@@ -451,7 +506,7 @@ fn main() {
     // ANGLE's libraries (libEGL.so, libGLESv2.so, libvk_swiftshader.so, vk_swiftshader_icd.json), as in a Chromium install
     let gl_dir: PathBuf = opt("--gl").or(std::env::var("MNEXT_GL").ok()).map(Into::into).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().join("gl"));
     MOD_FILES.with(|f| *f.borrow_mut() = Some(files.clone()));
-    let state = Box::leak(Box::new(State { skia_with_webgl: gpu, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
+    let state = Box::leak(Box::new(State { media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl: gpu, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
     unsafe { ST = state };
     if skia_gl {
         let st = st();
@@ -485,6 +540,10 @@ fn main() {
     context.global(scope).set(scope, key.into(), f.into());
     run(scope, concat!("globalThis.__glconsts=", include_str!("glconsts.json")), "glconsts");
     run(scope, include_str!("webgl.js"), "webgl");
+    let f = v8::Function::new(scope, mediacall).unwrap();
+    let key = v8::String::new(scope, "__media").unwrap();
+    context.global(scope).set(scope, key.into(), f.into());
+    run(scope, include_str!("media.js"), "media");
     let t_js = Instant::now();
     for (name, src, module) in scripts(&html, &files) { if module { run_module(scope, &src, &name); } else { run(scope, &src, &name); } }
     let ops = run(scope, "__flush()", "flush");
@@ -558,7 +617,7 @@ fn main() {
         for k in 0..workers { let _ = std::fs::remove_file(seg(k)); let _ = std::fs::remove_file(format!("{}.json", seg(k))); }
         let _ = std::fs::remove_file(&list);
         let sum = |key: &str| parts.iter().map(|p| p[key].as_f64().unwrap_or(0.0)).sum::<f64>();
-        stats = json!({ "workers": workers, "failed_workers": failed, "joined": ok, "drawn": sum("drawn"), "script_ms": sum("script_ms"), "resolve_ms": sum("resolve_ms"), "paint_ms": sum("paint_ms"), "encode_ms": sum("encode_ms"), "canvas_ms": sum("canvas_ms"), "own_page_per_worker": !fork });
+        stats = json!({ "workers": workers, "failed_workers": failed, "joined": ok, "drawn": sum("drawn"), "media_ms": sum("media_ms"), "script_ms": sum("script_ms"), "resolve_ms": sum("resolve_ms"), "paint_ms": sum("paint_ms"), "encode_ms": sum("encode_ms"), "canvas_ms": sum("canvas_ms"), "own_page_per_worker": !fork });
     }
     let st = st();
     st.unsup.sort(); st.unsup.dedup();
@@ -715,6 +774,6 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
     let t3 = Instant::now();
     if let Some(mut e) = enc { drop(e.stdin.take()); e.wait().unwrap(); }
     t_enc += t3.elapsed().as_secs_f64() * 1e3;
-    json!({ "drawn": drawn, "script_ms": t_script, "resolve_ms": st().resolve_ms - resolve0, "paint_ms": t_paint, "encode_ms": t_enc, "canvas_ms": st().canvas_ms,
+    json!({ "drawn": drawn, "script_ms": t_script, "resolve_ms": st().resolve_ms - resolve0, "paint_ms": t_paint, "encode_ms": t_enc, "canvas_ms": st().canvas_ms, "media_ms": st().media_ms,
         "still_frames": still_frames, "still_built": still_built, "still_share": if all_cmds > 0 { still_cmds as f64 / all_cmds as f64 } else { 0.0 } })
 }

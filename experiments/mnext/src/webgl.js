@@ -64,6 +64,7 @@
     if (r.length === 3) [fmt, type, px] = r; else if (sub) { [w, h, fmt, type, px] = r; if (r[5]) px = px.subarray(r[5]); } else { [w, h, border, fmt, type, px] = r; if (r[6]) px = px.subarray(r[6]); }
     if (px && !ArrayBuffer.isView(px)) {
       if (px.__ctx2d) { px.__ctx2d.__flush(); src = px.__ctx2d.__cid; px = 'c'; }
+      else if (g.__mediaSource && g.__mediaSource(px)) { src = g.__mediaSource(px)[0]; px = 'c'; }
       else if (px.data && px.width) { w = px.width; h = px.height; px = px.data; }
       else return unsup(op + ' from ' + (px.localName || px.constructor.name));
     }

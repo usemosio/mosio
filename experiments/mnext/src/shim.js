@@ -162,12 +162,13 @@
   g.console = { log: say('log'), info: say('log'), debug: () => {}, warn: say('warn'), error: say('error'), trace() {}, group() {}, groupEnd() {}, table() {}, time() {}, timeEnd() {}, assert() {} };
 
   // what Mosio and HyperFrames pages register their timelines with
-  const tls = [], seekFns = []; g.__hooks = [];
+  const tls = [], seekFns = []; g.__hooks = []; g.__before = [];
   g.__mosio = { timeline(tl) { if (tl && typeof tl.totalTime === 'function' && !tls.includes(tl)) { tl.pause(); tls.push(tl); } return tl; }, onSeek(fn) { if (typeof fn === 'function') { seekFns.push(fn); fn(now / 1000, 0); } },
     delayFrame() { return { done() {} }; }, get frame() { return g.__f || 0; }, seed: 1 };
   g.__timelines = g.__timelines || {};
   g.__frame = (f, fps) => {
     const t = f / fps; now = t * 1000; g.__f = f;
+    for (const h of g.__before) h(t, fps);
     for (const k in g.__timelines) g.__mosio.timeline(g.__timelines[k]);
     for (const [id, tm] of [...timers]) if (tm[0] <= now) { if (tm[3]) tm[0] += tm[3]; else timers.delete(id); tm[1](...tm[2]); }
     const r = rafs; rafs = []; for (const [, fn] of r) fn(now);

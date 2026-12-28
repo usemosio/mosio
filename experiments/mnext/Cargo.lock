@@ -1567,6 +1567,7 @@ dependencies = [
  "blitz-traits",
  "csscolorparser",
  "deno_core_icudata",
+ "image",
  "libc",
  "libloading",
  "serde_json",

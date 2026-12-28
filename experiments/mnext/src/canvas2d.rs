@@ -226,7 +226,7 @@ impl Canvas2D {
     }
 
     /// Plays `n` numbers of commands. `strs` are the strings the commands point into.
-    pub fn run(&mut self, buf: &[f64], strs: &[String], fonts: &Fonts, others: &mut HashMap<u32, Canvas2D>) {
+    pub fn run(&mut self, buf: &[f64], strs: &[String], fonts: &Fonts, others: &mut HashMap<u32, Canvas2D>, media: &mut crate::media::Media) {
         let mut i = 0;
         let f = |k: usize| buf[k] as f32;
         while i < buf.len() {
@@ -323,6 +323,17 @@ impl Canvas2D {
                         p.set_blend_mode(self.st.blend);
                         p.set_alpha_f(self.st.alpha);
                         self.surface.canvas().draw_image_rect_with_sampling_options(&img, Some((&s, sk::canvas::SrcRectConstraint::Strict)), d, sk::SamplingOptions::new(sk::FilterMode::Linear, sk::MipmapMode::None), &p);
+                        self.dirty = true;
+                    }
+                    9
+                }
+                81 => {
+                    if let Some(img) = media.source(buf[a] as u32).and_then(|p| p.image()) {
+                        let (s, d) = (Rect::from_xywh(f(a + 1), f(a + 2), f(a + 3), f(a + 4)), Rect::from_xywh(f(a + 5), f(a + 6), f(a + 7), f(a + 8)));
+                        let mut p = Paint::default();
+                        p.set_blend_mode(self.st.blend);
+                        p.set_alpha_f(self.st.alpha);
+                        self.surface.canvas().draw_image_rect_with_sampling_options(&img, Some((&s, sk::canvas::SrcRectConstraint::Strict)), d, sk::SamplingOptions::new(sk::FilterMode::Linear, sk::MipmapMode::Linear), &p);
                         self.dirty = true;
                     }
                     9

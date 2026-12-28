@@ -43,9 +43,12 @@
     createPattern() { unsup('createPattern'); return null; }
     setLineDash(d) { this.__v.dash = Array.from(d); this.__p(48, d.length, ...d); } getLineDash() { return this.__v.dash.slice(); }
     drawImage(img, ...a) {
-      const cx = img && img.__ctx2d; if (!cx) return unsup('drawImage of something other than a 2D canvas');
-      cx.__flush(); const w = img.width, h = img.height;
-      if (a.length === 2) this.__p(80, cx.__cid, 0, 0, w, h, a[0], a[1], w, h); else if (a.length === 4) this.__p(80, cx.__cid, 0, 0, w, h, ...a); else this.__p(80, cx.__cid, ...a);
+      const cx = img && img.__ctx2d, m = !cx && g.__mediaSource ? g.__mediaSource(img) : null;
+      if (!cx && !m) return unsup('drawImage of something other than a canvas, an image or a video');
+      if (cx) cx.__flush();
+      // 80: another 2D canvas; 81: an image or the frame a video is at
+      const op = cx ? 80 : 81, id = cx ? cx.__cid : m[0], w = cx ? img.width : m[1], h = cx ? img.height : m[2];
+      if (a.length === 2) this.__p(op, id, 0, 0, w, h, a[0], a[1], w, h); else if (a.length === 4) this.__p(op, id, 0, 0, w, h, ...a); else this.__p(op, id, ...a);
     }
     getImageData(x, y, w, h) { this.__flush(); const d = new Uint8ClampedArray(w * h * 4); host('get', this.__cid, x, y, w, h, d); return new ImageData(d, w, h); }
     putImageData(im, x, y) { this.__flush(); host('put', this.__cid, x, y, im.width, im.height, im.data); }
@@ -75,6 +78,6 @@
     get() { if (this.localName !== 'canvas') return undefined; const v = parseInt(this.getAttribute(k)); return v >= 0 ? v : d; },
     set(v) { if (this.localName === 'canvas') { if (this.__ctx2d) this.__ctx2d.__flush(); this.setAttribute(k, String(v | 0)); if (this.__onresize) this.__onresize(); } } });
   E.toDataURL = function () { unsup('canvas.toDataURL'); return 'data:,'; };
-  g.CanvasRenderingContext2D = CanvasRenderingContext2D; g.CanvasGradient = CanvasGradient; g.HTMLCanvasElement = g.Element;
+  g.CanvasRenderingContext2D = CanvasRenderingContext2D; g.CanvasGradient = CanvasGradient; 
   g.__hooks.push(() => { for (const c of contexts) if (c.__n || c.canvas.__id !== c.__node) c.__flush(); });
 })(globalThis);
