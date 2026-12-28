@@ -135,6 +135,7 @@
   g.__hooks.push(() => { for (const c of contexts) if (c.canvas.__id !== c.__node) host('node', c.__cid, (c.__node = c.canvas.__id)); });
   g.__webgl = function (canvas, type, attrs) {
     if (type === 'experimental-webgl') type = 'webgl';
+    if (type === 'webgpu' && g.__webgpu) return g.__webgpu(canvas);
     if (type !== 'webgl' && type !== 'webgl2') { unsup('canvas.getContext(' + type + ')'); return null; }
     if (canvas.__ctxKind) return canvas.__ctxKind === type ? canvas.__glctx : null;
     const a = Object.assign({ alpha: true, depth: true, stencil: false, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'default', failIfMajorPerformanceCaveat: false, desynchronized: false }, attrs || {});

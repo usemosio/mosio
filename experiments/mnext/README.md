@@ -11,11 +11,13 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   `src/canvas2d.rs` plays when the frame ends.
 - **WebGL 1 and 2** go to ANGLE on SwiftShader, the software driver Chromium itself draws WebGL with
   (`src/webgl.js`, `src/gl.rs`), in ANGLE's WebGL mode, so shaders are checked as a browser checks them.
-- **ES modules** (`<script type=module>`, relative imports) are loaded by V8.
+- **WebGPU** goes to wgpu (`src/webgpu.js`, `src/gpu.rs`): `navigator.gpu` keeps the page's objects and sends each
+  call to wgpu, on SwiftShader's Vulkan or, with `--gpu`, the machine's.
+- **ES modules** (`<script type=module>`, relative imports, import maps) are loaded by V8.
 - **ICU's data** is in the binary (10 MB), so `Intl` formats and segments text as Chromium does.
 - **One opened page, one copy of the process per core** (`--workers N`): the page is opened and its scripts run once,
-  then the process forks and each copy seeks to its own range of frames. A page with WebGL cannot be forked (the
-  driver has threads of its own): there every worker opens the page itself.
+  then the process forks and each copy seeks to its own range of frames. A page with WebGL or WebGPU cannot be forked
+  (the driver has threads of its own): there every worker opens the page itself.
 - **The still layer**: the drawing of a frame is recorded first and compared with the last frame's. What the page
   draws first and draws the same way again (a background, cards that do not move) is kept as pixels, and only the rest
   is drawn. Nothing has to be marked in the page; `--no-layers` turns it off.
@@ -109,6 +111,33 @@ sound. In the video scene the two frames below 0.99 are the first frame of each 
 the video yet and mnext has. With three browsers Mosio's render of these scenes also showed a wrong video frame on the
 first frame of the second and third browser; mnext with four processes gives the same frames as with one.
 
+WebGPU. A page's `navigator.gpu` is wgpu 31 (Naga compiles the WGSL), where Chromium's is Dawn (Tint). Compared with
+Chromium's WebGPU on the same SwiftShader, frame by frame, both sides through the same lossless 4:2:0 conversion:
+
+| Scene | Frames | SSIM, mean / worst | mnext, 1 process / 4 |
+| --- | --- | --- | --- |
+| 1,600 instanced, textured, lit cubes and 600 additive particles, MSAA 4x into `rgba16float`, a post pass with tone mapping and grain; mip-mapped texture through `writeTexture` | 240 | 0.99992 / 0.99989 | 70 s / 56 s |
+| a compute pass that fills a storage buffer, drawn as an instance buffer with a quad and an index buffer; `mappedAtCreation`, `mapAsync`, dynamic uniform offsets, an explicit pipeline layout, a PNG through `copyExternalImageToTexture`, blending, viewport and scissor, a `premultiplied` canvas over a CSS gradient and under a heading | 120 | 0.9938 / 0.9936 | 23.7 s / 9.3 s |
+| three.js r180 `WebGPURenderer`: standard materials, two lights, twelve meshes, antialiasing | 120 | 1.00000 / 1.00000 | 11.8 s / 7.8 s |
+
+The second scene is `scenes/webgpu.html`; it reads `scenes/webgpu-sprite.png` as `assets/img/sprite.png` of the project.
+The first scene drawn by a program that calls wgpu directly gives the same frames as the page in mnext (SSIM 1.000000
+on all 240), and takes 67 s: on this machine the time is SwiftShader's, not the bridge's. In the second scene the
+difference from Chromium is the heading's text, as in the other scenes. Chromium's own WebGPU canvas loses its device on
+this machine, so for these comparisons its `getContext('webgpu')` was given a texture that is read back after each
+frame; the pages are the same. Not run on a graphics card.
+
+How it works: an object of the page is a number on the Rust side; a description goes over as JSON, enum values by their
+names in the specification (a name wgpu does not know is an error), bytes as they are. A pass is a list of commands
+until its encoder is submitted, then replayed. Mapping happens on the page's side: a written range is sent at `unmap`,
+a read copies the buffer out at `mapAsync`. A canvas is a texture read back at the end of each frame it was asked for,
+and starts the next frame empty. Whatever wgpu rejects (a shader that does not compile, with the compiler's message;
+a validation error) ends the render like anything else in `unsupported`; the page is not handed the error.
+Missing: queries, render bundles, external textures, `copyExternalImageToTexture` from a canvas, canvas formats other
+than `rgba8unorm` and `bgra8unorm`, a colour space other than sRGB, error scopes and `device.lost` (they never report).
+It needs `vk_swiftshader_icd.json` and `libvk_swiftshader.so` in the `--gl` directory (and uses a `libvulkan.so.1` there
+when the machine has none); wgpu adds 6 MB to the binary.
+
 The still layer and draft, same machine, 4 processes, wall time:
 
 | Scene | Without the still layer | With it | Draft | Worst-frame SSIM, full / draft |
@@ -167,7 +196,8 @@ Not there yet:
 - `getBoundingClientRect` ignores transforms; CSS `float` is off in this build of Blitz.
 - `min-height` with `max-width` and `aspect-ratio` in block layout still differs from Chromium.
 - Draft does not make a WebGL canvas smaller (a shader reads the canvas size), so those scenes gain only the quicker encode.
-- Only these ten short scenes have been run.
+- WebGPU: only the three scenes above have been run, all on SwiftShader.
+- Only these thirteen short scenes have been run.
 
 ## What the patch changes
 

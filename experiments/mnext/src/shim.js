@@ -177,5 +177,14 @@
     for (const h of g.__hooks) h();
     return pend();
   };
+  // what libraries expect to find in a browser and use without it mattering to a frame
+  if (!g.EventTarget) g.EventTarget = class { constructor() { this.__l = {}; } addEventListener(t, f) { (this.__l[t] || (this.__l[t] = [])).push(f); } removeEventListener(t, f) { const l = this.__l[t]; if (l) this.__l[t] = l.filter((x) => x !== f); }
+    dispatchEvent(e) { for (const f of this.__l[e.type] || []) (typeof f === 'function' ? f : f.handleEvent).call(this, e); return true; } };
+  if (!g.AbortController) {
+    g.AbortSignal = class extends g.EventTarget { constructor() { super(); this.aborted = false; this.reason = undefined; this.onabort = null; } throwIfAborted() { if (this.aborted) throw this.reason; } };
+    g.AbortController = class { constructor() { this.signal = new g.AbortSignal(); } abort(reason) { const s = this.signal; if (s.aborted) return; s.aborted = true; s.reason = reason; if (s.onabort) s.onabort({ type: 'abort' }); s.dispatchEvent({ type: 'abort' }); } };
+  }
+  // asked about with instanceof; nothing here makes one
+  for (const n of ['VideoFrame', 'ImageBitmap', 'OffscreenCanvas', 'ImageData']) if (!g[n]) g[n] = class {};
   g.__flush = () => { for (const h of g.__hooks) h(); return pend(); };
 })(globalThis);

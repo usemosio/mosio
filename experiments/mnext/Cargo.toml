@@ -22,6 +22,9 @@ skia-safe = "0.157.0"
 csscolorparser = "0.7"
 libloading = "0.8"
 data-url = "0.3.2"
+wgpu = { version = "31", default-features = false, features = ["vulkan", "wgsl", "serde"] }
+pollster = "0.4"
+serde = "1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 deno_core_icudata = "=0.73.0"
 style = { package = "stylo", version = "=0.26.0" }

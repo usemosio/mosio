@@ -5,6 +5,7 @@ mod canvas2d;
 mod check;
 mod media;
 mod gl;
+mod gpu;
 use anyrender::ImageRenderer;
 use blitz_dom::node::{ImageData, RasterImageData, SpecialElementData};
 use std::collections::HashMap;
@@ -48,7 +49,7 @@ impl NetProvider for Files {
     }
 }
 
-struct State { baselined: bool, check: check::Checker, page_fonts: check::PageFonts, allow: Vec<String>, media: media::Media, files: Files, media_ms: f64, skia_with_webgl: bool, gr: Option<gl::SkiaGl>, canvas_scale: f32, scale: f64, layers: bool, gl_dir: PathBuf, driver: Option<gl::Driver>, gls: HashMap<u32, gl::Gl>, gl_nodes: HashMap<u32, u64>, canvases: HashMap<u32, canvas2d::Canvas2D>, canvas_nodes: HashMap<u32, u64>, fonts: canvas2d::Fonts, canvas_ms: f64, doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
+struct State { gpu: Option<gpu::Gpu>, real_gpu: bool, baselined: bool, check: check::Checker, page_fonts: check::PageFonts, allow: Vec<String>, media: media::Media, files: Files, media_ms: f64, skia_with_webgl: bool, gr: Option<gl::SkiaGl>, canvas_scale: f32, scale: f64, layers: bool, gl_dir: PathBuf, driver: Option<gl::Driver>, gls: HashMap<u32, gl::Gl>, gl_nodes: HashMap<u32, u64>, canvases: HashMap<u32, canvas2d::Canvas2D>, canvas_nodes: HashMap<u32, u64>, fonts: canvas2d::Fonts, canvas_ms: f64, doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
 static mut ST: *mut State = std::ptr::null_mut();
 fn st() -> &'static mut State { unsafe { &mut *ST } }
 
@@ -100,6 +101,16 @@ impl State {
             let Some(el) = self.doc.get_node_mut(NodeId::from_u64(node)).and_then(|n| n.element_data_mut()) else { continue };
             el.special_data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData::new(c.sw as u32, c.sh as u32, Arc::new(c.pixels())))));
             self.dirty = true;
+        }
+        if let Some(g) = self.gpu.as_mut() {
+            let shown: Vec<(u32, u64, u32, u32)> = g.canvases.iter().filter(|c| c.1.dirty).map(|(k, c)| (*k, c.node, c.w, c.h)).collect();
+            for (ctx, node, w, h) in shown {
+                let Some(px) = g.pixels(ctx) else { continue };
+                let Some(el) = self.doc.get_node_mut(NodeId::from_u64(node)).and_then(|n| n.element_data_mut()) else { continue };
+                el.special_data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData::new(w, h, Arc::new(px)))));
+                self.dirty = true;
+            }
+            self.unsup.append(&mut g.take_errors());
         }
         let Some(d) = self.driver.as_mut() else { return };
         for (cid, g) in self.gls.iter_mut() {
@@ -410,6 +421,37 @@ fn glcall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut 
     }
 }
 
+/// `__gpu(op, description, bytes)`: one WebGPU call.
+fn gpucall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
+    let op = args.get(0).to_rust_string_lossy(scope);
+    let v: Value = serde_json::from_str(&args.get(1).to_rust_string_lossy(scope)).unwrap_or(Value::Null);
+    let st = st();
+    if op == "unsup" { st.unsup.push(v["m"].as_str().unwrap_or("webgpu").to_string()); return; }
+    if op == "init" {
+        if st.gpu.is_none() { match gpu::Gpu::new(&st.gl_dir, st.real_gpu) { Ok(g) => st.gpu = Some(g), Err(e) => { rv.set(v8::String::new(scope, &e).unwrap().into()); return; } } }
+        rv.set(v8::String::new(scope, &st.gpu.as_ref().unwrap().info).unwrap().into());
+        return;
+    }
+    let Some(g) = st.gpu.as_mut() else { return };
+    let a = args.get(2);
+    // the pointer stays good for the call: the page's array holds the store
+    let store = if let Ok(view) = v8::Local::<v8::ArrayBufferView>::try_from(a) { view.buffer(scope).map(|b| (b.get_backing_store(), view.byte_offset(), view.byte_length())) }
+        else if let Ok(b) = v8::Local::<v8::ArrayBuffer>::try_from(a) { Some((b.get_backing_store(), 0, b.byte_length())) } else { None };
+    // SAFETY: the range is inside the backing store, which `store` keeps alive
+    let bytes: Option<&[u8]> = store.as_ref().and_then(|(s, off, len)| s.data().filter(|_| *len > 0).map(|p| unsafe { std::slice::from_raw_parts((p.as_ptr() as *const u8).add(*off), *len) }));
+    if std::env::var_os("MNEXT_GPU_TRACE").is_some() { eprintln!("gpu {op} {} {}", v.to_string().chars().take(300).collect::<String>(), bytes.map(|b| if b.len() <= 16 { format!("{b:?}") } else { format!("<{} bytes>", b.len()) }).unwrap_or_default()); }
+    let r = if op == "externalImage" {
+        match st.media.source(v["source"].as_u64().unwrap_or(0) as u32) { Some(p) => { let (w, h, px) = (p.w, p.h, p.rgba.clone()); g.external_image(&v, w, h, &px) } None => st.unsup.push("webgpu: copyExternalImageToTexture from an image that is not loaded".into()) }
+        gpu::Ret::None
+    } else { g.call(&op, &v, bytes) };
+    st.unsup.append(&mut g.take_errors());
+    match r {
+        gpu::Ret::None => {}
+        gpu::Ret::Str(s) => rv.set(v8::String::new(scope, &s).unwrap().into()),
+        gpu::Ret::Bytes(b) => { let store = v8::ArrayBuffer::new_backing_store_from_vec(b).make_shared(); rv.set(v8::ArrayBuffer::with_backing_store(scope, &store).into()); }
+    }
+}
+
 thread_local! {
     /// The modules loaded so far: (identity hash, path, module).
     static MODS: std::cell::RefCell<Vec<(i32, String, v8::Global<v8::Module>)>> = const { std::cell::RefCell::new(Vec::new()) };
@@ -572,7 +614,7 @@ fn main() {
     // ANGLE's libraries (libEGL.so, libGLESv2.so, libvk_swiftshader.so, vk_swiftshader_icd.json), as in a Chromium install
     let gl_dir: PathBuf = opt("--gl").or(std::env::var("MNEXT_GL").ok()).map(Into::into).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().join("gl"));
     MOD_FILES.with(|f| *f.borrow_mut() = Some(files.clone()));
-    let state = Box::leak(Box::new(State { baselined: false, check: check::Checker::new(), page_fonts: Default::default(), allow: opt("--allow").map(|a| a.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(), media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl: gpu, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
+    let state = Box::leak(Box::new(State { gpu: None, real_gpu: gpu, baselined: false, check: check::Checker::new(), page_fonts: Default::default(), allow: opt("--allow").map(|a| a.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(), media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl: gpu, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
     for f in &font_files { state.page_fonts.add(None, f); }
     unsafe { ST = state };
     if skia_gl {
@@ -608,6 +650,10 @@ fn main() {
     context.global(scope).set(scope, key.into(), f.into());
     run(scope, concat!("globalThis.__glconsts=", include_str!("glconsts.json")), "glconsts");
     run(scope, include_str!("webgl.js"), "webgl");
+    let f = v8::Function::new(scope, gpucall).unwrap();
+    let key = v8::String::new(scope, "__gpu").unwrap();
+    context.global(scope).set(scope, key.into(), f.into());
+    run(scope, include_str!("webgpu.js"), "webgpu");
     let f = v8::Function::new(scope, mediacall).unwrap();
     let key = v8::String::new(scope, "__media").unwrap();
     context.global(scope).set(scope, key.into(), f.into());
@@ -674,7 +720,7 @@ fn main() {
         let mut pids = vec![];
         let mut children = vec![];
         // ANGLE has threads of its own, which a copy of the process would not have: with WebGL every worker opens the page itself.
-        let fork = st().driver.is_none();
+        let fork = st().driver.is_none() && st().gpu.is_none();
         for k in 0..workers {
             let (lo, hi) = (frames * k / workers, frames * (k + 1) / workers);
             if !fork {
@@ -871,6 +917,6 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
     if let Some(mut e) = enc { drop(e.stdin.take()); e.wait().unwrap(); }
     t_enc += t3.elapsed().as_secs_f64() * 1e3;
     let _ = st().blocking();
-    json!({ "unsupported": st().unsup, "check_ms": st().check.ms, "drawn": drawn, "script_ms": t_script, "resolve_ms": st().resolve_ms - resolve0, "paint_ms": t_paint, "encode_ms": t_enc, "canvas_ms": st().canvas_ms, "media_ms": st().media_ms,
+    json!({ "webgpu_ms": st().gpu.as_ref().map(|g| g.ms).unwrap_or(0.0), "unsupported": st().unsup, "check_ms": st().check.ms, "drawn": drawn, "script_ms": t_script, "resolve_ms": st().resolve_ms - resolve0, "paint_ms": t_paint, "encode_ms": t_enc, "canvas_ms": st().canvas_ms, "media_ms": st().media_ms,
         "still_frames": still_frames, "still_built": still_built, "still_share": if all_cmds > 0 { still_cmds as f64 / all_cmds as f64 } else { 0.0 } })
 }
