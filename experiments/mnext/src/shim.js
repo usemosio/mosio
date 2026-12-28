@@ -185,22 +185,34 @@
   };
   // a computed transform is a list of functions in Stylo and a matrix in a browser
   const toMatrix = (s) => {
-    if (!s || s === 'none') return 'none'; if (/^matrix/.test(s)) return s;
-    let m = [1, 0, 0, 1, 0, 0]; const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+    if (!s || s === 'none') return 'none'; if (/^matrix/.test(s) && !/\)\s*\w/.test(s)) return s;
+    // 4x4, in the order of matrix3d (by columns)
+    const I = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    const mul = (a, b) => { const o = new Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; };
     const ang = (v) => (/rad$/.test(v) ? parseFloat(v) : /turn$/.test(v) ? parseFloat(v) * 2 * Math.PI : /grad$/.test(v) ? parseFloat(v) * Math.PI / 200 : parseFloat(v) * Math.PI / 180);
+    const rot = (x, y, z, r) => { const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l; const c = Math.cos(r), n = Math.sin(r), t = 1 - c;
+      return [t * x * x + c, t * x * y + n * z, t * x * z - n * y, 0, t * x * y - n * z, t * y * y + c, t * y * z + n * x, 0, t * x * z + n * y, t * y * z - n * x, t * z * z + c, 0, 0, 0, 0, 1]; };
+    let m = I();
     for (const f of s.matchAll(/([a-zA-Z0-9]+)\(([^)]*)\)/g)) {
-      const a = f[2].split(',').map((x) => x.trim()), n = a.map(parseFloat); let t;
+      const a = f[2].split(',').map((x) => x.trim()), n = a.map(parseFloat); let t = I();
       switch (f[1]) {
-        case 'translate': t = [1, 0, 0, 1, n[0] || 0, n[1] || 0]; break; case 'translateX': t = [1, 0, 0, 1, n[0], 0]; break; case 'translateY': t = [1, 0, 0, 1, 0, n[0]]; break;
-        case 'scale': t = [n[0], 0, 0, n.length > 1 ? n[1] : n[0], 0, 0]; break; case 'scaleX': t = [n[0], 0, 0, 1, 0, 0]; break; case 'scaleY': t = [1, 0, 0, n[0], 0, 0]; break;
-        case 'rotate': { const r = ang(a[0]); t = [Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0]; break; }
-        case 'skewX': t = [1, 0, Math.tan(ang(a[0])), 1, 0, 0]; break; case 'skewY': t = [1, Math.tan(ang(a[0])), 0, 1, 0, 0]; break;
-        case 'skew': t = [1, Math.tan(ang(a[1] || '0')), Math.tan(ang(a[0])), 1, 0, 0]; break;
-        case 'matrix': t = n; break; default: unsup('computed transform ' + f[1]); t = [1, 0, 0, 1, 0, 0];
+        case 'translate': t[12] = n[0] || 0; t[13] = n[1] || 0; break; case 'translateX': t[12] = n[0]; break; case 'translateY': t[13] = n[0]; break; case 'translateZ': t[14] = n[0]; break;
+        case 'translate3d': t[12] = n[0] || 0; t[13] = n[1] || 0; t[14] = n[2] || 0; break;
+        case 'scale': t[0] = n[0]; t[5] = n.length > 1 ? n[1] : n[0]; break; case 'scaleX': t[0] = n[0]; break; case 'scaleY': t[5] = n[0]; break; case 'scaleZ': t[10] = n[0]; break;
+        case 'scale3d': t[0] = n[0]; t[5] = n[1]; t[10] = n[2]; break;
+        case 'rotate': case 'rotateZ': t = rot(0, 0, 1, ang(a[0])); break; case 'rotateX': t = rot(1, 0, 0, ang(a[0])); break; case 'rotateY': t = rot(0, 1, 0, ang(a[0])); break;
+        case 'rotate3d': t = rot(n[0], n[1], n[2], ang(a[3])); break;
+        case 'skewX': t[4] = Math.tan(ang(a[0])); break; case 'skewY': t[1] = Math.tan(ang(a[0])); break;
+        case 'skew': t[4] = Math.tan(ang(a[0])); t[1] = Math.tan(ang(a[1] || '0')); break;
+        case 'perspective': if (n[0] > 0) t[11] = -1 / n[0]; break;
+        case 'matrix': t[0] = n[0]; t[1] = n[1]; t[4] = n[2]; t[5] = n[3]; t[12] = n[4]; t[13] = n[5]; break;
+        case 'matrix3d': t = n.slice(0, 16); break;
+        default: unsup('computed transform ' + f[1]);
       }
       m = mul(m, t);
     }
-    return 'matrix(' + m.map((v) => +v.toFixed(6)).join(', ') + ')';
+    const r = (v) => +v.toFixed(6), flat = [2, 3, 6, 7, 8, 9, 11, 14].every((i) => Math.abs(m[i]) < 1e-9) && Math.abs(m[10] - 1) < 1e-9 && Math.abs(m[15] - 1) < 1e-9;
+    return flat ? 'matrix(' + [m[0], m[1], m[4], m[5], m[12], m[13]].map(r).join(', ') + ')' : 'matrix3d(' + m.map(r).join(', ') + ')';
   };
   g.getComputedStyle = (el) => {
     const val = (k) => { if (!el || el.nodeType !== 1) return ''; if (el.__id < 0) return el.style.getPropertyValue(k); const r = H('cs', el.__id, k); return k === 'transform' ? toMatrix(r) : r; };

@@ -19,8 +19,101 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      type ScenePainter<'a>
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/anyrender_skia/src/scene.rs b/vendor/anyrender_skia/src/scene.rs
 --- a/vendor/anyrender_skia/src/scene.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/anyrender_skia/src/scene.rs	2026-12-27 22:33:32.085224719 +0000
-@@ -1433,9 +1433,10 @@
++++ b/vendor/anyrender_skia/src/scene.rs	2026-12-28 06:34:44.480297763 +0000
+@@ -84,6 +84,15 @@
+     }
+ }
+ 
++/// mnext: see `PROJECTION` in blitz-paint.
++const PROJECTION: f64 = -9.876543212345e250;
++thread_local! {
++    /// The projections of the layers that are open, each already under the ones before it.
++    static PROJECTIONS: std::cell::RefCell<Vec<skia_safe::M44>> = const { std::cell::RefCell::new(Vec::new()) };
++    /// For each open layer, whether it is a projection.
++    static LAYERS: std::cell::RefCell<Vec<bool>> = const { std::cell::RefCell::new(Vec::new()) };
++}
++
+ pub struct SkiaScenePainter<'a> {
+     pub(crate) inner: &'a Canvas,
+     pub(crate) cache: &'a mut SkiaSceneCache,
+@@ -127,7 +136,12 @@
+     }
+ 
+     fn set_matrix(&self, transform: kurbo::Affine) {
+-        self.inner.set_matrix(&sk_kurbo::m44_from_affine(transform));
++        let m = sk_kurbo::m44_from_affine(transform);
++        // mnext: inside a projection layer every transform is under the projection
++        match PROJECTIONS.with(|p| p.borrow().last().cloned()) {
++            Some(base) => self.inner.set_matrix(&skia_safe::M44::concat(&base, &m)),
++            None => self.inner.set_matrix(&m),
++        };
+     }
+ 
+     fn clip(&self, fill: peniko::Fill, shape: &impl kurbo::Shape) {
+@@ -564,6 +578,8 @@
+ impl RenderContext for SkiaScenePainter<'_> {}
+ impl PaintScene for SkiaScenePainter<'_> {
+     fn reset(&mut self) {
++        PROJECTIONS.with(|p| p.borrow_mut().clear());
++        LAYERS.with(|l| l.borrow_mut().clear());
+         self.inner.clear(self.base_color);
+     }
+ 
+@@ -577,6 +593,27 @@
+         filter: Option<Arc<Filter>>,
+         backdrop_filter: Option<Arc<Filter>>,
+     ) {
++        // mnext: a layer that is a projection, not a clip (blitz-paint pushes it around an element with a 3D transform)
++        let mut ends = clip.path_elements(0.1);
++        let mark = match (ends.next(), ends.next()) {
++            (Some(kurbo::PathEl::MoveTo(a)), Some(kurbo::PathEl::LineTo(b))) if b.y == PROJECTION => Some((a.x, a.y, b.x)),
++            _ => None,
++        };
++        if let Some(r) = mark {
++            let c = transform.as_coeffs();
++            let m = skia_safe::M44::row_major(&[
++                c[0] as f32, c[2] as f32, 0.0, c[4] as f32,
++                c[1] as f32, c[3] as f32, 0.0, c[5] as f32,
++                0.0, 0.0, 1.0, 0.0,
++                r.0 as f32, r.1 as f32, 0.0, r.2 as f32,
++            ]);
++            self.inner.save();
++            self.inner.save();
++            PROJECTIONS.with(|p| { let mut p = p.borrow_mut(); let m = match p.last() { Some(base) => skia_safe::M44::concat(base, &m), None => m }; p.push(m); });
++            LAYERS.with(|l| l.borrow_mut().push(true));
++            return;
++        }
++        LAYERS.with(|l| l.borrow_mut().push(false));
+         let blend: peniko::BlendMode = blend.into();
+ 
+         self.reset_paint();
+@@ -608,6 +645,7 @@
+         transform: kurbo::Affine,
+         clip: &impl kurbo::Shape,
+     ) {
++        LAYERS.with(|l| l.borrow_mut().push(false));
+         self.reset_paint();
+         self.cache.paint.set_blend_mode(SkBlendMode::DstIn);
+         if mode == anyrender::MaskMode::Luminance {
+@@ -637,6 +675,7 @@
+         transform: kurbo::Affine,
+         clip: &impl kurbo::Shape,
+     ) {
++        LAYERS.with(|l| l.borrow_mut().push(false));
+         self.inner.save(); // we need to do two saves because of pop_layer
+ 
+         self.set_matrix(transform);
+@@ -645,6 +684,9 @@
+     }
+ 
+     fn pop_layer(&mut self) {
++        if LAYERS.with(|l| l.borrow_mut().pop()) == Some(true) {
++            PROJECTIONS.with(|p| { p.borrow_mut().pop(); });
++        }
+         self.inner.restore();
+         self.inner.restore();
+     }
+@@ -1433,9 +1475,10 @@
              peniko::ImageQuality::Low => {
                  SkSamplingOptions::new(skia_safe::FilterMode::Nearest, skia_safe::MipmapMode::None)
              }
@@ -151,6 +244,17 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          }
  
          // Out-of-flow candidates bubbled up from this container and its in-flow subtree.
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/lib.rs b/vendor/blitz-dom/src/lib.rs
+--- a/vendor/blitz-dom/src/lib.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/blitz-dom/src/lib.rs	2026-12-28 06:33:29.689541187 +0000
+@@ -77,6 +77,7 @@
+ };
+ pub use stylo_taffy::CopyStyleGetters;
+ pub use stylo_to_kurbo::resolve_2d_transform;
++pub use stylo_to_kurbo::resolve_3d_transform;
+ 
+ pub mod net;
+ pub mod util;
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/net.rs b/vendor/blitz-dom/src/net.rs
 --- a/vendor/blitz-dom/src/net.rs	2006-07-24 01:21:28.000000000 +0000
 +++ b/vendor/blitz-dom/src/net.rs	2026-12-28 04:52:18.393047683 +0000
@@ -228,6 +332,88 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          style_config::set_pref!("layout.css.basic-shape-shape.enabled", true);
          style_config::set_pref!("layout.css.tree-counting-functions.enabled", true);
          style_config::set_pref!("layout.css.progress-function.enabled", true);
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/stylo_to_kurbo.rs b/vendor/blitz-dom/src/stylo_to_kurbo.rs
+--- a/vendor/blitz-dom/src/stylo_to_kurbo.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/blitz-dom/src/stylo_to_kurbo.rs	2026-12-28 06:33:29.689233573 +0000
+@@ -166,3 +166,78 @@
+         None
+     }
+ }
++
++/// mnext: the transform of an element that leaves the plane of the page, as the 3x3 matrix (row-major) that takes a
++/// point of the element's border box (CSS px, from its own corner) to the plane of its parent's border box (CSS px,
++/// from the parent's corner), with the parent's `perspective` in it. `None` for a transform that stays in the plane.
++/// The flag says that the element's back is turned to the viewer.
++pub fn resolve_3d_transform(
++    box_styles: &BoxStyleStruct,
++    layout: &taffy::Layout,
++    parent: Option<(&BoxStyleStruct, &taffy::Layout)>,
++) -> Option<([f64; 9], bool)> {
++    use euclid::default::Transform3D as M;
++    use style::values::generics::box_::GenericPerspective;
++    let reference_box = css_transform_reference_box(layout, box_styles.transform_box);
++    let functions = if box_styles.transform.0.is_empty() {
++        M::<f64>::identity()
++    } else {
++        box_styles.transform.to_transform_3d_matrix_f64(Some(&reference_box)).ok()?.0
++    };
++    let rotate = match &box_styles.rotate {
++        Rotate::None => M::identity(),
++        Rotate::Rotate(angle) => M::rotation(0.0, 0.0, 1.0, euclid::Angle::radians(angle.radians64())),
++        Rotate::Rotate3D(x, y, z, angle) => {
++            let (x, y, z) = (*x as f64, *y as f64, *z as f64);
++            let len = (x * x + y * y + z * z).sqrt();
++            if len == 0.0 { M::identity() } else { M::rotation(x / len, y / len, z / len, euclid::Angle::radians(angle.radians64())) }
++        }
++    };
++    let translate = match &box_styles.translate {
++        Translate::None => M::identity(),
++        Translate::Translate(x, y, z) => M::translation(
++            x.resolve(reference_box.width()).px() as f64,
++            y.resolve(reference_box.height()).px() as f64,
++            z.px() as f64,
++        ),
++    };
++    let scale = match &box_styles.scale {
++        Scale::None => M::identity(),
++        Scale::Scale(x, y, z) => M::scale(*x as f64, *y as f64, *z as f64),
++    };
++    let origin = &box_styles.transform_origin;
++    let (ox, oy, oz) = (
++        (reference_box.origin.x + origin.horizontal.resolve(reference_box.width())).px() as f64,
++        (reference_box.origin.y + origin.vertical.resolve(reference_box.height())).px() as f64,
++        origin.depth.px() as f64,
++    );
++    // a point goes through the list from the right: the origin away, the functions, scale, rotate, translate, the origin back
++    let own = M::translation(-ox, -oy, -oz).then(&functions).then(&scale).then(&rotate).then(&translate).then(&M::translation(ox, oy, oz));
++    let perspective = parent.and_then(|(p, l)| match &p.perspective {
++        GenericPerspective::Length(d) if d.px() > 0.0 => {
++            let o = &p.perspective_origin;
++            let (w, h) = (CSSPixelLength::new(l.size.width), CSSPixelLength::new(l.size.height));
++            Some((d.px() as f64, o.horizontal.resolve(w).px() as f64, o.vertical.resolve(h).px() as f64))
++        }
++        _ => None,
++    });
++    let eps = 1e-9;
++    let out_of_plane = own.m13.abs() > eps || own.m23.abs() > eps || own.m31.abs() > eps || own.m32.abs() > eps
++        || own.m14.abs() > eps || own.m24.abs() > eps || own.m34.abs() > eps || (own.m44 - 1.0).abs() > eps
++        || (own.m43.abs() > eps && perspective.is_some());
++    if !out_of_plane {
++        return None;
++    }
++    let mut full = own.then(&M::translation(layout.location.x as f64, layout.location.y as f64, 0.0));
++    if let Some((d, px, py)) = perspective {
++        let mut persp = M::identity();
++        persp.m34 = -1.0 / d;
++        full = full.then(&M::translation(-px, -py, 0.0)).then(&persp).then(&M::translation(px, py, 0.0));
++    }
++    // which way the plane faces: the turn of its two axes on the screen, at its centre
++    let (cx, cy) = (layout.size.width as f64 / 2.0, layout.size.height as f64 / 2.0);
++    let at = |x: f64, y: f64| { let w = x * full.m14 + y * full.m24 + full.m44; ((x * full.m11 + y * full.m21 + full.m41) / w, (x * full.m12 + y * full.m22 + full.m42) / w) };
++    let (c, ax, ay) = (at(cx, cy), at(cx + 1.0, cy), at(cx, cy + 1.0));
++    let back = (ax.0 - c.0) * (ay.1 - c.1) - (ax.1 - c.1) * (ay.0 - c.0) < 0.0;
++    Some(([full.m11, full.m21, full.m41, full.m12, full.m22, full.m42, full.m14, full.m24, full.m44], back))
++}
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/util.rs b/vendor/blitz-dom/src/util.rs
 --- a/vendor/blitz-dom/src/util.rs	2006-07-24 01:21:28.000000000 +0000
 +++ b/vendor/blitz-dom/src/util.rs	2026-12-28 04:52:18.393261230 +0000
@@ -296,8 +482,96 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
                  GenericPathOrShapeFunction::Path(path) => svg_path_to_bezpath(
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 --- a/vendor/blitz-paint/src/render.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-paint/src/render.rs	2026-12-27 22:33:32.080149427 +0000
-@@ -1356,7 +1356,11 @@
++++ b/vendor/blitz-paint/src/render.rs	2026-12-28 06:34:44.479991773 +0000
+@@ -43,6 +43,11 @@
+ };
+ 
+ use kurbo::{self, Affine, Insets, Point, Rect, Shape, Size, Stroke, Vec2};
++
++/// mnext: the mark of a layer that carries a projection instead of a clip. Such a layer is pushed with a path of two
++/// points whose last number is this; its transform and the other three numbers are the 3x3 matrix. anyrender_skia has the
++/// same number.
++pub const PROJECTION: f64 = -9.876543212345e250;
+ use peniko::{self, BlendMode, Fill, ImageData, ImageSampler};
+ use style::computed_values::direction::T as Direction;
+ use style::computed_values::isolation::T as Isolation;
+@@ -463,6 +468,10 @@
+     ///
+     /// Approaching rendering this way guarantees we have all the styles we need when rendering text with not having
+     /// to traverse back to the parent for its styles, or needing to pass down styles
++    /// mnext: an element whose transform leaves the plane is drawn as it would be without that transform, inside a
++    /// layer that tells the renderer the projection to put on everything until the layer is popped (see
++    /// `PROJECTION` in anyrender_skia). `transform-style: preserve-3d` is not done: children are flattened into
++    /// the plane of their parent, which is what `flat` asks for.
+     fn render_element(
+         &self,
+         scene: &mut impl PaintScene,
+@@ -471,6 +480,64 @@
+         clip_rect: Rect,
+     ) {
+         let node = &self.dom.as_ref().tree()[node_id];
++        let three_d = node.primary_styles().and_then(|styles| {
++            let parent = node.parent.map(|p| &self.dom.as_ref().tree()[p]);
++            let parent_styles = parent.and_then(|p| p.primary_styles());
++            let parent_box = parent_styles.as_ref().zip(parent).map(|(s, p)| (s.get_box(), p.final_layout()));
++            let (h, back) = blitz_dom::resolve_3d_transform(styles.get_box(), node.final_layout(), parent_box)?;
++            let hidden = back && styles.get_box().backface_visibility == style::computed_values::backface_visibility::T::Hidden;
++            Some((h, hidden))
++        });
++        let Some((h, hidden)) = three_d else {
++            return self.render_element_flat(scene, node_id, parent_style_transform, clip_rect);
++        };
++        if hidden {
++            return;
++        }
++        // 3x3 products, row-major
++        let mul = |a: [f64; 9], b: [f64; 9]| -> [f64; 9] {
++            let mut o = [0.0; 9];
++            for r in 0..3 { for c in 0..3 { o[r * 3 + c] = (0..3).map(|k| a[r * 3 + k] * b[k * 3 + c]).sum(); } }
++            o
++        };
++        let of = |t: Affine| { let c = t.as_coeffs(); [c[0], c[2], c[4], c[1], c[3], c[5], 0.0, 0.0, 1.0] };
++        let s = self.scale;
++        // to device pixels on both sides, then from the parent's plane to the screen
++        let h_dev = mul(mul([s, 0.0, 0.0, 0.0, s, 0.0, 0.0, 0.0, 1.0], h), [1.0 / s, 0.0, 0.0, 0.0, 1.0 / s, 0.0, 0.0, 0.0, 1.0]);
++        let on_screen = mul(of(parent_style_transform), h_dev);
++        // everything below is drawn with the transform the element has without its 3D part; take that back out
++        let flat = self.node_transform(node, parent_style_transform);
++        let c = mul(on_screen, of(flat.inverse()));
++        if c.iter().any(|v| !v.is_finite()) {
++            return;
++        }
++        // the last row and the mark travel as the two points of a path, which a recorded scene keeps as they are
++        let mut mark = kurbo::BezPath::new();
++        mark.move_to((c[6], c[7]));
++        mark.line_to((c[8], PROJECTION));
++        scene.push_layer(
++            Fill::NonZero,
++            BlendMode::default(),
++            1.0,
++            Affine::new([c[0], c[3], c[1], c[4], c[2], c[5]]),
++            &mark,
++            None,
++            None,
++        );
++        // what is on screen is no longer where the flat transform says: nothing is culled against the viewport
++        let all = Rect::new(-1e9, -1e9, 1e9, 1e9);
++        self.render_element_flat(scene, node_id, parent_style_transform, all);
++        scene.pop_layer();
++    }
++
++    fn render_element_flat(
++        &self,
++        scene: &mut impl PaintScene,
++        node_id: NodeId,
++        parent_style_transform: Affine,
++        clip_rect: Rect,
++    ) {
++        let node = &self.dom.as_ref().tree()[node_id];
+ 
+         // Only draw elements with a style
+         let Some(styles) = node.primary_styles() else {
+@@ -1356,7 +1423,11 @@
                  x_offset.px(),
                  y_offset.px(),
                  |scene| {
@@ -310,7 +584,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
                  },
              );
              return;
-@@ -1618,3 +1622,33 @@
+@@ -1618,3 +1689,33 @@
          _ => frame.padding_box_shape(),
      }
  }

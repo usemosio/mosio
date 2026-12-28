@@ -15,7 +15,6 @@ const RULES: &[(&str, &[&str], &str)] = &[
     ("column-count", &["auto"], "css: columns"),
     ("column-width", &["auto"], "css: columns"),
     ("writing-mode", &["horizontal-tb"], "css: writing-mode"),
-    ("perspective", &["none"], "css: perspective"),
     ("transform-style", &["flat"], "css: transform-style: preserve-3d"),
     ("-webkit-line-clamp", &["none"], "css: line-clamp"),
     ("-webkit-text-stroke-width", &["0px"], "css: text-stroke"),
@@ -34,32 +33,6 @@ const RULES: &[(&str, &[&str], &str)] = &[
 /// Elements Chromium draws with something of its own.
 const ELEMENTS: &[(&str, &str)] = &[("iframe", "element: iframe"), ("object", "element: object"), ("embed", "element: embed"), ("input", "element: form control (input)"), ("select", "element: form control (select)"),
     ("textarea", "element: form control (textarea)"), ("progress", "element: form control (progress)"), ("meter", "element: form control (meter)"), ("marquee", "element: marquee")];
-/// Properties a transition is watched on.
-const WATCHED: &[&str] = &["opacity", "transform", "translate", "rotate", "scale", "color", "background-color", "visibility", "filter", "top", "left", "width", "height"];
-
-/// Whether a computed `transform`, `rotate`, `translate` or `scale` leaves the plane of the page.
-fn three_d(prop: &str, v: &str) -> bool {
-    let nums = |s: &str| -> Vec<f64> { s.split([',', ' ']).filter_map(|x| x.trim().trim_end_matches(|c: char| c.is_ascii_alphabetic() || c == '%').parse().ok()).collect() };
-    match prop {
-        "rotate" => v.starts_with('x') || v.starts_with('y') || { let n = nums(v); n.len() == 4 && (n[0] != 0.0 || n[1] != 0.0) },
-        "translate" => { let n = nums(v); n.len() == 3 && n[2] != 0.0 }
-        "scale" => { let n = nums(v); n.len() == 3 && n[2] != 1.0 }
-        _ => v.split(')').any(|f| {
-            let Some((name, args)) = f.trim().split_once('(') else { return false };
-            let n = nums(args);
-            match name.trim() {
-                "rotateX" | "rotateY" | "perspective" => n.first().is_some_and(|x| *x != 0.0) || name.trim() == "perspective",
-                "translateZ" => n.first().is_some_and(|x| *x != 0.0),
-                "scaleZ" => n.first().is_some_and(|x| *x != 1.0),
-                "translate3d" => n.get(2).is_some_and(|x| *x != 0.0),
-                "scale3d" => n.get(2).is_some_and(|x| *x != 1.0),
-                "rotate3d" => n.len() == 4 && n[3] != 0.0 && (n[0] != 0.0 || n[1] != 0.0),
-                "matrix3d" => n.len() == 16 && !(n[2] == 0.0 && n[3] == 0.0 && n[6] == 0.0 && n[7] == 0.0 && n[8] == 0.0 && n[9] == 0.0 && n[10] == 1.0 && n[11] == 0.0 && n[14] == 0.0 && n[15] == 1.0),
-                _ => false,
-            }
-        }),
-    }
-}
 
 /// CSS the parser rejected that changes nothing in a rendered frame, or that Chromium rejects as well.
 fn harmless(decl: &str) -> bool {
@@ -103,12 +76,12 @@ impl PageFonts {
 }
 
 #[derive(Default)]
-pub struct Checker { tline: Option<LonghandId>, owidth: Option<LonghandId>, collapse: Option<LonghandId>, rules: Vec<(LonghandId, &'static [&'static str], &'static str)>, display: Option<LonghandId>, family: Option<LonghandId>, tdur: Option<LonghandId>, tprop: Option<LonghandId>, tf: Vec<(&'static str, LonghandId)>,
-    watched: Vec<(&'static str, LonghandId)>, last: HashMap<usize, Vec<String>>, pub found: BTreeSet<String>, text_ok: HashMap<(String, char), bool>, pub ms: f64 }
+pub struct Checker { tline: Option<LonghandId>, owidth: Option<LonghandId>, collapse: Option<LonghandId>, rules: Vec<(LonghandId, &'static [&'static str], &'static str)>, display: Option<LonghandId>, family: Option<LonghandId>,
+    pub found: BTreeSet<String>, text_ok: HashMap<(String, char), bool>, pub ms: f64 }
 impl Checker {
     pub fn new() -> Self {
-        Checker { rules: RULES.iter().filter_map(|(p, ok, m)| Some((longhand(p)?, *ok, *m))).collect(), tline: longhand("text-decoration-line"), owidth: longhand("outline-width"), collapse: longhand("white-space-collapse"), display: longhand("display"), family: longhand("font-family"), tdur: longhand("transition-duration"), tprop: longhand("transition-property"),
-            tf: ["transform", "rotate", "translate", "scale"].iter().filter_map(|p| Some((*p, longhand(p)?))).collect(), watched: WATCHED.iter().filter_map(|p| Some((*p, longhand(p)?))).collect(), ..Default::default() }
+        Checker { rules: RULES.iter().filter_map(|(p, ok, m)| Some((longhand(p)?, *ok, *m))).collect(), tline: longhand("text-decoration-line"), owidth: longhand("outline-width"), collapse: longhand("white-space-collapse"), display: longhand("display"), family: longhand("font-family"),
+            ..Default::default() }
     }
     /// Looks at every element that is shown. A transition is compared with what the element had the last time.
     pub fn scan(&mut self, doc: &BaseDocument, fonts: &PageFonts) {
@@ -135,7 +108,6 @@ impl Checker {
                         if m.ends_with("outline-style") && self.owidth.map(get).is_none_or(|w| w == "0px") { continue; }
                         if !v.split(", ").all(|p| ok.contains(&p)) { self.found.insert(format!("{m} on {}", whose())); }
                     }
-                    for (p, l) in &self.tf { let v = get(*l); if v != "none" && three_d(p, &v) { self.found.insert(format!("css: 3D transform on {}", whose())); } }
                     stack.extend(n.children.iter().copied());
                 }
                 NodeData::Text(t) => {

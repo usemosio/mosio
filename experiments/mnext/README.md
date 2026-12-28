@@ -23,6 +23,13 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   -14 LUFS in two linear passes (`--loudness measure` skips that) and put under the pictures as AAC, the pictures
   copied. On a 2 s scene with two files the result has the level of Mosio's own mix of the same project (RMS within
   0.1 %; the samples differ by 1.2 % RMS after AAC). Clips with trims, rates and fades are not done.
+- **3D transforms**: `perspective` on the parent with its origin, `perspective()`, `rotateX/Y/3d`, `translateZ`,
+  `matrix3d`, the `rotate`/`translate`/`scale` properties with a third axis, `backface-visibility`. The element and
+  what is in it are drawn flat and projected, so an element with a 3D transform inside another is flattened into
+  its parent's plane, which is what `transform-style: flat` means; `preserve-3d` is still a finding. On
+  `scenes/three-d.html` (six cases, four of them moving, 90 frames) the mean against Chromium is 0.9917 and the
+  worst frame 0.9598, the frame where a turning card is edge-on. `getBoundingClientRect` of such an element answers
+  as if it had no 3D transform.
 - **`fetch`** reads files of the project (`Response`, `Blob`), `createImageBitmap` makes an image of one, and an
   element scrolls (`scrollTo`, `scrollLeft`, `scrollTop`; a smooth scroll is a finding).
 - **ES modules** (`<script type=module>`, relative imports, import maps) are loaded by V8.
@@ -70,7 +77,7 @@ exit code is 3 (4 when a worker died). The caller renders that page with Chromiu
 | Looked for | How |
 | --- | --- |
 | CSS the engine did not understand: a property, a value, a rule, a selector | Stylo's parse errors, which the patch now reports, `-webkit-` properties included. Properties no frame shows (`cursor`, `user-select`, scroll bars, other engines' prefixes) are let through |
-| CSS it understands and does not draw: `float`, columns, `writing-mode`, `perspective`, `preserve-3d`, a transform out of the plane, `background-blend-mode`, `box-decoration-break`, counters, tables, `position: sticky`, `border-image`, list markers other than the plain ones, underlines and outlines that are not solid, a tab in preformatted text | The computed style of every shown element, on each frame whose document changed |
+| CSS it understands and does not draw: `float`, columns, `writing-mode`, `transform-style: preserve-3d`, `background-blend-mode`, `box-decoration-break`, counters, tables, `position: sticky`, `border-image`, list markers other than the plain ones, underlines and outlines that are not solid, a tab in preformatted text | The computed style of every shown element, on each frame whose document changed |
 | `iframe`, `object`, `embed`, form controls | The same walk |
 | Canvas text in a family no font file was given for; canvas text drawn while the page loads by a page that did not wait for its fonts, and left as it is (Chromium shows a font of the machine there) | Where the text is drawn |
 | Text in a font the page did not bring, or a character its fonts have no glyph for (emoji, CJK, Arabic without a font file) | Each text node against the files of the page's `@font-face` rules and `--font` |
@@ -81,7 +88,7 @@ The first frame is looked at before anything is drawn or encoded, so most pages 
 `--check` looks at nine frames across the video and renders nothing. `--allow <start of a line>[,...]` accepts
 findings (`--allow "font:"`, `--allow all`), for a difference the author has looked at and does not mind.
 
-Of 61 one-feature pages rendered in both engines, 29 are refused, each naming its feature, and the 32 that render
+Of 61 one-feature pages rendered in both engines, 28 are refused, each naming its feature, and the 33 that render
 have a worst frame of SSIM 0.996 or more and no 64x64 part of a frame under 0.86. Before the checks, 20 of the 61
 rendered wrong with an empty list. The walk costs under 0.2 ms a frame on the scenes here.
 
@@ -260,6 +267,10 @@ away stayed on screen. That was the Stylo bug in the patch notes below.
   with the family name of their rule.
 - Blitz: `clip-path: circle(50%)` takes its percentage of the box's diagonal over the square root of two, and
   `inset(... round r)` has its rounded corners.
+- blitz-dom, blitz-paint and anyrender_skia, for 3D transforms: the 4x4 matrix of an element (with its parent's
+  perspective) reduced to the 3x3 that takes its plane to the screen; a layer around the element that carries that
+  matrix as a mark (a path of two points, so that a recorded scene keeps it); and in the Skia painter a stack of
+  such projections that every transform is put under.
 - Stylo: an animation taken off an element after it finished with `fill-mode: forwards` or `both` left its last
   values on the element (the style was cascaded with them, and nothing asked for another cascade). The set is now
   marked when an animation is cancelled. The guard found this on the two-minute scene.
