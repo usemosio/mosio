@@ -43,6 +43,10 @@
     get nodeValue() { return this.__text; } set nodeValue(v) { this.__text = String(v); if (this.__id >= 0) ops.push([this.__id, '#node', this.__text]); }
     get textContent() { return this.__text; } set textContent(v) { this.nodeValue = v; } get data() { return this.__text; } set data(v) { this.nodeValue = v; }
     get parentNode() { return this.__pobj || (this.__p != null ? node(this.__p) : null); }
+    remove() { const p = this.parentNode; if (p) p.removeChild(this); }
+    before(...n) { const p = this.parentNode; if (p) for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, this); }
+    after(...n) { const p = this.parentNode; if (!p) return; const next = this.nextSibling; for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, next); }
+    replaceWith(...n) { const p = this.parentNode; if (!p) return; for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, this); p.removeChild(this); }
   }
   class Element extends Node {
     constructor(id, i) { super(); this.__id = id; this.nodeType = 1; this.__tag = i.tag; this.__svg = !!i.svg; this.__attrs = i.attrs || {}; this.__kids = i.kids || []; this.__p = i.p; this.__style = null; }
@@ -287,7 +291,37 @@
   const [vw, vh] = host('win', '', '', '').split(',').map(Number);
   Object.assign(g, { window: g, self: g, document, innerWidth: vw, innerHeight: vh, outerWidth: vw, outerHeight: vh, devicePixelRatio: 1, scrollX: 0, scrollY: 0, pageXOffset: 0, pageYOffset: 0,
     navigator: { userAgent: 'mosio-next', platform: 'Linux', maxTouchPoints: 0, hardwareConcurrency: 1, language: 'en-US' }, location: { href: 'http://mosio.local/', protocol: 'http:', search: '', hash: '', origin: 'http://mosio.local' },
-    screen: { width: vw, height: vh }, matchMedia: () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }),
+    screen: { width: vw, height: vh }, matchMedia: (q) => {
+      // the page is a screen of the video's size that never changes
+      const px = (v) => { const m = /^(-?[\d.]+)(px|em|rem)?$/.exec(v.trim()); return m ? parseFloat(m[1]) * (m[2] === 'em' || m[2] === 'rem' ? 16 : 1) : NaN; };
+      const one = (t) => {
+        t = t.trim().toLowerCase(); let not = false;
+        if (t.startsWith('not ')) { not = true; t = t.slice(4).trim(); }
+        if (t.startsWith('only ')) t = t.slice(5).trim();
+        const ok = t.split(/\s+and\s+/).every((p) => {
+          p = p.trim();
+          if (p === 'all' || p === 'screen' || p === '') return true;
+          if (p === 'print') return false;
+          const m = /^\(\s*([a-z-]+)\s*(?::\s*([^)]+))?\)$/.exec(p); if (!m) return false;
+          const [, k, v = ''] = m;
+          switch (k) {
+            case 'orientation': return v.trim() === (vw >= vh ? 'landscape' : 'portrait');
+            case 'min-width': return vw >= px(v); case 'max-width': return vw <= px(v); case 'width': return vw === px(v);
+            case 'min-height': return vh >= px(v); case 'max-height': return vh <= px(v); case 'height': return vh === px(v);
+            case 'min-aspect-ratio': case 'max-aspect-ratio': case 'aspect-ratio': { const [a, b = '1'] = v.split('/'); const r = parseFloat(a) / parseFloat(b), have = vw / vh; return k[1] === 'i' ? have >= r : k[1] === 'a' && k[0] === 'm' ? have <= r : Math.abs(have - r) < 1e-6; }
+            case 'prefers-reduced-motion': return v.trim() === 'no-preference';
+            case 'prefers-color-scheme': return v.trim() === 'light';
+            case 'prefers-contrast': return v.trim() === 'no-preference';
+            case 'hover': case 'any-hover': return v.trim() === 'hover';
+            case 'pointer': case 'any-pointer': return v.trim() === 'fine';
+            case 'color': return true;
+            default: return false;
+          }
+        });
+        return ok !== not;
+      };
+      return { media: String(q), matches: String(q).split(',').some(one), onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; } };
+    },
     addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; }, scrollTo() {},
     Node, Element, HTMLElement: Element, SVGElement: class SVGElement {}, Text, Image: class Image {},
     MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } }, ResizeObserver: class { observe() {} unobserve() {} disconnect() {} }, IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
@@ -328,3 +362,28 @@
   for (const n of ['VideoFrame', 'ImageBitmap', 'OffscreenCanvas', 'ImageData']) if (!g[n]) g[n] = class {};
   g.__flush = () => { for (const h of g.__hooks) h(); return pend(); };
 })(globalThis);
+
+// What a page gets from a browser when it has loaded: the DOMContentLoaded and load events (fired once, after the
+// scripts of the page have run), and every element with an id as a variable of that name.
+(() => {
+  const g = globalThis, L = { dcl: [], load: [] };
+  const take = (t, f) => { if (typeof f !== 'function' && !(f && typeof f.handleEvent === 'function')) return false; if (t === 'DOMContentLoaded') L.dcl.push(f); else if (t === 'load') L.load.push(f); else return false; return true; };
+  const da = document.addEventListener; document.addEventListener = function (t, f, ...r) { if (!take(t, f)) return da.call(this, t, f, ...r); };
+  const wa = g.addEventListener; g.addEventListener = function (t, f, ...r) { if (!take(t, f)) return wa && wa.call(this, t, f, ...r); };
+  g.__fireLoad = () => {
+    const ev = (t, on) => ({ type: t, target: on, currentTarget: on, bubbles: false, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {} });
+    const call = (f, on, e) => typeof f === 'function' ? f.call(on, e) : f.handleEvent(e);
+    for (const f of L.dcl.splice(0)) call(f, document, ev('DOMContentLoaded', document));
+    for (const f of L.load.splice(0)) call(f, g, ev('load', g));
+    if (typeof g.onload === 'function') { const f = g.onload; g.onload = null; f.call(g, ev('load', g)); }
+  };
+  g.__idGlobals = () => {
+    for (const el of document.querySelectorAll('[id]')) {
+      const id = el.id;
+      if (!id || id in g || !/^[A-Za-z_$][\w$]*$/.test(id)) continue;
+      Object.defineProperty(g, id, { configurable: true, enumerable: false,
+        get() { return document.getElementById(id); },
+        set(v) { Object.defineProperty(g, id, { value: v, writable: true, configurable: true, enumerable: true }); } });
+    }
+  };
+})();

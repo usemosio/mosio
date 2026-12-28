@@ -153,6 +153,21 @@ of them drawn wrong without a word, with every frame above SSIM 0.97. Each has a
 - the place of an inline-block in a line of text took the letter spacing once more
 - a hidden `<svg width="0" height="0">` that only holds definitions no longer refuses the page
 
+Twenty agents then wrote about 200 scenes of what a video can hold (type, layout, effects, transforms, SVG,
+canvas, WebGL, Pixi, animation libraries, media) and cut each difference down to a small page. Of the 637
+scenes and pages they left, 172 matched Chromium (every frame at SSIM 0.99 or more) before the fixes of that
+day and 270 after; none that matched stopped matching. 156 are still drawn wrong and 108 are refused. Fixed
+from their reports:
+
+- a gradient in a background with its own size or place was drawn around the centre of the box, not of the
+  tile, so a grid of gradient lines was missing; `to top right` and its like point at the corner of the tile
+- an element with an `id` is a global of that name, and `DOMContentLoaded`, `load` and `window.onload` fire
+- `textContent = ""` clears the line that was drawn; a text node has `remove`, `before`, `after`, `replaceWith`
+- `opacity` and `visibility` of an inline element (a word in a `<span>`) are drawn
+- `matchMedia` answers for the size of the video (`gsap.matchMedia` ran nothing)
+- a WebGL texture or drawing buffer that nothing was written to is transparent black, not what was in memory
+- `--allow` is heeded by `mnext project`
+
 The worst frame of the five videos went from 0.974-0.996 to 0.978-0.997; the pages above from 0.91-0.97 to
 0.994-0.9995. Render time did not change (old and new binary in turn, same machine).
 

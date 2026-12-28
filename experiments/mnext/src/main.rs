@@ -312,7 +312,9 @@ impl State {
             "settext" => {
                 let mut m = self.doc.mutate();
                 m.remove_and_drop_all_children(id());
-                let t = if b.is_empty() { None } else { let t = m.create_text_node(b); m.append_children(id(), &[t]); Some(t) };
+                // an element emptied of its text keeps an empty text node (the page does not see it): without one the
+                // line that was there stays drawn
+                let t = if b.is_empty() { let t = m.create_text_node(""); m.append_children(id(), &[t]); None } else { let t = m.create_text_node(b); m.append_children(id(), &[t]); Some(t) };
                 drop(m);
                 self.dirty = true;
                 t.map(|t| t.as_u64().to_string()).unwrap_or_default()
@@ -840,7 +842,9 @@ fn main() {
     context.global(scope).set(scope, key.into(), f.into());
     run(scope, include_str!("media.js"), "media");
     let t_js = Instant::now();
+    run(scope, "__idGlobals()", "ids");
     for (name, src, module) in scripts(&html, &files) { if !name.starts_with("/_lib/") && (src.contains("transition") || src.contains("animation") || src.contains(".animate(")) { TIMED.store(true, std::sync::atomic::Ordering::Relaxed); } if module { run_module(scope, &src, &name); } else { run(scope, &src, &name); } }
+    run(scope, "__fireLoad()", "load");
     let ops = run(scope, "__flush()", "flush");
     st().apply(&ops);
     st().show_canvases();
@@ -882,7 +886,7 @@ fn main() {
         st().media.videos.clear();
         let blocking = st().blocking();
         if !blocking.is_empty() { refuse(&blocking, out.as_deref()); }
-        if flag("--check") { println!("{}", json!({ "rendered": false, "unsupported": st().unsup, "checked_frames": 9.min(frames) })); return; }
+        if flag("--check") { println!("{}", json!({ "rendered": false, "unsupported": st().blocking(), "checked_frames": 9.min(frames) })); return; }
     }
     let t_all = Instant::now();
     let mut stats = json!({});

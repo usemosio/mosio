@@ -162,8 +162,9 @@ impl Gl {
         // SAFETY: plain EGL calls with valid handles and EGL_NONE-terminated lists
         unsafe {
             (d.egl.BindAPI)(0x30A0);
-            // major version, minor 0, EGL_CONTEXT_WEBGL_COMPATIBILITY_ANGLE
-            let ctx = (d.egl.CreateContext)(d.dpy, cfg, std::ptr::null_mut(), [0x3098, if version == 2 { 3 } else { 2 }, 0x30FB, 0, 0x33AC, 1, 0x3038].as_ptr());
+            // major version, minor 0, EGL_CONTEXT_WEBGL_COMPATIBILITY_ANGLE, EGL_ROBUST_RESOURCE_INITIALIZATION_ANGLE
+            // (a texture or renderbuffer made without data is all zeros, as WebGL says, not what the memory held)
+            let ctx = (d.egl.CreateContext)(d.dpy, cfg, std::ptr::null_mut(), [0x3098, if version == 2 { 3 } else { 2 }, 0x30FB, 0, 0x33AC, 1, 0x3453, 1, 0x3038].as_ptr());
             if ctx.is_null() { return Err(format!("ANGLE: no context (EGL error {:#x})", (d.egl.GetError)())); }
             let mut g = Gl { ctx, surf: std::ptr::null_mut(), cfg, w: 0, h: 0, alpha, premul, flip_y: false, premul_upload: false, dirty: true, id };
             g.resize(d, w, h);
@@ -180,7 +181,9 @@ impl Gl {
         if (w, h) == (self.w, self.h) && !self.surf.is_null() { return; }
         // SAFETY: valid display, config and context
         unsafe {
-            let surf = (d.egl.CreatePbufferSurface)(d.dpy, self.cfg, [0x3057, w, 0x3056, h, 0x3038].as_ptr());
+            // a new drawing buffer is all zeros too (EGL_ROBUST_RESOURCE_INITIALIZATION_ANGLE)
+            let mut surf = (d.egl.CreatePbufferSurface)(d.dpy, self.cfg, [0x3057, w, 0x3056, h, 0x3453, 1, 0x3038].as_ptr());
+            if surf.is_null() { surf = (d.egl.CreatePbufferSurface)(d.dpy, self.cfg, [0x3057, w, 0x3056, h, 0x3038].as_ptr()); }
             (d.egl.MakeCurrent)(d.dpy, surf, surf, self.ctx);
             if !self.surf.is_null() { (d.egl.DestroySurface)(d.dpy, self.surf); }
             self.surf = surf;
