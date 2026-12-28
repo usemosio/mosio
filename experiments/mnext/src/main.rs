@@ -290,9 +290,9 @@ impl State {
             "root" => self.doc.root_element().id.as_u64().to_string(),
             "win" => format!("{},{}", self.w, self.h),
             // the length of an SVG path, all its pieces together, and the point at a distance along it
-            "pathlen" => skia_safe::Path::from_svg(a).map(|p| { let mut m = skia_safe::PathMeasure::new(&p, false, None); let mut len = 0.0; loop { len += m.length(); if !m.next_contour() { break; } } len.to_string() }).unwrap_or("0".into()),
+            "pathlen" => skia_safe::Path::from_svg(a).map(|p| { let mut m = skia_safe::PathMeasure::new(&p, false, Some(PATH_RES)); let mut len = 0.0; loop { len += m.length(); if !m.next_contour() { break; } } len.to_string() }).unwrap_or("0".into()),
             "pathpoint" => skia_safe::Path::from_svg(a).and_then(|p| {
-                let mut m = skia_safe::PathMeasure::new(&p, false, None);
+                let mut m = skia_safe::PathMeasure::new(&p, false, Some(PATH_RES));
                 let mut at: f32 = b.parse().unwrap_or(0.0);
                 loop {
                     let len = m.length();
@@ -744,6 +744,10 @@ fn scripts(html: &str, files: &Files) -> Vec<(String, String, bool)> {
     out.sort_by_key(|s| s.2);
     out
 }
+
+/// How finely a path is cut into lines for measuring: at 1 a curve comes out up to 0.15% shorter than in Chromium,
+/// and GSAP then leaves dots of a dash at the start of a line that is not drawn yet.
+const PATH_RES: f32 = 64.0;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();

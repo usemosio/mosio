@@ -140,6 +140,22 @@ Of 93 one-feature pages rendered in both engines, 12 are refused, each naming it
 have a worst frame of SSIM 0.987 or more and no 64x64 part of a frame under 0.82. Before the checks, 20 of the 61
 rendered wrong with an empty list. The walk costs under 0.2 ms a frame on the scenes here.
 
+Five real videos (45 to 60 s each) and two recipe examples, rendered whole in both engines, found these, all
+of them drawn wrong without a word, with every frame above SSIM 0.97. Each has a small page that shows it:
+
+- a box with a transform, an opacity or a filter and no `position` was painted under the background of the box
+  after it; it is painted with the positioned boxes now
+- `vector-effect: non-scaling-stroke`: the stroke width and the dashes keep the size that was written, whatever
+  the SVG is scaled by (not yet under a CSS transform of an ancestor)
+- `clip-path` cuts the element's own outer shadow and outline, and they fade and blur with the element
+- an element with `opacity` or `filter` (a `blur(0px)` that GSAP leaves behind too) no longer cuts off what
+  reaches out of its box
+- the place of an inline-block in a line of text took the letter spacing once more
+- a hidden `<svg width="0" height="0">` that only holds definitions no longer refuses the page
+
+The worst frame of the five videos went from 0.974-0.996 to 0.978-0.997; the pages above from 0.91-0.97 to
+0.994-0.9995. Render time did not change (old and new binary in turn, same machine).
+
 Still refused: text in columns, vertical text, `::first-letter` and `::first-line`, `hyphens: auto`, form controls,
 `box-decoration-break: clone`, `iframe`, and the two things above that Chromium itself does by the order its fonts
 arrive in (canvas text and a scroll position set before the fonts are there).
