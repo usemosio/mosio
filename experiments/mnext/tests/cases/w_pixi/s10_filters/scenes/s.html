@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#101018}#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}canvas{position:absolute;left:0;top:0}</style></head><body><div id="root"></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script src="/assets/js/pixi.min.js"></script><script>
+const W=1080,H=1920,D=2.0;let _s=7;const rnd=()=>{_s=(_s*16807)%2147483647;return _s/2147483647;};
+(async()=>{const hold=window.__mosio?__mosio.delayFrame("pixi"):null;
+try{await document.fonts.load('700 40px Inter');
+const app=new PIXI.Application();await app.init(Object.assign({width:W,height:H,background:0x101828,antialias:true,autoStart:false,preference:"webgl",preserveDrawingBuffer:true},{}));app.ticker.stop();
+document.getElementById("root").appendChild(app.canvas);if(document.querySelector("#cap"))document.getElementById("root").prepend(app.canvas);const S=app.stage;
+const T=(text,style,x=0,y=0,ax=.5)=>{const o=new PIXI.Text({text,style:Object.assign({fontFamily:'Inter',fontWeight:'700',fill:0xffffff,fontSize:48},style)});o.anchor.set(ax,.5);o.position.set(x,y);return o;};
+const _im=async u=>{const i=new Image();i.src=u;await i.decode();return PIXI.Texture.from(i);};const [photo,prod]=await Promise.all([_im('/assets/img/photo.jpg'),_im('/assets/img/product-1.png')]);
+
+const cell=(i,label,filters)=>{const x=40+(i%2)*520,y=80+Math.floor(i/2)*460;const c=new PIXI.Container();const p=new PIXI.Sprite(prod);p.width=460;p.height=345;c.addChild(p);c.position.set(x,y);c.filters=filters;S.addChild(c,T(label,{fontSize:40},x+230,y+390));return c;};
+const blur=new PIXI.BlurFilter({strength:12,quality:4});const cm=new PIXI.ColorMatrixFilter();const sep=new PIXI.ColorMatrixFilter();sep.sepia();const gray=new PIXI.ColorMatrixFilter();gray.grayscale(.5);
+const noise=new PIXI.NoiseFilter({noise:.4,seed:.42});const al=new PIXI.AlphaFilter({alpha:.45});const bx=new PIXI.BlurFilter({strengthX:30,strengthY:0,quality:3});const br=new PIXI.ColorMatrixFilter();br.brightness(1.5);br.contrast(.5,true);
+cell(0,'blur',[blur]);cell(1,'hue rotate',[cm]);cell(2,'sepia',[sep]);cell(3,'grayscale',[gray]);cell(4,'noise',[noise]);cell(5,'alpha',[al]);cell(6,'motion blur x',[bx]);const c7=cell(7,'bright+contrast',[br]);
+function draw(t){blur.strength=12*(1-Math.min(1,t/1.5));cm.reset();cm.hue(t*120,false);bx.strengthX=30*Math.abs(Math.cos(t*2));}
+
+const tl=gsap.timeline({paused:true});const st={t:0};const R=()=>{draw(st.t);app.render();};tl.to(st,{t:D,duration:D,ease:"none",onUpdate:R});R();window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);
+}catch(e){console.error("SCENE ERROR "+(e&&e.stack||e));throw e;}
+if(hold)hold.done();})();</script></body></html>

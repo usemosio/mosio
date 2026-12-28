@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1920px;height:1080px;overflow:hidden;background:#0f1222}
+#root{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff;background:#0f1222}
+.n rect{fill:#1d2b53;stroke:#8ecae6;stroke-width:4}.n text{fill:#fff;font-size:54px;text-anchor:middle;dominant-baseline:middle}.e{fill:none;stroke:#fff;stroke-width:8}</style></head><body><div id="root"><svg width="1920" height="1080" viewBox="0 0 1920 1080" ><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#ffd166"/></marker>
+<marker id="dot" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="30" markerHeight="30" markerUnits="userSpaceOnUse"><circle cx="5" cy="5" r="4" fill="#06d6a0"/></marker>
+<marker id="ctx" refX="6" refY="6" markerWidth="12" markerHeight="12" orient="auto"><path d="M0 0 12 6 0 12 4 6z" fill="context-stroke"/></marker>
+<marker id="fix" refX="0" refY="5" markerWidth="10" markerHeight="10" orient="45"><rect width="10" height="10" fill="#ef476f"/></marker></defs><g class="n"><rect x="100" y="200" width="340" height="140" rx="26"/><text x="270" y="272">Pesan</text></g><g class="n"><rect x="790" y="200" width="340" height="140" rx="26"/><text x="960" y="272">Bayar</text></g><g class="n"><rect x="1480" y="200" width="340" height="140" rx="26"/><text x="1650" y="272">Kirim</text></g>
+<path class="e" d="M440 270 H 780" marker-end="url(#ar)"/><path class="e" id="e2" d="M1130 270 C 1250 100, 1350 100, 1480 270" marker-end="url(#ar)" marker-start="url(#ar)"/>
+<polyline class="e" points="270,340 270,600 700,500 960,700 1300,520 1650,640 1650,350" marker-start="url(#dot)" marker-mid="url(#dot)" marker-end="url(#ar)"/>
+<path d="M200 800 Q 600 700 900 850" fill="none" stroke="#c77dff" stroke-width="10" marker-end="url(#ctx)"/><line x1="1000" y1="850" x2="1500" y2="800" stroke="#4cc9f0" stroke-width="8" marker-end="url(#ctx)"/>
+<line x1="1560" y1="900" x2="1800" y2="900" stroke="#fff" stroke-width="5" marker-start="url(#fix)" style="marker-end:url(#ar)"/>
+<path id="grow" d="M150 980 C 600 1080, 1200 900, 1750 1000" fill="none" stroke="#fff" stroke-width="8" marker-end="url(#ar)"/></svg></div>
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>const tl=gsap.timeline({paused:true});
+tl.from(".n",{scale:0,transformOrigin:"center",stagger:.2,duration:.4,ease:"back.out(2)"},0);const g=document.getElementById("grow"),L=g.getTotalLength(),o={t:0};
+tl.to(o,{t:1,duration:1.6,ease:"none",onUpdate(){const p=g.getPointAtLength(L*o.t);},},0);tl.fromTo("#e2",{strokeDasharray:500,strokeDashoffset:500},{strokeDashoffset:0,duration:1},.4);
+tl.to({},{duration:2.0},0);window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

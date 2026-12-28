@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1920px;height:1080px;overflow:hidden;background:#0f1222}
+#root{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff;background:#0f1222}
+</style></head><body><div id="root"><svg width="1920" height="1080" viewBox="0 0 1920 1080" ><rect id="r" x="100" y="100" width="160" height="160" rx="0" fill="#ef476f"/><circle id="c" cx="500" cy="180" r="40" fill="#06d6a0" stroke="#fff" stroke-width="0"/>
+<polygon id="p" points="960,80 1000,180 920,180" fill="#ffd166"/><path id="m" d="M1300 100 L1500 100 L1500 300 L1300 300 Z" fill="#8ecae6"/>
+<ellipse id="e" cx="300" cy="600" rx="50" ry="120" fill="none" stroke="#c77dff" stroke-width="20"/><line id="l" x1="600" y1="500" x2="650" y2="500" stroke="#fff" stroke-width="16" stroke-linecap="round"/>
+<polyline id="pl" points="900,700 1000,700 1100,700 1200,700 1300,700" fill="none" stroke="#06d6a0" stroke-width="14" stroke-linejoin="bevel"/>
+<rect id="o" x="1450" y="500" width="300" height="300" fill="#ffd166" fill-opacity="1" stroke="#ef476f" stroke-width="40" stroke-opacity="1"/>
+<circle id="g1" cx="200" cy="900" r="80"/><text id="tx" x="400" y="930" font-size="90" fill="#fff">Diskon</text></svg></div>
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>const tl=gsap.timeline({paused:true});
+tl.to("#r",{attr:{x:300,y:140,width:260,rx:80},fill:"#8338ec",duration:1.5},0);tl.to("#c",{attr:{cx:760,r:130,"stroke-width":24},fill:"#ffbe0b",duration:1.5},0);
+tl.to("#p",{attr:{points:"960,80 1120,320 800,320"},duration:1.5},0);tl.to("#m",{attr:{d:"M1400 60 L1640 200 L1520 380 L1220 240 Z"},fill:"#fb5607",duration:1.5},0);
+tl.to("#e",{attr:{rx:180,ry:60},stroke:"#3a86ff",strokeWidth:40,duration:1.5},0);tl.to("#l",{attr:{x2:820,y2:720},duration:1.2},0);
+tl.to("#pl",{attr:{points:"900,760 1000,600 1100,720 1200,520 1300,640"},duration:1.2},0);tl.to("#o",{attr:{"fill-opacity":.2,"stroke-opacity":.4},duration:1.2},0);
+tl.fromTo("#g1",{fill:"#ff006e",x:0},{fill:"#06d6a0",x:60,y:-60,scale:1.4,transformOrigin:"left top",duration:1.5},0);tl.fromTo("#tx",{opacity:0,y:60,scale:.5,transformOrigin:"0% 100%"},{opacity:1,y:0,scale:1.3,fill:"#ffd166",duration:1},.3);
+tl.to({},{duration:2.0},0);window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

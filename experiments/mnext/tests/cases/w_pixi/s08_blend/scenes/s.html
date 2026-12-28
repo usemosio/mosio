@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#101018}#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}canvas{position:absolute;left:0;top:0}</style></head><body><div id="root"></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script src="/assets/js/pixi.min.js"></script><script>
+const W=1080,H=1920,D=2.0;let _s=7;const rnd=()=>{_s=(_s*16807)%2147483647;return _s/2147483647;};
+(async()=>{const hold=window.__mosio?__mosio.delayFrame("pixi"):null;
+try{await document.fonts.load('700 40px Inter');
+const app=new PIXI.Application();await app.init(Object.assign({width:W,height:H,background:0x101828,antialias:true,autoStart:false,preference:"webgl",preserveDrawingBuffer:true},{useBackBuffer:true}));app.ticker.stop();
+document.getElementById("root").appendChild(app.canvas);if(document.querySelector("#cap"))document.getElementById("root").prepend(app.canvas);const S=app.stage;
+const T=(text,style,x=0,y=0,ax=.5)=>{const o=new PIXI.Text({text,style:Object.assign({fontFamily:'Inter',fontWeight:'700',fill:0xffffff,fontSize:48},style)});o.anchor.set(ax,.5);o.position.set(x,y);return o;};
+const _im=async u=>{const i=new Image();i.src=u;await i.decode();return PIXI.Texture.from(i);};const [photo,prod]=await Promise.all([_im('/assets/img/photo.jpg'),_im('/assets/img/product-1.png')]);
+
+const bg=new PIXI.Sprite(photo);bg.width=W;bg.height=H;S.addChild(bg);const orbs=[];
+const modes=['normal','add','multiply','screen','overlay','darken','lighten','color-dodge','color-burn','hard-light','soft-light','difference'];
+modes.forEach((m,i)=>{const x=200+(i%3)*340,y=250+Math.floor(i/3)*420;const c=new PIXI.Graphics().circle(0,0,150).fill(0xff5a36).circle(90,60,100).fill(0x2ec4ff);c.position.set(x,y);c.blendMode=m;S.addChild(c);S.addChild(T(m,{fontSize:40,stroke:{color:0,width:8}},x,y+190));orbs.push(c);});
+function draw(t){orbs.forEach((c,i)=>{c.scale.set(.85+.15*Math.sin(t*3+i));c.rotation=t+i;});}
+
+const tl=gsap.timeline({paused:true});const st={t:0};const R=()=>{draw(st.t);app.render();};tl.to(st,{t:D,duration:D,ease:"none",onUpdate:R});R();window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);
+}catch(e){console.error("SCENE ERROR "+(e&&e.stack||e));throw e;}
+if(hold)hold.done();})();</script></body></html>

@@ -1,0 +1,42 @@
+{
+ "assets": [
+  "assets/fonts/Inter-Bold.otf",
+  "assets/img/photo.jpg",
+  "assets/img/product-1.png",
+  "assets/js/pixi.min.js",
+  "assets/bg.mp4"
+ ],
+ "background": "#101018",
+ "fps": 30,
+ "height": 720,
+ "width": 1280,
+ "libraries": [
+  "gsap@3.15.1"
+ ],
+ "mosio": 0,
+ "name": "s19_video",
+ "seed": 1,
+ "output": {
+  "default": {
+   "codec": "h264",
+   "crf": 18,
+   "gop_frames": 60,
+   "pix_fmt": "yuv420p",
+   "preset": "faster"
+  },
+  "ref": {
+   "codec": "h264",
+   "crf": 0,
+   "gop_frames": 60,
+   "pix_fmt": "yuv420p",
+   "preset": "ultrafast"
+  }
+ },
+ "scenes": [
+  {
+   "frames": 60,
+   "id": "s",
+   "src": "scenes/s.html"
+  }
+ ]
+}

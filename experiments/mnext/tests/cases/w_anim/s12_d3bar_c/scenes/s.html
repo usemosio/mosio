@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:800;src:url("/assets/fonts/Inter-ExtraBold.otf") format("opentype")}@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}@font-face{font-family:"Inter";font-weight:400;src:url("/assets/fonts/Inter-Regular.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#101018}#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}#root{background:#0f172a}.title{font-size:72px;font-weight:800;fill:#fff}text{font-family:Inter;fill:#cbd5e1}.domain,.tick line{stroke:#475569;stroke-width:2}svg{position:absolute;left:0;top:0}.tick text{font-size:30px}.val{font-size:36px;font-weight:700;fill:#fff}</style></head><body><div id="root"><svg width="1080" height="1920"></svg></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script src="/_lib/d3@7.9.0/d3.min.js"></script><script>const tl=gsap.timeline({paused:true});
+const svg=d3.select('svg');svg.append('text').attr('class','title').attr('x',80).attr('y',170).text('Revenue by month');
+ const data=[['Jan',32],['Feb',45],['Mar',41],['Apr',58],['May',72],['Jun',96]];
+ const x=d3.scaleBand(data.map(d=>d[0]),[140,1000]).padding(.25),y=d3.scaleLinear([0,100],[900,280]);
+ const ax=svg.append('g').attr('transform','translate(0,900)').call(d3.axisBottom(x)),ay=svg.append('g').attr('transform','translate(140,0)').call(d3.axisLeft(y).ticks(5).tickFormat(d=>'$'+d+'k'));
+ svg.append('g').selectAll('line').data(y.ticks(5)).enter().append('line').attr('x1',140).attr('x2',1000).attr('y1',y).attr('y2',y).attr('stroke','#334155').attr('stroke-dasharray','8 8');
+ const bars=svg.selectAll('rect').data(data).enter().append('rect').attr('x',d=>x(d[0])).attr('width',x.bandwidth()).attr('rx',14).attr('fill',(d,i)=>d3.interpolateViridis(.25+i/8));
+ const vals=svg.selectAll('.val').data(data).enter().append('text').attr('class','val').attr('text-anchor','middle').attr('x',d=>x(d[0])+x.bandwidth()/2);
+ // line chart
+ const x2=d3.scalePoint(d3.range(12),[140,1000]),y2=d3.scaleLinear([0,60],[1750,1150]);
+ svg.append('g').attr('transform','translate(0,1750)').call(d3.axisBottom(x2).tickFormat(i=>'W'+(i+1)));
+ const pts=[8,14,11,22,19,30,28,39,33,45,50,57];
+ const area=d3.area().x((d,i)=>x2(i)).y0(1750).y1(d=>y2(d)).curve(d3.curveMonotoneX),line=d3.line().x((d,i)=>x2(i)).y(d=>y2(d)).curve(d3.curveCatmullRom);
+ const defs=svg.append('defs');const lg=defs.append('linearGradient').attr('id','g').attr('x1',0).attr('y1',0).attr('x2',0).attr('y2',1);lg.append('stop').attr('offset','0').attr('stop-color','#38bdf8').attr('stop-opacity',.6);lg.append('stop').attr('offset','1').attr('stop-color','#38bdf8').attr('stop-opacity',0);
+ const clip=defs.append('clipPath').attr('id','c').append('rect').attr('x',120).attr('y',1100).attr('height',660).attr('width',0);
+ const g=svg.append('g');g.append('path').attr('d',area(pts)).attr('fill','url(#g)');const lp=g.append('path').attr('d',line(pts)).attr('fill','none').attr('stroke','#38bdf8').attr('stroke-width',8);
+ const dot=svg.append('path').attr('d',d3.symbol(d3.symbolStar,600)()).attr('fill','#fde047');
+ const lab=svg.append('text').attr('class','val').attr('text-anchor','end');
+ const st={t:0};function draw(){const t=st.t;bars.attr('y',(d,i)=>{const k=d3.easeCubicOut(Math.max(0,Math.min(1,(t-i*.1)/.8)));return y(d[1]*k)}).attr('height',(d,i)=>900-y(d[1]*d3.easeCubicOut(Math.max(0,Math.min(1,(t-i*.1)/.8)))));
+  vals.attr('y',(d,i)=>y(d[1]*d3.easeCubicOut(Math.max(0,Math.min(1,(t-i*.1)/.8))))-16).text((d,i)=>'$'+d3.format('.0f')(d[1]*d3.easeCubicOut(Math.max(0,Math.min(1,(t-i*.1)/.8))))+'k');
+  const u=Math.max(0,Math.min(1,(t-.8)/1.8));clip.attr('width',20+880*u);const L=lp.node().getTotalLength(),p=lp.node().getPointAtLength(L*u);dot.attr('transform',`translate(${p.x},${p.y}) rotate(${u*360})`);lab.attr('x',p.x-10).attr('y',p.y-36).text(d3.format(',.1f')(y2.invert(p.y))+'k users')}
+ tl.to(st,{t:3,duration:3,ease:'none',onUpdate:draw},0);draw();
+tl.to({},{duration:0.001},2.999000);window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

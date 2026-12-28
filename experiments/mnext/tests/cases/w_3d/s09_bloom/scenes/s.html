@@ -1,0 +1,16 @@
+<!doctype html><html><head><meta charset="utf-8"><script type="importmap">{"imports":{"three":"/_lib/three@0.187.0/build/three.module.js","three/addons/":"/_lib/three@0.187.0/examples/jsm/"}}</script><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#101018}#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}canvas{display:block}.h{position:absolute;bottom:220px;width:100%;text-align:center;font-size:110px;text-shadow:0 0 20px #ff2bd6,0 0 60px #ff2bd6}small{font-size:70px;color:#ffe52b}canvas{position:absolute}</style></head><body><div id="root"><canvas id="c" width="1080" height="1920"></canvas><div class="h">NEON NIGHT<br><small>SALE 50%</small></div></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script type="module">const R=(s=>()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296})(7);
+const c=document.getElementById("c");
+import * as THREE from 'three';
+
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+const r=new THREE.WebGLRenderer({canvas:c,antialias:true});r.setSize(1080,1920,false);r.toneMapping=THREE.ReinhardToneMapping;
+const sc=new THREE.Scene();sc.background=new THREE.Color('#05020d');const cam=new THREE.PerspectiveCamera(45,1080/1920,.1,50);cam.position.z=9;
+const ms=['#ff2bd6','#2bf0ff','#ffe52b'].map((col,i)=>{const m=new THREE.Mesh(new THREE.TorusGeometry(1.2+i*.55,.05,16,128),new THREE.MeshBasicMaterial({color:col}));sc.add(m);return m});
+const ico=new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(.8,1)),new THREE.LineBasicMaterial({color:'#fff'}));sc.add(ico);
+const comp=new EffectComposer(r);comp.addPass(new RenderPass(sc,cam));comp.addPass(new UnrealBloomPass(new THREE.Vector2(1080,1920),1.2,.5,.1));comp.addPass(new OutputPass());
+function draw(t){ms.forEach((m,i)=>m.rotation.set(t*(i+1)*.6,t*.8+i,0));ico.rotation.y=t*2;comp.render();}
+
+const tl=gsap.timeline({paused:true});const st={t:0};tl.to(st,{t:2,duration:2,ease:"none",onUpdate:()=>draw(st.t)});if(window.anim)anim(tl);draw(0);window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

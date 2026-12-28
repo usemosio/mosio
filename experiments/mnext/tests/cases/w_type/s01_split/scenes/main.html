@@ -1,0 +1,25 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:"Inter";font-weight:400;font-style:normal;src:url("/assets/fonts/Inter-Regular.otf")}
+@font-face{font-family:"Inter";font-weight:700;font-style:normal;src:url("/assets/fonts/Inter-Bold.otf")}
+@font-face{font-family:"Inter";font-weight:900;font-style:normal;src:url("/assets/fonts/Inter-Black.otf")}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#0f172a}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;color:#f8fafc}
+
+h1{position:absolute;left:80px;top:260px;width:920px;font-weight:900;font-size:128px;line-height:1.02;letter-spacing:-3px}
+.ch{display:inline-block}.wd{display:inline-block;white-space:nowrap}
+.mask{position:absolute;left:80px;top:820px;width:920px;font-weight:700;font-size:74px;line-height:1.2}
+.ln{display:block;overflow:hidden}.ln>span{display:block}
+.sub{position:absolute;left:80px;top:1300px;width:920px;font-size:44px;line-height:1.5;color:#94a3b8}
+.sub span{display:inline-block;filter:blur(0px)}</style></head><body><div id="root"><h1 id="h">Diskon Akhir Tahun sampai 70%</h1>
+<div class="mask"><span class="ln"><span>Belanja hemat,</span></span><span class="ln"><span>gratis ongkir</span></span><span class="ln"><span>ke seluruh Indonesia.</span></span></div>
+<p class="sub" id="s">Berlaku 28–31 Desember, selama persediaan masih ada. Syarat &amp; ketentuan berlaku.</p></div><script>
+const tl=gsap.timeline({paused:true});
+const h=document.getElementById('h');
+h.innerHTML=h.textContent.split(' ').map(w=>'<span class="wd">'+[...w].map(c=>'<span class="ch">'+c+'</span>').join('')+'</span>').join(' ');
+const s=document.getElementById('s');s.innerHTML=s.textContent.split(' ').map(w=>'<span>'+w+'</span>').join(' ');
+tl.fromTo('.ch',{y:90,opacity:0,rotation:12},{y:0,opacity:1,rotation:0,duration:.5,ease:'back.out(1.7)',stagger:.025},0.1);
+tl.fromTo('.ln>span',{yPercent:110},{yPercent:0,duration:.6,ease:'power4.out',stagger:.15},0.6);
+tl.fromTo('.sub span',{opacity:0,filter:'blur(12px)'},{opacity:1,filter:'blur(0px)',duration:.4,stagger:.04},1.0);
+tl.to({},{duration:0.01},2.490000);
+__mosio.timeline(tl);
+</script></body></html>

@@ -1,0 +1,41 @@
+{
+ "assets": [
+  "assets/fonts/Inter-Bold.otf",
+  "assets/fonts/Inter-ExtraBold.otf",
+  "assets/fonts/Inter-Regular.otf",
+  "assets/fonts/Serif.ttf"
+ ],
+ "background": "#101018",
+ "fps": 30,
+ "height": 360,
+ "width": 640,
+ "libraries": [
+  "gsap@3.15.1"
+ ],
+ "mosio": 0,
+ "name": "repro_gco_fresh",
+ "output": {
+  "default": {
+   "codec": "h264",
+   "crf": 18,
+   "gop_frames": 60,
+   "pix_fmt": "yuv420p",
+   "preset": "faster"
+  },
+  "ref": {
+   "codec": "h264",
+   "crf": 0,
+   "gop_frames": 60,
+   "pix_fmt": "yuv420p",
+   "preset": "ultrafast"
+  }
+ },
+ "scenes": [
+  {
+   "frames": 10,
+   "id": "s",
+   "src": "scenes/s.html"
+  }
+ ],
+ "seed": 1
+}

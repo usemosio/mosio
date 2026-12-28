@@ -1,0 +1,10 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:"Inter";font-weight:900;font-style:normal;src:url("/assets/fonts/Inter-Black.otf")}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#202030}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:"Inter",sans-serif;color:#f8fafc}
+h1{position:absolute;left:20px;top:60px;font-size:80px;font-weight:900;letter-spacing:-6px;white-space:nowrap}h1 span{display:inline-block}</style></head><body><div id="root"><h1 id="h">Diskon Akhir</h1><h1 style="top:200px">Diskon Akhir</h1></div><script>
+const tl=gsap.timeline({paused:true});
+const h=document.getElementById('h');h.innerHTML=h.textContent.split(' ').map(w=>'<span>'+[...w].map(c=>'<span>'+c+'</span>').join('')+'</span>').join(' ');
+tl.to({},{duration:0.01},0.323333);
+__mosio.timeline(tl);
+</script></body></html>

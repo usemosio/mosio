@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:400;src:url("/assets/fonts/Inter-Regular.otf")}@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf")}@font-face{font-family:"Inter";font-weight:800;src:url("/assets/fonts/Inter-ExtraBold.otf")}@font-face{font-family:"Ser";font-weight:700;font-style:italic;src:url("/assets/fonts/Serif.ttf")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#101018}#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:Inter,sans-serif;font-weight:700;color:#fff}canvas{position:absolute;left:0;top:0}</style></head><body><div id="root"><canvas id="c" width="1080" height="1920"></canvas></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>const $=s=>document.querySelector(s);const W=1080,H=1920,D=2;
+function rng(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),ease=v=>1-Math.pow(1-clamp(v),3),TAU=Math.PI*2;
+function img(n){const i=new Image();i.src='/assets/img/'+n;return i}
+const x=$('#c').getContext('2d');
+const heart=new Path2D('M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z');
+const bolt=new Path2D('M13,2 L3,14 h9 l-1,8 10-12 h-9 z'),arcs=new Path2D('M10 80 A 45 45 0 0 0 95 80 S 150 10 180 80 Q 210 150 240 80 T 300 80 H320 v40 a20 30 30 1 1 -40 10 Z');
+function draw(t){x.fillStyle='#fdf0e6';x.fillRect(0,0,W,H);
+x.save();x.translate(270,260);const s=14+Math.sin(t*8);x.scale(s,s);x.translate(-12,-12);x.fillStyle='#e63946';x.fill(heart);x.restore();
+x.save();x.translate(650,100);x.scale(15,15);x.lineWidth=1.2;x.lineJoin='round';x.fillStyle='#ffb703';x.strokeStyle='#222';x.fill(bolt);x.stroke(bolt);x.restore();
+x.save();x.translate(40,420);x.scale(3,3);x.fillStyle='rgba(42,157,143,.4)';x.strokeStyle='#264653';x.lineWidth=3;x.fill(arcs);x.stroke(arcs);x.restore();
+x.fillStyle='#457b9d';x.beginPath();for(let i=0;i<10;i++){const r=i%2?70:170,a=i/10*TAU+t;x.lineTo(260+Math.cos(a)*r,960+Math.sin(a)*r)}x.closePath();x.fill();
+x.beginPath();for(let i=0;i<5;i++){const a=i*2/5*TAU-1.57;x.lineTo(720+Math.cos(a)*180,960+Math.sin(a)*180)}x.closePath();x.fill('evenodd');
+['butt','round','square'].forEach((c,i)=>{x.lineCap=c;x.lineWidth=40;x.strokeStyle='#222';x.beginPath();x.moveTo(80,1200+i*70);x.lineTo(80+400*ease(t),1200+i*70);x.stroke()});x.lineCap='butt';
+['miter','round','bevel'].forEach((j,i)=>{x.lineJoin=j;x.lineWidth=36;x.beginPath();x.moveTo(600,1240+i*90);x.lineTo(750,1180+i*90);x.lineTo(900,1240+i*90);x.stroke()});x.lineJoin='miter';x.miterLimit=2;x.beginPath();x.moveTo(930,1180);x.lineTo(960,1400);x.lineTo(990,1180);x.stroke();x.miterLimit=10;
+x.lineWidth=8;x.strokeStyle='#e76f51';x.beginPath();x.ellipse(250,1560,190,90,t,0,TAU*ease(t/1.5));x.stroke();x.beginPath();x.moveTo(500,1480);x.arcTo(760,1480,760,1700,90);x.lineTo(760,1700);x.stroke();
+x.fillStyle='#264653';x.beginPath();x.roundRect(800,1480,240,200,[60,10]);x.fill();x.beginPath();x.roundRect(1040,1880,-240,-150,{x:80,y:40});x.fill();
+const p=new Path2D();p.addPath(heart,new DOMMatrix().translate(80,1700).scale(8));x.fill(p);const hit=x.isPointInPath(p,176,1780),hs=x.isPointInStroke(heart,2,8.5);x.font='700 40px Inter';x.fillText('hit='+hit+' stroke='+hs,330,1840);
+x.save();x.clip(p);x.fillStyle='#ffd166';x.fillRect(80,1700,200*t/D,200);x.restore();
+x.beginPath();x.rect(560,1750,200,140);x.moveTo(720,1820);x.arc(660,1820,50,0,TAU,true);x.fill()}
+const tl=gsap.timeline({paused:true});const st={t:0};tl.to(st,{t:D,duration:D,ease:"none",onUpdate:()=>draw(st.t)});
+window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);
+Promise.all([document.fonts.load('400 40px Inter'),document.fonts.load('700 40px Inter'),document.fonts.load('800 40px Inter'),document.fonts.load('italic 700 40px Ser'),...[...document.querySelectorAll('img')].map(i=>i.decode?i.decode():new Promise(r=>i.complete?r():(i.onload=r))),...(window.WAIT||[])]).then(()=>document.fonts.ready).then(()=>{window.init&&init();draw(st.t)});
+</script></body></html>

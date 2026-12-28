@@ -1,0 +1,43 @@
+{
+ "mosio": 0,
+ "name": "s07_justify",
+ "width": 1080,
+ "height": 1920,
+ "fps": 30,
+ "seed": 1,
+ "background": "#faf7f2",
+ "libraries": [
+  "gsap@3.15.1"
+ ],
+ "shared": [],
+ "assets": [
+  "assets/fonts/LiberationSerif-Regular.ttf",
+  "assets/fonts/LiberationSerif-Bold.ttf",
+  "assets/fonts/LiberationSerif-Italic.ttf"
+ ],
+ "scenes": [
+  {
+   "id": "main",
+   "src": "scenes/main.html",
+   "frames": 60
+  }
+ ],
+ "transitions": [],
+ "audio": [],
+ "output": {
+  "base": {
+   "codec": "h264",
+   "pix_fmt": "yuv420p",
+   "gop_frames": 60,
+   "preset": "faster",
+   "crf": 18
+  },
+  "ref": {
+   "codec": "h264",
+   "pix_fmt": "yuv420p",
+   "gop_frames": 60,
+   "preset": "ultrafast",
+   "crf": 0
+  }
+ }
+}

@@ -1,0 +1,25 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:"Inter";font-weight:400;font-style:normal;src:url("/assets/fonts/Inter-Regular.otf")}
+@font-face{font-family:"Inter";font-weight:700;font-style:normal;src:url("/assets/fonts/Inter-Bold.otf")}
+@font-face{font-family:"Inter";font-weight:900;font-style:normal;src:url("/assets/fonts/Inter-Black.otf")}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#0f172a}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;color:#f8fafc}
+
+#root{background:#dc2626}
+.o{position:absolute;left:0;width:1080px;text-align:center;font-weight:900;font-size:190px;line-height:1.05;color:transparent;-webkit-text-stroke:4px #fff}
+.f{color:#fff;-webkit-text-stroke:0}
+.mq{position:absolute;white-space:nowrap;font-weight:900;font-size:120px;color:transparent;-webkit-text-stroke:3px rgba(255,255,255,.7)}
+.st{position:absolute;top:1150px;width:1080px;text-align:center;font-weight:900;font-size:150px;color:#fde047;-webkit-text-stroke:24px #111;paint-order:stroke fill}
+.st2{position:absolute;top:1360px;width:1080px;text-align:center;font-weight:900;font-size:150px;color:#fde047;-webkit-text-stroke:8px #111}
+.svg{position:absolute;left:0;top:1600px}</style></head><body><div id="root"><div class="o" style="top:150px">NEW</div><div class="o f" style="top:350px">ARRIVAL</div><div class="o" style="top:550px">NEW</div>
+<div class="mq" id="m1" style="top:860px;left:0">SNEAKERS • SNEAKERS • SNEAKERS • SNEAKERS •</div>
+<div class="mq" id="m2" style="top:990px;left:-1400px">LIMITED • LIMITED • LIMITED • LIMITED •</div>
+<div class="st">GRATIS!</div><div class="st2">GRATIS!</div>
+<svg class="svg" width="1080" height="220"><text id="t" x="540" y="160" text-anchor="middle" font-family="Inter" font-weight="900" font-size="150" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="600" stroke-dashoffset="600">ORIGINAL</text></svg></div><script>
+const tl=gsap.timeline({paused:true});
+tl.fromTo('#m1',{x:0},{x:-600,duration:2,ease:'none'},0);tl.fromTo('#m2',{x:0},{x:600,duration:2,ease:'none'},0);
+tl.fromTo('.o',{x:-200,opacity:0},{x:0,opacity:1,duration:.5,stagger:.12},0);
+tl.to('#t',{attr:{'stroke-dashoffset':0},duration:1.5},0.3);
+tl.to({},{duration:0.01},1.990000);
+__mosio.timeline(tl);
+</script></body></html>

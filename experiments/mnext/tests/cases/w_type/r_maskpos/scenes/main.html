@@ -1,0 +1,10 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:"Inter";font-weight:900;font-style:normal;src:url("/assets/fonts/Inter-Black.otf")}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#202030}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:"Inter",sans-serif;color:#f8fafc}
+.c{position:absolute;left:20px;top:80px;width:600px;font-size:150px;font-weight:900;text-align:center;-webkit-mask-image:linear-gradient(90deg,#000 40%,transparent 60%);-webkit-mask-size:300% 100%}</style></head><body><div id="root"><div class="c">SERU!</div></div><script>
+const tl=gsap.timeline({paused:true});
+tl.fromTo('.c',{webkitMaskPosition:'100% 0'},{webkitMaskPosition:'0% 0',duration:.3,ease:'none'},0);
+tl.to({},{duration:0.01},0.323333);
+__mosio.timeline(tl);
+</script></body></html>

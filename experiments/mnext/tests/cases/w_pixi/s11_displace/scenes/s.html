@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#101018}#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}canvas{position:absolute;left:0;top:0}</style></head><body><div id="root"></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script src="/assets/js/pixi.min.js"></script><script>
+const W=1080,H=1920,D=2.0;let _s=7;const rnd=()=>{_s=(_s*16807)%2147483647;return _s/2147483647;};
+(async()=>{const hold=window.__mosio?__mosio.delayFrame("pixi"):null;
+try{await document.fonts.load('700 40px Inter');
+const app=new PIXI.Application();await app.init(Object.assign({width:W,height:H,background:0x101828,antialias:true,autoStart:false,preference:"webgl",preserveDrawingBuffer:true},{}));app.ticker.stop();
+document.getElementById("root").appendChild(app.canvas);if(document.querySelector("#cap"))document.getElementById("root").prepend(app.canvas);const S=app.stage;
+const T=(text,style,x=0,y=0,ax=.5)=>{const o=new PIXI.Text({text,style:Object.assign({fontFamily:'Inter',fontWeight:'700',fill:0xffffff,fontSize:48},style)});o.anchor.set(ax,.5);o.position.set(x,y);return o;};
+const _im=async u=>{const i=new Image();i.src=u;await i.decode();return PIXI.Texture.from(i);};const [photo,prod]=await Promise.all([_im('/assets/img/photo.jpg'),_im('/assets/img/product-1.png')]);
+
+const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');const im=x.createImageData(256,256);for(let j=0;j<256;j++)for(let i=0;i<256;i++){const k=(j*256+i)*4;im.data[k]=128+127*Math.sin(i/256*Math.PI*6+j/256*Math.PI*2);im.data[k+1]=128+127*Math.cos(j/256*Math.PI*8);im.data[k+2]=128;im.data[k+3]=255;}x.putImageData(im,0,0);
+const nt=PIXI.Texture.from(cv);nt.source.addressMode='repeat';const map=new PIXI.Sprite(nt);map.scale.set(3);S.addChild(map);
+const wrap=new PIXI.Container();S.addChild(wrap);const p=new PIXI.Sprite(photo);p.width=W;p.height=H;wrap.addChild(p);
+const df=new PIXI.DisplacementFilter({sprite:map,scale:60});wrap.filters=[df];map.renderable=false;
+S.addChild(T('UNDERWATER\nCOLLECTION',{fontSize:110,align:'center',dropShadow:{blur:8,distance:6,alpha:.5}},540,300));
+function draw(t){map.x=-t*150;map.y=-t*90;df.scale.x=df.scale.y=60*(1-t/D*.5);}
+
+const tl=gsap.timeline({paused:true});const st={t:0};const R=()=>{draw(st.t);app.render();};tl.to(st,{t:D,duration:D,ease:"none",onUpdate:R});R();window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);
+}catch(e){console.error("SCENE ERROR "+(e&&e.stack||e));throw e;}
+if(hold)hold.done();})();</script></body></html>

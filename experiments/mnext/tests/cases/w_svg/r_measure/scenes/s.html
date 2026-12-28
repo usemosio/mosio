@@ -1,0 +1,6 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#0f1222}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff;background:#0f1222}
+</style></head><body><div id="root"><svg width="640" height="360"><text id="t" x="40" y="100" font-size="48" font-family="Inter" fill="#fff">Measure me</text><g transform="translate(100 50)"><rect id="g" x="0" y="0" width="10" height="10"/></g><rect id="u" y="120" height="10" fill="#f72585"/><text id="o" x="40" y="250" font-size="36" font-family="Inter" fill="#fff"></text></svg></div>
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>const tl=gsap.timeline({paused:true});
+const $=i=>document.getElementById(i);const b=$("t").getBBox();$("u").setAttribute("x",b.x);$("u").setAttribute("width",b.width);const m=$("g").getCTM(),s=$("g").getScreenCTM();$("o").textContent=[b.width,b.height,$("t").getComputedTextLength(),m&&m.e,m&&m.f,s&&s.e].map(v=>Math.round(v)).join(" / ");
+tl.to({},{duration:0.3333333333333333},0);window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#101018}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}
+.src{position:absolute;left:-2000px;width:10px;height:10px}canvas{position:absolute;left:0}#c2{top:30px}#gl{top:660px}#c3{top:1290px}</style></head><body><div id="root">
+<video id=v class="src" src="/assets/land30.mp4" muted playsinline ></video><canvas id="c2" width="1080" height="600"></canvas><canvas id="gl" width="1080" height="600"></canvas><canvas id="c3" width="1080" height="600"></canvas>
+</div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>const tl=gsap.timeline({paused:true});
+const v=document.getElementById('v'),cx=document.getElementById('c2').getContext('2d'),c3=document.getElementById('c3').getContext('2d');
+const gl=document.getElementById('gl').getContext('webgl',{preserveDrawingBuffer:true});const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};
+const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,'attribute vec2 a;varying vec2 u;void main(){u=a*.5+.5;gl_Position=vec4(a,0.,1.);}'));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec2 u;uniform sampler2D t;uniform float k;void main(){vec2 q=u+vec2(sin(u.y*20.+k*8.)*.02,0.);float r=texture2D(t,q+vec2(.008,0.)).r;vec4 c=texture2D(t,q);gl_FragColor=vec4(r,c.g,texture2D(t,q-vec2(.008,0.)).b,1.);}'));gl.linkProgram(p);gl.useProgram(p);
+const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const loc=gl.getAttribLocation(p,'a');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);for(const[k,x]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,x);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+const st={k:0};function draw(){if(v.readyState<2)return;
+cx.fillStyle='#123';cx.fillRect(0,0,1080,600);cx.drawImage(v,20,20,500,281);cx.drawImage(v,560,20,500,281);
+cx.save();cx.beginPath();cx.arc(270,450,140,0,7);cx.clip();cx.drawImage(v,0,310,500,281);cx.restore();cx.drawImage(v,320,180,640,360,560,310,500,281);
+c3.clearRect(0,0,1080,600);c3.font='bold 330px Inter';c3.globalCompositeOperation='source-over';c3.fillStyle='#fff';c3.fillText('PROMO',0,400);c3.globalCompositeOperation='source-in';c3.drawImage(v,0,0,1080,600);c3.globalCompositeOperation='source-over';
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,v);gl.uniform1f(gl.getUniformLocation(p,'k'),st.k);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+tl.to(st,{k:1,duration:2.5,ease:'none'},0);if(window.__mosio)__mosio.onSeek(draw);else tl.eventCallback('onUpdate',draw);
+window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

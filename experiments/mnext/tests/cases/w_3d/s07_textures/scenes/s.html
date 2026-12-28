@@ -1,0 +1,20 @@
+<!doctype html><html><head><meta charset="utf-8"><script type="importmap">{"imports":{"three":"/_lib/three@0.187.0/build/three.module.js","three/addons/":"/_lib/three@0.187.0/examples/jsm/"}}</script><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#101018}#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}canvas{display:block}canvas.full{position:absolute;inset:0;width:100%;height:100%}.h{position:absolute;bottom:120px;width:100%;text-align:center;font-size:120px;text-shadow:0 6px 24px #000}</style></head><body><div id="root"><canvas id="c" class="full" width="1080" height="1920"></canvas><div class="h">SUMMER DROP</div></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script type="module">const R=(s=>()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296})(7);
+const c=document.getElementById("c");
+import * as THREE from 'three';
+
+const r=new THREE.WebGLRenderer({canvas:c,antialias:true});r.setSize(1080,1920,false);
+const sc=new THREE.Scene();sc.background=new THREE.Color('#111');const cam=new THREE.PerspectiveCamera(40,1080/1920,.1,100);cam.position.z=10;
+const L=new THREE.TextureLoader();const photo=await L.loadAsync('/assets/img/photo.jpg');photo.colorSpace=THREE.SRGBColorSpace;
+const prod=await new Promise(res=>L.load('/assets/img/product-1.png',res));prod.colorSpace=THREE.SRGBColorSpace;
+const card=new THREE.Mesh(new THREE.PlaneGeometry(4.6,6),new THREE.MeshBasicMaterial({map:photo}));sc.add(card);
+const p=new THREE.Mesh(new THREE.PlaneGeometry(3,3),new THREE.MeshBasicMaterial({map:prod,transparent:true}));p.position.set(.6,-2,1.2);sc.add(p);
+const rep=photo.clone();rep.wrapS=rep.wrapT=THREE.MirroredRepeatWrapping;rep.repeat.set(30,30);rep.anisotropy=r.capabilities.getMaxAnisotropy();rep.needsUpdate=true;
+const fl=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.MeshBasicMaterial({map:rep,color:'#888'}));fl.rotation.x=-Math.PI/2;fl.position.y=-4.6;sc.add(fl);
+const im=await new THREE.ImageLoader().loadAsync('/assets/img/product-1.png');const bm=await createImageBitmap(im,{imageOrientation:'flipY'});const bt=new THREE.Texture(bm);bt.flipY=false;bt.colorSpace=THREE.SRGBColorSpace;bt.needsUpdate=true;
+const sm=new THREE.Mesh(new THREE.CircleGeometry(1,64),new THREE.MeshBasicMaterial({map:bt,transparent:true}));sm.position.set(-1.6,3.2,1);sc.add(sm);
+const px=new Uint8Array(8*8*4);for(let i=0;i<64;i++){const k=((i%8)+(i>>3))%2;px.set(k?[255,209,102,255]:[17,17,17,255],i*4)}const dt=new THREE.DataTexture(px,8,8);dt.colorSpace=THREE.SRGBColorSpace;dt.needsUpdate=true;
+const chk=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({map:dt}));chk.position.set(1.6,3.2,1);sc.add(chk);
+window.anim=tl=>tl.from('.h',{y:100,opacity:0,duration:.6},.3);
+function draw(t){card.rotation.y=Math.sin(t*2)*.5;p.rotation.z=Math.sin(t*3)*.1;sm.rotation.z=t;chk.rotation.set(t,t*1.3,0);cam.position.z=10.5-t*.5;r.render(sc,cam);}
+
+const tl=gsap.timeline({paused:true});const st={t:0};tl.to(st,{t:3,duration:3,ease:"none",onUpdate:()=>draw(st.t)});if(window.anim)anim(tl);draw(0);window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#101018}#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}canvas{position:absolute;left:0;top:0}</style></head><body><div id="root"></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script src="/assets/js/pixi.min.js"></script><script>
+const W=1080,H=1920,D=2.0;let _s=7;const rnd=()=>{_s=(_s*16807)%2147483647;return _s/2147483647;};
+(async()=>{const hold=window.__mosio?__mosio.delayFrame("pixi"):null;
+try{await document.fonts.load('700 40px Inter');
+const app=new PIXI.Application();await app.init(Object.assign({width:W,height:H,background:0x101828,antialias:true,autoStart:false,preference:"webgl",preserveDrawingBuffer:true},{}));app.ticker.stop();
+document.getElementById("root").appendChild(app.canvas);if(document.querySelector("#cap"))document.getElementById("root").prepend(app.canvas);const S=app.stage;
+const T=(text,style,x=0,y=0,ax=.5)=>{const o=new PIXI.Text({text,style:Object.assign({fontFamily:'Inter',fontWeight:'700',fill:0xffffff,fontSize:48},style)});o.anchor.set(ax,.5);o.position.set(x,y);return o;};
+
+const a=T('STROKE + SHADOW',{fontSize:92,fill:0xffd166,stroke:{color:0x000000,width:12,join:'round'},dropShadow:{color:0xff3d71,alpha:1,blur:0,distance:12,angle:Math.PI/4}},540,180);
+const b=T('Kami bantu UMKM naik kelas dengan video yang cepat, rapi, dan siap diposting setiap hari tanpa ribet.',{fontSize:54,wordWrap:true,wordWrapWidth:880,align:'center',lineHeight:76},540,460);
+const c=T('Rata kanan:\nharga mulai\nRp 49.000 saja',{fontSize:60,align:'right',fill:0x80ed99},1010,780,1);
+const d=T('LETTER SPACED',{fontSize:64,letterSpacing:18},540,1000);
+const e=T('Teks justify panjang agar setiap baris rata kiri dan kanan seperti majalah cetak modern yang bersih.',{fontSize:46,wordWrap:true,wordWrapWidth:800,align:'justify'},540,1170);
+const f=T('Supercalifragilisticexpialidocious1234567890ABCDEFGH',{fontSize:56,wordWrap:true,breakWords:true,wordWrapWidth:700,align:'left'},540,1380);
+const g=T('Diskon <big>50%</big> untuk <hi>member</hi>',{fontSize:56,tagStyles:{big:{fontSize:110,fill:0xff3d71},hi:{fill:0xffd166}}},540,1540);
+const h=T('Glow Neon 🔥 ✨',{fontSize:96,fill:0xffffff,dropShadow:{color:0x00e5ff,alpha:1,blur:28,distance:0}},540,1700);
+const i=T('italic synth 123 — “quote”',{fontFamily:'Inter',fontStyle:'italic',fontSize:56,fill:0xcdb4db,padding:10},540,1830);
+S.addChild(a,b,c,d,e,f,g,h,i);
+function draw(t){a.scale.set(Math.min(1,.5+t));b.alpha=Math.min(1,t*2);d.style.letterSpacing=2+t*12;h.alpha=.7+.3*Math.sin(t*8);}
+
+const tl=gsap.timeline({paused:true});const st={t:0};const R=()=>{draw(st.t);app.render();};tl.to(st,{t:D,duration:D,ease:"none",onUpdate:R});R();window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);
+}catch(e){console.error("SCENE ERROR "+(e&&e.stack||e));throw e;}
+if(hold)hold.done();})();</script></body></html>

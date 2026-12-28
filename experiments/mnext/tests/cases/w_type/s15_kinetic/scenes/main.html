@@ -1,0 +1,25 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:"Inter";font-weight:900;font-style:normal;src:url("/assets/fonts/Inter-Black.otf")}
+@font-face{font-family:"Mono";font-weight:700;font-style:normal;src:url("/assets/fonts/JetBrainsMono-Bold.ttf")}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:1920px;height:1080px;overflow:hidden;background:#18181b}
+#root{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:"Inter",sans-serif;color:#f8fafc}
+
+#root{background:#18181b}
+.lead{position:absolute;left:140px;top:250px;font-size:110px;font-weight:900;white-space:nowrap}
+.swap{display:inline-block;position:relative;width:700px;height:140px;vertical-align:bottom;perspective:800px}
+.swap b{position:absolute;left:0;bottom:0;color:#a3e635;transform-origin:50% 100%;backface-visibility:hidden}
+.type{position:absolute;left:140px;top:520px;font-family:"Mono";font-size:56px;white-space:pre}
+.cur{display:inline-block;width:.6em;height:1.1em;background:#a3e635;vertical-align:text-bottom}
+.big{position:absolute;left:140px;top:700px;font-size:220px;font-weight:900;background:linear-gradient(90deg,#fff 50%,#3f3f46 50%);background-size:200% 100%;-webkit-background-clip:text;color:transparent;white-space:nowrap}
+.sk{position:absolute;right:100px;top:80px;font-size:70px;font-weight:900;transform:skewX(-14deg);background:#a3e635;color:#18181b;padding:6px 40px}</style></head><body><div id="root"><div class="sk">PRODUK BARU</div><div class="lead">Bikin video <span class="swap"><b>cepat.</b><b>mudah.</b><b>keren.</b></span></div>
+<div class="type"><span id="ty"></span><span class="cur"></span></div><div class="big">OTOMATIS</div></div><script>
+const tl=gsap.timeline({paused:true});
+const b=document.querySelectorAll('.swap b');gsap.set(b,{opacity:0});
+b.forEach((e,i)=>{tl.fromTo(e,{rotationX:-90,opacity:0},{rotationX:0,opacity:1,duration:.35,immediateRender:false},i*0.7);if(i<2)tl.to(e,{rotationX:90,opacity:0,duration:.25},i*0.7+0.55)});
+const t='> tulis idemu, kami yang render…',o={n:0};
+tl.to(o,{n:t.length,duration:1.8,ease:'none',onUpdate:()=>{document.getElementById('ty').textContent=t.slice(0,Math.floor(o.n))}},0.2);
+tl.fromTo('.cur',{opacity:1},{opacity:0,duration:.25,repeat:7,yoyo:true,ease:'steps(1)'},0);
+tl.fromTo('.big',{backgroundPosition:'100% 0'},{backgroundPosition:'0% 0',duration:1.6},0.3);
+tl.to({},{duration:0.01},2.190000);
+__mosio.timeline(tl);
+</script></body></html>

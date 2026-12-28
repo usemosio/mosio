@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><defs><linearGradient id="g"><stop offset="0" stop-color="#f72585"/><stop offset="1" stop-color="#4361ee"/></linearGradient></defs><style>.t{font:700 46px sans-serif;fill:#fff}</style><rect width="200" height="100" rx="24" fill="url(#g)"/><text class="t" x="100" y="66" text-anchor="middle">ACME</text></svg>

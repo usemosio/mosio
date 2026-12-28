@@ -176,6 +176,9 @@ collapsed borders:
 - a table wider than its content gives the room to its columns in proportion to their content
 - `font-weight: 100 900` in `@font-face` no longer draws regular text with a fake bold
 
+`tests/` holds 525 of those scenes and pages as small projects, and `tests/run.sh` renders each in Chromium
+and in mnext and fails when one got worse than `tests/expected.tsv` says it was.
+
 The worst frame of the five videos went from 0.974-0.996 to 0.978-0.997; the pages above from 0.91-0.97 to
 0.994-0.9995. Render time did not change (old and new binary in turn, same machine).
 

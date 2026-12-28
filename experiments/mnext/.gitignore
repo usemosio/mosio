@@ -1,3 +1,5 @@
 /target/
 /vendor/
 /out/
+/tests/.ref/
+/tests/.work/

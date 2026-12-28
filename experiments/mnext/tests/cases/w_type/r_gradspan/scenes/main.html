@@ -1,0 +1,10 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:"Inter";font-weight:900;font-style:normal;src:url("/assets/fonts/Inter-Black.otf")}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#202030}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:"Inter",sans-serif;color:#f8fafc}
+.ds{position:absolute;top:40px;width:640px;text-align:center;font-size:70px;font-weight:900}.ds span{background:linear-gradient(90deg,#2de,#a8f);-webkit-background-clip:text;-webkit-text-fill-color:transparent}</style></head><body><div id="root"><div class="ds"><span>inline span fill</span></div><div class="ds" style="top:200px"><span style="color:transparent;-webkit-text-fill-color:currentColor;-webkit-background-clip:text">color transp</span></div></div><script>
+const tl=gsap.timeline({paused:true});
+
+tl.to({},{duration:0.01},0.323333);
+__mosio.timeline(tl);
+</script></body></html>

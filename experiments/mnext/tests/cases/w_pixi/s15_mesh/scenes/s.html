@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#101018}#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}canvas{position:absolute;left:0;top:0}</style></head><body><div id="root"></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script src="/assets/js/pixi.min.js"></script><script>
+const W=1080,H=1920,D=2.0;let _s=7;const rnd=()=>{_s=(_s*16807)%2147483647;return _s/2147483647;};
+(async()=>{const hold=window.__mosio?__mosio.delayFrame("pixi"):null;
+try{await document.fonts.load('700 40px Inter');
+const app=new PIXI.Application();await app.init(Object.assign({width:W,height:H,background:0x101828,antialias:true,autoStart:false,preference:"webgl",preserveDrawingBuffer:true},{}));app.ticker.stop();
+document.getElementById("root").appendChild(app.canvas);if(document.querySelector("#cap"))document.getElementById("root").prepend(app.canvas);const S=app.stage;
+const T=(text,style,x=0,y=0,ax=.5)=>{const o=new PIXI.Text({text,style:Object.assign({fontFamily:'Inter',fontWeight:'700',fill:0xffffff,fontSize:48},style)});o.anchor.set(ax,.5);o.position.set(x,y);return o;};
+const _im=async u=>{const i=new Image();i.src=u;await i.decode();return PIXI.Texture.from(i);};const [photo,prod]=await Promise.all([_im('/assets/img/photo.jpg'),_im('/assets/img/product-1.png')]);
+
+const rc=document.createElement('canvas');rc.width=1000;rc.height=140;const x=rc.getContext('2d');x.fillStyle='#ff3d71';x.fillRect(0,0,1000,140);x.fillStyle='#fff';x.font='700 80px Inter';x.textBaseline='middle';x.fillText('FLASH SALE ★ FLASH SALE ★',20,74);
+const pts=[];for(let i=0;i<24;i++)pts.push(new PIXI.Point(i*48,0));const rope=new PIXI.MeshRope({texture:PIXI.Texture.from(rc),points:pts});rope.position.set(-10,300);S.addChild(rope);
+const plane=new PIXI.MeshPlane({texture:photo,verticesX:12,verticesY:16});plane.scale.set(.45);plane.position.set(60,500);S.addChild(plane);
+const buf=plane.geometry.getAttribute('aPosition').buffer;const base=Float32Array.from(buf.data);
+const persp=new PIXI.PerspectiveMesh({texture:prod,verticesX:20,verticesY:20,x0:0,y0:0,x1:500,y1:0,x2:500,y2:375,x3:0,y3:375});persp.position.set(530,600);S.addChild(persp);
+const ms=new PIXI.MeshSimple({texture:prod,vertices:new Float32Array([0,0,800,60,700,500,80,440]),uvs:new Float32Array([0,0,1,0,1,1,0,1]),indices:new Uint32Array([0,1,2,0,2,3])});ms.position.set(140,1350);S.addChild(ms);
+function draw(t){pts.forEach((p,i)=>p.y=Math.sin(i*.45+t*5)*60);for(let i=0;i<buf.data.length;i+=2){buf.data[i]=base[i]+Math.sin(base[i+1]/150+t*5)*40;buf.data[i+1]=base[i+1]+Math.cos(base[i]/150+t*4)*25;}buf.update();
+const k=Math.sin(t*2)*110;persp.setCorners(0,k,460,-k*.3,460,375+k*.3,0,375-k);}
+
+const tl=gsap.timeline({paused:true});const st={t:0};const R=()=>{draw(st.t);app.render();};tl.to(st,{t:D,duration:D,ease:"none",onUpdate:R});R();window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);
+}catch(e){console.error("SCENE ERROR "+(e&&e.stack||e));throw e;}
+if(hold)hold.done();})();</script></body></html>

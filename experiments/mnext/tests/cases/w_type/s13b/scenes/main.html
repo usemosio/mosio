@@ -1,0 +1,21 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:"Inter";font-weight:400;font-style:normal;src:url("/assets/fonts/Inter-Regular.otf")}
+@font-face{font-family:"Inter";font-weight:700;font-style:normal;src:url("/assets/fonts/Inter-Bold.otf")}
+@font-face{font-family:"Inter";font-weight:900;font-style:normal;src:url("/assets/fonts/Inter-Black.otf")}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#f1f5f9}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;color:#f8fafc}
+
+#root{background:#f1f5f9;color:#0f172a}
+.box{position:absolute;left:90px;width:900px;outline:2px solid #94a3b8}
+.h{font-size:80px;font-weight:900;line-height:1.1;text-align:center}
+.p{font-size:44px;line-height:1.45}</style></head><body><div id="root"><div class="box h" style="top:120px;text-wrap:balance">Lima Cara Sederhana Menghemat Listrik di Rumah Kamu</div>
+<div class="box h" style="top:450px;text-wrap:wrap">Lima Cara Sederhana Menghemat Listrik di Rumah Kamu</div>
+<div class="box p" style="top:780px;text-wrap:wrap">Matikan lampu saat tidak dipakai, cabut charger dari stop kontak, dan atur suhu AC di angka dua puluh lima derajat saja ya.</div>
+<div class="box p" style="top:1150px;text-wrap:balance;text-align:center">Tagihan bisa turun sampai 30% — tanpa perlu beli alat apa pun, cukup ubah kebiasaan kecil setiap hari.</div>
+<div class="box h" style="top:1400px;text-wrap:balance;text-align:right;width:700px;left:290px">Simpan & bagikan ke keluargamu, ya!</div>
+<div class="box p" style="top:1650px;text-wrap:nowrap;overflow:hidden" id="nw">Info lengkap: www.hematlistrik.id — atau hubungi 0857-1122-3344 (jam kerja)</div></div><script>
+const tl=gsap.timeline({paused:true});
+tl.fromTo('.box',{opacity:0},{opacity:1,duration:.3,stagger:.1},0);
+tl.to({},{duration:0.01},1.490000);
+__mosio.timeline(tl);
+</script></body></html>

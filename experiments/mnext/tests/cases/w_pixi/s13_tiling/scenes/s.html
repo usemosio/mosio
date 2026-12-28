@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#101018}#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}canvas{position:absolute;left:0;top:0}</style></head><body><div id="root"></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script src="/assets/js/pixi.min.js"></script><script>
+const W=1080,H=1920,D=2.0;let _s=7;const rnd=()=>{_s=(_s*16807)%2147483647;return _s/2147483647;};
+(async()=>{const hold=window.__mosio?__mosio.delayFrame("pixi"):null;
+try{await document.fonts.load('700 40px Inter');
+const app=new PIXI.Application();await app.init(Object.assign({width:W,height:H,background:0x101828,antialias:true,autoStart:false,preference:"webgl",preserveDrawingBuffer:true},{}));app.ticker.stop();
+document.getElementById("root").appendChild(app.canvas);if(document.querySelector("#cap"))document.getElementById("root").prepend(app.canvas);const S=app.stage;
+const T=(text,style,x=0,y=0,ax=.5)=>{const o=new PIXI.Text({text,style:Object.assign({fontFamily:'Inter',fontWeight:'700',fill:0xffffff,fontSize:48},style)});o.anchor.set(ax,.5);o.position.set(x,y);return o;};
+const _im=async u=>{const i=new Image();i.src=u;await i.decode();return PIXI.Texture.from(i);};const [photo,prod]=await Promise.all([_im('/assets/img/photo.jpg'),_im('/assets/img/product-1.png')]);
+
+const g=new PIXI.Graphics().rect(0,0,80,80).fill(0x1d2a4d).moveTo(0,80).lineTo(80,0).stroke({width:14,color:0x2f4480}).circle(20,20,6).fill(0xffd166);
+const tile=app.renderer.generateTexture({target:g,frame:new PIXI.Rectangle(0,0,80,80),antialias:true});
+const bg=new PIXI.TilingSprite({texture:tile,width:W,height:H});S.addChild(bg);
+const strip=new PIXI.TilingSprite({texture:prod,width:W+400,height:300});strip.tileScale.set(1/3);strip.anchor.set(.5);strip.position.set(540,500);strip.rotation=-.12;S.addChild(strip);
+const bub=new PIXI.Graphics().roundRect(0,0,128,128,44).fill(0xffffff).roundRect(8,8,112,112,36).fill(0x25d366);const bt=app.renderer.generateTexture(bub);
+const msgs=['Kak, masih ada?','Masih kak! Mau warna apa?','Hitam ukuran M ya'];const nodes=msgs.map((m,i)=>{const c=new PIXI.Container();const ns=new PIXI.NineSliceSprite({texture:bt,leftWidth:48,rightWidth:48,topHeight:48,bottomHeight:48});const tx=T(m,{fontSize:48},40,64,0);ns.width=tx.width+80;ns.height=128;c.addChild(ns,tx);c.position.set(i%2?W-80-ns.width:80,850+i*200);c.ns=ns;c.tx=tx;S.addChild(c);return c;});
+S.addChild(T('CHAT & ORDER',{fontSize:100},540,180));
+function draw(t){bg.tilePosition.set(t*60,t*40);bg.tileRotation=0;strip.tilePosition.x=-t*200;nodes.forEach((c,i)=>{const q=Math.max(0,Math.min(1,(t-i*.45)*4));c.alpha=q;c.ns.width=(c.tx.width+80)*(.5+.5*q);});}
+
+const tl=gsap.timeline({paused:true});const st={t:0};const R=()=>{draw(st.t);app.render();};tl.to(st,{t:D,duration:D,ease:"none",onUpdate:R});R();window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);
+}catch(e){console.error("SCENE ERROR "+(e&&e.stack||e));throw e;}
+if(hold)hold.done();})();</script></body></html>

@@ -1,0 +1,22 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:"Inter";font-weight:400;font-style:normal;src:url("/assets/fonts/Inter-Regular.otf")}
+@font-face{font-family:"Inter";font-weight:700;font-style:normal;src:url("/assets/fonts/Inter-Bold.otf")}
+@font-face{font-family:"Inter";font-weight:900;font-style:normal;src:url("/assets/fonts/Inter-Black.otf")}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#0f172a}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;color:#f8fafc}
+
+#root{background:linear-gradient(135deg,#f97316,#db2777)}
+.a{position:absolute;left:0;width:1080px;text-align:center;font-weight:900}
+#a{top:200px;font-size:200px;clip-path:inset(0 100% 0 0)}
+#b{top:520px;font-size:200px;mix-blend-mode:overlay}
+#c{top:860px;font-size:180px;-webkit-mask-image:linear-gradient(90deg,#000 40%,transparent 60%);-webkit-mask-size:300% 100%;mask-image:linear-gradient(90deg,#000 40%,transparent 60%);mask-size:300% 100%}
+.ko{position:absolute;left:90px;top:1150px;width:900px;height:300px;background:#fff;color:#000;mix-blend-mode:screen;font-weight:900;font-size:190px;display:flex;align-items:center;justify-content:center;border-radius:30px}
+.df{position:absolute;left:0;top:1520px;width:1080px;text-align:center;font-weight:900;font-size:150px;mix-blend-mode:difference;color:#fff}
+.tr{position:absolute;left:540px;top:1700px;width:540px;height:170px;background:#fff}</style></head><body><div id="root"><div class="a" id="a">BESOK</div><div class="a" id="b">MULAI</div><div class="a" id="c">SERU!</div><div class="ko">MEGA</div><div class="tr"></div><div class="df">PROMO</div></div><script>
+const tl=gsap.timeline({paused:true});
+tl.to('#a',{clipPath:'inset(0 0% 0 0)',duration:1},0.1);
+tl.fromTo('#b',{scale:2,opacity:0},{scale:1,opacity:1,duration:.6},0.4);
+tl.fromTo('#c',{webkitMaskPosition:'100% 0',maskPosition:'100% 0'},{webkitMaskPosition:'0% 0',maskPosition:'0% 0',duration:1.2},0.5);
+tl.to({},{duration:0.01},1.990000);
+__mosio.timeline(tl);
+</script></body></html>

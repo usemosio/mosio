@@ -1,0 +1,41 @@
+{
+ "assets": [
+  "assets/fonts/Inter-Bold.otf",
+  "assets/img/photo.jpg",
+  "assets/img/product-1.png"
+ ],
+ "background": "#101018",
+ "fps": 30,
+ "height": 1080,
+ "libraries": [
+  "gsap@3.15.1",
+  "three@0.187.0"
+ ],
+ "mosio": 0,
+ "name": "s05_orthochart",
+ "output": {
+  "default": {
+   "codec": "h264",
+   "crf": 18,
+   "gop_frames": 60,
+   "pix_fmt": "yuv420p",
+   "preset": "faster"
+  },
+  "ref": {
+   "codec": "h264",
+   "crf": 0,
+   "gop_frames": 60,
+   "pix_fmt": "yuv420p",
+   "preset": "ultrafast"
+  }
+ },
+ "scenes": [
+  {
+   "frames": 90,
+   "id": "s",
+   "src": "scenes/s.html"
+  }
+ ],
+ "seed": 1,
+ "width": 1920
+}
