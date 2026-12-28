@@ -87,6 +87,21 @@ stays put: in `still` the time spent drawing falls from 7.1 s to 0.4 s in one pr
 frame is one canvas, it does nothing. Only what comes first in the drawing can be kept: a still element drawn above a
 moving one is drawn again every frame.
 
+With a graphics card (`MNEXT_GL_DEVICE=gpu`, which hands WebGL to the machine's own Vulkan driver in place of
+SwiftShader), on a rented NVIDIA RTX PRO 6000 with 8 cores, one process, wall time:
+
+| Scene | SwiftShader | Graphics card | Worst-frame SSIM on the card |
+|---|---|---|---|
+| `webgl` | 1.92 s | 1.58 s | 0.994 |
+| three.js | 10.1 s | 1.96 s | 0.997 |
+| PixiJS | 1.62 s | 1.06 s | 0.984 |
+
+More processes did not help there: each one opens the page and a Vulkan device of its own. Encoding 600 frames of the
+three.js scene took 2.6 s with x264 `faster` on two threads and 0.8 to 1.0 s with `h264_nvenc`, at a slightly larger
+file for the same SSIM; mnext does not use that encoder yet. Skia still draws on the processor: CSS and canvas 2D
+gain nothing from the card. In a container the NVIDIA Vulkan driver needs `libglvnd0 libgl1 libglx0 libegl1 libxext6
+libx11-6` installed before it loads.
+
 Not there yet:
 
 - Canvas 2D: no `Path2D`, `createPattern`, `drawImage` of anything but another 2D canvas, `filter`, `toDataURL`; text

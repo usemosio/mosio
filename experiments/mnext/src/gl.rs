@@ -87,13 +87,15 @@ pub struct Driver { egl: Egl, f: Fns, dpy: H, current: u32, _libs: (Library, Lib
 impl Driver {
     pub fn load(dir: &std::path::Path) -> Result<Self, String> {
         // SAFETY: setting the environment before any other thread exists; the Vulkan loader reads it to find SwiftShader
-        unsafe { std::env::set_var("VK_ICD_FILENAMES", dir.join("vk_swiftshader_icd.json")) };
+        // MNEXT_GL_DEVICE=gpu: the machine's own Vulkan driver in place of SwiftShader
+        let gpu = std::env::var("MNEXT_GL_DEVICE").is_ok_and(|v| v == "gpu");
+        if !gpu { unsafe { std::env::set_var("VK_ICD_FILENAMES", dir.join("vk_swiftshader_icd.json")) }; }
         // SAFETY: ANGLE's libraries from a Chromium install; loading them runs their initializers
         let (le, lg) = unsafe { (Library::new(dir.join("libEGL.so")).map_err(|e| e.to_string())?, Library::new(dir.join("libGLESv2.so")).map_err(|e| e.to_string())?) };
         // SAFETY: see the load functions
         let (egl, f) = unsafe { (Egl::load(&le)?, Fns::load(&lg)?) };
         // EGL_PLATFORM_ANGLE_ANGLE; type: Vulkan; device type: SwiftShader, as Chromium's software WebGL
-        let how: [isize; 5] = [0x3203, 0x3450, 0x3209, 0x3487, 0x3038];
+        let how: [isize; 5] = if gpu { [0x3203, 0x3450, 0x3038, 0, 0] } else { [0x3203, 0x3450, 0x3209, 0x3487, 0x3038] };
         // SAFETY: valid attribute list ending in EGL_NONE
         let dpy = unsafe { (egl.GetPlatformDisplay)(0x3202, std::ptr::null_mut(), how.as_ptr()) };
         // SAFETY: dpy came from EGL
@@ -125,6 +127,11 @@ impl Gl {
             if ctx.is_null() { return Err(format!("ANGLE: no context (EGL error {:#x})", (d.egl.GetError)())); }
             let mut g = Gl { ctx, surf: std::ptr::null_mut(), cfg, w: 0, h: 0, alpha, premul, flip_y: false, premul_upload: false, dirty: true, id };
             g.resize(d, w, h);
+            if std::env::var("MNEXT_GL_INFO").is_ok() {
+                (d.egl.MakeCurrent)(d.dpy, g.surf, g.surf, g.ctx); d.current = id;
+                let p = (d.f.GetString)(0x1F01);
+                if !p.is_null() { eprintln!("gl renderer: {}", CStr::from_ptr(p).to_string_lossy()); }
+            }
             Ok(g)
         }
     }
