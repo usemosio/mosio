@@ -1,7 +1,11 @@
 //! mnext: renders a Mosio/HyperFrames scene without a browser. V8 runs the page's scripts against a DOM that lives in a
 //! Blitz document (Stylo, Taffy, Parley), Skia draws it, raw frames go to FFmpeg.
 //!   mnext <scene.html> --project <dir> --lib <dir> --size WxH --fps N --frames N [--font f]... [--out f.mp4] [--crf N]
+mod canvas2d;
+mod gl;
 use anyrender::ImageRenderer;
+use blitz_dom::node::{ImageData, RasterImageData, SpecialElementData};
+use std::collections::HashMap;
 use blitz_dom::{Attribute, BaseDocument, DocumentConfig, FontContext, LocalName, NodeData, NodeId, QualName, ns};
 use blitz_html::HtmlDocument;
 use blitz_traits::net::{Bytes, NetHandler, NetProvider, Request};
@@ -29,7 +33,7 @@ impl NetProvider for Files {
     }
 }
 
-struct State { doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
+struct State { gl_dir: PathBuf, driver: Option<gl::Driver>, gls: HashMap<u32, gl::Gl>, gl_nodes: HashMap<u32, u64>, canvases: HashMap<u32, canvas2d::Canvas2D>, canvas_nodes: HashMap<u32, u64>, fonts: canvas2d::Fonts, canvas_ms: f64, doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
 static mut ST: *mut State = std::ptr::null_mut();
 fn st() -> &'static mut State { unsafe { &mut *ST } }
 
@@ -66,6 +70,48 @@ impl State {
             }
             stack.extend(n.children.iter().copied());
         }
+        out
+    }
+    /// Puts what the page drew on its canvases since the last call into the document, as the canvases' images.
+    fn show_canvases(&mut self) {
+        for (cid, c) in self.canvases.iter_mut() {
+            let Some(&node) = self.canvas_nodes.get(cid) else { continue };
+            if !c.dirty { continue; }
+            c.dirty = false;
+            self.unsup.append(&mut c.unsup);
+            let Some(el) = self.doc.get_node_mut(NodeId::from_u64(node)).and_then(|n| n.element_data_mut()) else { continue };
+            el.special_data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData::new(c.w as u32, c.h as u32, Arc::new(c.pixels())))));
+            self.dirty = true;
+        }
+        let Some(d) = self.driver.as_mut() else { return };
+        for (cid, g) in self.gls.iter_mut() {
+            let Some(&node) = self.gl_nodes.get(cid) else { continue };
+            if !g.dirty { continue; }
+            g.dirty = false;
+            let t = Instant::now();
+            let px = g.pixels(d);
+            self.canvas_ms += t.elapsed().as_secs_f64() * 1e3;
+            let Some(el) = self.doc.get_node_mut(NodeId::from_u64(node)).and_then(|n| n.element_data_mut()) else { continue };
+            el.special_data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData::new(g.w as u32, g.h as u32, Arc::new(px)))));
+            self.dirty = true;
+        }
+    }
+    fn c2d(&mut self, cmd: &str, cid: u32, node: f64, w: i32, h: i32, buf: &[f64], strs: &str) -> String {
+        let t = Instant::now();
+        let out = match cmd {
+            "run" => {
+                let moved = node >= 0.0 && self.canvas_nodes.insert(cid, node as u64) != Some(node as u64);
+                let mut c = match self.canvases.remove(&cid) { Some(c) if c.w == w.max(1) && c.h == h.max(1) => c, _ => canvas2d::Canvas2D::new(w, h, &self.fonts) };
+                let strs: Vec<String> = serde_json::from_str(strs).unwrap();
+                c.run(buf, &strs, &self.fonts, &mut self.canvases);
+                c.dirty |= moved;
+                self.canvases.insert(cid, c);
+                String::new()
+            }
+            "measure" => self.canvases.get(&cid).map(|c| c.measure(strs)).unwrap_or("0,0,0".into()),
+            _ => panic!("c2d: {cmd}"),
+        };
+        self.canvas_ms += t.elapsed().as_secs_f64() * 1e3;
         out
     }
     fn apply(&mut self, ops: &str) {
@@ -179,6 +225,144 @@ fn host(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv
     rv.set(v.into());
 }
 
+fn c2d(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
+    let cmd = args.get(0).to_rust_string_lossy(scope);
+    let st = st();
+    let out = match cmd.as_str() {
+        "unsup" => { st.unsup.push(args.get(1).to_rust_string_lossy(scope)); String::new() }
+        "get" | "put" => {
+            let num = |i, scope: &mut v8::HandleScope| args.get(i).number_value(scope).unwrap_or(0.0) as i32;
+            let (cid, x, y, w, h) = (num(1, scope) as u32, num(2, scope), num(3, scope), num(4, scope), num(5, scope));
+            let arr = v8::Local::<v8::ArrayBufferView>::try_from(args.get(6)).unwrap();
+            let mut data = vec![0u8; (w * h * 4) as usize];
+            if cmd == "put" { arr.copy_contents(&mut data); }
+            if let Some(c) = st.canvases.get_mut(&cid) { c.rect_pixels(x, y, w, h, &mut data, cmd == "put"); }
+            if cmd == "get" {
+                let store = arr.buffer(scope).unwrap().get_backing_store();
+                // SAFETY: the view is w*h*4 bytes of this store, made by the caller for this read
+                unsafe { std::ptr::copy_nonoverlapping(data.as_ptr(), (store.data().unwrap().as_ptr() as *mut u8).add(arr.byte_offset()), data.len().min(arr.byte_length())) };
+            }
+            String::new()
+        }
+        "measure" => { let (cid, text) = (args.get(1).number_value(scope).unwrap() as u32, args.get(2).to_rust_string_lossy(scope)); st.c2d("measure", cid, -1.0, 0, 0, &[], &text) }
+        _ => {
+            let num = |i, scope: &mut v8::HandleScope| args.get(i).number_value(scope).unwrap_or(-1.0);
+            let (cid, node, w, h, n) = (num(1, scope) as u32, num(2, scope), num(3, scope) as i32, num(4, scope) as i32, num(6, scope) as usize);
+            let arr = v8::Local::<v8::ArrayBufferView>::try_from(args.get(5)).unwrap();
+            let mut buf = vec![0f64; n];
+            // SAFETY: a Vec<f64> of n numbers is n * 8 initialized bytes
+            arr.copy_contents(unsafe { std::slice::from_raw_parts_mut(buf.as_mut_ptr() as *mut u8, n * 8) });
+            let strs = args.get(7).to_rust_string_lossy(scope);
+            st.c2d("run", cid, node, w, h, &buf, &strs)
+        }
+    };
+    let v = v8::String::new(scope, &out).unwrap();
+    rv.set(v.into());
+}
+
+/// `__gl(op, context, ...arguments)`: one WebGL call.
+fn glcall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
+    let op = args.get(0).to_rust_string_lossy(scope);
+    let cid = args.get(1).number_value(scope).unwrap_or(0.0) as u32;
+    let t = Instant::now();
+    let mut a = Vec::with_capacity(args.length() as usize);
+    for i in 2..args.length() {
+        let v = args.get(i);
+        a.push(if v.is_number() { gl::Arg::Num(v.number_value(scope).unwrap()) } else if v.is_boolean() { gl::Arg::Num(v.is_true() as u8 as f64) } else if v.is_string() { gl::Arg::Str(v.to_rust_string_lossy(scope)) }
+            else if let Ok(view) = v8::Local::<v8::ArrayBufferView>::try_from(v) {
+                let (len, off) = (view.byte_length(), view.byte_offset());
+                let store = view.buffer(scope).map(|b| b.get_backing_store());
+                // the pointer stays good for the call: the page's array holds the store
+                match store.as_ref().and_then(|s| s.data()) { Some(p) if len > 0 => gl::Arg::Bytes(unsafe { (p.as_ptr() as *mut u8).add(off) }, len), _ => gl::Arg::Null }
+            } else if let Ok(b) = v8::Local::<v8::ArrayBuffer>::try_from(v) {
+                let store = b.get_backing_store();
+                match store.data() { Some(p) if b.byte_length() > 0 => gl::Arg::Bytes(p.as_ptr() as *mut u8, b.byte_length()), _ => gl::Arg::Null }
+            } else { gl::Arg::Null });
+    }
+    if std::env::var_os("MNEXT_GL_TRACE").is_some() {
+        eprintln!("gl {op} {}", a.iter().map(|x| match x { gl::Arg::Num(n) => n.to_string(), gl::Arg::Str(s) => format!("{:?}", &s[..s.len().min(40)]), gl::Arg::Bytes(_, l) => format!("<{l} bytes>"), gl::Arg::Null => "null".into() }).collect::<Vec<_>>().join(" "));
+    }
+    let num = |i: usize| match a.get(i) { Some(gl::Arg::Num(n)) => *n, _ => 0.0 };
+    let State { gl_dir, driver, gls, gl_nodes, canvases, unsup, canvas_ms, .. } = st();
+    let ret = match op.as_str() {
+        "unsup" => { if let Some(gl::Arg::Str(s)) = a.first() { unsup.push(s.clone()); } gl::Ret::None }
+        "new" => {
+            if driver.is_none() { match gl::Driver::load(gl_dir) { Ok(d) => *driver = Some(d), Err(e) => { rv.set(v8::String::new(scope, &e).unwrap().into()); return; } } }
+            match gl::Gl::new(driver.as_mut().unwrap(), cid, num(0) as u32, num(2) as i32, num(3) as i32, num(4) != 0.0, num(5) != 0.0, num(6) != 0.0, num(7) != 0.0, num(8) != 0.0) {
+                Ok(g) => { gls.insert(cid, g); if num(1) >= 0.0 { gl_nodes.insert(cid, num(1) as u64); } gl::Ret::Str(String::new()) }
+                Err(e) => gl::Ret::Str(e),
+            }
+        }
+        _ => match (gls.get_mut(&cid), driver.as_mut()) {
+            (Some(g), _) if op == "node" => { if num(0) >= 0.0 { gl_nodes.insert(cid, num(0) as u64); g.dirty = true; } gl::Ret::None }
+            (Some(g), Some(d)) if op == "resize" => { g.resize(d, num(0) as i32, num(1) as i32); g.dirty = true; gl::Ret::None }
+            (Some(g), Some(d)) => match g.call(d, &op, &a, &mut |c| canvases.get_mut(&c).map(|c| (c.w, c.h, c.pixels()))) {
+                gl::Ret::Str(s) if s.starts_with('\u{1}') => { unsup.push(format!("webgl.{op}")); gl::Ret::None }
+                r => r,
+            },
+            _ => gl::Ret::None,
+        },
+    };
+    *canvas_ms += t.elapsed().as_secs_f64() * 1e3;
+    match ret {
+        gl::Ret::None => {}
+        gl::Ret::Num(n) => rv.set(v8::Number::new(scope, n).into()),
+        gl::Ret::Str(s) => rv.set(v8::String::new(scope, &s).unwrap().into()),
+    }
+}
+
+thread_local! {
+    /// The modules loaded so far: (identity hash, path, module).
+    static MODS: std::cell::RefCell<Vec<(i32, String, v8::Global<v8::Module>)>> = const { std::cell::RefCell::new(Vec::new()) };
+    static MOD_FILES: std::cell::RefCell<Option<Arc<Files>>> = const { std::cell::RefCell::new(None) };
+}
+/// `spec` as imported from the file at `base`, as a path from the project root.
+fn module_path(base: &str, spec: &str) -> String {
+    let mut parts: Vec<&str> = if spec.starts_with('/') { vec![] } else { let mut p: Vec<&str> = base.split('/').filter(|x| !x.is_empty()).collect(); p.pop(); p };
+    for x in spec.split('/') { match x { "" | "." => {}, ".." => { parts.pop(); }, x => parts.push(x) } }
+    format!("/{}", parts.join("/"))
+}
+fn module<'s>(scope: &mut v8::HandleScope<'s>, path: &str, src: Option<&str>) -> Option<v8::Local<'s, v8::Module>> {
+    if let Some(m) = MODS.with(|m| m.borrow().iter().find(|x| x.1 == path).map(|x| x.2.clone())) { return Some(v8::Local::new(scope, m)); }
+    let text = match src { Some(s) => s.to_string(), None => std::fs::read_to_string(MOD_FILES.with(|f| f.borrow().as_ref().unwrap().path(path))).ok()? };
+    let code = v8::String::new(scope, &text)?;
+    let name = v8::String::new(scope, path)?;
+    let origin = v8::ScriptOrigin::new(scope, name.into(), 0, 0, false, 0, None, false, false, true, None);
+    let mut source = v8::script_compiler::Source::new(code, Some(&origin));
+    let m = v8::script_compiler::compile_module(scope, &mut source)?;
+    MODS.with(|x| x.borrow_mut().push((m.get_identity_hash().get(), path.to_string(), v8::Global::new(scope, m))));
+    Some(m)
+}
+fn resolve<'a>(context: v8::Local<'a, v8::Context>, spec: v8::Local<'a, v8::String>, _attrs: v8::Local<'a, v8::FixedArray>, referrer: v8::Local<'a, v8::Module>) -> Option<v8::Local<'a, v8::Module>> {
+    // SAFETY: called by V8 inside a context, as CallbackScope requires
+    let scope = &mut unsafe { v8::CallbackScope::new(context) };
+    let spec = spec.to_rust_string_lossy(scope);
+    let h = referrer.get_identity_hash().get();
+    let base = MODS.with(|m| m.borrow().iter().find(|x| x.0 == h).map(|x| x.1.clone())).unwrap_or_default();
+    let path = module_path(&base, &spec);
+    let m = module(scope, &path, None);
+    if m.is_none() { eprintln!("[module {path}, imported by {base}: not found, or it does not compile]"); }
+    m
+}
+/// Runs a `<script type=module>`.
+fn run_module(scope: &mut v8::HandleScope, src: &str, path: &str) {
+    let tc = &mut v8::TryCatch::new(scope);
+    let ok = module(tc, path, Some(src)).filter(|m| m.instantiate_module(tc, resolve) == Some(true)).map(|m| {
+        let _ = m.evaluate(tc);
+        tc.perform_microtask_checkpoint();
+        if m.get_status() != v8::ModuleStatus::Errored { return true; }
+        let e = m.get_exception();
+        let key = v8::String::new(tc, "stack").unwrap();
+        let stack = e.to_object(tc).and_then(|o| o.get(tc, key.into())).filter(|v| v.is_string()).unwrap_or(e).to_rust_string_lossy(tc);
+        eprintln!("[script error in {path}] {stack}");
+        false
+    });
+    if ok != Some(true) {
+        if ok.is_none() { let e = tc.exception().map(|e| e.to_rust_string_lossy(tc)).unwrap_or_default(); eprintln!("[module {path}] {e}"); }
+        st().unsup.push(format!("script error in {path}"));
+    }
+}
+
 fn run(scope: &mut v8::HandleScope, src: &str, name: &str) -> String {
     let code = v8::String::new(scope, src).unwrap();
     let tc = &mut v8::TryCatch::new(scope);
@@ -195,8 +379,8 @@ fn run(scope: &mut v8::HandleScope, src: &str, name: &str) -> String {
     }
 }
 
-/// The page's scripts in document order: (name, source).
-fn scripts(html: &str, files: &Files) -> Vec<(String, String)> {
+/// The page's scripts in the order they run (modules after the others): (name, source, is a module).
+fn scripts(html: &str, files: &Files) -> Vec<(String, String, bool)> {
     let mut out = vec![];
     let mut rest = html;
     while let Some(i) = rest.find("<script") {
@@ -206,14 +390,15 @@ fn scripts(html: &str, files: &Files) -> Vec<(String, String)> {
         let attr = |k: &str| tag.find(&format!("{k}=\"")).map(|p| tag[p + k.len() + 2..].split('"').next().unwrap().to_string());
         let ty = attr("type").unwrap_or_default();
         if ty.is_empty() || ty == "text/javascript" || ty == "module" {
-            if ty == "module" { st().unsup.push("<script type=module>".into()); }
+            let m = ty == "module";
             match attr("src") {
-                Some(src) => match std::fs::read_to_string(files.path(&src)) { Ok(s) => out.push((src, s)), Err(e) => eprintln!("script {src}: {e}") },
-                None => out.push(("inline".into(), rest[open_end + 1..close].to_string())),
+                Some(src) => match std::fs::read_to_string(files.path(&src)) { Ok(s) => out.push((if m { module_path("/scenes/s.html", &src) } else { src }, s, m)), Err(e) => eprintln!("script {src}: {e}") },
+                None => out.push((if m { format!("/scenes/s.html#{}", out.len()) } else { "inline".into() }, rest[open_end + 1..close].to_string(), m)),
             }
         }
         rest = &rest[close + 9..];
     }
+    out.sort_by_key(|s| s.2);
     out
 }
 
@@ -230,7 +415,8 @@ fn main() {
 
     let t_open = Instant::now();
     let mut font_ctx = FontContext::new();
-    for f in all("--font") { font_ctx.collection.register_fonts(std::fs::read(&f).unwrap().into(), None); }
+    let font_files: Vec<Vec<u8>> = all("--font").iter().map(|f| std::fs::read(f).unwrap()).collect();
+    for f in &font_files { font_ctx.collection.register_fonts(f.clone().into(), None); }
     let cfg = DocumentConfig {
         viewport: Some(Viewport::new(w, h, 1.0, ColorScheme::Light)),
         base_url: Some("http://mosio.local/scenes/s.html".into()),
@@ -239,7 +425,10 @@ fn main() {
         ..Default::default()
     };
     let doc = HtmlDocument::from_html(&html, cfg).into_inner();
-    let state = Box::leak(Box::new(State { doc, containers: vec![], w, h, dirty: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
+    // ANGLE's libraries (libEGL.so, libGLESv2.so, libvk_swiftshader.so, vk_swiftshader_icd.json), as in a Chromium install
+    let gl_dir: PathBuf = opt("--gl").or(std::env::var("MNEXT_GL").ok()).map(Into::into).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().join("gl"));
+    MOD_FILES.with(|f| *f.borrow_mut() = Some(files.clone()));
+    let state = Box::leak(Box::new(State { gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
     unsafe { ST = state };
     st().fresh();
     let doc_ms = t_open.elapsed().as_secs_f64() * 1e3;
@@ -254,11 +443,21 @@ fn main() {
     let f = v8::Function::new(scope, host).unwrap();
     let key = v8::String::new(scope, "__host").unwrap();
     context.global(scope).set(scope, key.into(), f.into());
+    let f = v8::Function::new(scope, c2d).unwrap();
+    let key = v8::String::new(scope, "__c2d").unwrap();
+    context.global(scope).set(scope, key.into(), f.into());
     run(scope, include_str!("shim.js"), "shim");
+    run(scope, include_str!("canvas2d.js"), "canvas2d");
+    let f = v8::Function::new(scope, glcall).unwrap();
+    let key = v8::String::new(scope, "__gl").unwrap();
+    context.global(scope).set(scope, key.into(), f.into());
+    run(scope, concat!("globalThis.__glconsts=", include_str!("glconsts.json")), "glconsts");
+    run(scope, include_str!("webgl.js"), "webgl");
     let t_js = Instant::now();
-    for (name, src) in scripts(&html, &files) { run(scope, &src, &name); }
+    for (name, src, module) in scripts(&html, &files) { if module { run_module(scope, &src, &name); } else { run(scope, &src, &name); } }
     let ops = run(scope, "__flush()", "flush");
     st().apply(&ops);
+    st().show_canvases();
     let script_ms = t_js.elapsed().as_secs_f64() * 1e3;
     if let Some(js) = opt("--eval") { println!("{}", run(scope, &js, "eval")); return; }
 
@@ -268,7 +467,8 @@ fn main() {
     let t_all = Instant::now();
     let mut stats = json!({});
     if workers == 1 {
-        stats = frames_range(scope, 0, frames, w, h, fps, out.as_deref(), &enc_args);
+        let (lo, hi) = opt("--range").map(|r| { let (a, b) = r.split_once(':').unwrap(); (a.parse().unwrap(), b.parse().unwrap()) }).unwrap_or((0, frames));
+        stats = frames_range(scope, lo, hi, w, h, fps, out.as_deref(), &enc_args);
     } else {
         // One opened page, one copy of the process per core. V8 marks its memory MADV_DONTFORK, so a child would not
         // have the heap: turn that off for every mapping first.
@@ -280,8 +480,18 @@ fn main() {
         let out = out.clone().expect("--workers needs --out");
         let seg = |k: u32| format!("{out}.seg{k}.mp4");
         let mut pids = vec![];
+        let mut children = vec![];
+        // ANGLE has threads of its own, which a copy of the process would not have: with WebGL every worker opens the page itself.
+        let fork = st().driver.is_none();
         for k in 0..workers {
             let (lo, hi) = (frames * k / workers, frames * (k + 1) / workers);
+            if !fork {
+                let mut a: Vec<String> = vec![];
+                let mut i = 1;
+                while i < args.len() { if args[i] == "--workers" || args[i] == "--out" { i += 2; } else { a.push(args[i].clone()); i += 1; } }
+                children.push((k, Command::new(std::env::current_exe().unwrap()).args(a).args(["--range", &format!("{lo}:{hi}"), "--out", &seg(k)]).stdout(Stdio::piped()).spawn().unwrap()));
+                continue;
+            }
             let pid = unsafe { libc::fork() };
             if pid == 0 {
                 let r = frames_range(scope, lo, hi, w, h, fps, Some(&seg(k)), &enc_args);
@@ -291,6 +501,7 @@ fn main() {
             pids.push(pid);
         }
         let mut failed = 0;
+        for (k, c) in children { let o = c.wait_with_output().unwrap(); if !o.status.success() { failed += 1; } std::fs::write(format!("{}.json", seg(k)), o.stdout).unwrap(); }
         for pid in pids { let mut st = 0; unsafe { libc::waitpid(pid, &mut st, 0) }; if st != 0 { failed += 1; } }
         let list = format!("{out}.txt");
         std::fs::write(&list, (0..workers).map(|k| format!("file '{}'\n", std::path::Path::new(&seg(k)).file_name().unwrap().to_string_lossy())).collect::<String>()).unwrap();
@@ -299,7 +510,7 @@ fn main() {
         for k in 0..workers { let _ = std::fs::remove_file(seg(k)); let _ = std::fs::remove_file(format!("{}.json", seg(k))); }
         let _ = std::fs::remove_file(&list);
         let sum = |key: &str| parts.iter().map(|p| p[key].as_f64().unwrap_or(0.0)).sum::<f64>();
-        stats = json!({ "workers": workers, "failed_workers": failed, "joined": ok, "drawn": sum("drawn"), "script_ms": sum("script_ms"), "resolve_ms": sum("resolve_ms"), "paint_ms": sum("paint_ms"), "encode_ms": sum("encode_ms") });
+        stats = json!({ "workers": workers, "failed_workers": failed, "joined": ok, "drawn": sum("drawn"), "script_ms": sum("script_ms"), "resolve_ms": sum("resolve_ms"), "paint_ms": sum("paint_ms"), "encode_ms": sum("encode_ms"), "canvas_ms": sum("canvas_ms"), "own_page_per_worker": !fork });
     }
     let st = st();
     st.unsup.sort(); st.unsup.dedup();
@@ -327,6 +538,7 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
         let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
         let st = st();
         st.apply(&ops);
+        st.show_canvases();
         t_script += t0.elapsed().as_secs_f64() * 1e3;
         if st.dirty || f == lo {
             st.fresh();
@@ -342,5 +554,5 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
     let t3 = Instant::now();
     if let Some(mut e) = enc { drop(e.stdin.take()); e.wait().unwrap(); }
     t_enc += t3.elapsed().as_secs_f64() * 1e3;
-    json!({ "drawn": drawn, "script_ms": t_script, "resolve_ms": st().resolve_ms - resolve0, "paint_ms": t_paint, "encode_ms": t_enc })
+    json!({ "drawn": drawn, "script_ms": t_script, "resolve_ms": st().resolve_ms - resolve0, "paint_ms": t_paint, "encode_ms": t_enc, "canvas_ms": st().canvas_ms })
 }

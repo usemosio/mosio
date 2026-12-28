@@ -93,7 +93,7 @@
     removeChild(c) { const i = this.__kids.findIndex((k) => (typeof k === 'number' ? node(k) : k) === c); if (i >= 0) this.__kids.splice(i, 1); if (c.__id >= 0 && this.__id >= 0) { H('remove', c.__id); els.delete(c.__id); detach(c); } c.__p = null; c.__pobj = null; return c; }
     remove() { const p = this.parentNode; if (p) p.removeChild(this); }
     cloneNode() { unsup('cloneNode'); return document.createElement(this.__tag); }
-    focus() {} blur() {} getContext() { unsup('canvas.getContext'); return null; } animate() { unsup('element.animate'); return { cancel() {}, finished: Promise.resolve(), pause() {}, play() {} }; }
+    focus() {} blur() {} animate() { unsup('element.animate'); return { cancel() {}, finished: Promise.resolve(), pause() {}, play() {} }; }
     getAnimations() { return []; }
   }
   // a subtree made by the script and never in the document gets its nodes when it is put in
@@ -162,7 +162,9 @@
   g.console = { log: say('log'), info: say('log'), debug: () => {}, warn: say('warn'), error: say('error'), trace() {}, group() {}, groupEnd() {}, table() {}, time() {}, timeEnd() {}, assert() {} };
 
   // what Mosio and HyperFrames pages register their timelines with
-  const tls = [], seekFns = [];
+  // V8 is built here without ICU's data, and Intl.Segmenter crashes without it: pages fall back to splitting text themselves
+  if (g.Intl) delete g.Intl.Segmenter;
+  const tls = [], seekFns = []; g.__hooks = [];
   g.__mosio = { timeline(tl) { if (tl && typeof tl.totalTime === 'function' && !tls.includes(tl)) { tl.pause(); tls.push(tl); } return tl; }, onSeek(fn) { if (typeof fn === 'function') { seekFns.push(fn); fn(now / 1000, 0); } },
     delayFrame() { return { done() {} }; }, get frame() { return g.__f || 0; }, seed: 1 };
   g.__timelines = g.__timelines || {};
@@ -173,7 +175,8 @@
     const r = rafs; rafs = []; for (const [, fn] of r) fn(now);
     for (const tl of tls) tl.totalTime(t > 0 ? t : 1e-7);
     for (const fn of seekFns) fn(t, f);
+    for (const h of g.__hooks) h();
     return pend();
   };
-  g.__flush = pend;
+  g.__flush = () => { for (const h of g.__hooks) h(); return pend(); };
 })(globalThis);
