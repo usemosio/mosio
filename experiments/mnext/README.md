@@ -136,7 +136,7 @@ The first frame is looked at before anything is drawn or encoded, so most pages 
 `--check` looks at nine frames across the video and renders nothing. `--allow <start of a line>[,...]` accepts
 findings (`--allow "font:"`, `--allow all`), for a difference the author has looked at and does not mind.
 
-Of 87 one-feature pages rendered in both engines, 11 are refused, each naming its feature, and the 76 that render
+Of 93 one-feature pages rendered in both engines, 12 are refused, each naming its feature, and the 81 that render
 have a worst frame of SSIM 0.987 or more and no 64x64 part of a frame under 0.82. Before the checks, 20 of the 61
 rendered wrong with an empty list. The walk costs under 0.2 ms a frame on the scenes here.
 
@@ -169,6 +169,17 @@ fitted to one picture:
 - Tables: a cell of a table with collapsed borders counted its border twice in layout, a border ran through a cell
   that spans columns or rows, and a `border-box` width was one border too wide.
 - `:nth-child(odd of .x)` (a Stylo preference), which the page for nesting and `@layer` was refused for.
+- Found by reading one real Mosio video (a newsprint promo) and trying what it is made of. **Five of these six
+  had been passing the walk and were wrong**:
+  - an inline box (`<span>` with padding, a border, rounded corners, a gradient, a shadow) was a bare rectangle
+    behind the glyphs; it is now the element's own box, cut straight at a line break, and its padding, border and
+    margin take room in the line;
+  - text in a `position: relative` span was drawn under the positioned boxes before it (a highlight bar covered
+    the phone number); it is drawn over them. Any `z-index` on such a span is refused;
+  - an SVG used as a `background-image` was drawn once whatever `background-repeat` said, and a gradient tiled
+    more than 500 times (a dot grid) was not drawn at all; both are one tile repeated as a pattern;
+  - lines break around ASCII punctuation where Chromium breaks them ("ke-12", "0852-9292");
+  - `getTotalLength` and `getPointAtLength` of SVG shapes (missing, and said so).
 - SVG styled by CSS. **This had been passing the walk and was wrong**: a shape whose `fill` or `stroke` came from a
   class was drawn black, a line drawn in with `stroke-dashoffset` did not move, and GSAP moving a part of an SVG
   moved nothing. The painting properties CSS gives an SVG element (`fill`, `stroke` and its width, dashes, caps,
@@ -383,6 +394,10 @@ away stayed on screen. That was the Stylo bug in the patch notes below.
   `::before` and `::after` (the document is walked in order up to the pseudo-element); leading tabs written out as
   spaces (`util::leading_tabs`, which the checker asks too); a table cell knows its spans; the Stylo preference for
   `:nth-child(... of ...)`. stylo_taffy: a cell of a table with collapsed borders has no border in layout.
+- blitz-dom, inline boxes: `util::inline_box_edges` and `inline_box_margins`; the inline builder keeps their room
+  with a no-break space of no size; Chromium's line break overrides are switched on; `mark` is yellow.
+  blitz-paint: `text::inline_box_pieces` and their drawing in `draw_inline_layout`; `TEXT_LAYER` for text in
+  positioned inline elements; SVG and many-tile gradient background layers as `anyrender::Pattern`.
 - blitz-dom, inline SVG: the source handed to the SVG renderer carries, at the end of each element's `style`, the
   painting properties whose computed value is not the parent's (`Node::svg_css`; a paint server keeps its
   `url(#id)` as written), and a source that cannot be read is put in `util::SVG_ERRORS`.

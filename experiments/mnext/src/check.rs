@@ -94,6 +94,12 @@ impl Checker {
                     if display == "none" { continue; }
                     let tag = el.name.local.as_ref() as &str;
                     let whose = || match el.attr(blitz_dom::local_name!("id")) { Some(i) => format!("<{tag} id=\"{i}\">"), None => format!("<{tag}>") };
+                    // Text in a positioned inline element is drawn over the positioned boxes of its block, which is
+                    // where `z-index: auto` puts it. Any other z-index is an order that is not kept.
+                    if display == "inline" && longhand("position").map(get).is_some_and(|v| v == "relative")
+                        && longhand("z-index").map(get).is_some_and(|v| v != "auto") {
+                        self.found.insert(format!("css: z-index on a positioned inline element ({})", whose()));
+                    }
                     // Inside an <svg> the drawing is the SVG renderer's, which is handed the painting properties and
                     // nothing else of CSS: a transform has to be the `transform` attribute there.
                     if el.name.ns == blitz_dom::ns!(svg) && tag != "svg" {

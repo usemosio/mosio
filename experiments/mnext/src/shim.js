@@ -116,6 +116,26 @@
         default: unsup('svg: the box (getBBox) of <' + this.__tag + '>'); return of(0, 0, 0, 0);
       }
     }
+    // an SVG shape as path data, as a browser turns it into a path: where it starts and which way it goes is what a
+    // line drawn in with stroke-dashoffset shows
+    __svgPath() {
+      const n = (k) => parseFloat(this.getAttribute(k)) || 0;
+      switch (this.__tag) {
+        case 'path': return this.getAttribute('d') || '';
+        case 'line': return `M${n('x1')} ${n('y1')}L${n('x2')} ${n('y2')}`;
+        case 'polyline': case 'polygon': { const p = (this.getAttribute('points') || '').trim().split(/[\s,]+/).map(Number).filter((v) => !isNaN(v)); if (p.length < 4) return '';
+          let d = ''; for (let i = 0; i + 1 < p.length; i += 2) d += (i ? 'L' : 'M') + p[i] + ' ' + p[i + 1]; return d + (this.__tag === 'polygon' ? 'Z' : ''); }
+        case 'circle': case 'ellipse': { const cx = n('cx'), cy = n('cy'), rx = this.__tag === 'circle' ? n('r') : n('rx'), ry = this.__tag === 'circle' ? n('r') : n('ry'); if (!(rx > 0 && ry > 0)) return '';
+          return `M${cx + rx} ${cy}A${rx} ${ry} 0 0 1 ${cx} ${cy + ry}A${rx} ${ry} 0 0 1 ${cx - rx} ${cy}A${rx} ${ry} 0 0 1 ${cx} ${cy - ry}A${rx} ${ry} 0 0 1 ${cx + rx} ${cy}Z`; }
+        case 'rect': { const x = n('x'), y = n('y'), w = n('width'), h = n('height'); if (!(w > 0 && h > 0)) return '';
+          let rx = this.hasAttribute('rx') ? n('rx') : this.hasAttribute('ry') ? n('ry') : 0, ry = this.hasAttribute('ry') ? n('ry') : rx; rx = Math.min(rx, w / 2); ry = Math.min(ry, h / 2);
+          if (!(rx > 0 && ry > 0)) return `M${x} ${y}H${x + w}V${y + h}H${x}Z`;
+          return `M${x + rx} ${y}H${x + w - rx}A${rx} ${ry} 0 0 1 ${x + w} ${y + ry}V${y + h - ry}A${rx} ${ry} 0 0 1 ${x + w - rx} ${y + h}H${x + rx}A${rx} ${ry} 0 0 1 ${x} ${y + h - ry}V${y + ry}A${rx} ${ry} 0 0 1 ${x + rx} ${y}Z`; }
+        default: unsup('svg: the length of <' + this.__tag + '>'); return '';
+      }
+    }
+    getTotalLength() { return Number(host('pathlen', this.__svgPath(), '', '')) || 0; }
+    getPointAtLength(at) { const p = host('pathpoint', this.__svgPath(), String(Number(at) || 0), '').split(',').map(Number); return { x: p[0] || 0, y: p[1] || 0, matrixTransform(m) { return { x: m.a * this.x + m.c * this.y + m.e, y: m.b * this.x + m.d * this.y + m.f }; } }; }
     // the `transform` attribute as one matrix
     __svgMatrix() {
       let m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };

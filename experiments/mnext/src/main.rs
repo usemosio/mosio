@@ -289,6 +289,19 @@ impl State {
             "info" => self.info(id()),
             "root" => self.doc.root_element().id.as_u64().to_string(),
             "win" => format!("{},{}", self.w, self.h),
+            // the length of an SVG path, all its pieces together, and the point at a distance along it
+            "pathlen" => skia_safe::Path::from_svg(a).map(|p| { let mut m = skia_safe::PathMeasure::new(&p, false, None); let mut len = 0.0; loop { len += m.length(); if !m.next_contour() { break; } } len.to_string() }).unwrap_or("0".into()),
+            "pathpoint" => skia_safe::Path::from_svg(a).and_then(|p| {
+                let mut m = skia_safe::PathMeasure::new(&p, false, None);
+                let mut at: f32 = b.parse().unwrap_or(0.0);
+                loop {
+                    let len = m.length();
+                    if at <= len { return m.pos_tan(at.max(0.0)).map(|(pt, _)| format!("{},{}", pt.x, pt.y)); }
+                    let end = m.pos_tan(len);
+                    if !m.next_contour() { return end.map(|(pt, _)| format!("{},{}", pt.x, pt.y)); }
+                    at -= len;
+                }
+            }).unwrap_or("0,0".into()),
             // the box of an SVG path's geometry: left, top, right, bottom
             "pathbox" => skia_safe::Path::from_svg(a).map(|p| { let b = p.compute_tight_bounds(); format!("{},{},{},{}", b.left, b.top, b.right, b.bottom) }).unwrap_or("0,0,0,0".into()),
             "isprop" => (PropertyId::parse_enabled_for_all_content(a).is_ok() as u8).to_string(),
