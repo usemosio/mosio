@@ -188,11 +188,11 @@ More from the same reports, each with its page in `tests/`:
 
 One page per row of Blitz's own list of what it does not support (181 pages) gave 85 that match Chromium, 8
 near, 43 refused and 38 drawn wrong without a word. Of the 38 these are now refused: `direction: rtl` on an
-inline element, `unicode-bidi`, `text-wrap: balance` over more than one line, `text-justify`, `text-overflow`
+inline element, `unicode-bidi`, `text-justify`, `text-overflow`
 with a string, `font-size-adjust`, `font-variant-alternates`, `list-style-image`, `empty-cells`,
 `overflow-clip-margin`, `contain: size` or `style`, `<q>`. Still drawn wrong: `backface-visibility: hidden`
 outside `preserve-3d`, `subgrid`, an image as `content`, `<table border>`, `corner-shape`, planes that cut
-through each other, the "…" of a line clamp, small caps a font does not have, `content-visibility: hidden`.
+through each other, some lines of `text-wrap: balance`, the "…" of a line clamp, small caps a font does not have, `content-visibility: hidden`.
 
 `tests/` holds 525 of those scenes and pages as small projects, and `tests/run.sh` renders each in Chromium
 and in mnext and fails when one got worse than `tests/expected.tsv` says it was.

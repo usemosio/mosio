@@ -27,7 +27,7 @@ const RULES: &[(&str, &[&str], &str)] = &[
     ("direction", &["ltr"], "css: direction: rtl"),
     ("unicode-bidi", &["normal", "isolate", "embed"], "css: unicode-bidi"),
     ("text-overflow", &["clip", "ellipsis"], "css: text-overflow with a string"),
-    ("text-wrap-style", &["auto", "stable"], "css: text-wrap: balance or pretty"),
+    ("text-wrap-style", &["auto", "stable", "balance"], "css: text-wrap: pretty"),
     ("text-justify", &["auto"], "css: text-justify"),
     ("list-style-image", &["none"], "css: list-style-image"),
     ("empty-cells", &["show"], "css: empty-cells"),
@@ -147,8 +147,6 @@ impl Checker {
                     if let Some((_, m)) = ELEMENTS.iter().find(|e| e.0 == tag) { self.found.insert(m.to_string()); }
                     for (l, ok, m) in &self.rules {
                         let v = get(*l);
-                        // balancing changes nothing in one line, and inherits to boxes that hold no text
-                        if m.ends_with("balance or pretty") && n.element_data().and_then(|e| e.inline_layout_data.as_ref()).is_none_or(|t| t.layout.lines().count() < 2) { continue; }
                         // a block's own direction is drawn; an inline element's is not
                         if m.ends_with("direction: rtl") && !display.starts_with("inline") { continue; }
                         if m.ends_with("counters") && v.split(' ').step_by(2).all(|name| name == "list-item" || name == "none") { continue; }

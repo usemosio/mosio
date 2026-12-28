@@ -404,7 +404,7 @@ w_svg/svgimg	0.9941
 w_svg/svgtext	none
 w_svg/usesym	none
 w_svg/viewbox	0.9949
-w_type/r_balance	none
+w_type/r_balance	0.8845
 w_type/r_bgpos	0.9931
 w_type/r_bgpos_plain	0.9987
 w_type/r_bgpos_static	0.9934
@@ -444,13 +444,13 @@ w_type/r_symbols400	0.9950
 w_type/r_symwrap	0.9969
 w_type/s01_split	0.9957
 w_type/s02_captions	none
-w_type/s02b	none
+w_type/s02b	0.8892
 w_type/s03_gradient	0.9940
 w_type/s04_stroke	0.9920
 w_type/s05_tracking	0.9985
 w_type/s06_price	0.9941
 w_type/s07_justify	none
-w_type/s07b	none
+w_type/s07b	0.9515
 w_type/s08_clamp	0.9802
 w_type/s09_steps	none
 w_type/s09b	0.9414
@@ -459,7 +459,7 @@ w_type/s11_quote	none
 w_type/s11b	none
 w_type/s12_emoji	0.9793
 w_type/s13_wrap	none
-w_type/s13b	none
+w_type/s13b	0.9527
 w_type/s14_intl	none
 w_type/s14b	0.9951
 w_type/s15_kinetic	0.9983
