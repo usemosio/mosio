@@ -433,6 +433,8 @@ fn main() {
     st().fresh();
     let doc_ms = t_open.elapsed().as_secs_f64() * 1e3;
 
+    // ICU's data: without it Intl formats nothing and Intl.Segmenter crashes
+    v8::icu::set_common_data_73(deno_core_icudata::ICU_DATA).unwrap();
     v8::V8::set_flags_from_string("--single-threaded");
     v8::V8::initialize_platform(v8::new_single_threaded_default_platform(false).make_shared());
     v8::V8::initialize();

@@ -12,6 +12,7 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
 - **WebGL 1 and 2** go to ANGLE on SwiftShader, the software driver Chromium itself draws WebGL with
   (`src/webgl.js`, `src/gl.rs`), in ANGLE's WebGL mode, so shaders are checked as a browser checks them.
 - **ES modules** (`<script type=module>`, relative imports) are loaded by V8.
+- **ICU's data** is in the binary (10 MB), so `Intl` formats and segments text as Chromium does.
 - **One opened page, one copy of the process per core** (`--workers N`): the page is opened and its scripts run once,
   then the process forks and each copy seeks to its own range of frames. A page with WebGL cannot be forked (the
   driver has threads of its own): there every worker opens the page itself.
@@ -69,7 +70,7 @@ Not there yet:
   that add functions (vertex array objects, instancing, draw buffers) are missing; a buffer drawn without
   `preserveDrawingBuffer` is not cleared between frames. Only the three scenes above have been run.
 - ES modules: relative and absolute paths only; no import maps, no dynamic `import()`, no top-level await across frames.
-- No `Intl.Segmenter` (V8 is built without ICU's data here), no `element.animate`, no `<video>`, no images loaded by script.
+- No `element.animate`, no `<video>`, no images loaded by script.
 - Subgrid only where the subgrid spans one track of its parent.
 - Container sizes are read from the layout before the style pass, so an animated container is one pass behind.
 - `getBoundingClientRect` ignores transforms; CSS `float` is off in this build of Blitz.

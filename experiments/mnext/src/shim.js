@@ -162,8 +162,6 @@
   g.console = { log: say('log'), info: say('log'), debug: () => {}, warn: say('warn'), error: say('error'), trace() {}, group() {}, groupEnd() {}, table() {}, time() {}, timeEnd() {}, assert() {} };
 
   // what Mosio and HyperFrames pages register their timelines with
-  // V8 is built here without ICU's data, and Intl.Segmenter crashes without it: pages fall back to splitting text themselves
-  if (g.Intl) delete g.Intl.Segmenter;
   const tls = [], seekFns = []; g.__hooks = [];
   g.__mosio = { timeline(tl) { if (tl && typeof tl.totalTime === 'function' && !tls.includes(tl)) { tl.pause(); tls.push(tl); } return tl; }, onSeek(fn) { if (typeof fn === 'function') { seekFns.push(fn); fn(now / 1000, 0); } },
     delayFrame() { return { done() {} }; }, get frame() { return g.__f || 0; }, seed: 1 };
