@@ -1,3 +1,22 @@
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/anyrender_skia/src/image_renderer.rs b/vendor/anyrender_skia/src/image_renderer.rs
+--- a/vendor/anyrender_skia/src/image_renderer.rs
++++ b/vendor/anyrender_skia/src/image_renderer.rs
+@@ -10,6 +10,15 @@
+     scene_cache: SkiaSceneCache,
+ }
+ 
++impl SkiaImageRenderer {
++    /// Draws over what `buffer` already holds, without clearing it first.
++    pub fn render_over<F: FnOnce(&mut SkiaScenePainter<'_>)>(&mut self, draw_fn: F, buffer: &mut [u8]) {
++        let mut surface = surfaces::wrap_pixels(&self.image_info, &mut buffer[..], None, Some(&self.surface_props)).unwrap();
++        draw_fn(&mut SkiaScenePainter { inner: surface.canvas(), cache: &mut self.scene_cache, base_color: Color::TRANSPARENT });
++        self.scene_cache.next_gen();
++    }
++}
++
+ impl RenderContext for SkiaImageRenderer {}
+ impl ImageRenderer for SkiaImageRenderer {
+     type ScenePainter<'a>
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/anyrender_skia/src/scene.rs b/vendor/anyrender_skia/src/scene.rs
 --- a/vendor/anyrender_skia/src/scene.rs
 +++ b/vendor/anyrender_skia/src/scene.rs

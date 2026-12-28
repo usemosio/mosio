@@ -33,7 +33,7 @@ impl NetProvider for Files {
     }
 }
 
-struct State { gl_dir: PathBuf, driver: Option<gl::Driver>, gls: HashMap<u32, gl::Gl>, gl_nodes: HashMap<u32, u64>, canvases: HashMap<u32, canvas2d::Canvas2D>, canvas_nodes: HashMap<u32, u64>, fonts: canvas2d::Fonts, canvas_ms: f64, doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
+struct State { scale: f64, layers: bool, gl_dir: PathBuf, driver: Option<gl::Driver>, gls: HashMap<u32, gl::Gl>, gl_nodes: HashMap<u32, u64>, canvases: HashMap<u32, canvas2d::Canvas2D>, canvas_nodes: HashMap<u32, u64>, fonts: canvas2d::Fonts, canvas_ms: f64, doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
 static mut ST: *mut State = std::ptr::null_mut();
 fn st() -> &'static mut State { unsafe { &mut *ST } }
 
@@ -408,6 +408,10 @@ fn main() {
     let all = |k: &str| args.iter().enumerate().filter(|(_, a)| *a == k).map(|(i, _)| args[i + 1].clone()).collect::<Vec<_>>();
     let size = opt("--size").unwrap_or("1280x720".into());
     let (w, h) = size.split_once('x').map(|(a, b)| (a.parse::<u32>().unwrap(), b.parse::<u32>().unwrap())).unwrap();
+    let flag = |k: &str| args.iter().any(|a| a == k);
+    // --draft: draw at half size and scale up, with a quicker encode. --scale S: the size to draw at alone.
+    let draft = flag("--draft");
+    let scale: f64 = opt("--scale").map(|v| v.parse().unwrap()).unwrap_or(if draft { 0.5 } else { 1.0 });
     let fps: u32 = opt("--fps").map(|v| v.parse().unwrap()).unwrap_or(30);
     let frames: u32 = opt("--frames").map(|v| v.parse().unwrap()).unwrap_or(60);
     let files = Arc::new(Files { project: opt("--project").unwrap().into(), lib: opt("--lib").unwrap().into() });
@@ -428,7 +432,7 @@ fn main() {
     // ANGLE's libraries (libEGL.so, libGLESv2.so, libvk_swiftshader.so, vk_swiftshader_icd.json), as in a Chromium install
     let gl_dir: PathBuf = opt("--gl").or(std::env::var("MNEXT_GL").ok()).map(Into::into).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().join("gl"));
     MOD_FILES.with(|f| *f.borrow_mut() = Some(files.clone()));
-    let state = Box::leak(Box::new(State { gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
+    let state = Box::leak(Box::new(State { scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
     unsafe { ST = state };
     st().fresh();
     let doc_ms = t_open.elapsed().as_secs_f64() * 1e3;
@@ -463,7 +467,7 @@ fn main() {
     let script_ms = t_js.elapsed().as_secs_f64() * 1e3;
     if let Some(js) = opt("--eval") { println!("{}", run(scope, &js, "eval")); return; }
 
-    let enc_args = (opt("--preset").unwrap_or("faster".into()), opt("--crf").unwrap_or("18".into()));
+    let enc_args = (opt("--preset").unwrap_or(if draft { "veryfast" } else { "faster" }.into()), opt("--crf").unwrap_or(if draft { "23" } else { "18" }.into()));
     let out = opt("--out");
     let workers: u32 = opt("--workers").map(|v| v.parse().unwrap()).unwrap_or(1).min(frames).max(1);
     let t_all = Instant::now();
@@ -524,15 +528,25 @@ fn main() {
 
 /// Renders frames lo..hi and, with `out`, encodes them. Seeks straight to `lo`: a page's state is a function of its frame.
 fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, fps: u32, out: Option<&str>, enc_args: &(String, String)) -> Value {
-    let mut renderer = anyrender_skia::SkiaImageRenderer::new(w, h);
-    let mut buf = vec![0u8; (w * h * 4) as usize];
+    let scale = st().scale;
+    // the size drawn at: even, as the encoder wants
+    let (rw, rh) = if scale == 1.0 { (w, h) } else { ((((w as f64 * scale) as u32 + 1) & !1).max(2), (((h as f64 * scale) as u32 + 1) & !1).max(2)) };
+    let mut renderer = anyrender_skia::SkiaImageRenderer::new(rw, rh);
+    let mut buf = vec![0u8; (rw * rh * 4) as usize];
+    let vf = if (rw, rh) == (w, h) { "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p".to_string() } else { format!("scale={w}:{h}:flags=bilinear:out_color_matrix=bt709:out_range=tv,format=yuv420p") };
     let mut enc = out.map(|out| {
         Command::new(std::env::var("FFMPEG").unwrap_or("ffmpeg".into()))
-            .args(["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", &format!("{w}x{h}"), "-framerate", &fps.to_string(), "-i", "-"])
-            .args(["-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", &enc_args.0, "-crf", &enc_args.1, "-threads", "2", "-g", &(2 * fps).to_string()])
+            .args(["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", &format!("{rw}x{rh}"), "-framerate", &fps.to_string(), "-i", "-"])
+            .args(["-vf", &vf, "-c:v", "libx264", "-preset", &enc_args.0, "-crf", &enc_args.1, "-threads", "2", "-g", &(2 * fps).to_string()])
             .args(["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", out])
             .stdin(Stdio::piped()).spawn().unwrap()
     });
+    // The still layer: what the page draws first and draws the same way frame after frame (a background, say) is
+    // kept as pixels, and only the rest is drawn again. `prev` is the last frame's drawing, `ends` where each of its
+    // outermost items ends; `still` holds the first `still_len` commands of it as pixels.
+    let (mut prev, mut prev_same): (Vec<anyrender::recording::RenderCommand>, usize) = (vec![], 0);
+    let mut still = vec![0u8; buf.len()];
+    let (mut still_len, mut still_frames, mut still_cmds, mut all_cmds, mut still_built) = (0usize, 0u32, 0usize, 0usize, 0u32);
     let (mut t_script, mut t_paint, mut t_enc, mut drawn) = (0.0, 0.0, 0.0, 0u32);
     let resolve0 = st().resolve_ms;
     for f in lo..hi {
@@ -545,7 +559,59 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
         if st.dirty || f == lo {
             st.fresh();
             let t2 = Instant::now();
-            renderer.render(|scene| blitz_paint::paint_scene(scene, &mut st.doc, 1.0, w, h, 0, 0), &mut buf);
+            if !st.layers {
+                renderer.render(|scene| blitz_paint::paint_scene(scene, &mut st.doc, scale, rw, rh, 0, 0), &mut buf);
+            } else {
+                use anyrender::recording::RenderCommand as C;
+                let mut rec = anyrender::Scene::new();
+                blitz_paint::paint_scene(&mut rec, &mut st.doc, scale, rw, rh, 0, 0);
+                let mut cmds = std::mem::take(&mut rec.commands);
+                // How many commands at the start are the same as in the last frame, cut where nothing but plain clips
+                // is open: a clip can be closed after the kept part and opened again for the rest.
+                let (mut same, mut open, mut i): (usize, Vec<(usize, bool)>, usize) = (0, vec![], 0);
+                while i < cmds.len() && i < prev.len() && cmds[i] == prev[i] {
+                    match cmds[i] { C::PushClipLayer(_) => open.push((i, true)), C::PushLayer(_) | C::PushMaskLayer(_) => open.push((i, false)), C::PopLayer => { open.pop(); } _ => {} }
+                    i += 1;
+                    if open.iter().all(|o| o.1) { same = i; }
+                }
+                // the clips open at a place in the drawing
+                let clips = |cmds: &[C], at: usize| { let mut o = vec![]; for (k, c) in cmds[..at].iter().enumerate() { match c { C::PushClipLayer(_) | C::PushLayer(_) | C::PushMaskLayer(_) => o.push(k), C::PopLayer => { o.pop(); } _ => {} } } o };
+                let tol = rec.tolerance;
+                // commands a..b drawn as a whole: inside the clips open at a, which are closed again at b
+                let part = |cmds: &[C], a: usize, b: usize| {
+                    let mut v: Vec<C> = clips(cmds, a).into_iter().map(|k| cmds[k].clone()).collect();
+                    v.extend_from_slice(&cmds[a..b]);
+                    v.extend(clips(cmds, b).iter().map(|_| C::PopLayer));
+                    anyrender::Scene { tolerance: tol, commands: v }
+                };
+                // kept pixels stay good while this frame starts with what they hold; they grow only to what two frames in a row agree on
+                let steady = same.min(prev_same);
+                if still_len > same || (still_len == 0 && same > 0) {
+                    still_len = same;
+                    if still_len > 0 {
+                        let head = part(&cmds, 0, still_len);
+                        renderer.render(|p| head.replay(p, Default::default()), &mut still);
+                        still_built += 1;
+                    }
+                } else if steady > still_len {
+                    let more = part(&cmds, still_len, steady);
+                    renderer.render_over(|p| more.replay(p, Default::default()), &mut still);
+                    still_len = steady;
+                    still_built += 1;
+                }
+                all_cmds += cmds.len();
+                if still_len > 0 {
+                    buf.copy_from_slice(&still);
+                    let tail = part(&cmds, still_len, cmds.len());
+                    renderer.render_over(|p| tail.replay(p, Default::default()), &mut buf);
+                    still_frames += 1; still_cmds += still_len;
+                } else {
+                    let all = anyrender::Scene { tolerance: rec.tolerance, commands: cmds };
+                    renderer.render(|p| all.replay(p, Default::default()), &mut buf);
+                    cmds = all.commands;
+                }
+                prev = cmds; prev_same = same;
+            }
             t_paint += t2.elapsed().as_secs_f64() * 1e3;
             drawn += 1;
         }
@@ -556,5 +622,6 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
     let t3 = Instant::now();
     if let Some(mut e) = enc { drop(e.stdin.take()); e.wait().unwrap(); }
     t_enc += t3.elapsed().as_secs_f64() * 1e3;
-    json!({ "drawn": drawn, "script_ms": t_script, "resolve_ms": st().resolve_ms - resolve0, "paint_ms": t_paint, "encode_ms": t_enc, "canvas_ms": st().canvas_ms })
+    json!({ "drawn": drawn, "script_ms": t_script, "resolve_ms": st().resolve_ms - resolve0, "paint_ms": t_paint, "encode_ms": t_enc, "canvas_ms": st().canvas_ms,
+        "still_frames": still_frames, "still_built": still_built, "still_share": if all_cmds > 0 { still_cmds as f64 / all_cmds as f64 } else { 0.0 } })
 }

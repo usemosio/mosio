@@ -16,6 +16,11 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
 - **One opened page, one copy of the process per core** (`--workers N`): the page is opened and its scripts run once,
   then the process forks and each copy seeks to its own range of frames. A page with WebGL cannot be forked (the
   driver has threads of its own): there every worker opens the page itself.
+- **The still layer**: the drawing of a frame is recorded first and compared with the last frame's. What the page
+  draws first and draws the same way again (a background, cards that do not move) is kept as pixels, and only the rest
+  is drawn. Nothing has to be marked in the page; `--no-layers` turns it off.
+- **Draft** (`--draft`): the frame is drawn at half size and scaled up by the encoder, with a quicker encode
+  (`veryfast`, crf 23). `--scale S` sets the size alone. A canvas is still drawn at its own size.
 
 Chromium stays the judge: a scene counts as rendered when every frame matches a Chromium render of it.
 
@@ -64,6 +69,24 @@ difference is the text: Chromium drew it before the page's font had loaded and u
 the start. WebGL scenes gain little from more processes: SwiftShader already uses every core, and every worker opens
 the page again.
 
+The still layer and draft, same machine, 4 processes, wall time:
+
+| Scene | Without the still layer | With it | Draft | Worst-frame SSIM, full / draft |
+|---|---|---|---|---|
+| `moderncss` | 0.76 s | 0.62 s | 0.44 s | 0.986 / 0.975 |
+| `cssfx` | 1.03 s | 0.85 s | 0.42 s | 0.991 / 0.982 |
+| `canvas2d` | 2.35 s | 2.31 s | 1.61 s | 0.979 / 0.973 |
+| `webgl` | 3.43 s | 3.46 s | 2.70 s | 0.994 / 0.992 |
+| three.js | 11.5 s | 11.4 s | 11.0 s | 0.997 / 0.992 |
+| PixiJS | 2.06 s | 2.14 s | 1.94 s | 0.984 / 0.980 |
+| `still` (14 blurred shapes and 24 cards that do not move, one badge that does; 120 frames) | 3.11 s | 1.03 s | 0.64 s | not compared with Chromium |
+
+These SSIM figures are of the crf 18 file, the table above is of a near-lossless one. The still layer changes the
+frames by less than the encoder does (60 dB PSNR against the same render without it). It helps where something heavy
+stays put: in `still` the time spent drawing falls from 7.1 s to 0.4 s in one process. Where everything moves, or the
+frame is one canvas, it does nothing. Only what comes first in the drawing can be kept: a still element drawn above a
+moving one is drawn again every frame.
+
 Not there yet:
 
 - Canvas 2D: no `Path2D`, `createPattern`, `drawImage` of anything but another 2D canvas, `filter`, `toDataURL`; text
@@ -77,7 +100,8 @@ Not there yet:
 - Container sizes are read from the layout before the style pass, so an animated container is one pass behind.
 - `getBoundingClientRect` ignores transforms; CSS `float` is off in this build of Blitz.
 - `min-height` with `max-width` and `aspect-ratio` in block layout still differs from Chromium.
-- Only these six short scenes have been run.
+- Draft does not make a canvas or WebGL smaller, so those scenes gain only the quicker encode.
+- Only these seven short scenes have been run.
 
 ## What the patch changes
 
