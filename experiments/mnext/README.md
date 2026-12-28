@@ -20,7 +20,7 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   draws first and draws the same way again (a background, cards that do not move) is kept as pixels, and only the rest
   is drawn. Nothing has to be marked in the page; `--no-layers` turns it off.
 - **Draft** (`--draft`): the frame is drawn at half size and scaled up by the encoder, with a quicker encode
-  (`veryfast`, crf 23). `--scale S` sets the size alone. A canvas is still drawn at its own size.
+  (`veryfast`, crf 23). `--scale S` sets the size alone. A 2D canvas is drawn at the smaller size too; a WebGL one is not.
 
 Chromium stays the judge: a scene counts as rendered when every frame matches a Chromium render of it.
 
@@ -75,7 +75,7 @@ The still layer and draft, same machine, 4 processes, wall time:
 |---|---|---|---|---|
 | `moderncss` | 0.76 s | 0.62 s | 0.44 s | 0.986 / 0.975 |
 | `cssfx` | 1.03 s | 0.85 s | 0.42 s | 0.991 / 0.982 |
-| `canvas2d` | 2.35 s | 2.31 s | 1.61 s | 0.979 / 0.973 |
+| `canvas2d` | 2.35 s | 2.31 s | 1.11 s | 0.979 / 0.973 |
 | `webgl` | 3.43 s | 3.46 s | 2.70 s | 0.994 / 0.992 |
 | three.js | 11.5 s | 11.4 s | 11.0 s | 0.997 / 0.992 |
 | PixiJS | 2.06 s | 2.14 s | 1.94 s | 0.984 / 0.980 |
@@ -87,20 +87,29 @@ stays put: in `still` the time spent drawing falls from 7.1 s to 0.4 s in one pr
 frame is one canvas, it does nothing. Only what comes first in the drawing can be kept: a still element drawn above a
 moving one is drawn again every frame.
 
-With a graphics card (`MNEXT_GL_DEVICE=gpu`, which hands WebGL to the machine's own Vulkan driver in place of
-SwiftShader), on a rented NVIDIA RTX PRO 6000 with 8 cores, one process, wall time:
+With a graphics card (`--gpu`), on a rented NVIDIA RTX PRO 6000 with 8 cores, `--workers auto`, wall time:
 
-| Scene | SwiftShader | Graphics card | Worst-frame SSIM on the card |
-|---|---|---|---|
-| `webgl` | 1.92 s | 1.58 s | 0.994 |
-| three.js | 10.1 s | 1.96 s | 0.997 |
-| PixiJS | 1.62 s | 1.06 s | 0.984 |
+| Scene | Processor | `--gpu` | `--gpu --draft` | Worst-frame SSIM on the card |
+|---|---|---|---|---|
+| `webgl` | 2.58 s | 1.46 s | 1.11 s | 0.994 |
+| three.js | 14.6 s | 1.66 s | 1.37 s | 0.997 |
+| PixiJS | 1.80 s | 1.04 s | 0.78 s | 0.984 |
+| `cssfx`, `moderncss`, `still`, `canvas2d` | 0.47, 0.50, 0.59, 0.87 s | the same: they stay on the processor | | |
 
-More processes did not help there: each one opens the page and a Vulkan device of its own. Encoding 600 frames of the
-three.js scene took 2.6 s with x264 `faster` on two threads and 0.8 to 1.0 s with `h264_nvenc`, at a slightly larger
-file for the same SSIM; mnext does not use that encoder yet. Skia still draws on the processor: CSS and canvas 2D
-gain nothing from the card. In a container the NVIDIA Vulkan driver needs `libglvnd0 libgl1 libglx0 libegl1 libxext6
-libx11-6` installed before it loads.
+What `--gpu` does, and why no more than that:
+
+- WebGL goes to the machine's Vulkan driver in place of SwiftShader. On a page that uses WebGL Skia draws there too
+  (through the same ANGLE), the device being open already. Without a card it says so and uses the processor.
+- A page without WebGL stays on the processor. Opening the device costs about 0.4 s, and at 1280x720 the card then
+  draws CSS no faster than one core does: `cssfx` took 1.04 s on the card against 0.46 s on the processor with a
+  process per core. `--skia-gl` puts Skia on the card regardless, which pays for large frames: at 3840x2160, one
+  process, the drawing of `cssfx` fell from 2.3 s to 0.75 s and the canvas of `canvas2d` from 10.2 s to 1.0 s.
+- One process (`--workers auto` picks it): four were slower in every scene, each opening the page and a device.
+- The encoder stays x264. `--encoder nvenc` (or `auto`) uses the card's: it takes about a second to start and then
+  encoded 720p no faster than x264 here, so it lost on these short scenes. It has not been tried on a long video.
+
+In a container the NVIDIA Vulkan driver needs `libglvnd0 libgl1 libglx0 libegl1 libxext6 libx11-6` installed before
+it loads.
 
 Not there yet:
 
@@ -115,7 +124,7 @@ Not there yet:
 - Container sizes are read from the layout before the style pass, so an animated container is one pass behind.
 - `getBoundingClientRect` ignores transforms; CSS `float` is off in this build of Blitz.
 - `min-height` with `max-width` and `aspect-ratio` in block layout still differs from Chromium.
-- Draft does not make a canvas or WebGL smaller, so those scenes gain only the quicker encode.
+- Draft does not make a WebGL canvas smaller (a shader reads the canvas size), so those scenes gain only the quicker encode.
 - Only these seven short scenes have been run.
 
 ## What the patch changes

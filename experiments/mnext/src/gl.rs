@@ -83,24 +83,31 @@ egl_fns! {
 }
 
 /// ANGLE on SwiftShader, loaded once.
-pub struct Driver { egl: Egl, f: Fns, dpy: H, current: u32, _libs: (Library, Library) }
+pub struct Driver { egl: Egl, f: Fns, dpy: H, current: u32, /* on the machine's own Vulkan driver, not SwiftShader */ pub gpu: bool, _libs: (Library, Library) }
 impl Driver {
     pub fn load(dir: &std::path::Path) -> Result<Self, String> {
         // SAFETY: setting the environment before any other thread exists; the Vulkan loader reads it to find SwiftShader
-        // MNEXT_GL_DEVICE=gpu: the machine's own Vulkan driver in place of SwiftShader
-        let gpu = std::env::var("MNEXT_GL_DEVICE").is_ok_and(|v| v == "gpu");
-        if !gpu { unsafe { std::env::set_var("VK_ICD_FILENAMES", dir.join("vk_swiftshader_icd.json")) }; }
-        // SAFETY: ANGLE's libraries from a Chromium install; loading them runs their initializers
+        // MNEXT_GL_DEVICE=gpu: the machine's own Vulkan driver in place of SwiftShader, which is what is used when there is none
+        let mut gpu = std::env::var("MNEXT_GL_DEVICE").is_ok_and(|v| v == "gpu");
+        let icds = std::env::var_os("VK_ICD_FILENAMES");
+        // SAFETY: ANGLE's libraries from an ANGLE build; loading them runs their initializers
         let (le, lg) = unsafe { (Library::new(dir.join("libEGL.so")).map_err(|e| e.to_string())?, Library::new(dir.join("libGLESv2.so")).map_err(|e| e.to_string())?) };
         // SAFETY: see the load functions
         let (egl, f) = unsafe { (Egl::load(&le)?, Fns::load(&lg)?) };
-        // EGL_PLATFORM_ANGLE_ANGLE; type: Vulkan; device type: SwiftShader, as Chromium's software WebGL
-        let how: [isize; 5] = if gpu { [0x3203, 0x3450, 0x3038, 0, 0] } else { [0x3203, 0x3450, 0x3209, 0x3487, 0x3038] };
-        // SAFETY: valid attribute list ending in EGL_NONE
-        let dpy = unsafe { (egl.GetPlatformDisplay)(0x3202, std::ptr::null_mut(), how.as_ptr()) };
-        // SAFETY: dpy came from EGL
-        if dpy.is_null() || unsafe { (egl.Initialize)(dpy, std::ptr::null_mut(), std::ptr::null_mut()) } == 0 { return Err("ANGLE: no display".into()); }
-        Ok(Driver { egl, f, dpy, current: 0, _libs: (le, lg) })
+        let dpy = loop {
+            // SAFETY: setting the environment before the Vulkan loader reads it to find its driver
+            unsafe { if gpu { match &icds { Some(v) => std::env::set_var("VK_ICD_FILENAMES", v), None => std::env::remove_var("VK_ICD_FILENAMES") } } else { std::env::set_var("VK_ICD_FILENAMES", dir.join("vk_swiftshader_icd.json")) } };
+            // EGL_PLATFORM_ANGLE_ANGLE; type: Vulkan; device type: SwiftShader, as Chromium's software WebGL
+            let how: [isize; 5] = if gpu { [0x3203, 0x3450, 0x3038, 0, 0] } else { [0x3203, 0x3450, 0x3209, 0x3487, 0x3038] };
+            // SAFETY: valid attribute list ending in EGL_NONE
+            let dpy = unsafe { (egl.GetPlatformDisplay)(0x3202, std::ptr::null_mut(), how.as_ptr()) };
+            // SAFETY: dpy came from EGL
+            if !dpy.is_null() && unsafe { (egl.Initialize)(dpy, std::ptr::null_mut(), std::ptr::null_mut()) } != 0 { break dpy; }
+            if !gpu { return Err("ANGLE: no display".into()); }
+            eprintln!("mnext: no graphics card to draw with; drawing on the processor");
+            gpu = false;
+        };
+        Ok(Driver { egl, f, dpy, current: 0, gpu, _libs: (le, lg) })
     }
 }
 

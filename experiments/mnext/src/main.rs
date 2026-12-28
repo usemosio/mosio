@@ -33,7 +33,7 @@ impl NetProvider for Files {
     }
 }
 
-struct State { gr: Option<gl::SkiaGl>, canvas_scale: f32, scale: f64, layers: bool, gl_dir: PathBuf, driver: Option<gl::Driver>, gls: HashMap<u32, gl::Gl>, gl_nodes: HashMap<u32, u64>, canvases: HashMap<u32, canvas2d::Canvas2D>, canvas_nodes: HashMap<u32, u64>, fonts: canvas2d::Fonts, canvas_ms: f64, doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
+struct State { skia_with_webgl: bool, gr: Option<gl::SkiaGl>, canvas_scale: f32, scale: f64, layers: bool, gl_dir: PathBuf, driver: Option<gl::Driver>, gls: HashMap<u32, gl::Gl>, gl_nodes: HashMap<u32, u64>, canvases: HashMap<u32, canvas2d::Canvas2D>, canvas_nodes: HashMap<u32, u64>, fonts: canvas2d::Fonts, canvas_ms: f64, doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
 static mut ST: *mut State = std::ptr::null_mut();
 fn st() -> &'static mut State { unsafe { &mut *ST } }
 
@@ -288,11 +288,13 @@ fn glcall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut 
         eprintln!("gl {op} {}", a.iter().map(|x| match x { gl::Arg::Num(n) => n.to_string(), gl::Arg::Str(s) => format!("{:?}", &s[..s.len().min(40)]), gl::Arg::Bytes(_, l) => format!("<{l} bytes>"), gl::Arg::Null => "null".into() }).collect::<Vec<_>>().join(" "));
     }
     let num = |i: usize| match a.get(i) { Some(gl::Arg::Num(n)) => *n, _ => 0.0 };
-    let State { gl_dir, driver, gls, gl_nodes, canvases, unsup, canvas_ms, gr, .. } = st();
+    let State { gl_dir, driver, gls, gl_nodes, canvases, unsup, canvas_ms, gr, skia_with_webgl, .. } = st();
     let ret = match op.as_str() {
         "unsup" => { if let Some(gl::Arg::Str(s)) = a.first() { unsup.push(s.clone()); } gl::Ret::None }
         "new" => {
             if driver.is_none() { match gl::Driver::load(gl_dir) { Ok(d) => *driver = Some(d), Err(e) => { rv.set(v8::String::new(scope, &e).unwrap().into()); return; } } }
+            // the page draws on the card: Skia joins it there, the device being open already
+            if *skia_with_webgl && gr.is_none() && driver.as_ref().unwrap().gpu { *gr = driver.as_mut().unwrap().skia().ok(); }
             match gl::Gl::new(driver.as_mut().unwrap(), cid, num(0) as u32, num(2) as i32, num(3) as i32, num(4) != 0.0, num(5) != 0.0, num(6) != 0.0, num(7) != 0.0, num(8) != 0.0) {
                 Ok(g) => { gls.insert(cid, g); if num(1) >= 0.0 { gl_nodes.insert(cid, num(1) as u64); } gl::Ret::Str(String::new()) }
                 Err(e) => gl::Ret::Str(e),
@@ -422,11 +424,13 @@ fn main() {
     // --draft: draw at half size and scale up, with a quicker encode. --scale S: the size to draw at alone.
     let draft = flag("--draft");
     let scale: f64 = opt("--scale").map(|v| v.parse().unwrap()).unwrap_or(if draft { 0.5 } else { 1.0 });
-    // --gpu: WebGL and Skia on the machine's graphics card (through ANGLE on its Vulkan driver) in place of the processor
+    // --gpu: WebGL on the machine's graphics card (through ANGLE on its Vulkan driver) in place of the processor, and
+    // on a page that uses WebGL Skia too. A page without WebGL stays on the processor: opening the device costs more
+    // than the card saves at this size.
     let gpu = flag("--gpu");
     if gpu { unsafe { std::env::set_var("MNEXT_GL_DEVICE", "gpu") }; }
-    // --skia-gl: Skia draws through ANGLE whatever is under it (on SwiftShader this only checks the path; it is slower)
-    let skia_gl = gpu || flag("--skia-gl");
+    // --skia-gl: Skia draws through ANGLE from the start, whatever the page uses (worth it for large frames)
+    let skia_gl = flag("--skia-gl");
     let fps: u32 = opt("--fps").map(|v| v.parse().unwrap()).unwrap_or(30);
     let frames: u32 = opt("--frames").map(|v| v.parse().unwrap()).unwrap_or(60);
     let files = Arc::new(Files { project: opt("--project").unwrap().into(), lib: opt("--lib").unwrap().into() });
@@ -447,14 +451,13 @@ fn main() {
     // ANGLE's libraries (libEGL.so, libGLESv2.so, libvk_swiftshader.so, vk_swiftshader_icd.json), as in a Chromium install
     let gl_dir: PathBuf = opt("--gl").or(std::env::var("MNEXT_GL").ok()).map(Into::into).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().join("gl"));
     MOD_FILES.with(|f| *f.borrow_mut() = Some(files.clone()));
-    let state = Box::leak(Box::new(State { gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
+    let state = Box::leak(Box::new(State { skia_with_webgl: gpu, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
     unsafe { ST = state };
     if skia_gl {
         let st = st();
         match gl::Driver::load(&st.gl_dir).and_then(|mut d| { let g = d.skia()?; Ok((d, g)) }) {
             Ok((d, g)) => { st.driver = Some(d); st.gr = Some(g); }
-            // no card, or no driver for it: back to the processor, and say so
-            Err(e) => { eprintln!("mnext: no graphics card to draw with ({e}); drawing on the processor"); unsafe { std::env::remove_var("MNEXT_GL_DEVICE") }; }
+            Err(e) => st.unsup.push(format!("--skia-gl: {e}")),
         }
     }
     st().fresh();
@@ -495,15 +498,16 @@ fn main() {
     // --workers auto: one process per core where the processor draws; one where the graphics card does, since
     // every process would open the page and a device of its own. At least 15 frames each.
     let workers: u32 = match opt("--workers").as_deref() {
-        Some("auto") => if st().gr.is_some() || (st().driver.is_some() && std::env::var("MNEXT_GL_DEVICE").is_ok_and(|v| v == "gpu")) { 1 } else { (std::thread::available_parallelism().map(|n| n.get() as u32).unwrap_or(1)).min(frames / 15) },
+        Some("auto") => if st().driver.as_ref().is_some_and(|d| d.gpu) { 1 } else { (std::thread::available_parallelism().map(|n| n.get() as u32).unwrap_or(1)).min(frames / 15) },
         Some(v) => v.parse().unwrap(),
         None => 1,
     }.min(frames).max(1);
-    // --encoder x264 | nvenc | auto (what --gpu means): the card's H.264 encoder where FFmpeg has it and it starts.
+    // --encoder x264 (default) | nvenc | auto: the card's H.264 encoder where FFmpeg has it and it starts. It takes
+    // about a second to start and was no quicker than x264 at 720p, so nothing turns it on by itself.
     // Asked once; the workers are told through the environment.
     if std::env::var("MNEXT_ENC").is_err() {
         let ffmpeg = std::env::var("FFMPEG").unwrap_or("ffmpeg".into());
-        let want = opt("--encoder").unwrap_or(if gpu { "auto" } else { "x264" }.into());
+        let want = opt("--encoder").unwrap_or("x264".into());
         let works = || Command::new(&ffmpeg).args(["-v", "error", "-f", "lavfi", "-i", "color=black:s=256x256:r=30", "-frames:v", "2", "-c:v", "h264_nvenc", "-f", "null", "-"]).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
         let enc = match want.as_str() { "x264" => "x264", "nvenc" => "nvenc", "auto" => if std::path::Path::new("/dev/nvidiactl").exists() && works() { "nvenc" } else { "x264" }, e => panic!("--encoder {e}: x264, nvenc or auto") };
         unsafe { std::env::set_var("MNEXT_ENC", enc) };
@@ -560,7 +564,7 @@ fn main() {
     st.unsup.sort(); st.unsup.dedup();
     stats["frames"] = json!(frames); stats["open_doc_ms"] = json!(doc_ms); stats["open_script_ms"] = json!(script_ms);
     stats["frames_wall_ms"] = json!(t_all.elapsed().as_secs_f64() * 1e3); stats["total_ms"] = json!(t_open.elapsed().as_secs_f64() * 1e3);
-    stats["encoder"] = json!(std::env::var("MNEXT_ENC").unwrap_or_default()); stats["skia"] = json!(if st.gr.is_some() { "gl" } else { "cpu" }); stats["host_calls"] = json!(st.calls); stats["unsupported"] = json!(st.unsup);
+    stats["encoder"] = json!(std::env::var("MNEXT_ENC").unwrap_or_default()); stats["webgl"] = json!(match st.driver.as_ref() { Some(d) if d.gpu => "gpu", Some(_) => "swiftshader", None => "none" }); stats["skia"] = json!(if st.gr.is_some() { "gl" } else { "cpu" }); stats["host_calls"] = json!(st.calls); stats["unsupported"] = json!(st.unsup);
     println!("{stats}");
 }
 
