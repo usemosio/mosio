@@ -333,6 +333,7 @@ fn mediacall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, m
         }
         "show" => { st.show_video(n(1, scope) as u32, n(2, scope) as i64); String::new() }
         "unsup" => { st.unsup.push(s(1, scope)); String::new() }
+        "note" => { note(s(1, scope)); String::new() }
         c => panic!("media: {c}"),
     };
     st.media_ms += t.elapsed().as_secs_f64() * 1e3;
@@ -487,6 +488,9 @@ fn mapped(spec: &str) -> String {
 /// so a worker that begins in the middle of the video first goes through the frames before its own.
 static TIMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 fn note_timed(text: &[u8]) { let t = String::from_utf8_lossy(text); if t.contains("@keyframes") || t.contains("transition") || t.contains("animation") { TIMED.store(true, std::sync::atomic::Ordering::Relaxed); } }
+/// What the result says without stopping the render.
+static NOTES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+fn note(n: String) { let mut l = NOTES.lock().unwrap(); if !l.contains(&n) { l.push(n); } }
 thread_local! { static MISSING_SCRIPTS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(vec![]) }; }
 thread_local! { /// Promises rejected with nothing handling them: (the promise, what it was rejected with).
     static REJECTED: std::cell::RefCell<Vec<(i32, String)>> = const { std::cell::RefCell::new(vec![]) }; }
@@ -768,6 +772,7 @@ fn main() {
         for k in 0..workers { let _ = std::fs::remove_file(seg(k)); let _ = std::fs::remove_file(format!("{}.json", seg(k))); }
         let _ = std::fs::remove_file(&list);
         let sum = |key: &str| parts.iter().map(|p| p[key].as_f64().unwrap_or(0.0)).sum::<f64>();
+        for p in &parts { for u in p["notes"].as_array().into_iter().flatten() { if let Some(u) = u.as_str() { note(u.to_string()); } } }
         for p in &parts { for u in p["unsupported"].as_array().into_iter().flatten() { if let Some(u) = u.as_str() { st().unsup.push(u.to_string()); } } }
         stats = json!({ "workers": workers, "failed_workers": failed, "joined": ok, "drawn": sum("drawn"), "media_ms": sum("media_ms"), "script_ms": sum("script_ms"), "resolve_ms": sum("resolve_ms"), "paint_ms": sum("paint_ms"), "encode_ms": sum("encode_ms"), "canvas_ms": sum("canvas_ms"), "own_page_per_worker": !fork });
     }
@@ -785,6 +790,53 @@ fn main() {
         println!("{stats}");
         std::process::exit(4);
     }
+    // Sound is not the page's: Mosio mixes the files its project lists and puts them under the pictures. The same mix here,
+    // for each `--audio file[,start frame[,gain dB]]`: 48 kHz stereo, each file delayed to its frame, summed without
+    // normalising, cut or padded to the length of the pictures; the pictures are copied, not encoded again.
+    let tracks: Vec<(String, u64, f64)> = args.iter().enumerate().filter(|(_, a)| *a == "--audio").filter_map(|(i, _)| args.get(i + 1)).map(|a| {
+        let mut p = a.rsplitn(3, ',').collect::<Vec<_>>(); p.reverse();
+        match p.as_slice() { [f, s, g] if s.parse::<u64>().is_ok() && g.parse::<f64>().is_ok() => (f.to_string(), s.parse().unwrap(), g.parse().unwrap()),
+            [.., s] if p.len() >= 2 && s.parse::<u64>().is_ok() => (p[..p.len() - 1].join(","), s.parse().unwrap(), 0.0), _ => (a.clone(), 0, 0.0) } }).collect();
+    if let (Some(o), false, true) = (out.as_deref(), tracks.is_empty(), opt("--range").is_none()) {
+        let t = Instant::now();
+        let ffmpeg = std::env::var("FFMPEG").unwrap_or("ffmpeg".into());
+        let (wav, norm, tmp) = (format!("{o}.mix.wav"), format!("{o}.norm.wav"), format!("{o}.sound.mp4"));
+        let fail = |why: String| -> ! { for f in [&wav, &norm, &tmp] { let _ = std::fs::remove_file(f); } refuse(&[format!("sound: {why}")], Some(o)) };
+        let mut cmd = Command::new(&ffmpeg);
+        cmd.args(["-v", "error", "-nostdin", "-y"]);
+        let mut fc = String::new();
+        for (i, (f, start, gain)) in tracks.iter().enumerate() {
+            cmd.args(["-i", f]);
+            fc.push_str(&format!("[{i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume={gain}dB,adelay=delays={}S:all=1[a{i}];", start * 48000 / fps as u64));
+        }
+        for i in 0..tracks.len() { fc.push_str(&format!("[a{i}]")); }
+        fc.push_str(&format!("amix=inputs={}:normalize=0:duration=longest,apad,atrim=end_sample={},aformat=sample_fmts=s16[out]", tracks.len(), frames as u64 * 48000 / fps as u64));
+        let r = cmd.args(["-filter_complex", &fc, "-map", "[out]", "-c:a", "pcm_s16le", &wav]).output().unwrap();
+        if !r.status.success() { fail(format!("the mix failed: {}", String::from_utf8_lossy(&r.stderr).trim())); }
+        // Loudness as Mosio's default: to -14 LUFS with a true peak of -1.5 dBTP (-1, less 0.5 for the lossy codec), in two passes
+        // and linear (one gain for the whole mix, nothing compressed). `--loudness measure` leaves the mix as it is.
+        let mut mixed = wav.clone();
+        if opt("--loudness").as_deref() != Some("measure") {
+            let target = "I=-14:TP=-1.5:LRA=11";
+            let p1 = Command::new(&ffmpeg).args(["-hide_banner", "-nostats", "-nostdin", "-i", &wav, "-af", &format!("loudnorm={target}:print_format=json"), "-f", "null", "-"]).output().unwrap();
+            let err = String::from_utf8_lossy(&p1.stderr).to_string();
+            let m: Value = err.rfind('{').and_then(|a| err[a..].find('}').map(|b| &err[a..=a + b])).and_then(|t| serde_json::from_str(t).ok()).unwrap_or_else(|| fail("the loudness of the mix could not be measured".into()));
+            let g = |k: &str| m[k].as_str().unwrap_or("0").to_string();
+            let i_in = g("input_i").parse::<f64>().unwrap_or(-99.0);
+            stats["audio_lufs"] = json!(i_in);
+            if i_in > -70.0 {
+                let f = format!("loudnorm={target}:measured_I={}:measured_TP={}:measured_LRA={}:measured_thresh={}:offset={}:linear=true:print_format=json,aresample=48000", i_in.clamp(-99.0, 0.0), g("input_tp"), g("input_lra"), g("input_thresh"), g("target_offset"));
+                let p2 = Command::new(&ffmpeg).args(["-v", "error", "-nostdin", "-y", "-i", &wav, "-af", &f, "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", &norm]).output().unwrap();
+                if !p2.status.success() { fail(format!("loudness: {}", String::from_utf8_lossy(&p2.stderr).trim())); }
+                mixed = norm.clone();
+            }
+        }
+        let r = Command::new(&ffmpeg).args(["-v", "error", "-nostdin", "-y", "-i", o, "-i", &mixed, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", &tmp]).output().unwrap();
+        if !r.status.success() || std::fs::rename(&tmp, o).is_err() { fail(format!("the sound could not be put under the pictures: {}", String::from_utf8_lossy(&r.stderr).trim())); }
+        let _ = std::fs::remove_file(&wav); let _ = std::fs::remove_file(&norm);
+        stats["audio_tracks"] = json!(tracks.len()); stats["audio_ms"] = json!(t.elapsed().as_secs_f64() * 1e3);
+    }
+    stats["notes"] = json!(*NOTES.lock().unwrap());
     stats["rendered"] = json!(out.is_some());
     println!("{stats}");
 }
@@ -947,6 +999,6 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
     if let Some(mut e) = enc { drop(e.stdin.take()); e.wait().unwrap(); }
     t_enc += t3.elapsed().as_secs_f64() * 1e3;
     let _ = st().blocking();
-    json!({ "webgpu_ms": st().gpu.as_ref().map(|g| g.ms).unwrap_or(0.0), "unsupported": st().unsup, "check_ms": st().check.ms, "drawn": drawn, "script_ms": t_script, "resolve_ms": st().resolve_ms - resolve0, "paint_ms": t_paint, "encode_ms": t_enc, "canvas_ms": st().canvas_ms, "media_ms": st().media_ms,
+    json!({ "notes": *NOTES.lock().unwrap(), "webgpu_ms": st().gpu.as_ref().map(|g| g.ms).unwrap_or(0.0), "unsupported": st().unsup, "check_ms": st().check.ms, "drawn": drawn, "script_ms": t_script, "resolve_ms": st().resolve_ms - resolve0, "paint_ms": t_paint, "encode_ms": t_enc, "canvas_ms": st().canvas_ms, "media_ms": st().media_ms,
         "still_frames": still_frames, "still_built": still_built, "still_share": if all_cmds > 0 { still_cmds as f64 / all_cmds as f64 } else { 0.0 } })
 }

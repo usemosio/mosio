@@ -18,6 +18,11 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   `element.animate` becomes a `@keyframes` rule and the element's `animation`. Where a page has any of these, a
   worker first goes through the frames before its own (script and style, nothing drawn), so that each animation
   starts when it would have.
+- **Sound** is not the page's but the project's, as in Mosio: each `--audio file[,start frame[,gain dB]]` is resampled
+  to 48 kHz stereo, delayed to its frame and summed, the mix is cut or padded to the length of the pictures, brought to
+  -14 LUFS in two linear passes (`--loudness measure` skips that) and put under the pictures as AAC, the pictures
+  copied. On a 2 s scene with two files the result has the level of Mosio's own mix of the same project (RMS within
+  0.1 %; the samples differ by 1.2 % RMS after AAC). Clips with trims, rates and fades are not done.
 - **ES modules** (`<script type=module>`, relative imports, import maps) are loaded by V8.
 - **ICU's data** is in the binary (10 MB), so `Intl` formats and segments text as Chromium does.
 - **One opened page, one copy of the process per core** (`--workers N`): the page is opened and its scripts run once,
@@ -64,7 +69,7 @@ exit code is 3 (4 when a worker died). The caller renders that page with Chromiu
 | --- | --- |
 | CSS the engine did not understand: a property, a value, a rule, a selector | Stylo's parse errors, which the patch now reports, `-webkit-` properties included. Properties no frame shows (`cursor`, `user-select`, scroll bars, other engines' prefixes) are let through |
 | CSS it understands and does not draw: `float`, columns, `writing-mode`, `perspective`, `preserve-3d`, a transform out of the plane, `background-blend-mode`, `box-decoration-break`, counters, tables | The computed style of every shown element, on each frame whose document changed |
-| `iframe`, `object`, `embed`, form controls, `audio`, a video with sound that is not `muted` | The same walk |
+| `iframe`, `object`, `embed`, form controls | The same walk |
 | Text in a font the page did not bring, or a character its fonts have no glyph for (emoji, CJK, Arabic without a font file) | Each text node against the files of the page's `@font-face` rules and `--font` |
 | A script that throws, a promise rejected with no handler, a script, module, image or style sheet that is not there, a URL outside the project | Where each is loaded |
 | What the shim does not have (`canvas.toDataURL`, waiting for an `element.animate` animation to finish, ...) | Where each is called |
@@ -193,7 +198,7 @@ Not there yet:
   that add functions (vertex array objects, instancing, draw buffers) are missing; a buffer drawn without
   `preserveDrawingBuffer` is not cleared between frames. Only the three scenes above have been run.
 - ES modules: relative and absolute paths, and bare names through an import map; no dynamic `import()`, no top-level await across frames.
-- An animation made with `element.animate` cannot be paused, reversed or waited for. No sound from a `<video>`, no `<audio>`; `srcset`, `<picture>`, `<source>` inside a video,
+- An animation made with `element.animate` cannot be paused, reversed or waited for. The sound of a `<video>` or an `<audio>` element is not in the output, as in Mosio (the result has a note); `srcset`, `<picture>`, `<source>` inside a video,
   an SVG file as an image set by script or drawn on a canvas, and animated GIF or WebP (the first frame is shown) are missing. A video with a variable frame
   rate is read as if its rate were constant. Media files are read from the project only, not from the network.
 - Subgrid only where the subgrid spans one track of its parent.

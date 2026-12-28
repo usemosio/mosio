@@ -28,7 +28,7 @@ const RULES: &[(&str, &[&str], &str)] = &[
 ];
 /// Elements Chromium draws with something of its own.
 const ELEMENTS: &[(&str, &str)] = &[("iframe", "element: iframe"), ("object", "element: object"), ("embed", "element: embed"), ("input", "element: form control (input)"), ("select", "element: form control (select)"),
-    ("textarea", "element: form control (textarea)"), ("progress", "element: form control (progress)"), ("meter", "element: form control (meter)"), ("audio", "sound: audio element"), ("marquee", "element: marquee")];
+    ("textarea", "element: form control (textarea)"), ("progress", "element: form control (progress)"), ("meter", "element: form control (meter)"), ("marquee", "element: marquee")];
 /// Properties a transition is watched on.
 const WATCHED: &[&str] = &["opacity", "transform", "translate", "rotate", "scale", "color", "background-color", "visibility", "filter", "top", "left", "width", "height"];
 
