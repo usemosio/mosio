@@ -324,7 +324,7 @@ w_media/s15_vtexture	0.9532
 w_media/s16_vedge	0.9037
 w_media/t_captions	none
 w_media/t_overlay	none
-w_pixi/r_assets	none
+w_pixi/r_assets	0.9946
 w_pixi/r_assets_skip	0.9946
 w_pixi/r_baseline	0.9943
 w_pixi/r_bbox	0.9923

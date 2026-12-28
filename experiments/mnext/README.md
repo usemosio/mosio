@@ -190,7 +190,7 @@ Canvas text is shaped as Chromium shapes it (HarfRust, which the engine already 
 `letterSpacing`, a font of the machine for emoji and for the generic families, a slant or a bold the family has no
 file for, `maxWidth`. `measureText` gives the ink box and the six baselines; 193 cases of it (four fonts, eight
 texts, six baselines and alignments) were read from the Chromium Mosio pins and all agree to 0.06px. This is what
-Pixi places its text by, so of the agent's 36 Pixi scenes and pages 30 now match where 9 did. A WebGL canvas keeps its
+Pixi places its text by, so of the agent's 36 Pixi scenes and pages 31 now match where 9 did (`Assets.load` too: `canPlayType` answers as that Chromium does). A WebGL canvas keeps its
 colours multiplied by alpha when it is put on the page, so a colour brighter than its alpha is added to what is
 under it (Pixi with `backgroundAlpha: 0` over a video). `backface-visibility: hidden` hides an element turned
 round without perspective, and `<table border>` draws its borders.

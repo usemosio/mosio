@@ -13,13 +13,26 @@
   E.dispatchEvent = function (e) { emit(this, e.type); return true; };
   // [width, height, image index] of an image, [width, height, duration] of a video; null when it cannot be read
   const info = (el) => { const src = el.__attrs.src; if (!src) return null;
-    if (el.__msrc !== src) { el.__msrc = src; const r = host(el.__tag, src); el.__m = r ? r.split(',').map(Number) : null; if (!r) host('unsup', 'missing file: ' + el.__tag + ' ' + (src.length > 80 ? src.slice(0, 80) + '...' : src) + ' cannot be read');
+    if (el.__msrc !== src) { el.__msrc = src; const r = host(el.__tag, src); el.__m = r ? r.split(',').map(Number) : null; // A library asks whether AVIF can be read by loading a tiny one into an image that is not in the page (Pixi's
+      // Assets). The answer here is no, where Chromium's is yes: said in the result. An AVIF file the page then
+      // uses is still a missing file.
+      if (!r && el.__tag === 'img' && /^data:image\/avif/.test(src) && !el.parentNode) host('note', 'the page asked whether AVIF pictures can be read: not here, so it may take another file than in Chromium');
+      else if (!r) host('unsup', 'missing file: ' + el.__tag + ' ' + (src.length > 80 ? src.slice(0, 80) + '...' : src) + ' cannot be read');
       // The sound of a video is not in the output, here or in Mosio's Chromium renderer: sound is the project's list of
       // files (--audio). Said in the result, so that nobody waits for it.
       if (r && el.__tag === 'video' && el.__m[3] && !el.hasAttribute('muted')) host('note', 'the sound of video ' + src + ' is not in the output: pass it with --audio'); }
     return el.__m; };
   const videos = new Set(); let nextVid = 1;
   const loaded = (el) => { const m = info(el); if (el.__tag === 'video') { videos.add(el); if (m) later(el, 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough'); else later(el, 'error'); } else later(el, m ? 'load' : 'error'); };
+  // What Mosio's Chromium answers (it has H.264 and AAC; no HEVC, no Theora).
+  E.canPlayType = function (type) {
+    const [mime, rest = ''] = String(type).toLowerCase().split(';'), codecs = (/codecs\s*=\s*"?([^"]*)/.exec(rest) || [])[1];
+    const known = { 'video/mp4': /^(avc1|av01|mp4a|vp09|opus|flac)/, 'video/webm': /^(vp8|vp9|vp09|av01|vorbis|opus)/, 'audio/mp4': /^(mp4a|opus|flac)/, 'audio/webm': /^(vorbis|opus)/, 'audio/ogg': /^(vorbis|opus|flac)/, 'video/ogg': /^(vorbis|opus|flac)$/, 'video/x-matroska': /^(avc1|vp8|vp9|av01|opus|vorbis)/, 'audio/wav': /^1$/, 'audio/x-m4a': /^(mp4a)/ }[mime.trim()];
+    if (['audio/mpeg', 'audio/mp3', 'audio/aac', 'audio/flac'].includes(mime.trim())) return 'probably';
+    if (!known) return '';
+    if (codecs === undefined) return 'maybe';
+    return codecs.split(',').every((c) => known.test(c.trim())) ? 'probably' : '';
+  };
   const setAttribute = E.setAttribute;
   E.setAttribute = function (k, v) { setAttribute.call(this, k, v); if (k === 'src' && isMedia(this)) loaded(this); };
   const def = (k, get, set) => { const old = Object.getOwnPropertyDescriptor(E, k);
