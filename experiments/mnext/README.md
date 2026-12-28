@@ -168,6 +168,14 @@ from their reports:
 - a WebGL texture or drawing buffer that nothing was written to is transparent black, not what was in memory
 - `--allow` is heeded by `mnext project`
 
+Bootstrap 5.3 and Bulma 1.0, as they ship, were refused for rules no element of the page matched (print,
+autofill, touch) and are now drawn at SSIM 0.995 and 0.987 at worst; what still refuses them is a table with
+collapsed borders:
+
+- a declaration that is not understood counts only once an element matches its rule
+- a table wider than its content gives the room to its columns in proportion to their content
+- `font-weight: 100 900` in `@font-face` no longer draws regular text with a fake bold
+
 The worst frame of the five videos went from 0.974-0.996 to 0.978-0.997; the pages above from 0.91-0.97 to
 0.994-0.9995. Render time did not change (old and new binary in turn, same machine).
 

@@ -33,7 +33,7 @@ fn harmless(decl: &str) -> bool {
     let name = decl.trim().split(':').next().unwrap_or("").trim().to_ascii_lowercase();
     const NO_EFFECT: &[&str] = &["cursor", "pointer-events", "user-select", "-webkit-user-select", "touch-action", "scroll-behavior", "will-change", "-webkit-font-smoothing", "-moz-osx-font-smoothing",
         "text-rendering", "-webkit-tap-highlight-color", "appearance", "-webkit-appearance", "-webkit-overflow-scrolling", "-webkit-text-size-adjust", "text-size-adjust", "resize", "caret-color", "accent-color",
-        "scrollbar-width", "scrollbar-color", "scrollbar-gutter", "overscroll-behavior", "contain", "content-visibility", "color-scheme", "font-display", "font-smooth", "speak", "orphans", "widows", "page-break-inside", "break-inside",
+        "print-color-adjust", "-webkit-print-color-adjust", "color-adjust", "overflow-anchor", "-webkit-touch-callout", "-webkit-user-drag", "-webkit-user-modify", "-webkit-margin-end", "-webkit-margin-start", "-webkit-padding-end", "-webkit-padding-start", "zoom", "scrollbar-width", "scrollbar-color", "scrollbar-gutter", "overscroll-behavior", "contain", "content-visibility", "color-scheme", "font-display", "font-smooth", "speak", "orphans", "widows", "page-break-inside", "break-inside",
         "-webkit-backface-visibility", "backface-visibility", "-webkit-transform", "-webkit-transition", "-webkit-animation", "-webkit-box-sizing", "-webkit-border-radius", "-webkit-box-shadow", "-webkit-mask", "-webkit-mask-image", "-webkit-backdrop-filter", "-webkit-filter", "-webkit-clip-path"];
     name.starts_with("-moz-") || name.starts_with("-ms-") || name.starts_with("-o-") || name.starts_with("-khtml-") || name.starts_with("scroll-") || name.starts_with("overscroll-") || NO_EFFECT.contains(&name.as_str())
 }
@@ -45,7 +45,7 @@ pub fn css_error(e: &str) -> Option<String> {
     if e.starts_with("Invalid rule") || e.starts_with("Unsupported rule") || e.starts_with("Invalid selector") || e.contains("selector") {
         let d = quoted();
         // parts of form controls and scroll bars, and other engines' names: nothing a frame shows
-        if ["::-webkit-", "::-moz-", ":-moz-", ":-ms-", "::-ms-", "@-moz-", "@-ms-", "@-o-", "@-webkit-keyframes", "::selection", ":focus", ":hover", ":active", "@page", "@media print", "@charset", "@namespace"].iter().any(|p| d.contains(p)) { return None; }
+        if ["::-webkit-", ":-webkit-", "::-moz-", ":-moz-", ":-ms-", "::-ms-", "@-moz-", "@-ms-", "@-o-", "@-webkit-keyframes", "::selection", ":focus", ":hover", ":active", "@page", "@media print", "@charset", "@namespace"].iter().any(|p| d.contains(p)) { return None; }
         return Some(format!("css: rule not understood: {}", d.chars().take(80).collect::<String>()));
     }
     if e.starts_with("Unsupported keyframe property declaration") || e.starts_with("Invalid keyframe") { return Some("css: animation (@keyframes)".into()); }

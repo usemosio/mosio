@@ -54,7 +54,7 @@ impl NetProvider for Files {
     }
 }
 
-struct State { gpu: Option<gpu::Gpu>, real_gpu: bool, baselined: bool, check: check::Checker, page_fonts: check::PageFonts, allow: Vec<String>, media: media::Media, files: Files, media_ms: f64, skia_with_webgl: bool, gr: Option<gl::SkiaGl>, canvas_scale: f32, scale: f64, layers: bool, gl_dir: PathBuf, driver: Option<gl::Driver>, gls: HashMap<u32, gl::Gl>, gl_nodes: HashMap<u32, u64>, canvases: HashMap<u32, canvas2d::Canvas2D>, canvas_nodes: HashMap<u32, u64>, fonts: canvas2d::Fonts, canvas_ms: f64, doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
+struct State { css_waiting: Vec<(String, String)>, gpu: Option<gpu::Gpu>, real_gpu: bool, baselined: bool, check: check::Checker, page_fonts: check::PageFonts, allow: Vec<String>, media: media::Media, files: Files, media_ms: f64, skia_with_webgl: bool, gr: Option<gl::SkiaGl>, canvas_scale: f32, scale: f64, layers: bool, gl_dir: PathBuf, driver: Option<gl::Driver>, gls: HashMap<u32, gl::Gl>, gl_nodes: HashMap<u32, u64>, canvases: HashMap<u32, canvas2d::Canvas2D>, canvas_nodes: HashMap<u32, u64>, fonts: canvas2d::Fonts, canvas_ms: f64, doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
 static mut ST: *mut State = std::ptr::null_mut();
 fn st() -> &'static mut State { unsafe { &mut *ST } }
 
@@ -228,7 +228,23 @@ impl State {
     }
     /// Everything found so far that the user did not allow, sorted.
     fn blocking(&mut self) -> Vec<String> {
-        for e in blitz_dom::util::CSS_ERRORS.lock().unwrap().drain(..) { if std::env::var("MNEXT_LOG").is_ok() { eprintln!("[css] {e}"); } if let Some(m) = check::css_error(&e) { self.unsup.push(m); } }
+        for e in blitz_dom::util::CSS_ERRORS.lock().unwrap().drain(..) {
+            if std::env::var("MNEXT_LOG").is_ok() { eprintln!("[css] {e}"); }
+            let (e, sel) = match e.split_once('\u{1}') { Some((e, s)) => (e.to_string(), Some(s.to_string())), None => (e, None) };
+            let Some(m) = check::css_error(&e) else { continue };
+            match sel { Some(sel) => self.css_waiting.push((m, sel)), None => self.unsup.push(m) }
+        }
+        // a declaration that was not understood counts once an element matches its rule: a framework's style
+        // sheet is mostly rules for things the page does not have
+        let doc = &self.doc;
+        let mut hit = Vec::new();
+        self.css_waiting.retain(|(m, sel)| {
+            let plain = ["::before", "::after", ":before", ":after", "::marker", "::placeholder", "::first-line", "::first-letter"].iter().fold(sel.clone(), |s, p| s.replace(p, ""));
+            let matched = plain.split(',').any(|one| { let one = one.trim(); one.is_empty() || !matches!(doc.query_selector_all(one), Ok(v) if v.is_empty()) });
+            if matched { hit.push(m.clone()); }
+            !matched
+        });
+        self.unsup.append(&mut hit);
         self.unsup.append(&mut self.files.missing.lock().unwrap());
         self.unsup.extend(MISSING_SCRIPTS.with(|m| std::mem::take(&mut *m.borrow_mut())));
         self.unsup.extend(REJECTED.with(|r| r.borrow_mut().drain(..).map(|x| format!("script error: unhandled promise rejection: {}", x.1)).collect::<Vec<_>>()));
@@ -793,7 +809,7 @@ fn main() {
     // ANGLE's libraries (libEGL.so, libGLESv2.so, libvk_swiftshader.so, vk_swiftshader_icd.json), as in a Chromium install
     let gl_dir: PathBuf = opt("--gl").or(std::env::var("MNEXT_GL").ok()).map(Into::into).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().join("gl"));
     MOD_FILES.with(|f| *f.borrow_mut() = Some(files.clone()));
-    let state = Box::leak(Box::new(State { gpu: None, real_gpu: gpu, baselined: false, check: check::Checker::new(), page_fonts: Default::default(), allow: opt("--allow").map(|a| a.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(), media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl: gpu, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
+    let state = Box::leak(Box::new(State { css_waiting: Vec::new(), gpu: None, real_gpu: gpu, baselined: false, check: check::Checker::new(), page_fonts: Default::default(), allow: opt("--allow").map(|a| a.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(), media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl: gpu, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
     for f in &font_files { state.page_fonts.add(None, f); }
     for (name, bytes) in &system { state.page_fonts.add(Some(name), bytes); }
     unsafe { ST = state };
