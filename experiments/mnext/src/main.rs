@@ -33,7 +33,7 @@ impl NetProvider for Files {
     }
 }
 
-struct State { scale: f64, layers: bool, gl_dir: PathBuf, driver: Option<gl::Driver>, gls: HashMap<u32, gl::Gl>, gl_nodes: HashMap<u32, u64>, canvases: HashMap<u32, canvas2d::Canvas2D>, canvas_nodes: HashMap<u32, u64>, fonts: canvas2d::Fonts, canvas_ms: f64, doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
+struct State { gr: Option<gl::SkiaGl>, canvas_scale: f32, scale: f64, layers: bool, gl_dir: PathBuf, driver: Option<gl::Driver>, gls: HashMap<u32, gl::Gl>, gl_nodes: HashMap<u32, u64>, canvases: HashMap<u32, canvas2d::Canvas2D>, canvas_nodes: HashMap<u32, u64>, fonts: canvas2d::Fonts, canvas_ms: f64, doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
 static mut ST: *mut State = std::ptr::null_mut();
 fn st() -> &'static mut State { unsafe { &mut *ST } }
 
@@ -74,13 +74,14 @@ impl State {
     }
     /// Puts what the page drew on its canvases since the last call into the document, as the canvases' images.
     fn show_canvases(&mut self) {
+        self.use_skia();
         for (cid, c) in self.canvases.iter_mut() {
             let Some(&node) = self.canvas_nodes.get(cid) else { continue };
             if !c.dirty { continue; }
             c.dirty = false;
             self.unsup.append(&mut c.unsup);
             let Some(el) = self.doc.get_node_mut(NodeId::from_u64(node)).and_then(|n| n.element_data_mut()) else { continue };
-            el.special_data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData::new(c.w as u32, c.h as u32, Arc::new(c.pixels())))));
+            el.special_data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData::new(c.sw as u32, c.sh as u32, Arc::new(c.pixels())))));
             self.dirty = true;
         }
         let Some(d) = self.driver.as_mut() else { return };
@@ -96,12 +97,15 @@ impl State {
             self.dirty = true;
         }
     }
+    /// With Skia on the graphics card, its context has to be the current one before Skia draws or reads.
+    fn use_skia(&mut self) { if let (Some(d), Some(g)) = (self.driver.as_mut(), self.gr.as_ref()) { d.use_skia(g); } }
     fn c2d(&mut self, cmd: &str, cid: u32, node: f64, w: i32, h: i32, buf: &[f64], strs: &str) -> String {
         let t = Instant::now();
+        self.use_skia();
         let out = match cmd {
             "run" => {
                 let moved = node >= 0.0 && self.canvas_nodes.insert(cid, node as u64) != Some(node as u64);
-                let mut c = match self.canvases.remove(&cid) { Some(c) if c.w == w.max(1) && c.h == h.max(1) => c, _ => canvas2d::Canvas2D::new(w, h, &self.fonts) };
+                let mut c = match self.canvases.remove(&cid) { Some(c) if c.w == w.max(1) && c.h == h.max(1) => c, _ => canvas2d::Canvas2D::new(w, h, self.canvas_scale, &self.fonts, self.gr.as_mut().map(|g| &mut g.ctx)) };
                 let strs: Vec<String> = serde_json::from_str(strs).unwrap();
                 c.run(buf, &strs, &self.fonts, &mut self.canvases);
                 c.dirty |= moved;
@@ -236,6 +240,7 @@ fn c2d(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv:
             let arr = v8::Local::<v8::ArrayBufferView>::try_from(args.get(6)).unwrap();
             let mut data = vec![0u8; (w * h * 4) as usize];
             if cmd == "put" { arr.copy_contents(&mut data); }
+            st.use_skia();
             if let Some(c) = st.canvases.get_mut(&cid) { c.rect_pixels(x, y, w, h, &mut data, cmd == "put"); }
             if cmd == "get" {
                 let store = arr.buffer(scope).unwrap().get_backing_store();
@@ -283,7 +288,7 @@ fn glcall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut 
         eprintln!("gl {op} {}", a.iter().map(|x| match x { gl::Arg::Num(n) => n.to_string(), gl::Arg::Str(s) => format!("{:?}", &s[..s.len().min(40)]), gl::Arg::Bytes(_, l) => format!("<{l} bytes>"), gl::Arg::Null => "null".into() }).collect::<Vec<_>>().join(" "));
     }
     let num = |i: usize| match a.get(i) { Some(gl::Arg::Num(n)) => *n, _ => 0.0 };
-    let State { gl_dir, driver, gls, gl_nodes, canvases, unsup, canvas_ms, .. } = st();
+    let State { gl_dir, driver, gls, gl_nodes, canvases, unsup, canvas_ms, gr, .. } = st();
     let ret = match op.as_str() {
         "unsup" => { if let Some(gl::Arg::Str(s)) = a.first() { unsup.push(s.clone()); } gl::Ret::None }
         "new" => {
@@ -296,7 +301,12 @@ fn glcall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut 
         _ => match (gls.get_mut(&cid), driver.as_mut()) {
             (Some(g), _) if op == "node" => { if num(0) >= 0.0 { gl_nodes.insert(cid, num(0) as u64); g.dirty = true; } gl::Ret::None }
             (Some(g), Some(d)) if op == "resize" => { g.resize(d, num(0) as i32, num(1) as i32); g.dirty = true; gl::Ret::None }
-            (Some(g), Some(d)) => match g.call(d, &op, &a, &mut |c| canvases.get_mut(&c).map(|c| (c.w, c.h, c.pixels()))) {
+            (Some(g), Some(d)) => match {
+                // a 2D canvas as a texture: with Skia on the card its pixels are read under Skia's context, before this one takes over
+                let mut pre = None;
+                if let (Some(gr), Some(gl::Arg::Str(_)), Some(gl::Arg::Num(c))) = (gr.as_ref(), a.get(8), a.get(9)) { d.use_skia(gr); pre = canvases.get_mut(&(*c as u32)).map(|c| (c.w, c.h, c.page_pixels())); }
+                g.call(d, &op, &a, &mut |c| if pre.is_some() { pre.take() } else { canvases.get_mut(&c).map(|c| (c.w, c.h, c.page_pixels())) })
+            } {
                 gl::Ret::Str(s) if s.starts_with('\u{1}') => { unsup.push(format!("webgl.{op}")); gl::Ret::None }
                 r => r,
             },
@@ -412,6 +422,11 @@ fn main() {
     // --draft: draw at half size and scale up, with a quicker encode. --scale S: the size to draw at alone.
     let draft = flag("--draft");
     let scale: f64 = opt("--scale").map(|v| v.parse().unwrap()).unwrap_or(if draft { 0.5 } else { 1.0 });
+    // --gpu: WebGL and Skia on the machine's graphics card (through ANGLE on its Vulkan driver) in place of the processor
+    let gpu = flag("--gpu");
+    if gpu { unsafe { std::env::set_var("MNEXT_GL_DEVICE", "gpu") }; }
+    // --skia-gl: Skia draws through ANGLE whatever is under it (on SwiftShader this only checks the path; it is slower)
+    let skia_gl = gpu || flag("--skia-gl");
     let fps: u32 = opt("--fps").map(|v| v.parse().unwrap()).unwrap_or(30);
     let frames: u32 = opt("--frames").map(|v| v.parse().unwrap()).unwrap_or(60);
     let files = Arc::new(Files { project: opt("--project").unwrap().into(), lib: opt("--lib").unwrap().into() });
@@ -432,8 +447,16 @@ fn main() {
     // ANGLE's libraries (libEGL.so, libGLESv2.so, libvk_swiftshader.so, vk_swiftshader_icd.json), as in a Chromium install
     let gl_dir: PathBuf = opt("--gl").or(std::env::var("MNEXT_GL").ok()).map(Into::into).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().join("gl"));
     MOD_FILES.with(|f| *f.borrow_mut() = Some(files.clone()));
-    let state = Box::leak(Box::new(State { scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
+    let state = Box::leak(Box::new(State { gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
     unsafe { ST = state };
+    if skia_gl {
+        let st = st();
+        match gl::Driver::load(&st.gl_dir).and_then(|mut d| { let g = d.skia()?; Ok((d, g)) }) {
+            Ok((d, g)) => { st.driver = Some(d); st.gr = Some(g); }
+            // no card, or no driver for it: back to the processor, and say so
+            Err(e) => { eprintln!("mnext: no graphics card to draw with ({e}); drawing on the processor"); unsafe { std::env::remove_var("MNEXT_GL_DEVICE") }; }
+        }
+    }
     st().fresh();
     let doc_ms = t_open.elapsed().as_secs_f64() * 1e3;
 
@@ -469,7 +492,22 @@ fn main() {
 
     let enc_args = (opt("--preset").unwrap_or(if draft { "veryfast" } else { "faster" }.into()), opt("--crf").unwrap_or(if draft { "23" } else { "18" }.into()));
     let out = opt("--out");
-    let workers: u32 = opt("--workers").map(|v| v.parse().unwrap()).unwrap_or(1).min(frames).max(1);
+    // --workers auto: one process per core where the processor draws; one where the graphics card does, since
+    // every process would open the page and a device of its own. At least 15 frames each.
+    let workers: u32 = match opt("--workers").as_deref() {
+        Some("auto") => if st().gr.is_some() || (st().driver.is_some() && std::env::var("MNEXT_GL_DEVICE").is_ok_and(|v| v == "gpu")) { 1 } else { (std::thread::available_parallelism().map(|n| n.get() as u32).unwrap_or(1)).min(frames / 15) },
+        Some(v) => v.parse().unwrap(),
+        None => 1,
+    }.min(frames).max(1);
+    // --encoder x264 | nvenc | auto (what --gpu means): the card's H.264 encoder where FFmpeg has it and it starts.
+    // Asked once; the workers are told through the environment.
+    if std::env::var("MNEXT_ENC").is_err() {
+        let ffmpeg = std::env::var("FFMPEG").unwrap_or("ffmpeg".into());
+        let want = opt("--encoder").unwrap_or(if gpu { "auto" } else { "x264" }.into());
+        let works = || Command::new(&ffmpeg).args(["-v", "error", "-f", "lavfi", "-i", "color=black:s=256x256:r=30", "-frames:v", "2", "-c:v", "h264_nvenc", "-f", "null", "-"]).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+        let enc = match want.as_str() { "x264" => "x264", "nvenc" => "nvenc", "auto" => if std::path::Path::new("/dev/nvidiactl").exists() && works() { "nvenc" } else { "x264" }, e => panic!("--encoder {e}: x264, nvenc or auto") };
+        unsafe { std::env::set_var("MNEXT_ENC", enc) };
+    }
     let t_all = Instant::now();
     let mut stats = json!({});
     if workers == 1 {
@@ -522,8 +560,55 @@ fn main() {
     st.unsup.sort(); st.unsup.dedup();
     stats["frames"] = json!(frames); stats["open_doc_ms"] = json!(doc_ms); stats["open_script_ms"] = json!(script_ms);
     stats["frames_wall_ms"] = json!(t_all.elapsed().as_secs_f64() * 1e3); stats["total_ms"] = json!(t_open.elapsed().as_secs_f64() * 1e3);
-    stats["host_calls"] = json!(st.calls); stats["unsupported"] = json!(st.unsup);
+    stats["encoder"] = json!(std::env::var("MNEXT_ENC").unwrap_or_default()); stats["skia"] = json!(if st.gr.is_some() { "gl" } else { "cpu" }); stats["host_calls"] = json!(st.calls); stats["unsupported"] = json!(st.unsup);
     println!("{stats}");
+}
+
+/// Where a frame is drawn: in memory by the processor, or on a texture of the graphics card and read back.
+enum Target { Cpu(anyrender_skia::SkiaImageRenderer, Vec<u8>), Gpu { frame: skia_safe::Surface, still: skia_safe::Surface, cache: anyrender_skia::SkiaSceneCache, w: i32, h: i32 } }
+impl Target {
+    fn new(w: u32, h: u32) -> Self {
+        let st = st();
+        st.use_skia();
+        if let Some(g) = st.gr.as_mut() {
+            let info = skia_safe::ImageInfo::new((w as i32, h as i32), skia_safe::ColorType::RGBA8888, skia_safe::AlphaType::Premul, None);
+            let mut mk = || skia_safe::gpu::surfaces::render_target(&mut g.ctx, skia_safe::gpu::Budgeted::Yes, &info, None, skia_safe::gpu::SurfaceOrigin::TopLeft, None, false, None);
+            if let (Some(frame), Some(still)) = (mk(), mk()) { return Target::Gpu { frame, still, cache: Default::default(), w: w as i32, h: h as i32 }; }
+            st.unsup.push("skia on the graphics card: no render target".into());
+        }
+        Target::Cpu(anyrender_skia::SkiaImageRenderer::new(w, h), vec![0u8; (w * h * 4) as usize])
+    }
+    /// Draws into the kept layer: from nothing with `fresh`, else on top of what it holds.
+    fn still(&mut self, fresh: bool, f: impl FnOnce(&mut anyrender_skia::SkiaScenePainter<'_>)) {
+        match self {
+            Target::Cpu(r, still) => if fresh { r.render(f, still) } else { r.render_over(f, still) },
+            Target::Gpu { still, cache, .. } => {
+                st().use_skia();
+                let c = still.canvas();
+                c.restore_to_count(1); c.reset_matrix();
+                if fresh { c.clear(skia_safe::Color::TRANSPARENT); }
+                f(&mut anyrender_skia::SkiaScenePainter::new(c, cache));
+                cache.next_gen();
+            }
+        }
+    }
+    /// Draws a frame into `buf`: on top of the kept layer with `over_still`, else from nothing.
+    fn frame(&mut self, over_still: bool, buf: &mut [u8], f: impl FnOnce(&mut anyrender_skia::SkiaScenePainter<'_>)) {
+        match self {
+            Target::Cpu(r, still) => if over_still { buf.copy_from_slice(still); r.render_over(f, buf) } else { r.render(f, buf) },
+            Target::Gpu { frame, still, cache, w, h } => {
+                st().use_skia();
+                let c = frame.canvas();
+                c.restore_to_count(1); c.reset_matrix();
+                c.clear(skia_safe::Color::TRANSPARENT);
+                if over_still { still.draw(c, (0, 0), skia_safe::SamplingOptions::default(), None); }
+                f(&mut anyrender_skia::SkiaScenePainter::new(c, cache));
+                cache.next_gen();
+                let info = skia_safe::ImageInfo::new((*w, *h), skia_safe::ColorType::RGBA8888, skia_safe::AlphaType::Premul, None);
+                frame.read_pixels(&info, buf, (*w * 4) as usize, (0, 0));
+            }
+        }
+    }
 }
 
 /// Renders frames lo..hi and, with `out`, encodes them. Seeks straight to `lo`: a page's state is a function of its frame.
@@ -531,13 +616,19 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
     let scale = st().scale;
     // the size drawn at: even, as the encoder wants
     let (rw, rh) = if scale == 1.0 { (w, h) } else { ((((w as f64 * scale) as u32 + 1) & !1).max(2), (((h as f64 * scale) as u32 + 1) & !1).max(2)) };
-    let mut renderer = anyrender_skia::SkiaImageRenderer::new(rw, rh);
+    let mut target = Target::new(rw, rh);
     let mut buf = vec![0u8; (rw * rh * 4) as usize];
     let vf = if (rw, rh) == (w, h) { "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p".to_string() } else { format!("scale={w}:{h}:flags=bilinear:out_color_matrix=bt709:out_range=tv,format=yuv420p") };
     let mut enc = out.map(|out| {
         Command::new(std::env::var("FFMPEG").unwrap_or("ffmpeg".into()))
             .args(["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", &format!("{rw}x{rh}"), "-framerate", &fps.to_string(), "-i", "-"])
-            .args(["-vf", &vf, "-c:v", "libx264", "-preset", &enc_args.0, "-crf", &enc_args.1, "-threads", "2", "-g", &(2 * fps).to_string()])
+            .args(["-vf", &vf]).args(if std::env::var("MNEXT_ENC").is_ok_and(|e| e == "nvenc") {
+                // constant quality, eight steps above x264's crf for about the same picture
+                let cq = (enc_args.1.parse::<f32>().unwrap_or(18.0) + 8.0).min(51.0).to_string();
+                vec!["-c:v".to_string(), "h264_nvenc".into(), "-preset".into(), if matches!(enc_args.0.as_str(), "ultrafast" | "superfast" | "veryfast") { "p1" } else { "p4" }.into(), "-rc".into(), "vbr".into(), "-cq".into(), cq, "-b:v".into(), "0".into(), "-g".into(), (2 * fps).to_string()]
+            } else {
+                vec!["-c:v".to_string(), "libx264".into(), "-preset".into(), enc_args.0.clone(), "-crf".into(), enc_args.1.clone(), "-threads".into(), "2".into(), "-g".into(), (2 * fps).to_string()]
+            })
             .args(["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", out])
             .stdin(Stdio::piped()).spawn().unwrap()
     });
@@ -545,7 +636,6 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
     // kept as pixels, and only the rest is drawn again. `prev` is the last frame's drawing, `ends` where each of its
     // outermost items ends; `still` holds the first `still_len` commands of it as pixels.
     let (mut prev, mut prev_same): (Vec<anyrender::recording::RenderCommand>, usize) = (vec![], 0);
-    let mut still = vec![0u8; buf.len()];
     let (mut still_len, mut still_frames, mut still_cmds, mut all_cmds, mut still_built) = (0usize, 0u32, 0usize, 0usize, 0u32);
     let (mut t_script, mut t_paint, mut t_enc, mut drawn) = (0.0, 0.0, 0.0, 0u32);
     let resolve0 = st().resolve_ms;
@@ -560,7 +650,7 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
             st.fresh();
             let t2 = Instant::now();
             if !st.layers {
-                renderer.render(|scene| blitz_paint::paint_scene(scene, &mut st.doc, scale, rw, rh, 0, 0), &mut buf);
+                target.frame(false, &mut buf, |scene| blitz_paint::paint_scene(scene, &mut st.doc, scale, rw, rh, 0, 0));
             } else {
                 use anyrender::recording::RenderCommand as C;
                 let mut rec = anyrender::Scene::new();
@@ -590,24 +680,23 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
                     still_len = same;
                     if still_len > 0 {
                         let head = part(&cmds, 0, still_len);
-                        renderer.render(|p| head.replay(p, Default::default()), &mut still);
+                        target.still(true, |p| head.replay(p, Default::default()));
                         still_built += 1;
                     }
                 } else if steady > still_len {
                     let more = part(&cmds, still_len, steady);
-                    renderer.render_over(|p| more.replay(p, Default::default()), &mut still);
+                    target.still(false, |p| more.replay(p, Default::default()));
                     still_len = steady;
                     still_built += 1;
                 }
                 all_cmds += cmds.len();
                 if still_len > 0 {
-                    buf.copy_from_slice(&still);
                     let tail = part(&cmds, still_len, cmds.len());
-                    renderer.render_over(|p| tail.replay(p, Default::default()), &mut buf);
+                    target.frame(true, &mut buf, |p| tail.replay(p, Default::default()));
                     still_frames += 1; still_cmds += still_len;
                 } else {
                     let all = anyrender::Scene { tolerance: rec.tolerance, commands: cmds };
-                    renderer.render(|p| all.replay(p, Default::default()), &mut buf);
+                    target.frame(false, &mut buf, |p| all.replay(p, Default::default()));
                     cmds = all.commands;
                 }
                 prev = cmds; prev_same = same;

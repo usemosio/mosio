@@ -54,7 +54,7 @@ impl Fonts {
 }
 
 pub struct Canvas2D {
-    surface: Surface, pub w: i32, pub h: i32, path: PathBuilder, st: State, stack: Vec<State>, gradients: HashMap<u32, Gradient>,
+    surface: Surface, pub w: i32, pub h: i32, /* the size drawn at: w and h times `scale` */ pub sw: i32, pub sh: i32, scale: f32, path: PathBuilder, st: State, stack: Vec<State>, gradients: HashMap<u32, Gradient>,
     pub dirty: bool, pub unsup: Vec<String>,
 }
 
@@ -75,29 +75,69 @@ fn blend(s: &str) -> Option<BlendMode> {
 }
 
 impl Canvas2D {
-    pub fn new(w: i32, h: i32, fonts: &Fonts) -> Self {
+    /// `scale` draws the canvas smaller than the page asked for (draft); the page still sees `w` by `h`.
+    /// With `gpu`, the canvas is a texture of that context.
+    pub fn new(w: i32, h: i32, scale: f32, fonts: &Fonts, gpu: Option<&mut sk::gpu::DirectContext>) -> Self {
         let (w, h) = (w.max(1), h.max(1));
+        let (sw, sh) = (((w as f32 * scale).ceil() as i32).max(1), ((h as f32 * scale).ceil() as i32).max(1));
+        let info = ImageInfo::new_n32_premul((sw, sh), None);
+        let mut surface = gpu.and_then(|g| sk::gpu::surfaces::render_target(g, sk::gpu::Budgeted::Yes, &info, None, sk::gpu::SurfaceOrigin::TopLeft, None, false, None))
+            .unwrap_or_else(|| surfaces::raster_n32_premul((sw, sh)).unwrap());
+        surface.canvas().clear(sk::Color::TRANSPARENT);
+        if scale != 1.0 { surface.canvas().scale((scale, scale)); }
         let black = Color4f::new(0.0, 0.0, 0.0, 1.0);
         let st = State {
             fill: Style::Color(black), stroke: Style::Color(black), line_width: 1.0, cap: sk::PaintCap::Butt, join: sk::PaintJoin::Miter, miter: 10.0, dash: vec![], dash_offset: 0.0,
             alpha: 1.0, blend: BlendMode::SrcOver, shadow_color: Color4f::new(0.0, 0.0, 0.0, 0.0), shadow_blur: 0.0, shadow_offset: (0.0, 0.0),
             font: fonts.font("10px sans-serif").unwrap_or_default(), align: 0, baseline: 0,
         };
-        Canvas2D { surface: surfaces::raster_n32_premul((w, h)).unwrap(), w, h, path: PathBuilder::new(), st, stack: vec![], gradients: HashMap::new(), dirty: true, unsup: vec![] }
+        Canvas2D { surface, w, h, sw, sh, scale, path: PathBuilder::new(), st, stack: vec![], gradients: HashMap::new(), dirty: true, unsup: vec![] }
     }
 
-    /// The canvas as unpremultiplied RGBA8.
+    /// The canvas as unpremultiplied RGBA8, `sw` by `sh`.
     pub fn pixels(&mut self) -> Vec<u8> {
-        let info = ImageInfo::new((self.w, self.h), sk::ColorType::RGBA8888, sk::AlphaType::Unpremul, None);
+        let info = ImageInfo::new((self.sw, self.sh), sk::ColorType::RGBA8888, sk::AlphaType::Unpremul, None);
+        let mut buf = vec![0u8; (self.sw * self.sh * 4) as usize];
+        self.surface.read_pixels(&info, &mut buf, (self.sw * 4) as usize, (0, 0));
+        buf
+    }
+    /// The canvas as unpremultiplied RGBA8 at the size the page asked for, as a texture upload wants it.
+    pub fn page_pixels(&mut self) -> Vec<u8> {
+        if self.scale == 1.0 { return self.pixels(); }
         let mut buf = vec![0u8; (self.w * self.h * 4) as usize];
-        self.surface.read_pixels(&info, &mut buf, (self.w * 4) as usize, (0, 0));
+        let (w, h) = (self.w, self.h);
+        self.rect_pixels(0, 0, w, h, &mut buf, false);
         buf
     }
     /// Reads (`put` false) or writes a rectangle of unpremultiplied RGBA8, as getImageData and putImageData do.
     pub fn rect_pixels(&mut self, x: i32, y: i32, w: i32, h: i32, data: &mut [u8], put: bool) {
         let info = ImageInfo::new((w, h), sk::ColorType::RGBA8888, sk::AlphaType::Unpremul, None);
-        if put { self.surface.write_pixels_from_pixmap(&sk::Pixmap::new(&info, data, (w * 4) as usize).unwrap(), (x, y)); self.dirty = true; }
-        else { self.surface.read_pixels(&info, data, (w * 4) as usize, (x, y)); }
+        let linear = sk::SamplingOptions::new(sk::FilterMode::Linear, sk::MipmapMode::None);
+        let k = self.scale;
+        if put {
+            if k == 1.0 { self.surface.write_pixels_from_pixmap(&sk::Pixmap::new(&info, data, (w * 4) as usize).unwrap(), (x, y)); }
+            else if let Some(img) = sk::images::raster_from_data(&info, sk::Data::new_copy(data), (w * 4) as usize) {
+                // scaled first, then written straight into the pixels: putImageData ignores the transform and the clip
+                let (tw, th) = (((w as f32 * k).round() as i32).max(1), ((h as f32 * k).round() as i32).max(1));
+                let tinfo = ImageInfo::new((tw, th), sk::ColorType::RGBA8888, sk::AlphaType::Unpremul, None);
+                if let Some(mut tmp) = surfaces::raster(&ImageInfo::new_n32_premul((tw, th), None), None, None) {
+                    let mut p = Paint::default();
+                    p.set_blend_mode(BlendMode::Src);
+                    tmp.canvas().draw_image_rect_with_sampling_options(&img, None, Rect::from_xywh(0.0, 0.0, tw as f32, th as f32), linear, &p);
+                    let mut small = vec![0u8; (tw * th * 4) as usize];
+                    tmp.read_pixels(&tinfo, &mut small, (tw * 4) as usize, (0, 0));
+                    self.surface.write_pixels_from_pixmap(&sk::Pixmap::new(&tinfo, &mut small, (tw * 4) as usize).unwrap(), ((x as f32 * k).round() as i32, (y as f32 * k).round() as i32));
+                }
+            }
+            self.dirty = true;
+        } else if k == 1.0 { self.surface.read_pixels(&info, data, (w * 4) as usize, (x, y)); }
+        else if let Some(mut tmp) = surfaces::raster(&ImageInfo::new_n32_premul((w, h), None), None, None) {
+            let img = self.surface.image_snapshot();
+            let mut p = Paint::default();
+            p.set_blend_mode(BlendMode::Src);
+            tmp.canvas().draw_image_rect_with_sampling_options(&img, Some((&Rect::from_xywh(x as f32 * k, y as f32 * k, w as f32 * k, h as f32 * k), sk::canvas::SrcRectConstraint::Fast)), Rect::from_xywh(0.0, 0.0, w as f32, h as f32), linear, &p);
+            tmp.read_pixels(&info, data, (w * 4) as usize, (0, 0));
+        }
     }
     pub fn measure(&self, text: &str) -> String {
         let (w, _) = self.st.font.measure_str(text, None);
@@ -150,9 +190,9 @@ impl Canvas2D {
         let s = &self.st;
         if s.shadow_color.a > 0.0 && (s.shadow_blur > 0.0 || s.shadow_offset != (0.0, 0.0)) {
             let mut sp = p.clone();
-            if s.shadow_blur > 0.0 { sp.set_mask_filter(sk::MaskFilter::blur(sk::BlurStyle::Normal, s.shadow_blur / 2.0, false)); }
+            if s.shadow_blur > 0.0 { sp.set_mask_filter(sk::MaskFilter::blur(sk::BlurStyle::Normal, s.shadow_blur / 2.0 * self.scale, false)); }
             sp.set_color_filter(sk::color_filters::blend_with_color_space(s.shadow_color, None, BlendMode::SrcIn));
-            let (dx, dy) = s.shadow_offset;
+            let (dx, dy) = (s.shadow_offset.0 * self.scale, s.shadow_offset.1 * self.scale);
             let c = self.surface.canvas();
             let m = c.local_to_device_as_3x3();
             c.save();
@@ -201,7 +241,7 @@ impl Canvas2D {
                 5 => { self.surface.canvas().scale((f(a), f(a + 1))); self.retransform(old); 2 }
                 6 | 7 => {
                     let m = Matrix::new_all(f(a), f(a + 2), f(a + 4), f(a + 1), f(a + 3), f(a + 5), 0.0, 0.0, 1.0);
-                    if op == 6 { self.surface.canvas().concat(&m); } else { self.surface.canvas().set_matrix(&m.into()); }
+                    if op == 6 { self.surface.canvas().concat(&m); } else { self.surface.canvas().set_matrix(&Matrix::concat(&Matrix::scale((self.scale, self.scale)), &m).into()); }
                     self.retransform(old);
                     6
                 }
@@ -277,7 +317,8 @@ impl Canvas2D {
                 80 => {
                     if let Some(src) = others.get_mut(&(buf[a] as u32)) {
                         let img = src.image();
-                        let (s, d) = (Rect::from_xywh(f(a + 1), f(a + 2), f(a + 3), f(a + 4)), Rect::from_xywh(f(a + 5), f(a + 6), f(a + 7), f(a + 8)));
+                        let k = src.scale;
+                        let (s, d) = (Rect::from_xywh(f(a + 1) * k, f(a + 2) * k, f(a + 3) * k, f(a + 4) * k), Rect::from_xywh(f(a + 5), f(a + 6), f(a + 7), f(a + 8)));
                         let mut p = Paint::default();
                         p.set_blend_mode(self.st.blend);
                         p.set_alpha_f(self.st.alpha);

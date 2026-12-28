@@ -79,7 +79,7 @@ type H = *mut c_void;
 egl_fns! {
     fn GetPlatformDisplay(u32, H, *const isize) -> H; fn Initialize(H, *mut i32, *mut i32) -> u32; fn ChooseConfig(H, *const i32, *mut H, i32, *mut i32) -> u32;
     fn CreatePbufferSurface(H, H, *const i32) -> H; fn DestroySurface(H, H) -> u32; fn BindAPI(u32) -> u32; fn CreateContext(H, H, H, *const i32) -> H;
-    fn MakeCurrent(H, H, H, H) -> u32; fn GetError() -> i32;
+    fn MakeCurrent(H, H, H, H) -> u32; fn GetError() -> i32; fn GetProcAddress(*const c_char) -> *const c_void;
 }
 
 /// ANGLE on SwiftShader, loaded once.
@@ -101,6 +101,39 @@ impl Driver {
         // SAFETY: dpy came from EGL
         if dpy.is_null() || unsafe { (egl.Initialize)(dpy, std::ptr::null_mut(), std::ptr::null_mut()) } == 0 { return Err("ANGLE: no display".into()); }
         Ok(Driver { egl, f, dpy, current: 0, _libs: (le, lg) })
+    }
+}
+
+/// A context of its own for Skia to draw the page with: plain GLES 3, not a WebGL one.
+pub struct SkiaGl { pub ctx: skia_safe::gpu::DirectContext, egl: H, surf: H }
+impl Driver {
+    pub fn skia(&mut self) -> Result<SkiaGl, String> {
+        let want = [0x3033, 0x0001, 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8, 0x3040, 0x0040, 0x3038];
+        let (mut cfg, mut n): (H, i32) = (std::ptr::null_mut(), 0);
+        // SAFETY: EGL calls with a valid display and EGL_NONE-terminated lists
+        unsafe {
+            (self.egl.ChooseConfig)(self.dpy, want.as_ptr(), &mut cfg, 1, &mut n);
+            if n == 0 { return Err("ANGLE: no config for Skia".into()); }
+            (self.egl.BindAPI)(0x30A0);
+            let egl = (self.egl.CreateContext)(self.dpy, cfg, std::ptr::null_mut(), [0x3098, 3, 0x30FB, 0, 0x3038].as_ptr());
+            if egl.is_null() { return Err(format!("ANGLE: no context for Skia (EGL error {:#x})", (self.egl.GetError)())); }
+            let surf = (self.egl.CreatePbufferSurface)(self.dpy, cfg, [0x3057, 1, 0x3056, 1, 0x3038].as_ptr());
+            (self.egl.MakeCurrent)(self.dpy, surf, surf, egl);
+            self.current = u32::MAX;
+            let get = self.egl.GetProcAddress;
+            let iface = skia_safe::gpu::gl::Interface::new_load_with(|name| { let c = CString::new(name).unwrap(); get(c.as_ptr()) }).ok_or("Skia: no GL interface")?;
+            let ctx = skia_safe::gpu::direct_contexts::make_gl(iface, None).ok_or("Skia: no GL context")?;
+            if std::env::var("MNEXT_GL_INFO").is_ok() { let p = (self.f.GetString)(0x1F01); if !p.is_null() { eprintln!("skia renderer: {}", CStr::from_ptr(p).to_string_lossy()); } }
+            Ok(SkiaGl { ctx, egl, surf })
+        }
+    }
+    /// Makes Skia's context the current one; WebGL contexts take it back when they are called.
+    pub fn use_skia(&mut self, s: &SkiaGl) {
+        if self.current != u32::MAX {
+            // SAFETY: valid handles
+            unsafe { (self.egl.MakeCurrent)(self.dpy, s.surf, s.surf, s.egl) };
+            self.current = u32::MAX;
+        }
     }
 }
 
