@@ -46,7 +46,17 @@
   }
   const els = new Map();
   const node = (id) => { let e = els.get(id); if (!e) { const i = JSON.parse(host('info', String(id), '', '')); e = i.t === 1 ? new Element(id, i) : new Text(id, i); els.set(id, e); } return e; };
-  class Node { addEventListener() {} removeEventListener() {} dispatchEvent() { return true; } get ownerDocument() { return document; } }
+  const el_point = () => ({ x: 0, y: 0, matrixTransform(m) { const p = el_point(); p.x = m.a * this.x + m.c * this.y + m.e; p.y = m.b * this.x + m.d * this.y + m.f; return p; } });
+  class Node { addEventListener(t) { g.__unfired(t); } removeEventListener() {} dispatchEvent() { return true; } get ownerDocument() { return document; }
+    // where `o` is from here, as the DOM's bit mask: 1 apart, 2 before, 4 after, 8 around this, 16 inside this
+    compareDocumentPosition(o) {
+      if (o === this) return 0;
+      const up = (n) => { const c = [n]; while ((n = n.parentNode)) c.unshift(n); return c; }, a = up(this), b = up(o);
+      if (a[0] !== b[0]) return 1 | 32 | 2;
+      let i = 1; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+      if (i === a.length) return 16 | 4; if (i === b.length) return 8 | 2;
+      const kids = a[i - 1].childNodes; return kids.indexOf(b[i]) < kids.indexOf(a[i]) ? 2 : 4;
+    } }
   class Text extends Node {
     constructor(id, i) { super(); this.__id = id; this.nodeType = 3; this.nodeName = '#text'; this.__text = i.text || ''; this.__p = i.p; }
     get nodeValue() { return this.__text; } set nodeValue(v) { this.__text = String(v); if (this.__id >= 0) ops.push([this.__id, '#node', this.__text]); }
@@ -107,7 +117,11 @@
     getElementsByTagName(t) { return this.querySelectorAll(t); } getElementsByClassName(c) { return this.querySelectorAll('.' + c.trim().split(/\s+/).join('.')); }
     matches(s) { return this.__id >= 0 && H('matches', this.__id, s) === '1'; } closest(s) { let e = this; while (e && e.nodeType === 1) { if (e.matches(s)) return e; e = e.parentNode; } return null; }
     contains(o) { while (o) { if (o === this) return true; o = o.parentNode; } return false; }
-    getBoundingClientRect() { const [x, y, w, h] = (this.__id >= 0 ? H('rect', this.__id) : '0,0,0,0').split(',').map(Number); return { x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h }; }
+    getBoundingClientRect() {
+      // a part of an SVG has no box of its own in the layout: its geometry, taken to the screen
+      if (this.__svg && /^(rect|circle|ellipse|line|polyline|polygon|path|g|text|use|image)$/.test(this.__tag)) { const b = this.getBBox(), m = this.getScreenCTM(); const at = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map(([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]);
+        const x = Math.min(...at.map((p) => p[0])), y = Math.min(...at.map((p) => p[1])), w = Math.max(...at.map((p) => p[0])) - x, h = Math.max(...at.map((p) => p[1])) - y; return { x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h }; }
+      const [x, y, w, h] = (this.__id >= 0 ? H('rect', this.__id) : '0,0,0,0').split(',').map(Number); return { x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h }; }
     getClientRects() { return [this.getBoundingClientRect()]; }
     // The box of an SVG shape in its own units, from its attributes: what GSAP asks before it moves a part of an SVG
     // (and what tells it the element is SVG, so that it writes the `transform` attribute, which is what is drawn).
@@ -126,9 +140,13 @@
           for (const c of this.children) { if (!c.__svg) continue; const b = c.getBBox(), m = c.__svgMatrix(); if (!b.width && !b.height) continue;
             for (const [px, py] of [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]]) { const X = m.a * px + m.c * py + m.e, Y = m.b * px + m.d * py + m.f; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); } }
           return x0 === 1 / 0 ? of(0, 0, 0, 0) : of(x0, y0, x1, y1); }
+        // text and <use> need the fonts and the referenced shape: the renderer that draws them is asked
+        case 'text': case 'use': { if (this.__id < 0) return of(0, 0, 0, 0); const [x, y, w, h] = H('svgbbox', this.__id).split(',').map(Number); return of(x, y, x + w, y + h); }
         default: unsup('svg: the box (getBBox) of <' + this.__tag + '>'); return of(0, 0, 0, 0);
       }
     }
+    // the advance of the text, which is how wide its box is
+    getComputedTextLength() { if (this.__tag !== 'text') { unsup('svg: getComputedTextLength of <' + this.__tag + '>'); return 0; } return this.getBBox().width; }
     // an SVG shape as path data, as a browser turns it into a path: where it starts and which way it goes is what a
     // line drawn in with stroke-dashoffset shows
     __svgPath() {
@@ -162,8 +180,17 @@
       }
       return m;
     }
+    createSVGPoint() { return el_point(); }
     get transform() { const el = this; return { baseVal: { get numberOfItems() { return el.getAttribute('transform') ? 1 : 0; }, consolidate() { return { matrix: el.__svgMatrix() }; }, clear() { el.removeAttribute('transform'); } } }; }
-    getCTM() { if (!this.__svg) return null; let m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }; const chain = []; for (let p = this; p && p.__svg && p.__tag !== 'svg'; p = p.parentNode) chain.unshift(p);
+    // the view box of the outermost <svg> fitted into its box, as Chromium's getCTM starts
+    __viewMatrix() { let root = this; while (root.__tag !== 'svg' && root.parentNode) root = root.parentNode;
+      const v = (root.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number); if (v.length !== 4 || !(v[2] > 0 && v[3] > 0)) return { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+      const w = root.clientWidth, h = root.clientHeight, par = root.getAttribute('preserveAspectRatio') || 'xMidYMid meet';
+      let sx = w / v[2], sy = h / v[3]; if (!/none/.test(par)) sx = sy = (/slice/.test(par) ? Math.max : Math.min)(sx, sy);
+      const at = (k) => /none/.test(par) ? 0 : new RegExp(k + 'Min').test(par) ? 0 : new RegExp(k + 'Max').test(par) ? 1 : 0.5;
+      return { a: sx, b: 0, c: 0, d: sy, e: (w - v[2] * sx) * at('x') - v[0] * sx, f: (h - v[3] * sy) * at('Y') - v[1] * sy }; }
+    getScreenCTM() { const m = this.getCTM(); if (!m) return null; let root = this; while (root.__tag !== 'svg' && root.parentNode) root = root.parentNode; const r = root.getBoundingClientRect(); return { ...m, e: m.e + r.x, f: m.f + r.y }; }
+    getCTM() { if (!this.__svg) return null; let m = this.__viewMatrix(); const chain = []; for (let p = this; p && p.__svg && p.__tag !== 'svg'; p = p.parentNode) chain.unshift(p);
       for (const p of chain) { const q = p.__svgMatrix(); m = { a: m.a * q.a + m.c * q.b, b: m.b * q.a + m.d * q.b, c: m.a * q.c + m.c * q.d, d: m.b * q.c + m.d * q.d, e: m.a * q.e + m.c * q.f + m.e, f: m.b * q.e + m.d * q.f + m.f }; } return m; }
     get offsetWidth() { return Math.round(this.__box()[2]); } get offsetHeight() { return Math.round(this.__box()[3]); } get clientWidth() { return this.offsetWidth; } get clientHeight() { return this.offsetHeight; }
     get offsetLeft() { return Math.round(this.__box()[0]); } get offsetTop() { return Math.round(this.__box()[1]); } get offsetParent() { return this.parentElement; } get scrollWidth() { return this.offsetWidth; } get scrollHeight() { return this.offsetHeight; }
@@ -181,29 +208,81 @@
     remove() { const p = this.parentNode; if (p) p.removeChild(this); }
     cloneNode(deep) { const c = new Element(-1, { tag: this.__tag, svg: this.__svg, attrs: {}, kids: [] }); for (const k in this.__attrs) c.setAttribute(k, this.__attrs[k]);
       if (deep) for (const n of this.childNodes) c.appendChild(n.nodeType === 1 ? n.cloneNode(true) : new Text(-1, { text: n.textContent })); return c; }
-    focus() {} blur() {} animate(frames, o) { return animate(this, frames, o); }
-    getAnimations() { return []; }
+    focus() {} blur() {} animate(frames, o) { const a = new Animation(new KeyframeEffect(this, frames, o)); if (o && o.id) a.id = o.id; a.play(); return a; }
+    getAnimations() { return running.filter((a) => a.effect.target === this); }
   }
-  // element.animate: the keyframes become a @keyframes rule and the element's `animation`, so the engine that runs CSS animations runs these.
-  let waapi = 0, waSheet = null;
-  const animate = (el, frames, o) => {
-    o = typeof o === 'number' ? { duration: o } : o || {};
-    if (!Array.isArray(frames)) { const keys = Object.keys(frames).filter((k) => !['offset', 'easing', 'composite'].includes(k)), n = Math.max(...keys.map((k) => [].concat(frames[k]).length));
-      frames = Array.from({ length: n }, (_, i) => { const f = {}; for (const k of keys) { const v = [].concat(frames[k]); if (i < v.length) f[k] = v[i]; } return f; }); }
-    if (o.composite && o.composite !== 'replace' || o.iterationStart || o.endDelay || o.timeline) unsup('element.animate with composite, iterationStart, endDelay or a timeline');
-    const name = '__wa' + (++waapi), last = frames.length - 1;
-    const css = frames.map((f, i) => { const at = f.offset != null ? f.offset : last ? i / last : 1;
-      return (at * 100) + '%{' + Object.keys(f).filter((k) => !['offset', 'composite'].includes(k)).map((k) => (k === 'easing' ? 'animation-timing-function' : k === 'cssFloat' ? 'float' : kebab(k)) + ':' + f[k]).join(';') + '}'; }).join('');
-    if (!waSheet) { waSheet = document.createElement('style'); (document.head || document.body).appendChild(waSheet); }
-    waSheet.textContent += '@keyframes ' + name + '{' + css + '}';
-    const dur = o.duration == null || o.duration === 'auto' ? 0 : o.duration, it = o.iterations === Infinity ? 'infinite' : o.iterations ?? 1;
-    const decl = name + ' ' + dur + 'ms ' + (o.easing || 'linear') + ' ' + (o.delay || 0) + 'ms ' + it + ' ' + (o.direction || 'normal') + ' ' + (o.fill && o.fill !== 'auto' ? o.fill : 'none');
-    const list = () => (el.style.animation || '').split(/,(?![^(]*\))/).map((x) => x.trim()).filter((x) => x && x !== 'none');
-    el.style.animation = [...list(), decl].join(', ');
-    const never = () => { unsup('element.animate: waiting for the animation to finish, or changing it while it runs'); return new Promise(() => {}); };
-    return { id: o.id || '', effect: { getTiming: () => ({ ...o }), getComputedTiming: () => ({ ...o }) }, playState: 'running', cancel() { el.style.animation = list().filter((x) => !x.startsWith(name + ' ')).join(', '); }, play() {}, persist() {}, commitStyles() {},
-      get finished() { return never(); }, get ready() { return Promise.resolve(this); }, set onfinish(f) { never(); }, pause() { never(); }, reverse() { never(); }, finish() { never(); }, set currentTime(v) { never(); }, get currentTime() { return null; }, addEventListener() { never(); } };
-  };
+  // The Web Animations API. The keyframes become a @keyframes rule and the element's `animation`, so the engine that runs
+  // CSS animations runs these. Mosio's Chromium pauses every animation on every frame and sets its time to the frame's,
+  // so pause(), reverse(), currentTime and playbackRate show nothing there and `finish` never happens by itself.
+  let waapi = 0, waSheet = null; const running = [];
+  class KeyframeEffect {
+    constructor(target, frames, o) {
+      this.target = target; o = this.__o = typeof o === 'number' ? { duration: o } : { ...o };
+      if (frames && !Array.isArray(frames)) { const keys = Object.keys(frames).filter((k) => !['offset', 'easing', 'composite'].includes(k)), n = Math.max(0, ...keys.map((k) => [].concat(frames[k]).length)), at = [].concat(frames.offset ?? []), ease = [].concat(frames.easing ?? []);
+        frames = Array.from({ length: n }, (_, i) => { const f = {}; for (const k of keys) { const v = [].concat(frames[k]); const j = v.length === 1 ? (i === n - 1 ? 0 : -1) : i; if (j >= 0 && j < v.length) f[k] = v[j]; } if (at[i] != null) f.offset = at[i]; if (ease.length) f.easing = ease[i % ease.length]; return f; }); }
+      this.__frames = frames || [];
+      if (o.composite && o.composite !== 'replace' || this.__frames.some((f) => f.composite && f.composite !== 'replace') || o.iterationStart || o.timeline) unsup('element.animate with composite, iterationStart or a timeline');
+      if (o.pseudoElement) unsup('element.animate on a pseudo-element');
+      // the effect's easing is over the whole run, and a CSS animation's is from one keyframe to the next
+      if (o.easing && o.easing !== 'linear' && (this.__frames.length > 2 || this.__frames.some((f) => f.easing && f.easing !== 'linear'))) unsup('element.animate with an easing over more than two keyframes');
+    }
+    getKeyframes() { return this.__frames.map((f) => ({ ...f })); }
+    getTiming() { return { delay: 0, endDelay: 0, fill: 'auto', iterationStart: 0, iterations: 1, duration: 'auto', direction: 'normal', easing: 'linear', ...this.__o }; }
+    getComputedTiming() { const t = this.getTiming(), d = +t.duration || 0; return { ...t, duration: d, activeDuration: d * t.iterations || 0, endTime: Math.max(0, t.delay + (d * t.iterations || 0) + t.endDelay) }; }
+  }
+  class Animation {
+    constructor(effect) { this.effect = effect || null; this.id = ''; this.playbackRate = 1; this.__name = null; this.__born = null; this.__on = { finish: [], cancel: [] }; this.onfinish = null; this.oncancel = null; this.startTime = 0; }
+    play() {
+      if (this.__name || !this.effect || !this.effect.target) return;
+      const { target: el, __frames: frames, __o: o } = this.effect, name = this.__name = '__wa' + (++waapi), last = frames.length - 1;
+      const css = frames.map((f, i) => { const at = f.offset != null ? f.offset : last ? i / last : 1;
+        return (at * 100) + '%{' + Object.keys(f).filter((k) => !['offset', 'composite'].includes(k)).map((k) => (k === 'easing' ? 'animation-timing-function' : k === 'cssFloat' ? 'float' : k === 'cssOffset' ? 'offset' : kebab(k)) + ':' + f[k]).join(';') + '}'; }).join('');
+      if (!waSheet) { waSheet = document.createElement('style'); (document.head || document.body).appendChild(waSheet); }
+      waSheet.textContent += '@keyframes ' + name + '{' + css + '}';
+      // one that is played again after cancel() keeps the time it was first seen at, as Mosio keeps it
+      if (this.__born == null) this.__born = now;
+      const dur = o.duration == null || o.duration === 'auto' ? 0 : o.duration, it = o.iterations === Infinity ? 'infinite' : o.iterations ?? 1;
+      const decl = name + ' ' + dur + 'ms ' + (o.easing || 'linear') + ' ' + ((o.delay || 0) - (now - this.__born)) + 'ms ' + it + ' ' + (o.direction || 'normal') + ' ' + (o.fill && o.fill !== 'auto' ? o.fill : 'none');
+      el.style.animation = [...animationList(el), decl].join(', '); running.push(this);
+    }
+    cancel() {
+      const i = running.indexOf(this); if (i < 0) return; running.splice(i, 1);
+      const el = this.effect.target; el.style.animation = animationList(el).filter((x) => !x.startsWith(this.__name + ' ')).join(', '); this.__name = null; this.__fire('cancel');
+    }
+    finish() { this.__fire('finish'); }
+    pause() {} reverse() {} persist() {} updatePlaybackRate() {}
+    commitStyles() { unsup('element.animate: commitStyles()'); }
+    get playState() { return this.__name ? 'running' : 'idle'; } get pending() { return false; } get replaceState() { return 'active'; }
+    get timeline() { return document.timeline; }
+    get currentTime() { return this.__born == null ? null : now - this.__born; } set currentTime(v) {}
+    get ready() { return Promise.resolve(this); }
+    get finished() { return this.__finished || (this.__finished = new Promise((r) => this.__on.finish.push(() => r(this)))); }
+    addEventListener(t, f) { if (this.__on[t]) this.__on[t].push(f); } removeEventListener(t, f) { if (this.__on[t]) this.__on[t] = this.__on[t].filter((x) => x !== f); }
+    __fire(t) { queueMicrotask(() => { const e = { type: t, target: this, currentTime: this.currentTime, timelineTime: now }; if (typeof this['on' + t] === 'function') this['on' + t](e); for (const f of this.__on[t]) f.call(this, e); }); }
+  }
+  const animationList = (el) => (el.style.animation || '').split(/,(?![^(]*\))/).map((x) => x.trim()).filter((x) => x && x !== 'none');
+  g.Animation = Animation; g.KeyframeEffect = KeyframeEffect;
+  // what a worker or a message would copy: plain data, with the same object twice staying the same object
+  g.structuredClone = g.structuredClone || ((value) => {
+    const seen = new Map(), bad = () => { const e = new Error('structuredClone: a value that cannot be copied'); e.name = 'DataCloneError'; throw e; };
+    const copy = (v) => {
+      if (v === null || typeof v !== 'object') { if (typeof v === 'function' || typeof v === 'symbol') bad(); return v; }
+      if (seen.has(v)) return seen.get(v);
+      if (v instanceof Node) bad();
+      let c;
+      if (v instanceof Date) c = new Date(v.getTime());
+      else if (v instanceof RegExp) c = new RegExp(v.source, v.flags);
+      else if (v instanceof ArrayBuffer) c = v.slice(0);
+      else if (ArrayBuffer.isView(v)) { const b = copy(v.buffer); c = v instanceof DataView ? new DataView(b, v.byteOffset, v.byteLength) : new v.constructor(b, v.byteOffset, v.length); }
+      else if (v instanceof Map) { c = new Map(); seen.set(v, c); for (const [k, x] of v) c.set(copy(k), copy(x)); }
+      else if (v instanceof Set) { c = new Set(); seen.set(v, c); for (const x of v) c.add(copy(x)); }
+      else if (v instanceof Error) { c = new v.constructor(v.message); c.stack = v.stack; }
+      else if (v instanceof Boolean || v instanceof Number || v instanceof String) c = new v.constructor(v.valueOf());
+      else { if (v instanceof Promise || v instanceof WeakMap || v instanceof WeakSet) bad(); c = Array.isArray(v) ? new Array(v.length) : {}; seen.set(v, c); for (const k of Object.keys(v)) c[k] = copy(v[k]); return c; }
+      seen.set(v, c); return c;
+    };
+    return copy(value);
+  });
   // innerHTML: markup to nodes and back. Tags, attributes, text, comments and the common entities; no error recovery beyond closing what is open.
   const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
   const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', copy: '\u00a9', reg: '\u00ae', trade: '\u2122', hellip: '\u2026', mdash: '\u2014', ndash: '\u2013', rarr: '\u2192', larr: '\u2190', times: '\u00d7',
@@ -241,18 +320,21 @@
   };
   const detach = (c) => { c.__id = -1; if (c.nodeType === 1) c.__kids = c.childNodes.map((k) => (detach(k), k.__pobj = c, k)); };
   const earlyScroll = new Set(); const unsupSeen = new Set(); const unsup = (w) => { if (!unsupSeen.has(w)) { unsupSeen.add(w); host('unsup', w, '', ''); } };
+  // Chromium fires these from a page's CSS animations and transitions, also while a video is rendered: here nothing does
+  g.__unfired = (t) => { if (/^(webkit)?(animation(start|end|iteration|cancel)|transition(start|run|end|cancel))$/i.test(t)) unsup(`js: a listener for ${t} (CSS animation and transition events are not fired)`); };
 
   const root = () => node(Number(host('root', '', '', '')));
   const document = {
     nodeType: 9, readyState: 'complete', hidden: false, visibilityState: 'visible', currentScript: null, defaultView: g,
     get documentElement() { return root(); }, get body() { return root().querySelector('body'); }, get head() { return root().querySelector('head'); },
+    get images() { return root().querySelectorAll('img'); },
     createElement(t) { return new Element(-1, { tag: String(t).toLowerCase(), attrs: {}, kids: [] }); },
     createElementNS(ns, t) { return new Element(-1, { tag: String(t), svg: /svg/.test(ns), attrs: {}, kids: [] }); },
     createTextNode(t) { return new Text(-1, { text: String(t) }); }, createDocumentFragment() { return new Element(-1, { tag: '#fragment', attrs: {}, kids: [] }); },
     getElementById(id) { return root().querySelector('[id="' + String(id).replace(/"/g, '\\"') + '"]'); },
     querySelector(s) { return root().querySelector(s); }, querySelectorAll(s) { const r = root(); return (r.matches(s) ? [r] : []).concat(r.querySelectorAll(s)); },
     getElementsByTagName(t) { return root().querySelectorAll(t); }, getElementsByClassName(c) { return root().getElementsByClassName(c); },
-    addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; }, fonts: { get ready() { g.__fontsAsked = true; return Promise.resolve(this); }, load: () => { g.__fontsAsked = true; return Promise.resolve([]); }, check: () => true, addEventListener() {}, forEach() {}, [Symbol.iterator]: function* () {} },
+    addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; }, getAnimations() { return [...running]; }, timeline: { get currentTime() { return now; } }, fonts: { get ready() { g.__fontsAsked = true; return Promise.resolve(this); }, load: () => { g.__fontsAsked = true; return Promise.resolve([]); }, check: () => true, addEventListener() {}, forEach() {}, [Symbol.iterator]: function* () {} },
   };
   // a computed transform is a list of functions in Stylo and a matrix in a browser
   const toMatrix = (s) => {
@@ -293,6 +375,8 @@
   // time: the frame is the clock
   let now = 0; const timers = new Map(); let seq = 1, rafs = [];
   g.performance = { now: () => now, timeOrigin: 0, mark() {}, measure() {} };
+  // Date follows the frame clock too: with the real clock a library's first tick depends on how busy the machine is
+  { const D = Date, t0 = D.now(); g.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(t0 + now); } static now() { return t0 + now; } }; }
   g.requestAnimationFrame = (f) => { rafs.push([seq, f]); return seq++; }; g.cancelAnimationFrame = (id) => { rafs = rafs.filter((r) => r[0] !== id); };
   g.setTimeout = (f, ms, ...a) => { timers.set(seq, [now + (ms || 0), f, a, 0]); return seq++; }; g.clearTimeout = (id) => timers.delete(id);
   g.setInterval = (f, ms, ...a) => { timers.set(seq, [now + (ms || 0), f, a, Math.max(1, ms || 0)]); return seq++; }; g.clearInterval = g.clearTimeout;
@@ -368,7 +452,7 @@
     g.AbortController = class { constructor() { this.signal = new g.AbortSignal(); } abort(reason) { const s = this.signal; if (s.aborted) return; s.aborted = true; s.reason = reason; if (s.onabort) s.onabort({ type: 'abort' }); s.dispatchEvent({ type: 'abort' }); } };
   }
   // asked about with instanceof; nothing here makes one
-  for (const n of ['VideoFrame', 'ImageBitmap', 'OffscreenCanvas', 'ImageData']) if (!g[n]) g[n] = class {};
+  for (const n of ['VideoFrame', 'ImageData']) if (!g[n]) g[n] = class {};
   g.__flush = () => { for (const h of g.__hooks) h(); return pend(); };
 })(globalThis);
 

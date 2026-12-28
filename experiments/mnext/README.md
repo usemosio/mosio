@@ -393,11 +393,19 @@ Not there yet:
   rate is read as if its rate were constant. Media files are read from the project only, not from the network.
 - Subgrid only where the subgrid spans one track of its parent.
 - Container sizes are read from the layout before the style pass, so an animated container is one pass behind.
-- `getBoundingClientRect` ignores transforms.
 - `min-height` with `max-width` and `aspect-ratio` in block layout still differs from Chromium.
 - Draft does not make a WebGL canvas smaller (a shader reads the canvas size), so those scenes gain only the quicker encode.
 - WebGPU: only the three scenes above have been run, all on SwiftShader.
 - Only these scenes, thirteen short ones and one of two minutes, have been run.
+
+After a round of fixes across painting, inline SVG, layout, type, animation timing, Canvas 2D and media, the
+suite in `tests/` stands at 393 of 525 cases matching Chromium (0.99 or more on the worst frame), 58 refused
+and 15 skipped for missing files; the rest are drawn below 0.99 and listed with their scores in
+`tests/expected.tsv`. Refused by name since that round, where they were drawn wrong before: subgrid across
+several tracks, `::first-letter`, HTML inside `<foreignObject>`, `offset-path`, 3D planes that cut through each
+other, `DOMMatrix` in 3D or from a CSS string, AVIF, animated GIF, `srcset`, `<picture>`, `image-set()` and a
+video poster shown before the clip. `Date` follows the frame clock like `performance.now()`: with the real
+clock a library's first tick, and so the picture, depended on how busy the machine was.
 
 ### Two minutes
 

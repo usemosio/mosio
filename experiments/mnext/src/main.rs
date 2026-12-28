@@ -146,6 +146,7 @@ impl State {
     fn c2d(&mut self, cmd: &str, cid: u32, node: f64, w: i32, h: i32, buf: &[f64], strs: &str) -> String {
         let t = Instant::now();
         self.use_skia();
+        self.fonts.take_page_fonts();
         let out = match cmd {
             "run" => {
                 let moved = node >= 0.0 && self.canvas_nodes.insert(cid, node as u64) != Some(node as u64);
@@ -186,10 +187,23 @@ impl State {
         let src = src.split(['?', '#']).next().unwrap_or(src);
         self.files.path(&module_path("/scenes/s.html", src))
     }
+    /// The file of an image's URL: a `data:` one is written to a file of its own.
+    fn image_file(&self, src: &str) -> PathBuf {
+        match src.starts_with("data:").then(|| data_url::DataUrl::process(src).ok().and_then(|d| d.decode_to_vec().ok())).flatten() {
+            Some((bytes, _)) => {
+                use std::hash::{Hash, Hasher};
+                let mut h = std::collections::hash_map::DefaultHasher::new(); bytes.hash(&mut h);
+                let p = std::env::temp_dir().join(format!("mnext-data-{:016x}", h.finish()));
+                if !p.exists() { let _ = std::fs::write(&p, &bytes); }
+                p
+            }
+            None => self.file(src),
+        }
+    }
     /// An <img> whose `src` the script set: Blitz loads the images of the document it parsed, not these.
     fn show_img(&mut self, id: NodeId, src: &str) {
         if !self.doc.get_node(id).and_then(|n| n.element_data()).is_some_and(|e| &*e.name.local == "img") { return; }
-        let path = self.file(src);
+        let path = self.image_file(src);
         let Some(i) = self.media.pic(&path) else { return };
         let p = &self.media.pics[i];
         let data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData::new(p.w, p.h, p.rgba.clone()))));
@@ -202,12 +216,18 @@ impl State {
         if node < 0 || v.cur < 0 || v.shown == (node, v.cur) { return; }
         v.shown = (node, v.cur);
         let data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData::new(v.pic.w, v.pic.h, v.pic.rgba.clone()))));
-        if let Some(el) = self.doc.get_node_mut(NodeId::from_u64(node as u64)).and_then(|n| n.element_data_mut()) { el.special_data = data; }
+        if let Some(n) = self.doc.get_node_mut(NodeId::from_u64(node as u64)) {
+            // the first frame gives a <video> its own size, which the layout before it did not have
+            let mut sized = true;
+            if let Some(el) = n.element_data_mut() { sized = matches!(el.special_data, SpecialElementData::Image(_)); el.special_data = data; }
+            if !sized { n.relayout(); }
+        }
         self.dirty = true;
     }
     /// Moves the clock of CSS animations and transitions to the time of a frame. It only goes forward.
     fn at(&mut self, t: f64) {
-        let now = blitz_traits::time::Timestamp::from_duration(std::time::Duration::from_secs_f64(t.max(0.0)));
+        // to the nearest nanosecond, not down: as seconds it is then the same number Chromium has
+        let now = blitz_traits::time::Timestamp::from_duration(std::time::Duration::from_nanos((t.max(0.0) * 1e9).round() as u64));
         if now > self.doc.frame_time() { self.doc.set_frame_time(now); }
         if self.doc.is_animating() { self.dirty = true; }
     }
@@ -251,6 +271,7 @@ impl State {
         self.unsup.extend(std::mem::take(&mut self.check.found));
         self.unsup.append(&mut canvas2d::MISSING_FONTS.lock().unwrap());
         for e in blitz_dom::util::SVG_ERRORS.lock().unwrap().drain(..) { let what = format!("svg: an inline <svg> that cannot be read, and so is not drawn ({e})"); if !self.unsup.contains(&what) { self.unsup.push(what); } }
+        self.unsup.extend(blitz_dom::util::IMAGE_ERRORS.lock().unwrap().drain(..));
         self.unsup.sort(); self.unsup.dedup();
         if self.allow.iter().any(|a| a == "all") { return vec![]; }
         self.unsup.iter().filter(|u| !self.allow.iter().any(|a| u.starts_with(a.as_str()))).cloned().collect()
@@ -282,6 +303,17 @@ impl State {
         if let Some(name) = prop.strip_prefix("--") {
             return cv.computed_value_to_string(PropertyDeclarationId::Custom(&style::Atom::from(name)));
         }
+        // a shorthand of two longhands, which Chromium gives as the pair
+        if matches!(prop, "background-position" | "mask-position") {
+            let one = |p: &str| {
+                let Ok(PropertyId::NonCustom(nc)) = PropertyId::parse_enabled_for_all_content(p) else { return String::new() };
+                nc.as_longhand().map(|l| cv.computed_value_to_string(PropertyDeclarationId::Longhand(l))).unwrap_or_default()
+            };
+            let (x, y) = (one(&format!("{prop}-x")), one(&format!("{prop}-y")));
+            if !x.is_empty() && !y.is_empty() {
+                return x.split(", ").zip(y.split(", ")).map(|(x, y)| format!("{x} {y}")).collect::<Vec<_>>().join(", ");
+            }
+        }
         if matches!(prop, "width" | "height") {
             let l = n.final_layout();
             let (w, h) = (l.size.width - l.padding.left - l.padding.right - l.border.left - l.border.right, l.size.height - l.padding.top - l.padding.bottom - l.border.top - l.border.bottom);
@@ -291,9 +323,14 @@ impl State {
         }
         // a percentage in a transform is of the element's own box: getComputedStyle gives it in px (GSAP reads the
         // matrix, and `translate(-50%, -50%)` came out as a shift of 50px)
-        if matches!(prop, "transform" | "transform-origin" | "translate") {
+        if matches!(prop, "transform" | "transform-origin" | "perspective-origin" | "translate") {
             let l = n.final_layout();
             let (w, h) = (l.size.width, l.size.height);
+            if prop == "perspective-origin" {
+                let o = &cv.get_box().perspective_origin;
+                let px = |v: &style::values::computed::LengthPercentage, of: f32| v.resolve(style::values::computed::Length::new(of)).px();
+                return format!("{}px {}px", px(&o.horizontal, w), px(&o.vertical, h));
+            }
             if prop == "transform-origin" {
                 let o = &cv.get_box().transform_origin;
                 let px = |v: &style::values::computed::LengthPercentage, of: f32| v.resolve(style::values::computed::Length::new(of)).px();
@@ -339,6 +376,22 @@ impl State {
             _ => String::new(),
         }
     }
+    /// `getBoundingClientRect()`: the box round what the element's own 2D transform and those above it make of its
+    /// border box, as [x, y, width, height]
+    fn screen_rect(&self, id: NodeId) -> Option<(f64, f64, f64, f64)> {
+        let r = self.doc.get_client_bounding_rect(id)?;
+        let mut p = [(r.x, r.y), (r.x + r.width, r.y), (r.x, r.y + r.height), (r.x + r.width, r.y + r.height)];
+        let mut at = Some(id);
+        while let Some(n) = at.and_then(|i| self.doc.get_node(i)) {
+            if let (Some(t), Some(o)) = (n.transform().as_deref().copied(), self.doc.get_client_bounding_rect(n.id)) {
+                let c = t.as_coeffs();
+                p = p.map(|(x, y)| { let (x, y) = (x - o.x, y - o.y); (o.x + c[0] * x + c[2] * y + c[4], o.y + c[1] * x + c[3] * y + c[5]) });
+            }
+            at = n.parent;
+        }
+        let (x, y) = (p.iter().map(|p| p.0).fold(f64::MAX, f64::min), p.iter().map(|p| p.1).fold(f64::MAX, f64::min));
+        Some((x, y, p.iter().map(|p| p.0).fold(f64::MIN, f64::max) - x, p.iter().map(|p| p.1).fold(f64::MIN, f64::max) - y))
+    }
     fn host(&mut self, cmd: &str, a: &str, b: &str) -> String {
         let id = || nid(a);
         match cmd {
@@ -360,6 +413,7 @@ impl State {
             }).unwrap_or("0,0".into()),
             // the box of an SVG path's geometry: left, top, right, bottom
             "pathbox" => skia_safe::Path::from_svg(a).map(|p| { let b = p.compute_tight_bounds(); format!("{},{},{},{}", b.left, b.top, b.right, b.bottom) }).unwrap_or("0,0,0,0".into()),
+            "svgbbox" => { self.fresh(); self.doc.svg_bbox(id()).map(|b| format!("{},{},{},{}", b[0], b[1], b[2], b[3])).unwrap_or("0,0,0,0".into()) }
             "isprop" => (PropertyId::parse_enabled_for_all_content(a).is_ok() as u8).to_string(),
             // whether a value a script gives a property is one the engine takes. A browser leaves the style as it
             // was when it is not (GSAP writes `inset(10% 0 0 4.2 round 5px)` half way between two shapes).
@@ -374,7 +428,7 @@ impl State {
                 (!bad as u8).to_string()
             }
             "cs" => self.computed(id(), b),
-            "rect" => { self.fresh(); self.doc.get_client_bounding_rect(id()).map(|r| format!("{},{},{},{}", r.x, r.y, r.width, r.height)).unwrap_or("0,0,0,0".into()) }
+            "rect" => { self.fresh(); self.screen_rect(id()).map(|r| format!("{},{},{},{}", r.0, r.1, r.2, r.3)).unwrap_or("0,0,0,0".into()) }
             "box" => { self.fresh(); let l = self.doc.get_node(id()).unwrap().final_layout(); format!("{},{},{},{}", l.location.x, l.location.y, l.size.width, l.size.height) }
             "text" => self.doc.get_node(id()).map(|n| n.text_content()).unwrap_or_default(),
             "settext" => {
@@ -438,17 +492,7 @@ fn mediacall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, m
     let out = match cmd.as_str() {
         "img" => {
             let src = s(1, scope);
-            // a picture a script wrote into the page as a data: URL: read from a file of its own
-            let p = match src.starts_with("data:").then(|| data_url::DataUrl::process(&src).ok().and_then(|d| d.decode_to_vec().ok())).flatten() {
-                Some((bytes, _)) => {
-                    use std::hash::{Hash, Hasher};
-                    let mut h = std::collections::hash_map::DefaultHasher::new(); bytes.hash(&mut h);
-                    let p = std::env::temp_dir().join(format!("mnext-data-{:016x}", h.finish()));
-                    if !p.exists() { let _ = std::fs::write(&p, &bytes); }
-                    p
-                }
-                None => st.file(&src),
-            };
+            let p = st.image_file(&src);
             st.media.pic(&p).map(|i| format!("{},{},{}", st.media.pics[i].w, st.media.pics[i].h, i)).unwrap_or_default() }
         "video" => { let p = st.file(&s(1, scope)); st.media.probe(&p).map(|(w, h, d, sound)| format!("{w},{h},{d},{}", sound as u8)).unwrap_or_default() }
         "seek" => {
@@ -486,6 +530,20 @@ fn c2d(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv:
                 unsafe { std::ptr::copy_nonoverlapping(data.as_ptr(), (store.data().unwrap().as_ptr() as *mut u8).add(arr.byte_offset()), data.len().min(arr.byte_length())) };
             }
             String::new()
+        }
+"color" => canvas2d::canonical(&args.get(1).to_rust_string_lossy(scope)),
+        "matrix" | "url" | "inpath" => {
+            let num = |i, scope: &mut v8::HandleScope| args.get(i).number_value(scope).unwrap_or(0.0);
+            let cid = num(1, scope) as u32;
+            st.use_skia();
+            let kind = args.get(2).to_rust_string_lossy(scope);
+            let (x, y, evenodd, stroke) = (num(2, scope) as f32, num(3, scope) as f32, args.get(4).boolean_value(scope), args.get(5).boolean_value(scope));
+            let quality = num(3, scope);
+            st.canvases.get_mut(&cid).map(|c| match cmd.as_str() {
+                "matrix" => c.transform(),
+                "url" => c.file(&kind, quality),
+                _ => (c.hit(x, y, evenodd, stroke) as u8).to_string(),
+            }).unwrap_or_default()
         }
         "measure" => { let (cid, text) = (args.get(1).number_value(scope).unwrap() as u32, args.get(2).to_rust_string_lossy(scope)); st.c2d("measure", cid, -1.0, 0, 0, &[], &text) }
         _ => {
@@ -685,7 +743,17 @@ fn system_fonts(ctx: &mut FontContext, html: &str) -> Vec<(String, Vec<u8>)> {
     // signs shown as text (arrows, check marks, stars) take the script of the letters around them
     let mut signs: Vec<blitz_dom::fontique::FamilyId> = vec![];
     let mut asked: Vec<char> = vec![];
-    for c in html.chars().filter(|c| matches!(*c as u32, 0x2070..=0x2bff | 0x3000..=0x303f | 0x1f000..=0x1faff)) {
+    // (also those a script or an entity spells out: "\u2713", "\u{2713}", "&#10003;", "&#x2713;")
+    let spelled = |mark: &str, radix: u32| {
+        html.split(mark).skip(1).filter_map(move |rest| {
+            let digits: String = rest.trim_start_matches('{').chars().take(5).take_while(|c| c.is_digit(radix)).collect();
+            u32::from_str_radix(&digits, radix).ok().and_then(char::from_u32)
+        }).collect::<Vec<_>>()
+    };
+    // Not on a page with monospace text: there Chromium's choice for some signs (a star, a heavy arrow) is another
+    // font than the one found here, and such a page stays refused
+    let written = if html.contains("monospace") { vec![] } else { [spelled("\\u", 16), spelled("&#x", 16), spelled("&#", 10)].concat() };
+    for c in html.chars().chain(written).filter(|c| matches!(*c as u32, 0x2070..=0x2bff | 0x3000..=0x303f | 0x1f000..=0x1faff)) {
         if asked.contains(&c) || asked.len() > 200 { continue; }
         asked.push(c);
         for id in fallback(ctx, &mut out, c) { if !signs.contains(&id) { signs.push(id); } }
@@ -761,7 +829,9 @@ fn resolve<'a>(context: v8::Local<'a, v8::Context>, spec: v8::Local<'a, v8::Stri
     let spec = spec.to_rust_string_lossy(scope);
     let h = referrer.get_identity_hash().get();
     let base = MODS.with(|m| m.borrow().iter().find(|x| x.0 == h).map(|x| x.1.clone())).unwrap_or_default();
-    let path = module_path(&base, &mapped(&spec));
+    // an import map's targets are read against the page, not against the module that imports
+    let to = mapped(&spec);
+    let path = module_path(if to != spec { "/scenes/s.html" } else { &base }, &to);
     let m = module(scope, &path, None);
     if m.is_none() { eprintln!("[module {path}, imported by {base}: not found, or it does not compile]"); st().unsup.push(format!("script error: module {path} not found, or it does not compile")); }
     m
@@ -777,6 +847,7 @@ fn run_module(scope: &mut v8::HandleScope, src: &str, path: &str) {
         let key = v8::String::new(tc, "stack").unwrap();
         let stack = e.to_object(tc).and_then(|o| o.get(tc, key.into())).filter(|v| v.is_string()).unwrap_or(e).to_rust_string_lossy(tc);
         eprintln!("[script error in {path}] {stack}");
+        st().unsup.push(format!("script error in {path}: {}", stack.lines().next().unwrap_or("").chars().take(160).collect::<String>()));
         false
     });
     if ok != Some(true) {
@@ -795,7 +866,7 @@ fn run(scope: &mut v8::HandleScope, src: &str, name: &str) -> String {
             let e = tc.exception().unwrap();
             let stack = tc.stack_trace().map(|s| s.to_rust_string_lossy(tc)).unwrap_or_else(|| e.to_rust_string_lossy(tc));
             eprintln!("[script error in {name}] {stack}");
-            st().unsup.push(format!("script error in {name}"));
+            st().unsup.push(format!("script error in {name}: {}", e.to_rust_string_lossy(tc).lines().next().unwrap_or("").chars().take(160).collect::<String>()));
             String::new()
         }
     }
@@ -923,6 +994,12 @@ fn main() {
     let key = v8::String::new(scope, "__media").unwrap();
     context.global(scope).set(scope, key.into(), f.into());
     run(scope, include_str!("media.js"), "media");
+    // (media.js gives elements their listeners, over the shim's)
+    run(scope, "{ const add = Element.prototype.addEventListener; Element.prototype.addEventListener = function (t, ...r) { __unfired(t); return add.call(this, t, ...r); }; }", "events");
+    let f = v8::Function::new(scope, mediacall).unwrap();
+    let key = v8::String::new(scope, "__host2").unwrap();
+    context.global(scope).set(scope, key.into(), f.into());
+    run(scope, include_str!("browser.js"), "browser");
     let t_js = Instant::now();
     run(scope, "__idGlobals()", "ids");
     for (name, src, module) in scripts(&html, &files) { if !name.starts_with("/_lib/") && (src.contains("transition") || src.contains("animation") || src.contains(".animate(")) { TIMED.store(true, std::sync::atomic::Ordering::Relaxed); } if module { run_module(scope, &src, &name); } else { run(scope, &src, &name); } }

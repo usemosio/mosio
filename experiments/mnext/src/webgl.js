@@ -64,9 +64,9 @@
     if (r.length === 3) [fmt, type, px] = r; else if (sub) { [w, h, fmt, type, px] = r; if (r[5]) px = px.subarray(r[5]); } else { [w, h, border, fmt, type, px] = r; if (r[6]) px = px.subarray(r[6]); }
     if (px && !ArrayBuffer.isView(px)) {
       if (px.__ctx2d) { px.__ctx2d.__flush(); src = px.__ctx2d.__cid; px = 'c'; }
-      else if (g.__mediaSource && g.__mediaSource(px)) { src = g.__mediaSource(px)[0]; px = 'c'; }
+      else if (g.__mediaSource && g.__mediaSource(px, true)) { src = g.__mediaSource(px, true)[0]; px = 'c'; }
       else if (px.data && px.width) { w = px.width; h = px.height; px = px.data; }
-      else return unsup(op + ' from ' + (px.localName || px.constructor.name));
+      else return unsup(op + ' from ' + (g.__mediaSource && g.__mediaSource.empty(px) ? 'a video that was not sought yet' : px.localName || px.constructor.name));
     }
     const e = host(op, this.__cid, target, level, a2, w, h, sub ? y : border, fmt, type, px || 0, src); if (e) unsup(op + ': ' + e);
   };
@@ -116,11 +116,23 @@
     if (name in this.__ext) return this.__ext[name];
     let e = null;
     if (name === 'WEBGL_debug_renderer_info') e = { UNMASKED_VENDOR_WEBGL: 0x9245, UNMASKED_RENDERER_WEBGL: 0x9246 };
+    else if (name === 'WEBGL_multi_draw' && host('getExtension', this.__cid, 'GL_ANGLE_multi_draw')) e = multiDraw(this);
     else if (name === 'WEBGL_lose_context') e = { loseContext() {}, restoreContext() {} };
     else if (FLAGS[name] && !(this.__version === 2 ? ONLY1 : ONLY2).includes(name) && host('getExtension', this.__cid, GLNAME[name] || 'GL_' + name)) e = { ...FLAGS[name] };
     return (this.__ext[name] = e);
   };
-  P.getSupportedExtensions = function () { return Object.keys(FLAGS).filter((n) => !(this.__version === 2 ? ONLY1 : ONLY2).includes(n)).concat('WEBGL_debug_renderer_info', 'WEBGL_lose_context'); };
+  // WEBGL_multi_draw: ANGLE's own calls, so that gl_DrawID counts in the shader
+  const multiDraw = (gl) => {
+    const i32 = (a, off, n) => { const v = a instanceof Int32Array ? a : new Int32Array(a); if (off < 0 || n < 0 || off + n > v.length) { unsup('webgl: a multi draw list shorter than its count'); return new Int32Array(Math.max(n, 0)); } return v.subarray(off, off + n); };
+    const id = gl.__cid;
+    return {
+      multiDrawArraysWEBGL(mode, firsts, fo, counts, co, n) { host('multiDrawArrays', id, mode, i32(firsts, fo, n), i32(counts, co, n), n); },
+      multiDrawElementsWEBGL(mode, counts, co, type, offsets, oo, n) { host('multiDrawElements', id, mode, i32(counts, co, n), type, i32(offsets, oo, n), n); },
+      multiDrawArraysInstancedWEBGL(mode, firsts, fo, counts, co, inst, io, n) { host('multiDrawArraysInstanced', id, mode, i32(firsts, fo, n), i32(counts, co, n), i32(inst, io, n), n); },
+      multiDrawElementsInstancedWEBGL(mode, counts, co, type, offsets, oo, inst, io, n) { host('multiDrawElementsInstanced', id, mode, i32(counts, co, n), type, i32(offsets, oo, n), i32(inst, io, n), n); },
+    };
+  };
+  P.getSupportedExtensions = function () { return Object.keys(FLAGS).filter((n) => !(this.__version === 2 ? ONLY1 : ONLY2).includes(n)).concat('WEBGL_debug_renderer_info', 'WEBGL_lose_context', 'WEBGL_multi_draw'); };
   P.getContextAttributes = function () { return { ...this.__attrs }; }; P.isContextLost = () => false;
   P.fenceSync = () => new K.WebGLSync(0); P.clientWaitSync = () => 0x911A; P.deleteSync = () => {}; P.getSyncParameter = () => 0x9119; P.isSync = () => true;
   for (const n of ['getUniform', 'getVertexAttrib', 'getVertexAttribOffset', 'getTexParameter', 'getRenderbufferParameter', 'getBufferParameter', 'getAttachedShaders', 'getBufferSubData', 'getIndexedParameter', 'compressedTexImage2D',

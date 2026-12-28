@@ -78,6 +78,8 @@
   // The image is the file's, decoded when it is first drawn: no cropping, flipping or resizing at this step.
   g.createImageBitmap = (src, a, b, c, d, e) => { const o = typeof a === 'object' ? a : e;
     if (typeof a === 'number' || (o && ((o.imageOrientation && o.imageOrientation !== 'from-image' && o.imageOrientation !== 'none') || o.resizeWidth || o.resizeHeight))) host('unsup', 'createImageBitmap with a crop, a flip or a new size');
+    if (src && (src.__ctx2d || src.__offscreen || src.__bitmap)) return Promise.resolve(g.__bitmapOf(src, src.width, src.height));
+    if (src && src instanceof g.ImageData) { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').putImageData(src, 0, 0); return Promise.resolve(g.__bitmapOf(c, c.width, c.height)); }
     if (src && src.__url) { const img = document.createElement('img'); img.setAttribute('src', src.__url); return info(img) ? Promise.resolve(img) : Promise.reject(new DOMException('The source image could not be decoded.', 'InvalidStateError')); }
     if (src && isMedia(src) && info(src)) return Promise.resolve(src);
     host('unsup', 'createImageBitmap of ' + (src && src.__tag ? 'a ' + src.__tag : src && src.constructor ? src.constructor.name : typeof src)); return Promise.reject(new TypeError('createImageBitmap: unsupported source')); };
@@ -88,19 +90,40 @@
     const rate = +v.getAttribute('data-playback-rate') > 0 ? +v.getAttribute('data-playback-rate') : 1;
     return { on: s >= st && s < st + du, at: (+v.getAttribute('data-media-start') || 0) + (s - st) * rate }; };
   let last = [0, 30];
-  const seek = (v) => { const m = info(v); if (!m) return false; const [t, fps] = last, clip = clipOf(v, t); if (!clip.on) return !!v.__vid;
-    v.__t = Math.min(clip.at + 0.5 / fps, Math.max(0, m[2] - 0.5 / fps));
-    v.__vid = v.__vid || nextVid++; host('seek', v.__vid, v.__id, v.__attrs.src, v.__t); return true; };
-  // before the page's own code runs for the frame: clips outside their window are hidden, every video is at its frame
-  g.__before.push((t, fps) => { last = [t, fps];
+  const heard = (v) => ['onseeked', 'ontimeupdate', 'onloadeddata', 'onloadedmetadata', 'oncanplay', 'oncanplaythrough'].some((k) => typeof v[k] === 'function') || (v.__ev && Object.keys(v.__ev).some((k) => v.__ev[k].length));
+  const seek = (v) => { const m = info(v); if (!m) return false; const [t, fps] = last, clip = clipOf(v, t);
+    if (!clip.on) {
+      // Before its clip starts a video is not sought. Chromium shows its first picture, if it is not hidden (only
+      // a clip with a duration is); a video with a `poster` shows nothing there, which is not reproduced.
+      if (v.__vid || +v.getAttribute('data-start') <= t) return !!v.__vid;
+      if (v.hasAttribute('poster')) { host('unsup', 'a video with a poster before its clip starts'); return false; }
+      if (v.hasAttribute('data-duration')) return false;
+    }
+    const at = !clip.on ? 0 : Math.min(clip.at + 0.5 / fps, Math.max(0, m[2] - 0.5 / fps)), moved = v.__t !== undefined && Math.abs(at - v.__t) > 1e-6;
+    v.__t = at; v.__vid = v.__vid || nextVid++; host('seek', v.__vid, v.__id, v.__attrs.src, at);
+    if (moved) later(v, 'seeking', 'timeupdate', 'seeked');
+    return true; };
+  // before the page's own code runs for the frame: clips outside their window are hidden
+  g.__before.push((_, fps) => {
+    // the time as Mosio's runtime has it, to the last bit (a frame's time in milliseconds, then in seconds)
+    const at = (f) => f * 1000 / fps / 1000, t = at(g.__f);
+    // the videos are where the frame before left them (nothing to do, except in a render that begins in the middle)
+    if (g.__f > 0) { last = [at(g.__f - 1), fps]; for (const v of document.querySelectorAll('video')) { videos.add(v); seek(v); } }
+    last = [t, fps];
     for (const el of document.querySelectorAll('[data-start][data-duration]')) { if (el.hasAttribute('data-composition-id')) continue;
-      const st = +el.getAttribute('data-start'), du = +el.getAttribute('data-duration'); el.style.visibility = t >= st && t < st + du ? '' : 'hidden'; }
-    for (const v of document.querySelectorAll('video')) videos.add(v);
-    for (const v of videos) seek(v); });
+      const st = +el.getAttribute('data-start'), du = +el.getAttribute('data-duration'); el.style.visibility = t >= st && t < st + du ? '' : 'hidden'; } });
+  // after it: every video is brought to its frame (first among the hooks: a page that draws on `seeked` draws after)
+  g.__hooks.unshift(() => { if (g.__loading) return; for (const v of document.querySelectorAll('video')) videos.add(v); for (const v of videos) seek(v); });
   // a video put in the document after its frame was read still has to be shown there
   g.__hooks.push(() => { for (const v of videos) if (v.__vid && v.__id !== v.__node) { v.__node = v.__id; host('show', v.__vid, v.__id); } });
   // what drawImage and texImage2D take from an image or a video: [source id, width, height]
-  g.__mediaSource = (el) => { if (!el || !isMedia(el)) return null; const m = info(el); if (!m) return null;
+  g.__mediaSource = (el, upload) => { if (!el || !isMedia(el)) return null; const m = info(el); if (!m) return null;
     if (el.__tag === 'img') return [1e6 + m[2], m[0], m[1]];
-    if (!el.__vid) { videos.add(el); if (!seek(el)) return null; } return [2e6 + el.__vid, m[0], m[1]]; };
+    if (!el.__vid) {
+      // A video that was not sought yet. Chromium has no picture of it for a page that did not wait for one; a
+      // texture does get the picture it loaded with.
+      videos.add(el); if (!upload && !heard(el)) return null; if (!seek(el)) return null; }
+    return [2e6 + el.__vid, m[0], m[1]]; };
+  // a video with no picture yet: drawing it draws nothing
+  g.__mediaSource.empty = (el) => !!el && el.__tag === 'video' && !!info(el);
 })(globalThis);

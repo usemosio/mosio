@@ -7,7 +7,10 @@ use skia_safe::{
 use std::collections::HashMap;
 
 #[derive(Clone)]
-enum Style { Color(Color4f), Gradient(u32) }
+enum Style { Color(Color4f), Gradient(u32), Pattern(u32) }
+
+/// A picture tiled over what is filled, as `createPattern` took it.
+struct Pattern { img: sk::Image, /* the size of the picture's pixels against its size in the page */ scale: f32, tile: (TileMode, TileMode), matrix: Matrix }
 
 struct Gradient { kind: [f32; 7], stops: Vec<(f32, Color4f)> }
 
@@ -15,14 +18,17 @@ struct Gradient { kind: [f32; 7], stops: Vec<(f32, Color4f)> }
 struct State {
     fill: Style, stroke: Style, line_width: f32, cap: sk::PaintCap, join: sk::PaintJoin, miter: f32, dash: Vec<f32>, dash_offset: f32,
     alpha: f32, blend: BlendMode, shadow_color: Color4f, shadow_blur: f32, shadow_offset: (f32, f32), font: Font, /* its place in `Fonts` */ face: usize, /* letterSpacing */ spacing: f32, align: u8, baseline: u8, /* families of the font when none has a file */ nofont: Option<String>,
+    /* asked for by the font: what a fallback font without it is thickened or slanted to */ bold: bool, italic: bool,
+    word_spacing: f32, /* fontVariantCaps: none, small-caps, all-small-caps */ caps: u8, rtl: bool, no_kern: bool,
+    /* imageSmoothingEnabled, and imageSmoothingQuality: low, medium, high */ smooth: bool, quality: u8, filter: Option<sk::ImageFilter>,
 }
 
 /// Canvas text asked for in a family no font file was given for: Chromium would take a font of the machine.
 pub static MISSING_FONTS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 /// A font file: its family in lower case (a generic name or "*" for one of the machine's fonts), weight, whether it
 /// is italic, and the same file for shaping.
-struct Face { family: String, weight: i32, italic: bool, system: bool, tf: Typeface, shaper: Option<harfrust::font::Font> }
-pub struct Fonts { faces: Vec<Face> }
+struct Face { family: String, /* one weight, or the range an @font-face rule gives */ weight: (i32, i32), italic: bool, system: bool, /* from an @font-face rule */ declared: bool, tf: Typeface, shaper: Option<harfrust::font::Font> }
+pub struct Fonts { faces: Vec<Face>, /* the @font-face files taken so far */ seen: usize }
 
 /// Text shaped as Chromium's canvas does it: runs of glyphs, each in the font that has its letters, with their
 /// places from the start of the text on the baseline; the advance of all of it; and the box of its ink.
@@ -38,10 +44,21 @@ impl Fonts {
         let face = |name: Option<&str>, f: &Vec<u8>| {
             let tf = mgr.new_from_data(Data::new_copy(f), None)?;
             let style = tf.font_style();
-            Some(Face { family: name.map(str::to_string).unwrap_or_else(|| tf.family_name().to_lowercase()), weight: *style.weight(), italic: style.slant() != sk::font_style::Slant::Upright,
-                system: name.is_some(), shaper: harfrust::font::Font::new(f.clone(), 0), tf })
+            Some(Face { family: name.map(str::to_string).unwrap_or_else(|| tf.family_name().to_lowercase()), weight: (*style.weight(), *style.weight()), italic: style.slant() != sk::font_style::Slant::Upright,
+                system: name.is_some(), declared: false, shaper: harfrust::font::Font::new(f.clone(), 0), tf })
         };
-        Fonts { faces: files.iter().filter_map(|f| face(None, f)).chain(system.iter().filter_map(|(n, f)| face(Some(n), f))).collect() }
+        Fonts { faces: files.iter().filter_map(|f| face(None, f)).chain(system.iter().filter_map(|(n, f)| face(Some(n), f))).collect(), seen: 0 }
+    }
+    /// Takes the font files the page's @font-face rules have brought since the last call. A canvas finds them by the
+    /// family, weight and style of the rule, as Chromium does, whatever the file calls itself.
+    pub fn take_page_fonts(&mut self) {
+        let fetched: Vec<blitz_dom::util::PageFont> = { let f = blitz_dom::util::PAGE_FONTS.lock().unwrap(); f[self.seen.min(f.len())..].to_vec() };
+        self.seen += fetched.len();
+        let mgr = FontMgr::new();
+        for p in fetched {
+            let Some(tf) = mgr.new_from_data(Data::new_copy(&p.bytes), None) else { continue };
+            self.faces.push(Face { family: p.family.to_lowercase(), weight: (p.weight.0 as i32, p.weight.1 as i32), italic: p.italic, system: false, declared: true, shaper: harfrust::font::Font::new(p.bytes, 0), tf });
+        }
     }
     /// A CSS font shorthand as canvas takes it: `[style] [weight] <size>px <family>[, ...]`.
     /// The font, its face, and the families asked for when none of them has a font file that can stand for it as
@@ -62,11 +79,14 @@ impl Fonts {
         }
         let size = size?;
         let found = rest.split(',').map(|f| f.trim().trim_matches(|c| c == '"' || c == '\'').to_lowercase()).find_map(|fam| {
-            self.faces.iter().enumerate().filter(|(_, f)| f.family == fam).min_by_key(|(_, f)| ((f.italic != italic) as i32, (f.weight - weight).abs())).map(|(i, _)| i)
+            // an @font-face family stands before a file or a machine's font of the same name
+            let declared = self.faces.iter().any(|f| f.declared && f.family == fam);
+            self.faces.iter().enumerate().filter(|(_, f)| f.family == fam && f.declared == declared).min_by_key(|(_, f)| ((f.italic != italic) as i32, (f.weight.0 - weight).max(weight - f.weight.1).max(0))).map(|(i, _)| i)
         });
         let i = found.or((!self.faces.is_empty()).then_some(0));
         let (tf, face_weight, face_italic) = match i {
-            Some(i) => (self.faces[i].tf.clone(), self.faces[i].weight, self.faces[i].italic),
+            // Chromium does not thicken or slant a file that is bold or italic itself, whatever its rule says
+            Some(i) => { let f = &self.faces[i]; let own = f.tf.font_style(); (f.tf.clone(), if f.declared { f.weight.1.max(*own.weight()) } else { f.weight.1 }, f.italic || own.slant() != sk::font_style::Slant::Upright) }
             None => (FontMgr::new().legacy_make_typeface(None, Default::default())?, 400, false),
         };
         // Chromium makes the bold and the slant a family has no file for; of the machine's fonts it has those files
@@ -87,40 +107,78 @@ impl Fonts {
         if self.faces.get(own).is_none_or(has) { return own; }
         self.faces.iter().position(|f| f.family == "*" && has(f)).or_else(|| self.faces.iter().position(has)).unwrap_or(own)
     }
-    fn shape(&self, font: &Font, own: usize, spacing: f32, text: &str) -> Shaped {
+    fn shape(&self, st: &State, text: &str) -> Shaped {
+        let (font, own, spacing) = (&st.font, st.face, st.spacing);
         let mut out = Shaped { runs: vec![], width: 0.0, ink: Rect::new_empty() };
         // letters that join the one before them stay in its run: marks, joiners, variation selectors
         let joins = |c: char| matches!(c as u32, 0x200D | 0xFE00..=0xFE0F | 0x300..=0x36F | 0x1F3FB..=0x1F3FF | 0xE0020..=0xE007F);
-        let mut parts: Vec<(usize, String)> = vec![];
-        for c in text.chars().map(|c| if matches!(c, '\n' | '\r' | '\t') { ' ' } else { c }) {
-            let face = if joins(c) && !parts.is_empty() { parts.last().unwrap().0 } else { self.face_for(own, c) };
-            match parts.last_mut() { Some(p) if p.0 == face => p.1.push(c), _ => parts.push((face, c.to_string())) }
+        let tag = |t: &[u8; 4]| harfrust::Tag::new(t);
+        let feature = |t: &[u8; 4], v: u32| harfrust::Feature::new(tag(t), v, ..);
+        // small capitals: the font's own when it has them, else capitals at 0.7 of the size, as Chromium makes them
+        let has_smcp = st.caps > 0 && self.faces.get(own).and_then(|f| f.shaper.as_ref()).is_some_and(|sh| {
+            let glyph = |f: &[harfrust::Feature]| { let mut b = harfrust::Buffer::new(); b.push_str("a"); b.guess_segment_properties(); harfrust::shape(&harfrust::ShaperFont::new(sh), &mut b, harfrust::ShapeOptions::new().features(f)).ok().map(|_| b.glyph_infos()[0].glyph_id) };
+            glyph(&[]) != glyph(&[feature(b"smcp", 1)])
+        });
+        let mut features = vec![];
+        if st.no_kern { features.push(feature(b"kern", 0)); }
+        if has_smcp { features.push(feature(b"smcp", 1)); if st.caps == 2 { features.push(feature(b"c2sc", 1)); } }
+        // runs of one direction, in the order they stand on the line (the bidirectional algorithm, with the
+        // context's `direction` as the paragraph's), each split where the font changes
+        let rtl_letter = |c: char| matches!(c as u32, 0x0590..=0x08ff | 0xfb1d..=0xfdff | 0xfe70..=0xfeff);
+        let text: String = text.chars().map(|c| if matches!(c, '\n' | '\r' | '\t') { ' ' } else { c }).collect();
+        let mixed = st.rtl || text.chars().any(rtl_letter);
+        let runs: Vec<(&str, Option<bool>)> = if mixed {
+            let level = if st.rtl { unicode_bidi::Level::rtl() } else { unicode_bidi::Level::ltr() };
+            let info = unicode_bidi::BidiInfo::new(&text, Some(level));
+            info.paragraphs.iter().flat_map(|p| { let (levels, runs) = info.visual_runs(p, p.range.clone()); runs.into_iter().map(|r| (&text[r.clone()], Some(levels[r.start].is_rtl()))).collect::<Vec<_>>() }).collect()
+        } else { vec![(&text[..], None)] };
+        let mut parts: Vec<(usize, bool, String, Option<bool>)> = vec![];
+        for (run, rtl) in runs {
+            let mut own_parts: Vec<(usize, bool, String, Option<bool>)> = vec![];
+            for c in run.chars() {
+                let small = st.caps > 0 && !has_smcp && (c.is_lowercase() || (st.caps == 2 && c.is_uppercase()));
+                let c = if small { c.to_uppercase().next().unwrap_or(c) } else { c };
+                let joined = joins(c) && !own_parts.is_empty();
+                let (face, small) = if joined { let p = own_parts.last().unwrap(); (p.0, p.1) } else { (self.face_for(own, c), small) };
+                match own_parts.last_mut() { Some(p) if p.0 == face && p.1 == small => p.2.push(c), _ => own_parts.push((face, small, c.to_string(), rtl)) }
+            }
+            if rtl == Some(true) { own_parts.reverse(); }
+            parts.append(&mut own_parts);
         }
-        for (face, part) in parts {
+        for (face, small, part, rtl) in parts {
+            let size = if small { font.size() * 0.7 } else { font.size() };
             let mut run_font = font.clone();
-            if face != own { run_font = Font::new(self.faces[face].tf.clone(), font.size()); run_font.set_subpixel(true); run_font.set_hinting(sk::FontHinting::None); run_font.set_linear_metrics(true); }
+            if face != own {
+                run_font = Font::new(self.faces[face].tf.clone(), size); run_font.set_subpixel(true); run_font.set_hinting(sk::FontHinting::None); run_font.set_linear_metrics(true);
+                let style = self.faces[face].tf.font_style();
+                run_font.set_embolden(st.bold && *style.weight() < 600);
+                if st.italic && style.slant() == sk::font_style::Slant::Upright { run_font.set_skew_x(-0.25); }
+            }
+            run_font.set_size(size);
             let (mut glyphs, mut at) = (vec![], vec![]);
             let shaped = self.faces.get(face).and_then(|f| f.shaper.as_ref()).and_then(|shaper| {
                 let mut buffer = harfrust::Buffer::new();
                 buffer.push_str(&part);
                 buffer.guess_segment_properties();
-                harfrust::shape(&harfrust::ShaperFont::new(shaper), &mut buffer, harfrust::ShapeOptions::new()).ok()?;
+                if let Some(rtl) = rtl { buffer.set_direction(if rtl { harfrust::Direction::RightToLeft } else { harfrust::Direction::LeftToRight }); }
+                harfrust::shape(&harfrust::ShaperFont::new(shaper), &mut buffer, harfrust::ShapeOptions::new().features(&features)).ok()?;
                 Some(buffer)
             });
             match shaped {
                 Some(buffer) => {
-                    let scale = font.size() / run_font.typeface().units_per_em().unwrap_or(1000) as f32;
+                    let scale = size / run_font.typeface().units_per_em().unwrap_or(1000) as f32;
                     for (g, p) in buffer.glyph_infos().iter().zip(buffer.glyph_positions()) {
                         glyphs.push(g.glyph_id as sk::GlyphId);
                         at.push(sk::Point::new(out.width + p.x_offset as f32 * scale, -p.y_offset as f32 * scale));
-                        out.width += p.x_advance as f32 * scale + spacing;
+                        let space = if part[g.cluster as usize..].starts_with([' ', '\u{a0}']) { st.word_spacing } else { 0.0 };
+                        out.width += p.x_advance as f32 * scale + spacing + space;
                     }
                 }
                 None => {
                     glyphs = part.chars().map(|c| run_font.unichar_to_glyph(c as i32)).collect();
                     let mut widths = vec![0.0; glyphs.len()];
                     run_font.get_widths(&glyphs, &mut widths);
-                    for w in widths { at.push(sk::Point::new(out.width, 0.0)); out.width += w + spacing; }
+                    for (w, c) in widths.into_iter().zip(part.chars()) { at.push(sk::Point::new(out.width, 0.0)); out.width += w + spacing + if c == ' ' { st.word_spacing } else { 0.0 }; }
                 }
             }
             let mut boxes = vec![Rect::new_empty(); glyphs.len()];
@@ -147,11 +205,90 @@ fn lines(font: &Font) -> Lines {
 pub struct Canvas2D {
     surface: Surface, pub w: i32, pub h: i32, /* the size drawn at: w and h times `scale` */ pub sw: i32, pub sh: i32, scale: f32, path: PathBuilder, st: State, stack: Vec<State>, gradients: HashMap<u32, Gradient>,
     pub dirty: bool, pub unsup: Vec<String>,
+    patterns: HashMap<u32, Pattern>, /* the context's path while a Path2D is drawn */ paths: Vec<PathBuilder>, /* made with alpha: false */ opaque: bool,
 }
 
-fn color(s: &str) -> Color4f {
-    match csscolorparser::parse(s) { Ok(c) => Color4f::new(c.r, c.g, c.b, c.a), Err(_) => Color4f::new(0.0, 0.0, 0.0, 1.0) }
+/// A CSS colour, read by the engine that reads the page's styles (color-mix(), lab() and the rest), in sRGB.
+pub fn color(s: &str) -> Option<Color4f> {
+    blitz_dom::parse_color(s).map(|c| Color4f::new(c[0], c[1], c[2], c[3]))
 }
+
+/// How Chromium gives a colour back from `fillStyle`: `#rrggbb` when opaque, `rgba(...)` else; colours of the newer
+/// spaces as they were written. Empty for a string that is no colour.
+pub fn canonical(s: &str) -> String {
+    let Some(c) = color(s) else { return String::new() };
+    let low = s.trim().to_ascii_lowercase();
+    if ["lab(", "lch(", "oklab(", "oklch(", "color(", "color-mix("].iter().any(|p| low.starts_with(p)) { return s.trim().to_string(); }
+    let b = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    if b(c.a) == 255 { format!("#{:02x}{:02x}{:02x}", b(c.r), b(c.g), b(c.b)) } else {
+        let a = (c.a * 1000.0).round() / 1000.0;
+        format!("rgba({}, {}, {}, {a})", b(c.r), b(c.g), b(c.b))
+    }
+}
+
+/// The colour matrices of the CSS filter functions, from the Filter Effects specification.
+fn matrix(m: [f32; 9], add: f32) -> [f32; 20] {
+    [m[0], m[1], m[2], 0.0, add, m[3], m[4], m[5], 0.0, add, m[6], m[7], m[8], 0.0, add, 0.0, 0.0, 0.0, 1.0, 0.0]
+}
+
+/// `ctx.filter`: a list of CSS filter functions, applied to each drawing in the canvas's own pixels (`k` of them to a
+/// CSS px). Ok(None) is "none"; Err(true) a string Chromium ignores; Err(false) one that is not drawn here (url()).
+fn filter(text: &str, k: f32) -> Result<Option<sk::ImageFilter>, bool> {
+    let text = text.trim().to_ascii_lowercase();
+    if text == "none" { return Ok(None); }
+    // the functions, each with what is between its brackets (which may have brackets of its own)
+    let (mut list, mut rest) = (vec![], text.as_str());
+    while !rest.is_empty() {
+        let open = rest.find('(').ok_or(true)?;
+        let mut depth = 0;
+        let close = rest.char_indices().skip(open).find(|&(_, c)| { if c == '(' { depth += 1 } else if c == ')' { depth -= 1 } depth == 0 }).ok_or(true)?.0;
+        list.push((rest[..open].trim(), rest[open + 1..close].trim()));
+        rest = rest[close + 1..].trim_start();
+    }
+    if list.is_empty() { return Err(true); }
+    let px = |v: &str| v.strip_suffix("px").or((v == "0").then_some(v)).and_then(|v| v.parse::<f32>().ok()).ok_or(true);
+    let amount = |v: &str| if v.is_empty() { Ok(1.0) } else { v.strip_suffix('%').map(|p| p.parse::<f32>().map(|p| p / 100.0)).unwrap_or_else(|| v.parse::<f32>()).ok().filter(|a| *a >= 0.0).ok_or(true) };
+    let mut out: Option<sk::ImageFilter> = None;
+    for (name, arg) in list {
+        let colours = |m: [f32; 20], input| sk::image_filters::color_filter(sk::color_filters::matrix_row_major(&m, None), input, None);
+        out = match name {
+            "blur" => { let r = if arg.is_empty() { 0.0 } else { px(arg)? }; if r < 0.0 { return Err(true); } if r == 0.0 { out } else { sk::image_filters::blur((r * k, r * k), TileMode::Decal, out, None) } }
+            "brightness" => { let a = amount(arg)?; colours(matrix([a, 0.0, 0.0, 0.0, a, 0.0, 0.0, 0.0, a], 0.0), out) }
+            "contrast" => { let a = amount(arg)?; colours(matrix([a, 0.0, 0.0, 0.0, a, 0.0, 0.0, 0.0, a], 0.5 - 0.5 * a), out) }
+            "invert" => { let a = amount(arg)?.min(1.0); let d = 1.0 - 2.0 * a; colours(matrix([d, 0.0, 0.0, 0.0, d, 0.0, 0.0, 0.0, d], a), out) }
+            "opacity" => { let a = amount(arg)?.min(1.0); let mut m = matrix([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0], 0.0); m[18] = a; colours(m, out) }
+            "grayscale" => { let g = 1.0 - amount(arg)?.min(1.0); colours(matrix([0.2126 + 0.7874 * g, 0.7152 - 0.7152 * g, 0.0722 - 0.0722 * g, 0.2126 - 0.2126 * g, 0.7152 + 0.2848 * g, 0.0722 - 0.0722 * g, 0.2126 - 0.2126 * g, 0.7152 - 0.7152 * g, 0.0722 + 0.9278 * g], 0.0), out) }
+            "sepia" => { let g = 1.0 - amount(arg)?.min(1.0); colours(matrix([0.393 + 0.607 * g, 0.769 - 0.769 * g, 0.189 - 0.189 * g, 0.349 - 0.349 * g, 0.686 + 0.314 * g, 0.168 - 0.168 * g, 0.272 - 0.272 * g, 0.534 - 0.534 * g, 0.131 + 0.869 * g], 0.0), out) }
+            "saturate" => { let a = amount(arg)?; colours(matrix([0.213 + 0.787 * a, 0.715 - 0.715 * a, 0.072 - 0.072 * a, 0.213 - 0.213 * a, 0.715 + 0.285 * a, 0.072 - 0.072 * a, 0.213 - 0.213 * a, 0.715 - 0.715 * a, 0.072 + 0.928 * a], 0.0), out) }
+            "hue-rotate" => {
+                let turn = [("deg", std::f32::consts::PI / 180.0), ("grad", std::f32::consts::PI / 200.0), ("rad", 1.0), ("turn", std::f32::consts::TAU)].iter().find_map(|(u, f)| arg.strip_suffix(u).and_then(|v| v.parse::<f32>().ok()).map(|v| v * f));
+                let (s, c) = turn.or((arg.is_empty() || arg == "0").then_some(0.0)).ok_or(true)?.sin_cos();
+                colours(matrix([0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928, 0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283, 0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072], 0.0), out)
+            }
+            "drop-shadow" => {
+                // two or three lengths, and a colour before or after them
+                let (mut lengths, mut shade, mut word, mut depth) = (vec![], String::new(), String::new(), 0);
+                for c in arg.chars().chain([' ']) {
+                    if c == '(' { depth += 1 } else if c == ')' { depth -= 1 }
+                    if c != ' ' || depth > 0 { word.push(c); continue; }
+                    if word.is_empty() { continue; }
+                    match px(&word) { Ok(v) => lengths.push(v), Err(_) => shade = word.clone() }
+                    word.clear();
+                }
+                if !(2..=3).contains(&lengths.len()) { return Err(true); }
+                let shade = if shade.is_empty() { Color4f::new(0.0, 0.0, 0.0, 1.0) } else { color(&shade).ok_or(true)? };
+                let sigma = lengths.get(2).copied().unwrap_or(0.0) * k;
+                sk::image_filters::drop_shadow((lengths[0] * k, lengths[1] * k), (sigma, sigma), shade, None, out, None)
+            }
+            "url" => return Err(false),
+            _ => return Err(true),
+        };
+    }
+    Ok(out)
+}
+
+/// The composite operations that change the canvas where the drawing is not, too.
+fn everywhere(b: BlendMode) -> bool { matches!(b, BlendMode::SrcIn | BlendMode::SrcOut | BlendMode::DstIn | BlendMode::DstATop | BlendMode::Src) }
 
 fn blend(s: &str) -> Option<BlendMode> {
     Some(match s {
@@ -180,11 +317,56 @@ impl Canvas2D {
         let st = State {
             fill: Style::Color(black), stroke: Style::Color(black), line_width: 1.0, cap: sk::PaintCap::Butt, join: sk::PaintJoin::Miter, miter: 10.0, dash: vec![], dash_offset: 0.0,
             alpha: 1.0, blend: BlendMode::SrcOver, shadow_color: Color4f::new(0.0, 0.0, 0.0, 0.0), shadow_blur: 0.0, shadow_offset: (0.0, 0.0),
-            font: Font::default(), face: usize::MAX, spacing: 0.0, align: 0, baseline: 0, nofont: None,
+            font: Font::default(), face: usize::MAX, spacing: 0.0, align: 3, baseline: 0, nofont: None,
+            bold: false, italic: false, word_spacing: 0.0, caps: 0, rtl: false, no_kern: false, smooth: true, quality: 0, filter: None,
         };
         let mut st = st;
         if let Some((font, face, missing)) = fonts.font("10px sans-serif") { st.font = font; st.face = face; st.nofont = missing; }
-        Canvas2D { surface, w, h, sw, sh, scale, path: PathBuilder::new(), st, stack: vec![], gradients: HashMap::new(), dirty: true, unsup: vec![] }
+        Canvas2D { surface, w, h, sw, sh, scale, path: PathBuilder::new(), st: st.clone(), stack: vec![], gradients: HashMap::new(), dirty: true, unsup: vec![], patterns: HashMap::new(), paths: vec![], opaque: false }
+    }
+    /// The canvas as when it was made: `reset()`, or its width or height set.
+    fn reset(&mut self, fonts: &Fonts) {
+        let fresh = Canvas2D::new(1, 1, 1.0, fonts, None);
+        let c = self.surface.canvas();
+        c.restore_to_count(1);
+        c.reset_matrix();
+        c.clear(sk::Color::TRANSPARENT);
+        if self.scale != 1.0 { c.scale((self.scale, self.scale)); }
+        self.st = fresh.st;
+        (self.stack, self.path, self.paths, self.dirty) = (vec![], PathBuilder::new(), vec![], true);
+    }
+    /// The context's transform, in the page's pixels.
+    pub fn transform(&mut self) -> String {
+        let m = Matrix::concat(&Matrix::scale((1.0 / self.scale, 1.0 / self.scale)), &self.surface.canvas().local_to_device_as_3x3());
+        [m.scale_x(), m.skew_y(), m.skew_x(), m.scale_y(), m.translate_x(), m.translate_y()].map(|v| (v as f64).to_string()).join(",")
+    }
+    /// `isPointInPath` and `isPointInStroke`: the point is in the canvas's own pixels, the path under the transform.
+    pub fn hit(&mut self, x: f32, y: f32, evenodd: bool, stroke: bool) -> bool {
+        let Some(inv) = self.surface.canvas().local_to_device_as_3x3().invert() else { return false };
+        let p = inv.map_point((x * self.scale, y * self.scale));
+        let mut path = self.path.snapshot();
+        path.set_fill_type(if evenodd { PathFillType::EvenOdd } else { PathFillType::Winding });
+        if stroke {
+            let mut out = PathBuilder::new();
+            if !sk::path_utils::fill_path_with_paint(&path, &self.paint(true), &mut out, None, None) { return false; }
+            return out.detach().contains(p);
+        }
+        path.contains(p)
+    }
+    /// The canvas as an image file, as a `data:` URL (PNG, or JPEG when asked).
+    pub fn file(&mut self, kind: &str, quality: f64) -> String {
+        let (w, h) = (self.w as u32, self.h as u32);
+        let Some(mut img) = image::RgbaImage::from_raw(w, h, self.page_pixels()) else { return "data:,".into() };
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        let jpeg = kind == "image/jpeg";
+        let done = if jpeg {
+            // no alpha in a JPEG: Chromium puts the picture on black
+            for p in img.pixels_mut() { let a = p.0[3] as u32; for c in 0..3 { p.0[c] = ((p.0[c] as u32 * a + 127) / 255) as u8; } }
+            let q = if (0.0..=1.0).contains(&quality) { (quality * 100.0).round().max(1.0) as u8 } else { 92 };
+            image::DynamicImage::ImageRgba8(img).to_rgb8().write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut bytes, q))
+        } else { img.write_to(&mut bytes, image::ImageFormat::Png) };
+        if done.is_err() { return "data:,".into(); }
+        format!("data:image/{};base64,{}", if jpeg { "jpeg" } else { "png" }, base64(&bytes.into_inner()))
     }
 
     /// The canvas as unpremultiplied RGBA8, `sw` by `sh`.
@@ -239,14 +421,24 @@ impl Canvas2D {
     /// What `measureText` gives: width, the ink's left, right, ascent and descent, the font's ascent and descent,
     /// and the hanging, alphabetic and ideographic baselines.
     pub fn measure(&self, text: &str, fonts: &Fonts) -> String {
-        let t = fonts.shape(&self.st.font, self.st.face, self.st.spacing, text);
+        let t = fonts.shape(&self.st, text);
         let l = lines(&self.st.font);
-        let (by, dx) = (self.baseline(&l), match self.st.align { 1 => t.width / 2.0, 2 => t.width, _ => 0.0 });
+        let (by, dx) = (self.baseline(&l), self.anchor(t.width));
         [t.width, dx - t.ink.left, t.ink.right - dx, -t.ink.top - by, t.ink.bottom + by, l.ascent - by, l.descent + by, l.ascent * 0.8 - by, -by, -l.descent - by].map(|v| (v as f64).to_string()).join(",")
     }
     pub fn image(&mut self) -> sk::Image { self.surface.image_snapshot() }
+    /// How far from the point a text of this width begins, for `textAlign` (start and end turn with `direction`).
+    fn anchor(&self, width: f32) -> f32 {
+        match self.st.align { 1 => width / 2.0, 2 => width, 3 if self.st.rtl => width, 4 if !self.st.rtl => width, _ => 0.0 }
+    }
 
     fn shader(&self, s: &Style) -> Option<Shader> {
+        if let Style::Pattern(id) = s {
+            let p = self.patterns.get(id)?;
+            let mut m = p.matrix;
+            m.pre_scale((1.0 / p.scale, 1.0 / p.scale), None);
+            return p.img.to_shader(Some(p.tile), self.sampling(true, false), &m);
+        }
         let Style::Gradient(id) = s else { return None };
         let g = self.gradients.get(id)?;
         let mut stops = g.stops.clone();
@@ -270,7 +462,7 @@ impl Canvas2D {
         let style = if stroke { &s.stroke } else { &s.fill };
         match style {
             Style::Color(c) => { p.set_color4f(Color4f::new(c.r, c.g, c.b, c.a * s.alpha), None); }
-            Style::Gradient(_) => { p.set_shader(self.shader(style)); p.set_alpha_f(s.alpha); }
+            Style::Gradient(_) | Style::Pattern(_) => { p.set_shader(self.shader(style)); p.set_alpha_f(s.alpha); }
         }
         if stroke {
             p.set_style(PaintStyle::Stroke);
@@ -282,26 +474,68 @@ impl Canvas2D {
         }
         p
     }
-    /// Draws with the fill or stroke paint, and first its shadow if there is one. As in Chromium, the shadow is the
-    /// same drawing with its colour replaced by the shadow colour (keeping the drawing's own alpha, so a gradient's
-    /// fade stays) and its coverage blurred, moved by the offset. Blur and offset are in device pixels.
-    fn draw(&mut self, stroke: bool, f: impl Fn(&sk::Canvas, &Paint)) {
-        let p = self.paint(stroke);
+    /// How a picture is sampled: the nearest pixel without `imageSmoothingEnabled`, else by `imageSmoothingQuality`
+    /// (an image or a video is taken through its mipmaps at any quality; `up` is whether it is being enlarged).
+    fn sampling(&self, mips: bool, up: bool) -> sk::SamplingOptions {
+        if !self.st.smooth { return sk::SamplingOptions::new(sk::FilterMode::Nearest, sk::MipmapMode::None); }
+        if self.st.quality == 2 && up { return sk::SamplingOptions::from(sk::CubicResampler::mitchell()); }
+        sk::SamplingOptions::new(sk::FilterMode::Linear, if mips || self.st.quality > 0 { sk::MipmapMode::Linear } else { sk::MipmapMode::None })
+    }
+    fn draw(&mut self, stroke: bool, f: impl Fn(&sk::Canvas, &Paint)) { let p = self.paint(stroke); self.put(p, false, f) }
+    /// Draws with `p`, and first its shadow if there is one. As in Chromium, the shadow is the same drawing with its
+    /// colour replaced by the shadow colour (keeping the drawing's own alpha, so a gradient's fade stays) and its
+    /// coverage blurred, moved by the offset. Blur and offset are in device pixels. A picture's shadow, a filtered
+    /// drawing and the operations that reach past the drawing go through a layer of their own.
+    fn put(&mut self, mut p: Paint, picture: bool, f: impl Fn(&sk::Canvas, &Paint)) {
         let s = &self.st;
-        if s.shadow_color.a > 0.0 && (s.shadow_blur > 0.0 || s.shadow_offset != (0.0, 0.0)) {
-            let mut sp = p.clone();
-            if s.shadow_blur > 0.0 { sp.set_mask_filter(sk::MaskFilter::blur(sk::BlurStyle::Normal, s.shadow_blur / 2.0 * self.scale, false)); }
-            sp.set_color_filter(sk::color_filters::blend_with_color_space(s.shadow_color, None, BlendMode::SrcIn));
-            let (dx, dy) = (s.shadow_offset.0 * self.scale, s.shadow_offset.1 * self.scale);
-            let c = self.surface.canvas();
-            let m = c.local_to_device_as_3x3();
-            c.save();
-            c.set_matrix(&Matrix::concat(&Matrix::translate((dx, dy)), &m).into());
-            f(c, &sp);
-            c.restore();
+        let blend = s.blend;
+        let shadow = blend != BlendMode::Src && s.shadow_color.a > 0.0 && (s.shadow_blur > 0.0 || s.shadow_offset != (0.0, 0.0));
+        let (sigma, dx, dy) = (s.shadow_blur / 2.0 * self.scale, s.shadow_offset.0 * self.scale, s.shadow_offset.1 * self.scale);
+        let (color, filter, layers) = (s.shadow_color, s.filter.clone(), everywhere(blend) || s.filter.is_some() || (shadow && picture));
+        let c = self.surface.canvas();
+        if layers {
+            p.set_blend_mode(BlendMode::SrcOver);
+            // a layer in the canvas's own pixels, put on it with the operation asked for
+            let layer = |filter: Option<sk::ImageFilter>| {
+                let m = c.local_to_device_as_3x3();
+                let mut lp = Paint::default();
+                lp.set_blend_mode(blend);
+                lp.set_image_filter(filter);
+                c.save();
+                c.reset_matrix();
+                c.save_layer(&sk::canvas::SaveLayerRec::default().paint(&lp));
+                c.set_matrix(&m.into());
+                f(c, &p);
+                c.restore();
+                c.restore();
+            };
+            if shadow { layer(sk::image_filters::drop_shadow_only((dx, dy), (sigma, sigma), color, None, filter.clone(), None)); }
+            layer(filter);
+        } else {
+            if shadow {
+                let mut sp = p.clone();
+                if s.shadow_blur > 0.0 { sp.set_mask_filter(sk::MaskFilter::blur(sk::BlurStyle::Normal, sigma, false)); }
+                sp.set_color_filter(sk::color_filters::blend_with_color_space(color, None, BlendMode::SrcIn));
+                let m = c.local_to_device_as_3x3();
+                c.save();
+                c.set_matrix(&Matrix::concat(&Matrix::translate((dx, dy)), &m).into());
+                f(c, &sp);
+                c.restore();
+            }
+            f(c, &p);
         }
-        f(self.surface.canvas(), &p);
         self.dirty = true;
+    }
+    /// drawImage: the part `s` of a picture into the box `d`.
+    fn picture(&mut self, img: &sk::Image, s: Rect, d: Rect, mips: bool) {
+        let m = self.surface.canvas().local_to_device_as_3x3();
+        let up = d.width().abs() * m.scale_x().hypot(m.skew_y()) > s.width().abs();
+        let sampling = self.sampling(mips, up);
+        let mut p = Paint::default();
+        p.set_anti_alias(true);
+        p.set_blend_mode(self.st.blend);
+        p.set_alpha_f(self.st.alpha);
+        self.put(p, true, |c, p| { c.draw_image_rect_with_sampling_options(img, Some((&s, sk::canvas::SrcRectConstraint::Strict)), d, sampling, p); });
     }
     /// The path is kept in the coordinates of the current transform: when the transform changes, the points move with it.
     fn retransform(&mut self, old: Matrix) {
@@ -371,14 +605,15 @@ impl Canvas2D {
                 33 | 34 => { let r = Rect::from_xywh(f(a), f(a + 1), f(a + 2), f(a + 3)); self.draw(op == 34, |c, p| { c.draw_rect(r, p); }); 4 }
                 35 => {
                     let mut p = Paint::default();
-                    p.set_blend_mode(BlendMode::Clear);
+                    // a canvas made without alpha is cleared to black
+                    if self.opaque { p.set_color(sk::Color::BLACK); } else { p.set_blend_mode(BlendMode::Clear); }
                     self.surface.canvas().draw_rect(Rect::from_xywh(f(a), f(a + 1), f(a + 2), f(a + 3)), &p);
                     self.dirty = true;
                     4
                 }
-                40 => { self.st.fill = Style::Color(color(&strs[buf[a] as usize])); 1 }
+                40 => { if let Some(c) = color(&strs[buf[a] as usize]) { self.st.fill = Style::Color(c); } 1 }
                 41 => { self.st.fill = Style::Gradient(buf[a] as u32); 1 }
-                42 => { self.st.stroke = Style::Color(color(&strs[buf[a] as usize])); 1 }
+                42 => { if let Some(c) = color(&strs[buf[a] as usize]) { self.st.stroke = Style::Color(c); } 1 }
                 43 => { self.st.stroke = Style::Gradient(buf[a] as u32); 1 }
                 44 => { self.st.line_width = f(a); 1 }
                 45 => { self.st.cap = [sk::PaintCap::Butt, sk::PaintCap::Round, sk::PaintCap::Square][buf[a] as usize % 3]; 1 }
@@ -394,24 +629,35 @@ impl Canvas2D {
                 49 => { self.st.dash_offset = f(a); 1 }
                 50 => { self.st.alpha = f(a).clamp(0.0, 1.0); 1 }
                 51 => { match blend(&strs[buf[a] as usize]) { Some(b) => self.st.blend = b, None => self.unsup.push(format!("globalCompositeOperation {}", strs[buf[a] as usize])) } 1 }
-                52 => { self.st.shadow_color = color(&strs[buf[a] as usize]); 1 }
+                52 => { if let Some(c) = color(&strs[buf[a] as usize]) { self.st.shadow_color = c; } 1 }
                 53 => { self.st.shadow_blur = f(a); 1 }
                 54 => { self.st.shadow_offset = (f(a), f(a + 1)); 2 }
-                55 => { if let Some((font, face, missing)) = fonts.font(&strs[buf[a] as usize]) { self.st.font = font; self.st.face = face; self.st.nofont = missing; } 1 }
+                55 => {
+                    let css = &strs[buf[a] as usize];
+                    if let Some((font, face, missing)) = fonts.font(css) {
+                        self.st.font = font; self.st.face = face; self.st.nofont = missing;
+                        let words: Vec<&str> = css.split_whitespace().take_while(|w| !w.split('/').next().unwrap().ends_with("px")).collect();
+                        self.st.bold = words.iter().any(|w| *w == "bold" || w.parse::<i32>().is_ok_and(|w| w >= 600));
+                        self.st.italic = words.iter().any(|w| *w == "italic" || *w == "oblique");
+                        // the shorthand sets fontVariantCaps too
+                        self.st.caps = words.contains(&"small-caps") as u8;
+                    }
+                    1
+                }
                 56 => { self.st.align = buf[a] as u8; 1 }
                 57 => { self.st.baseline = buf[a] as u8; 1 }
                 58 => { self.st.spacing = f(a); 1 }
                 60 => { self.gradients.insert(buf[a] as u32, Gradient { kind: [0.0, f(a + 1), f(a + 2), f(a + 3), f(a + 4), 0.0, 0.0], stops: vec![] }); 5 }
                 61 => { self.gradients.insert(buf[a] as u32, Gradient { kind: [1.0, f(a + 1), f(a + 2), f(a + 3), f(a + 4), f(a + 5), f(a + 6)], stops: vec![] }); 7 }
                 62 => { self.gradients.insert(buf[a] as u32, Gradient { kind: [2.0, f(a + 1), f(a + 2), f(a + 3), 0.0, 0.0, 0.0], stops: vec![] }); 4 }
-                63 => { let c = color(&strs[buf[a + 2] as usize]); if let Some(g) = self.gradients.get_mut(&(buf[a] as u32)) { g.stops.push((f(a + 1), c)); } 3 }
+                63 => { let c = color(&strs[buf[a + 2] as usize]).unwrap_or(Color4f::new(0.0, 0.0, 0.0, 1.0)); if let Some(g) = self.gradients.get_mut(&(buf[a] as u32)) { g.stops.push((f(a + 1), c)); } 3 }
                 70 | 71 => {
                     let text = &strs[buf[a] as usize];
-                    let t = fonts.shape(&self.st.font, self.st.face, self.st.spacing, text);
+                    let t = fonts.shape(&self.st, text);
                     let by = self.baseline(&lines(&self.st.font));
                     // a text wider than its `maxWidth` is squeezed to it
                     let squeeze = if f(a + 3) > 0.0 && t.width > f(a + 3) { f(a + 3) / t.width } else { 1.0 };
-                    let x = f(a + 1) - squeeze * match self.st.align { 1 => t.width / 2.0, 2 => t.width, _ => 0.0 };
+                    let x = f(a + 1) - squeeze * self.anchor(t.width);
                     let y = f(a + 2) + by;
                     if let Some(fam) = &self.st.nofont { let mut m = MISSING_FONTS.lock().unwrap(); let what = format!("font: no font file for the canvas font {fam}"); if !m.contains(&what) { m.push(what); } }
                     self.draw(op == 71, |c, p| {
@@ -423,27 +669,49 @@ impl Canvas2D {
                     });
                     4
                 }
+                8 => { self.reset(fonts); 0 }
+                9 => { self.opaque = true; self.surface.canvas().clear(sk::Color::BLACK); 0 }
+                21 => {
+                    let r: [sk::Vector; 4] = std::array::from_fn(|j| (f(a + 4 + 2 * j), f(a + 5 + 2 * j)).into());
+                    self.path.add_rrect(RRect::new_rect_radii(Rect::from_xywh(f(a), f(a + 1), f(a + 2), f(a + 3)), &r), None, None);
+                    self.path.move_to((f(a), f(a + 1)));
+                    12
+                }
+                22 => { if let Some(path) = sk::Path::from_svg(&strs[buf[a] as usize]) { self.path.add_path_with_transform(&path, &Matrix::new_identity(), sk::path::AddPathMode::Append); } 1 }
+                23 => { self.paths.push(std::mem::replace(&mut self.path, PathBuilder::new())); 0 }
+                24 => { if let Some(p) = self.paths.pop() { self.path = p; } 0 }
+                59 => {
+                    let text = &strs[buf[a] as usize];
+                    match filter(text, self.scale) { Ok(v) => self.st.filter = v, Err(true) => {}, Err(false) => self.unsup.push("canvas context.filter with url()".into()) }
+                    1
+                }
+                64 => {
+                    let (id, src) = (buf[a] as u32, buf[a + 2] as u32);
+                    let (img, scale) = if buf[a + 1] != 0.0 {
+                        match others.get_mut(&src) { Some(o) => (Some(o.image()), o.scale), None => (Some(self.surface.image_snapshot()), self.scale) }
+                    } else { (media.source(src).and_then(|p| p.image()), 1.0) };
+                    let tile = |r: f64| if r != 0.0 { TileMode::Repeat } else { TileMode::Decal };
+                    if let Some(img) = img { self.patterns.insert(id, Pattern { img, scale, tile: (tile(buf[a + 3]), tile(buf[a + 4])), matrix: Matrix::new_identity() }); }
+                    5
+                }
+                65 => { let m = Matrix::new_all(f(a + 1), f(a + 3), f(a + 5), f(a + 2), f(a + 4), f(a + 6), 0.0, 0.0, 1.0); if let Some(p) = self.patterns.get_mut(&(buf[a] as u32)) { p.matrix = m; } 7 }
+                66 => { self.st.fill = Style::Pattern(buf[a] as u32); 1 }
+                67 => { self.st.stroke = Style::Pattern(buf[a] as u32); 1 }
+                68 => { self.st.smooth = buf[a] != 0.0; self.st.quality = buf[a + 1] as u8; 2 }
+                72 => { self.st.word_spacing = f(a); 1 }
+                73 => { self.st.caps = buf[a] as u8; 1 }
+                74 => { self.st.rtl = buf[a] != 0.0; 1 }
+                75 => { self.st.no_kern = buf[a] != 0.0; 1 }
                 80 => {
-                    if let Some(src) = others.get_mut(&(buf[a] as u32)) {
-                        let img = src.image();
-                        let k = src.scale;
-                        let (s, d) = (Rect::from_xywh(f(a + 1) * k, f(a + 2) * k, f(a + 3) * k, f(a + 4) * k), Rect::from_xywh(f(a + 5), f(a + 6), f(a + 7), f(a + 8)));
-                        let mut p = Paint::default();
-                        p.set_blend_mode(self.st.blend);
-                        p.set_alpha_f(self.st.alpha);
-                        self.surface.canvas().draw_image_rect_with_sampling_options(&img, Some((&s, sk::canvas::SrcRectConstraint::Strict)), d, sk::SamplingOptions::new(sk::FilterMode::Linear, sk::MipmapMode::None), &p);
-                        self.dirty = true;
-                    }
+                    let (img, k) = match others.get_mut(&(buf[a] as u32)) { Some(src) => (src.image(), src.scale), None => (self.surface.image_snapshot(), self.scale) };
+                    let (s, d) = (Rect::from_xywh(f(a + 1) * k, f(a + 2) * k, f(a + 3) * k, f(a + 4) * k), Rect::from_xywh(f(a + 5), f(a + 6), f(a + 7), f(a + 8)));
+                    self.picture(&img, s, d, false);
                     9
                 }
                 81 => {
                     if let Some(img) = media.source(buf[a] as u32).and_then(|p| p.image()) {
                         let (s, d) = (Rect::from_xywh(f(a + 1), f(a + 2), f(a + 3), f(a + 4)), Rect::from_xywh(f(a + 5), f(a + 6), f(a + 7), f(a + 8)));
-                        let mut p = Paint::default();
-                        p.set_blend_mode(self.st.blend);
-                        p.set_alpha_f(self.st.alpha);
-                        self.surface.canvas().draw_image_rect_with_sampling_options(&img, Some((&s, sk::canvas::SrcRectConstraint::Strict)), d, sk::SamplingOptions::new(sk::FilterMode::Linear, sk::MipmapMode::Linear), &p);
-                        self.dirty = true;
+                        self.picture(&img, s, d, true);
                     }
                     9
                 }
@@ -452,4 +720,14 @@ impl Canvas2D {
             i = a + n;
         }
     }
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const A: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for c in bytes.chunks(3) {
+        let n = c.iter().enumerate().fold(0u32, |n, (i, b)| n | (*b as u32) << (16 - 8 * i));
+        for i in 0..4 { out.push(if i <= c.len() { A[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' }); }
+    }
+    out
 }

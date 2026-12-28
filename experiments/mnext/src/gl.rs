@@ -52,7 +52,8 @@ gl_fns! {
     fn UseProgram(u32); fn ValidateProgram(u32); fn VertexAttrib1f(u32, f32); fn VertexAttrib2f(u32, f32, f32); fn VertexAttrib3f(u32, f32, f32, f32); fn VertexAttrib4f(u32, f32, f32, f32, f32);
     fn VertexAttribPointer(u32, i32, u32, u8, i32, P); fn Viewport(i32, i32, i32, i32);
     fn BindVertexArray(u32); fn GenVertexArrays(i32, *mut u32); fn DeleteVertexArrays(i32, *const u32); fn DrawArraysInstanced(u32, i32, i32, i32);
-    fn DrawElementsInstanced(u32, i32, u32, P, i32); fn VertexAttribDivisor(u32, u32); fn VertexAttribIPointer(u32, i32, u32, i32, P); fn DrawBuffers(i32, P); fn ReadBuffer(u32);
+    fn DrawElementsInstanced(u32, i32, u32, P, i32); fn MultiDrawArraysANGLE(u32, P, P, i32); fn MultiDrawElementsANGLE(u32, P, u32, P, i32);
+    fn MultiDrawArraysInstancedANGLE(u32, P, P, P, i32); fn MultiDrawElementsInstancedANGLE(u32, P, u32, P, P, i32); fn VertexAttribDivisor(u32, u32); fn VertexAttribIPointer(u32, i32, u32, i32, P); fn DrawBuffers(i32, P); fn ReadBuffer(u32);
     fn BlitFramebuffer(i32, i32, i32, i32, i32, i32, i32, i32, u32, u32); fn RenderbufferStorageMultisample(u32, i32, u32, i32, i32); fn TexStorage2D(u32, i32, u32, i32, i32);
     fn TexStorage3D(u32, i32, u32, i32, i32, i32); fn TexImage3D(u32, i32, i32, i32, i32, i32, i32, u32, u32, P); fn TexSubImage3D(u32, i32, i32, i32, i32, i32, i32, i32, u32, u32, P);
     fn FramebufferTextureLayer(u32, u32, u32, i32, i32); fn BindBufferBase(u32, u32, u32); fn BindBufferRange(u32, u32, u32, isize, isize);
@@ -235,12 +236,16 @@ impl Gl {
         let n = |i: usize| num(a.get(i));
         let s = |i: usize| match a.get(i) { Some(Arg::Str(s)) => CString::new(s.replace('\0', "")).unwrap(), _ => CString::default() };
         let bytes = |i: usize| match a.get(i) { Some(Arg::Bytes(p, l)) => (*p, *l), _ => (std::ptr::null_mut(), 0) };
+        let list = |i: usize| bytes(i).0 as P;
+        let offsets = |i: usize| -> Vec<usize> { let (p, l) = bytes(i); if p.is_null() { return vec![]; }
+            // SAFETY: the page's Int32Array, alive for the call
+            unsafe { std::slice::from_raw_parts(p as *const i32, l / 4) }.iter().map(|&v| v as usize).collect() };
         macro_rules! plain { ($($name:literal => $func:ident($($t:ty),*);)* else $rest:expr) => { match op {
             // SAFETY: arguments are numbers and pointers into arrays the page passed; ANGLE validates them as WebGL
             $( $name => { let mut it = a.iter(); unsafe { (f.$func)($( <$t as FromArg>::from(it.next()) ),*) }; Ret::None } )*
             _ => $rest,
         } } }
-        if matches!(op, "clear" | "drawArrays" | "drawElements" | "drawArraysInstanced" | "drawElementsInstanced" | "drawRangeElements" | "blitFramebuffer" | "clearBufferfv" | "clearBufferiv" | "clearBufferuiv" | "clearBufferfi") { self.dirty = true; }
+        if matches!(op, "clear" | "drawArrays" | "drawElements" | "drawArraysInstanced" | "drawElementsInstanced" | "drawRangeElements" | "multiDrawArrays" | "multiDrawElements" | "multiDrawArraysInstanced" | "multiDrawElementsInstanced" | "blitFramebuffer" | "clearBufferfv" | "clearBufferiv" | "clearBufferuiv" | "clearBufferfi") { self.dirty = true; }
         // SAFETY (for the blocks below): out-pointers are locals of the right size; strings are NUL-terminated
         plain! {
             "activeTexture" => ActiveTexture(u32); "attachShader" => AttachShader(u32, u32); "bindBuffer" => BindBuffer(u32, u32); "bindFramebuffer" => BindFramebuffer(u32, u32);
@@ -286,6 +291,12 @@ impl Gl {
                 "getUniformLocation" => Ret::Num((f.GetUniformLocation)(n(0) as u32, s(1).as_ptr()) as f64),
                 "getFragDataLocation" => Ret::Num((f.GetFragDataLocation)(n(0) as u32, s(1).as_ptr()) as f64),
                 "getUniformBlockIndex" => Ret::Num((f.GetUniformBlockIndex)(n(0) as u32, s(1).as_ptr()) as f64),
+                // (webgl.js hands over lists of exactly the count; an empty list comes as null, with count 0)
+                "multiDrawArrays" => { (f.MultiDrawArraysANGLE)(n(0) as u32, list(1), list(2), n(3) as i32); Ret::None }
+                "multiDrawArraysInstanced" => { (f.MultiDrawArraysInstancedANGLE)(n(0) as u32, list(1), list(2), list(3), n(4) as i32); Ret::None }
+                // the byte offsets into the index buffer are handed over as pointers
+                "multiDrawElements" => { let at = offsets(3); (f.MultiDrawElementsANGLE)(n(0) as u32, list(1), n(2) as u32, at.as_ptr() as P, n(4).min(at.len() as f64) as i32); Ret::None }
+                "multiDrawElementsInstanced" => { let at = offsets(3); (f.MultiDrawElementsInstancedANGLE)(n(0) as u32, list(1), n(2) as u32, at.as_ptr() as P, list(4), n(5).min(at.len() as f64) as i32); Ret::None }
                 "getExtension" => {
                     let name = match a.first() { Some(Arg::Str(s)) => s.clone(), _ => String::new() };
                     let list = |e: u32| { let p = (f.GetString)(e); if p.is_null() { String::new() } else { CStr::from_ptr(p).to_string_lossy().into_owned() } };
