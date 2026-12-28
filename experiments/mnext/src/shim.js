@@ -21,11 +21,20 @@
     }
     push(text.slice(start)); return out;
   };
+  // a value the engine does not take is not stored, as in a browser; asked once per property and value
+  const valOk = new Map();
+  const valueOk = (k, v) => {
+    if (k.startsWith('--') || !isProp(k) || map_plain.test(v)) return true;
+    const key = k + '\u0001' + v; let r = valOk.get(key);
+    if (r === undefined) { if (valOk.size > 4000) valOk.clear(); r = host('cssok', k, v, '') === '1'; valOk.set(key, r); }
+    return r;
+  };
+  const map_plain = /^-?[\d.]+(px|%|em|rem|deg|s|ms)?$/;
   function mkStyle(el) {
     const map = new Map(decls(el.__attrs.style || ''));
     const write = () => { let s = ''; for (const [k, v] of map) s += k + ':' + v + ';'; el.__attrs.style = s; if (el.__id >= 0) dirty.add(el); };
     const api = {
-      setProperty(k, v) { k = kebab(k); if (v === '' || v == null) map.delete(k); else map.set(k, String(v)); write(); },
+      setProperty(k, v) { k = kebab(k); if (v === '' || v == null) map.delete(k); else { v = String(v); if (!valueOk(k, v)) return; map.set(k, v); } write(); },
       getPropertyValue(k) { return map.get(kebab(k)) ?? ''; },
       removeProperty(k) { k = kebab(k); const o = map.get(k) ?? ''; map.delete(k); write(); return o; },
     };

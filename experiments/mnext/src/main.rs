@@ -289,6 +289,46 @@ impl State {
             let v = match (prop, border_box) { ("width", true) => l.size.width, ("width", false) => w, (_, true) => l.size.height, _ => h };
             return format!("{}px", v);
         }
+        // a percentage in a transform is of the element's own box: getComputedStyle gives it in px (GSAP reads the
+        // matrix, and `translate(-50%, -50%)` came out as a shift of 50px)
+        if matches!(prop, "transform" | "transform-origin" | "translate") {
+            let l = n.final_layout();
+            let (w, h) = (l.size.width, l.size.height);
+            if prop == "transform-origin" {
+                let o = &cv.get_box().transform_origin;
+                let px = |v: &style::values::computed::LengthPercentage, of: f32| v.resolve(style::values::computed::Length::new(of)).px();
+                return format!("{}px {}px{}", px(&o.horizontal, w), px(&o.vertical, h), if o.depth.px() != 0.0 { format!(" {}px", o.depth.px()) } else { String::new() });
+            }
+            let Ok(PropertyId::NonCustom(nc)) = PropertyId::parse_enabled_for_all_content(prop) else { return String::new() };
+            let Some(lh) = nc.as_longhand() else { return String::new() };
+            let text = cv.computed_value_to_string(PropertyDeclarationId::Longhand(lh));
+            if !text.contains('%') { return text; }
+            let pct = |arg: &str, of: f32| -> String { let a = arg.trim(); match a.strip_suffix('%').and_then(|v| v.parse::<f32>().ok()) { Some(v) => format!("{}px", v / 100.0 * of), None => a.to_string() } };
+            if prop == "translate" {
+                let p: Vec<&str> = text.split_whitespace().collect();
+                return p.iter().enumerate().map(|(i, a)| pct(a, if i == 0 { w } else { h })).collect::<Vec<_>>().join(" ");
+            }
+            let mut out = String::new();
+            let mut rest = text.as_str();
+            while let Some(open) = rest.find('(') {
+                let name_start = rest[..open].rfind(|c: char| !(c.is_ascii_alphanumeric())).map_or(0, |i| i + 1);
+                let Some(close) = rest[open..].find(')') else { break };
+                let (name, args) = (&rest[name_start..open], &rest[open + 1..open + close]);
+                out.push_str(&rest[..open + 1]);
+                let parts: Vec<&str> = args.split(',').collect();
+                let fixed: Vec<String> = match name {
+                    "translate" | "translate3d" => parts.iter().enumerate().map(|(i, a)| match i { 0 => pct(a, w), 1 => pct(a, h), _ => a.trim().to_string() }).collect(),
+                    "translateX" => parts.iter().map(|a| pct(a, w)).collect(),
+                    "translateY" => parts.iter().map(|a| pct(a, h)).collect(),
+                    _ => parts.iter().map(|a| a.trim().to_string()).collect(),
+                };
+                out.push_str(&fixed.join(", "));
+                out.push(')');
+                rest = &rest[open + close + 1..];
+            }
+            out.push_str(rest);
+            return out;
+        }
         let Ok(pid) = PropertyId::parse_enabled_for_all_content(prop) else { return String::new() };
         match pid.as_shorthand() {
             Err(PropertyDeclarationId::Longhand(l)) => cv.computed_value_to_string(PropertyDeclarationId::Longhand(l)),
@@ -321,6 +361,18 @@ impl State {
             // the box of an SVG path's geometry: left, top, right, bottom
             "pathbox" => skia_safe::Path::from_svg(a).map(|p| { let b = p.compute_tight_bounds(); format!("{},{},{},{}", b.left, b.top, b.right, b.bottom) }).unwrap_or("0,0,0,0".into()),
             "isprop" => (PropertyId::parse_enabled_for_all_content(a).is_ok() as u8).to_string(),
+            // whether a value a script gives a property is one the engine takes. A browser leaves the style as it
+            // was when it is not (GSAP writes `inset(10% 0 0 4.2 round 5px)` half way between two shapes).
+            "cssok" => {
+                if b.contains(['{', '}', ';']) { return "1".into(); }
+                let before = blitz_dom::util::CSS_ERRORS.lock().unwrap().len();
+                let _ = self.doc.make_stylesheet(format!("mnext-probe{{{a}:{b}}}"), style::stylesheets::Origin::Author);
+                let mut errs = blitz_dom::util::CSS_ERRORS.lock().unwrap();
+                let bad = errs.len() > before;
+                errs.truncate(before);
+                if bad { note(format!("a script gave `{a}` a value that is not understood, and it was left as it was: {}", b.chars().take(60).collect::<String>())); }
+                (!bad as u8).to_string()
+            }
             "cs" => self.computed(id(), b),
             "rect" => { self.fresh(); self.doc.get_client_bounding_rect(id()).map(|r| format!("{},{},{},{}", r.x, r.y, r.width, r.height)).unwrap_or("0,0,0,0".into()) }
             "box" => { self.fresh(); let l = self.doc.get_node(id()).unwrap().final_layout(); format!("{},{},{},{}", l.location.x, l.location.y, l.size.width, l.size.height) }
@@ -384,7 +436,20 @@ fn mediacall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, m
         return;
     }
     let out = match cmd.as_str() {
-        "img" => { let p = st.file(&s(1, scope)); st.media.pic(&p).map(|i| format!("{},{},{}", st.media.pics[i].w, st.media.pics[i].h, i)).unwrap_or_default() }
+        "img" => {
+            let src = s(1, scope);
+            // a picture a script wrote into the page as a data: URL: read from a file of its own
+            let p = match src.starts_with("data:").then(|| data_url::DataUrl::process(&src).ok().and_then(|d| d.decode_to_vec().ok())).flatten() {
+                Some((bytes, _)) => {
+                    use std::hash::{Hash, Hasher};
+                    let mut h = std::collections::hash_map::DefaultHasher::new(); bytes.hash(&mut h);
+                    let p = std::env::temp_dir().join(format!("mnext-data-{:016x}", h.finish()));
+                    if !p.exists() { let _ = std::fs::write(&p, &bytes); }
+                    p
+                }
+                None => st.file(&src),
+            };
+            st.media.pic(&p).map(|i| format!("{},{},{}", st.media.pics[i].w, st.media.pics[i].h, i)).unwrap_or_default() }
         "video" => { let p = st.file(&s(1, scope)); st.media.probe(&p).map(|(w, h, d, sound)| format!("{w},{h},{d},{}", sound as u8)).unwrap_or_default() }
         "seek" => {
             let (vid, node, p, at) = (n(1, scope) as u32, n(2, scope) as i64, st.file(&s(3, scope)), n(4, scope));

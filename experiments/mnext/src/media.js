@@ -13,7 +13,7 @@
   E.dispatchEvent = function (e) { emit(this, e.type); return true; };
   // [width, height, image index] of an image, [width, height, duration] of a video; null when it cannot be read
   const info = (el) => { const src = el.__attrs.src; if (!src) return null;
-    if (el.__msrc !== src) { el.__msrc = src; const r = host(el.__tag, src); el.__m = r ? r.split(',').map(Number) : null; if (!r) host('unsup', 'missing file: ' + el.__tag + ' ' + src + ' cannot be read');
+    if (el.__msrc !== src) { el.__msrc = src; const r = host(el.__tag, src); el.__m = r ? r.split(',').map(Number) : null; if (!r) host('unsup', 'missing file: ' + el.__tag + ' ' + (src.length > 80 ? src.slice(0, 80) + '...' : src) + ' cannot be read');
       // The sound of a video is not in the output, here or in Mosio's Chromium renderer: sound is the project's list of
       // files (--audio). Said in the result, so that nobody waits for it.
       if (r && el.__tag === 'video' && el.__m[3] && !el.hasAttribute('muted')) host('note', 'the sound of video ' + src + ' is not in the output: pass it with --audio'); }

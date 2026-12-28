@@ -176,6 +176,24 @@ collapsed borders:
 - a table wider than its content gives the room to its columns in proportion to their content
 - `font-weight: 100 900` in `@font-face` no longer draws regular text with a fake bold
 
+More from the same reports, each with its page in `tests/`:
+
+- a percentage in a transform is of the element's box in `getComputedStyle` (GSAP moved a box centred with
+  `translate(-50%, -50%)` by 50px), and `transform-origin` is given in px
+- a value a script gives a style that is not understood is left out, as a browser does, and said in `notes`
+  (GSAP writes `inset(10% 0 0 4.2 round 5px)` between two shapes); it refused the whole video
+- a picture a script writes into the page as a `data:` URL is read
+- SVG text takes its font, size, weight, letter spacing and `text-anchor` from CSS
+- `background-clip: text` on an inline element is cut to that element's text
+
+One page per row of Blitz's own list of what it does not support (181 pages) gave 85 that match Chromium, 8
+near, 43 refused and 38 drawn wrong without a word. Of the 38 these are now refused: `direction: rtl` on an
+inline element, `unicode-bidi`, `text-wrap: balance` over more than one line, `text-justify`, `text-overflow`
+with a string, `font-size-adjust`, `font-variant-alternates`, `list-style-image`, `empty-cells`,
+`overflow-clip-margin`, `contain: size` or `style`, `<q>`. Still drawn wrong: `backface-visibility: hidden`
+outside `preserve-3d`, `subgrid`, an image as `content`, `<table border>`, `corner-shape`, planes that cut
+through each other, the "…" of a line clamp, small caps a font does not have, `content-visibility: hidden`.
+
 `tests/` holds 525 of those scenes and pages as small projects, and `tests/run.sh` renders each in Chromium
 and in mnext and fails when one got worse than `tests/expected.tsv` says it was.
 
