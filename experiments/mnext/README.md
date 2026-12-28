@@ -23,6 +23,12 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   -14 LUFS in two linear passes (`--loudness measure` skips that) and put under the pictures as AAC, the pictures
   copied. On a 2 s scene with two files the result has the level of Mosio's own mix of the same project (RMS within
   0.1 %; the samples differ by 1.2 % RMS after AAC). Clips with trims, rates and fades are not done.
+  A clip takes the keys of a clip on Mosio's timeline after those three: `in=<seconds into the file>`,
+  `rate=<1/4 to 8>` (the pitch is kept), `len=<frames it sounds for>`, `fadein=<frames>`, `fadeout=<frames>` and
+  `curve=power` (equal power; linear without it), as in `--audio "music.mp3,30,-6,in=4,rate=2,len=90,fadeout=30"`.
+  Measured on a tone that changes pitch at a known second: the clip starts, changes pitch, fades and ends on the
+  expected tenth of a second at rates 1/4, 1 and 2. A value a key does not take is a finding. Ducking one track
+  under another and crossfades between clips are not here.
 - **3D transforms**: `perspective` on the parent with its origin, `perspective()`, `rotateX/Y/3d`, `translateZ`,
   `matrix3d`, the `rotate`/`translate`/`scale` properties with a third axis, `backface-visibility`. The element and
   what is in it are drawn flat and projected, so an element with a 3D transform inside another is flattened into
