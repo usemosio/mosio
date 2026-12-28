@@ -123,9 +123,10 @@ exit code is 3 (4 when a worker died). The caller renders that page with Chromiu
 | Looked for | How |
 | --- | --- |
 | CSS the engine did not understand: a property, a value, a rule, a selector | Stylo's parse errors, which the patch now reports, `-webkit-` properties included. Properties no frame shows (`cursor`, `user-select`, scroll bars, other engines' prefixes) are let through |
-| CSS it understands and does not draw: columns, `writing-mode`, `background-blend-mode`, `box-decoration-break`, counters, tables, `position: sticky`, `border-image`, list markers other than the plain ones, underlines and outlines that are not solid, a tab in preformatted text | The computed style of every shown element, on each frame whose document changed |
+| CSS it understands and does not draw: columns, `writing-mode`, `box-decoration-break`, `hyphens`, a table caption, a table whose collapsed borders are not the same on every cell, a `border-image` that is not a gradient stretched over the box, list markers outside the ones listed below, a tab after other text on its line in text that keeps its white space | The computed style of every shown element, on each frame whose document changed |
 | `iframe`, `object`, `embed`, form controls | The same walk |
 | Canvas text in a family no font file was given for; canvas text drawn while the page loads by a page that did not wait for its fonts, and left as it is (Chromium shows a font of the machine there) | Where the text is drawn |
+| A place scrolled to while the page loads, by a page that did not wait for its fonts, and not scrolled again (Chromium keeps what is in view in place when the font comes in, so it ends up somewhere else there) | Where it is scrolled |
 | Text in a family the page names but did not bring, or a character neither its fonts nor the machine's have a glyph for | Each text node against the files of the page's `@font-face` rules, `--font`, and the machine's fonts for generic names, emoji and other scripts |
 | A script that throws, a `TypeError` or `ReferenceError` the page caught and logged, a promise rejected with no handler, a script, module, image or style sheet that is not there, a URL outside the project | Where each is loaded |
 | What the shim does not have (`canvas.toDataURL`, waiting for an `element.animate` animation to finish, ...) | Where each is called |
@@ -134,9 +135,39 @@ The first frame is looked at before anything is drawn or encoded, so most pages 
 `--check` looks at nine frames across the video and renders nothing. `--allow <start of a line>[,...]` accepts
 findings (`--allow "font:"`, `--allow all`), for a difference the author has looked at and does not mind.
 
-Of 73 one-feature pages rendered in both engines, 19 are refused, each naming its feature, and the 54 that render
-have a worst frame of SSIM 0.992 or more and no 64x64 part of a frame under 0.84. Before the checks, 20 of the 61
+Of 84 one-feature pages rendered in both engines, 10 are refused, each naming its feature, and the 74 that render
+have a worst frame of SSIM 0.987 or more and no 64x64 part of a frame under 0.82. Before the checks, 20 of the 61
 rendered wrong with an empty list. The walk costs under 0.2 ms a frame on the scenes here.
+
+Still refused: text in columns, vertical text, `::first-letter` and `::first-line`, `hyphens: auto`, form controls,
+`box-decoration-break: clone`, `iframe`, and the two things above that Chromium itself does by the order its fonts
+arrive in (canvas text and a scroll position set before the fonts are there).
+
+#### What was taken off the refused list, and what that found
+
+Each of these was made to match Chromium on its page and on a second page written afterwards, so that a fix is not
+fitted to one picture:
+
+- Underlines: `wavy`, `dashed`, `dotted` and `double`, with Blink's wave (its length and height come from the
+  thickness in steps) and its gaps where a letter crosses the line (`text-decoration-skip-ink`). **A plain
+  underline had been passing the walk and was wrong**: it sat about 6 px lower than Chromium's at 54 px text and ran
+  through descenders. Blink does not use the font's underline position; it puts the line a gap under the baseline.
+- List markers: roman, alphabetic, greek and zero-padded numbers, with tabular figures as in Chromium. **The plain
+  bullets had been passing too, at the wrong size and place**: Blink draws `disc`, `circle`, `square` and the
+  triangle of `details` as shapes sized from the font's ascent, not as glyphs.
+- Outlines and borders that are dashed or dotted on a box with rounded corners: one stroke along the middle of the
+  border, starting after the top left corner, with Blink's dash and gap.
+- `border-image` with a gradient: the gradient is as large as the border box and its nine parts are stretched.
+- `background-blend-mode`. **Found on the way: a `background-image: url(...)` on a page that stands still was
+  never drawn.** The picture is fetched while styles are resolved and handed to the document at the start of the
+  next resolve, which a still page never had. mnext now resolves once more when a file was asked for.
+- `counter()` and `counters()` in `content`, with `counter-reset`, `counter-increment` and `counter-set` scoped as
+  CSS Lists has it.
+- `position: sticky`, against the nearest box that scrolls or the viewport, held inside its parent.
+- Tabs at the start of a line in preformatted text, `tab-size` spaces each.
+- Tables: a cell of a table with collapsed borders counted its border twice in layout, a border ran through a cell
+  that spans columns or rows, and a `border-box` width was one border too wide.
+- `:nth-child(odd of .x)` (a Stylo preference), which the page for nesting and `@layer` was refused for.
 
 #### The guard: frames next to Chromium's
 
@@ -334,3 +365,12 @@ away stayed on screen. That was the Stylo bug in the patch notes below.
   marked when an animation is cancelled. The guard found this on the two-minute scene.
 - stylo_taffy: a subgrid is stretched over its tracks and its aspect ratio does not size it.
 - Taffy: a grid item's size that comes through `aspect-ratio` uses the other axis after its `min`/`max` clamp.
+- blitz-paint, text decorations: where the line is (Blink's gap under the baseline, not the font's position), the
+  cuts around glyph outlines, the wave; `draw_decoration_line` is told whether its line skips ink. blitz-paint,
+  borders: the dashed stroke of a rounded box, `border-image` with a gradient, and no table border through a cell
+  that spans. blitz-paint: list symbols as shapes, `background-blend-mode` (the background is a group of its own
+  when a layer blends), and the shift of a sticky box when it is drawn.
+- blitz-dom: more list marker styles and tabular figures for numbers; `counter()` and `counters()` for
+  `::before` and `::after` (the document is walked in order up to the pseudo-element); leading tabs written out as
+  spaces (`util::leading_tabs`, which the checker asks too); a table cell knows its spans; the Stylo preference for
+  `:nth-child(... of ...)`. stylo_taffy: a cell of a table with collapsed borders has no border in layout.

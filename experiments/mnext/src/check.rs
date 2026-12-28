@@ -17,15 +17,12 @@ const RULES: &[(&str, &[&str], &str)] = &[
     ("-webkit-line-clamp", &["none"], "css: line-clamp"),
     ("paint-order", &["normal"], "css: paint-order"),
     ("box-decoration-break", &["slice"], "css: box-decoration-break"),
-    ("background-blend-mode", &["normal"], "css: background-blend-mode"),
-    ("counter-increment", &["none"], "css: counters"),
-    ("counter-reset", &["none"], "css: counters"),
     ("hyphens", &["manual", "none"], "css: hyphens"),
-    ("position", &["static", "relative", "absolute", "fixed"], "css: position: sticky"),
     ("border-image-source", &["none"], "css: border-image"),
-    ("list-style-type", &["disc", "circle", "square", "decimal", "none"], "css: list-style-type"),
-    ("text-decoration-style", &["solid"], "css: text-decoration-style"),
-    ("outline-style", &["none", "solid", "auto"], "css: outline-style"),
+    ("border-image-repeat", &["stretch"], "css: border-image-repeat"),
+    ("border-image-outset", &["0"], "css: border-image-outset"),
+    ("border-image-width", &["1"], "css: border-image-width"),
+    ("list-style-type", &["disc", "circle", "square", "decimal", "none", "decimal-leading-zero", "lower-alpha", "upper-alpha", "lower-latin", "upper-latin", "lower-roman", "upper-roman", "lower-greek", "disclosure-open", "disclosure-closed"], "css: list-style-type"),
 ];
 /// Elements Chromium draws with something of its own.
 const ELEMENTS: &[(&str, &str)] = &[("iframe", "element: iframe"), ("object", "element: object"), ("embed", "element: embed"), ("input", "element: form control (input)"), ("select", "element: form control (select)"),
@@ -73,17 +70,20 @@ impl PageFonts {
 }
 
 #[derive(Default)]
-pub struct Checker { tline: Option<LonghandId>, owidth: Option<LonghandId>, collapse: Option<LonghandId>, rules: Vec<(LonghandId, &'static [&'static str], &'static str)>, display: Option<LonghandId>, family: Option<LonghandId>,
+pub struct Checker { tline: Option<LonghandId>, owidth: Option<LonghandId>, rules: Vec<(LonghandId, &'static [&'static str], &'static str)>, display: Option<LonghandId>, family: Option<LonghandId>,
     pub found: BTreeSet<String>, text_ok: HashMap<(String, char), bool>, pub ms: f64 }
 impl Checker {
     pub fn new() -> Self {
-        Checker { rules: RULES.iter().filter_map(|(p, ok, m)| Some((longhand(p)?, *ok, *m))).collect(), tline: longhand("text-decoration-line"), owidth: longhand("outline-width"), collapse: longhand("white-space-collapse"), display: longhand("display"), family: longhand("font-family"),
+        Checker { rules: RULES.iter().filter_map(|(p, ok, m)| Some((longhand(p)?, *ok, *m))).collect(), tline: longhand("text-decoration-line"), owidth: longhand("outline-width"), display: longhand("display"), family: longhand("font-family"),
             ..Default::default() }
     }
     /// Looks at every element that is shown. A transition is compared with what the element had the last time.
     pub fn scan(&mut self, doc: &BaseDocument, fonts: &PageFonts) {
         let t = std::time::Instant::now();
         let mut stack = vec![doc.root_node().id];
+        // per table with collapsed borders: the border of its cells, the borders of its other parts, and whether
+        // a box has sides that differ or a cell differs from the others
+        let mut tables: HashMap<blitz_dom::NodeId, (Option<String>, Vec<String>, bool)> = HashMap::new();
         while let Some(id) = stack.pop() {
             let Some(n) = doc.get_node(id) else { continue };
             match &n.data {
@@ -94,7 +94,26 @@ impl Checker {
                     if display == "none" { continue; }
                     let tag = el.name.local.as_ref() as &str;
                     let whose = || match el.attr(blitz_dom::local_name!("id")) { Some(i) => format!("<{tag} id=\"{i}\">"), None => format!("<{tag}>") };
-                    if display.contains("table") { self.found.insert("css: table layout".into()); }
+                    if display == "table-caption" { self.found.insert("css: a table caption".into()); }
+                    // Collapsed borders are drawn as one grid in the border of the first cell: every cell has to have
+                    // that border on its four sides, and the table, its rows and groups none or the same.
+                    if display.contains("table") && longhand("border-collapse").map(get).is_some_and(|v| v == "collapse") {
+                        let side = |s: &str| { let st = longhand(&format!("border-{s}-style")).map(get).unwrap_or_default(); if st == "none" || st == "hidden" { "none".to_string() } else { format!("{} {st} {}", longhand(&format!("border-{s}-width")).map(get).unwrap_or_default(), longhand(&format!("border-{s}-color")).map(get).unwrap_or_default()) } };
+                        let sides = ["top", "right", "bottom", "left"].map(side);
+                        let same = sides.iter().all(|x| *x == sides[0]);
+                        let mut table = Some(id);
+                        if !(display == "table" || display == "inline-table") {
+                            table = n.parent;
+                            while let Some(t) = table.and_then(|t| doc.get_node(t)) {
+                                let d = t.primary_styles().map(|c| self.display.map(|l| c.computed_value_to_string(PropertyDeclarationId::Longhand(l))).unwrap_or_default()).unwrap_or_default();
+                                if d == "table" || d == "inline-table" { break; }
+                                table = t.parent;
+                            }
+                        }
+                        let entry = tables.entry(table.unwrap_or(id)).or_insert((None, vec![], false));
+                        if !same { entry.2 = true; }
+                        if display == "table-cell" { if entry.0.as_ref().is_some_and(|c| *c != sides[0]) { entry.2 = true; } entry.0 = Some(sides[0].clone()); } else if sides[0] != "none" { entry.1.push(sides[0].clone()); }
+                    }
                     if let Some((_, m)) = ELEMENTS.iter().find(|e| e.0 == tag) { self.found.insert(m.to_string()); }
                     for (l, ok, m) in &self.rules {
                         let v = get(*l);
@@ -104,6 +123,8 @@ impl Checker {
                         if m.ends_with("text-decoration-style") && self.tline.map(get).is_none_or(|l| l == "none") { continue; }
                         // paint-order is drawn for text; in SVG it is not looked at
                         if m.ends_with("paint-order") && !matches!(tag, "svg" | "g" | "path" | "rect" | "circle" | "ellipse" | "line" | "polyline" | "polygon" | "text" | "tspan" | "use") { continue; }
+                        // a gradient as the border's image is drawn; a picture is not
+                        if m.ends_with("border-image") && v.contains("gradient(") { continue; }
                         if m.ends_with("outline-style") && self.owidth.map(get).is_none_or(|w| w == "0px") { continue; }
                         if !v.split(", ").all(|p| ok.contains(&p)) { self.found.insert(format!("{m} on {}", whose())); }
                     }
@@ -113,7 +134,7 @@ impl Checker {
                     if t.content.trim().is_empty() { continue; }
                     let Some(cv) = n.parent.and_then(|p| doc.get_node(p)).and_then(|p| p.primary_styles()) else { continue };
                     let family = self.family.map(|l| cv.computed_value_to_string(PropertyDeclarationId::Longhand(l))).unwrap_or_default();
-                    if t.content.contains('\t') && self.collapse.map(|l| cv.computed_value_to_string(PropertyDeclarationId::Longhand(l))).is_some_and(|c| c != "collapse") { self.found.insert("text: a tab in text that keeps its white space".into()); }
+                    if n.parent.and_then(|p| doc.get_node(p)).and_then(|p| blitz_dom::util::leading_tabs(n, p)).is_some_and(|t| t.1) { self.found.insert("text: a tab after other text on its line, in text that keeps its white space".into()); }
                     let names: Vec<String> = family.split(',').map(|x| x.trim().trim_matches('"').trim_matches('\'').to_lowercase()).collect();
                     // the files of the families that are named, then the machine's fallbacks ("*")
                     let mut faces: Vec<&skia_safe::Typeface> = fonts.faces.iter().filter(|f| names.contains(&f.0)).map(|f| &f.1).collect();
@@ -126,6 +147,9 @@ impl Checker {
                 }
                 _ => stack.extend(n.children.iter().copied()),
             }
+        }
+        if tables.values().any(|(cell, others, mixed)| *mixed || others.iter().any(|o| Some(o) != cell.as_ref())) {
+            self.found.insert("css: a table with collapsed borders that are not the same on every cell".into());
         }
         self.ms += t.elapsed().as_secs_f64() * 1e3;
     }

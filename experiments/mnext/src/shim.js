@@ -67,6 +67,9 @@
     __scrolled() { return (this.__id >= 0 ? H('scrolled', this.__id) : '0,0').split(',').map(Number); }
     get scrollLeft() { return this.__scrolled()[0]; } set scrollLeft(v) { this.scrollTo(+v || 0, this.__scrolled()[1]); } get scrollTop() { return this.__scrolled()[1]; } set scrollTop(v) { this.scrollTo(this.__scrolled()[0], +v || 0); }
     scrollTo(x, y) { const o = typeof x === 'object' && x ? x : { left: x, top: y }, at = this.__scrolled(); if (o.behavior === 'smooth') unsup('scroll: smooth scrolling (it jumps to the place here)');
+      // Chromium keeps what is in view in place when a web font comes in and moves the text (scroll anchoring): a place
+      // scrolled to while the page loads, by a page that has not waited for its fonts, ends up somewhere else there.
+      if (g.__loading && !g.__fontsAsked && ((o.left ?? at[0]) || (o.top ?? at[1]))) earlyScroll.add(this); else earlyScroll.delete(this);
       if (this.__id >= 0) H('scroll', this.__id, (o.left ?? at[0]) + ',' + (o.top ?? at[1])); }
     scroll(x, y) { this.scrollTo(x, y); } scrollBy(x, y) { const o = typeof x === 'object' && x ? x : { left: x, top: y }, at = this.__scrolled(); this.scrollTo({ left: at[0] + (o.left || 0), top: at[1] + (o.top || 0), behavior: o.behavior }); }
     scrollIntoView() { unsup('scroll: scrollIntoView'); }
@@ -169,7 +172,7 @@
     for (const k of kids) { attach(k, c.__id, -1); k.__p = c.__id; k.__pobj = null; c.__kids.push(k.__id); }
   };
   const detach = (c) => { c.__id = -1; if (c.nodeType === 1) c.__kids = c.childNodes.map((k) => (detach(k), k.__pobj = c, k)); };
-  const unsupSeen = new Set(); const unsup = (w) => { if (!unsupSeen.has(w)) { unsupSeen.add(w); host('unsup', w, '', ''); } };
+  const earlyScroll = new Set(); const unsupSeen = new Set(); const unsup = (w) => { if (!unsupSeen.has(w)) { unsupSeen.add(w); host('unsup', w, '', ''); } };
 
   const root = () => node(Number(host('root', '', '', '')));
   const document = {
@@ -239,6 +242,7 @@
 
   // what Mosio and HyperFrames pages register their timelines with
   const tls = [], seekFns = []; g.__hooks = []; g.__before = [];
+  g.__hooks.push(() => { if (g.__loading) return; if (earlyScroll.size) unsup('scroll: a place scrolled to while the page loads, before it waited for its fonts (document.fonts.ready), and not scrolled again: Chromium moves it when the fonts come in'); earlyScroll.clear(); });
   g.__mosio = { timeline(tl) { if (tl && typeof tl.totalTime === 'function' && !tls.includes(tl)) { tl.pause(); tls.push(tl); } return tl; }, onSeek(fn) { if (typeof fn === 'function') { seekFns.push(fn); fn(now / 1000, 0); } },
     delayFrame() { return { done() {} }; }, get frame() { return g.__f || 0; }, seed: g.__seed };
   // Math.random as Mosio's runtime seeds it (mulberry32 from the project's seed), so a page draws the same

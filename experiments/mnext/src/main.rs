@@ -25,7 +25,7 @@ use std::time::Instant;
 use style::properties::{PropertyDeclarationId, PropertyId};
 
 #[derive(Clone)]
-struct Files { project: PathBuf, lib: PathBuf, /* what it asked for and did not get */ missing: Arc<std::sync::Mutex<Vec<String>>> }
+struct Files { project: PathBuf, lib: PathBuf, /* what it asked for and did not get */ missing: Arc<std::sync::Mutex<Vec<String>>>, /* how many files were asked for */ asked: Arc<std::sync::atomic::AtomicUsize> }
 impl Files {
     fn path(&self, p: &str) -> PathBuf {
         match p.strip_prefix("/_lib/") { Some(r) => self.lib.join(r), None => self.project.join(p.trim_start_matches('/')) }
@@ -33,6 +33,7 @@ impl Files {
 }
 impl NetProvider for Files {
     fn fetch(&self, _doc: usize, req: Request, handler: Box<dyn NetHandler>) {
+        self.asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         if req.url.scheme() == "data" {
             return match data_url::DataUrl::process(req.url.as_str()).ok().and_then(|d| d.decode_to_vec().ok()) {
                 Some((b, _)) => handler.bytes(req.url.to_string(), Bytes::from(b)),
@@ -67,6 +68,7 @@ impl State {
         let t = Instant::now();
         // Style reads container sizes from the layout before it, so when a container's size comes out different from
         // the one its queries were answered with, style and layout run once more.
+        let mut before = self.files.asked.load(std::sync::atomic::Ordering::Relaxed);
         for _ in 0..3 {
             self.doc.resolve_at_frame_time();
             self.resolves += 1;
@@ -74,6 +76,16 @@ impl State {
             if sizes == self.containers { break; }
             self.containers = sizes;
             self.doc.restyle_all();
+        }
+        // A file the styles ask for (a background or mask image) is fetched while they are resolved and handed to
+        // the document only at the start of the next resolve: without one more, a page that stands still never
+        // gets its picture.
+        for _ in 0..4 {
+            let now = self.files.asked.load(std::sync::atomic::Ordering::Relaxed);
+            if now == before { break; }
+            before = now;
+            self.doc.resolve_at_frame_time();
+            self.resolves += 1;
         }
         self.resolve_ms += t.elapsed().as_secs_f64() * 1e3;
         self.dirty = false;
@@ -738,7 +750,7 @@ fn main() {
     let skia_gl = flag("--skia-gl");
     let fps: u32 = opt("--fps").map(|v| v.parse().unwrap()).unwrap_or(30);
     let frames: u32 = opt("--frames").map(|v| v.parse().unwrap()).unwrap_or(60);
-    let files = Arc::new(Files { project: opt("--project").unwrap().into(), lib: opt("--lib").unwrap().into(), missing: Default::default() });
+    let files = Arc::new(Files { project: opt("--project").unwrap().into(), lib: opt("--lib").unwrap().into(), missing: Default::default(), asked: Default::default() });
     let html = std::fs::read_to_string(&args[1]).unwrap();
     { let mut styles = String::new(); let mut rest = html.as_str(); while let Some(i) = rest.find("<style") { let j = rest[i..].find("</style>").map(|j| i + j).unwrap_or(rest.len()); styles.push_str(&rest[i..j]); rest = &rest[j..]; }
       if html.contains("style=") { styles.push_str("transition"); } note_timed(styles.as_bytes()); }
