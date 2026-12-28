@@ -1566,6 +1566,7 @@ dependencies = [
  "blitz-paint",
  "blitz-traits",
  "csscolorparser",
+ "data-url",
  "deno_core_icudata",
  "image",
  "libc",

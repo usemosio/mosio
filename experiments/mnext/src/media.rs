@@ -39,15 +39,17 @@ fn tool(name: &str) -> String {
 
 /// One video being played: the FFmpeg that decodes it and the frame it is at.
 pub struct Video {
-    path: PathBuf, pub w: u32, pub h: u32, pub fps: f64, pub duration: f64, filter: String,
+    path: PathBuf, pub w: u32, pub h: u32, pub fps: f64, pub duration: f64, pub sound: bool, filter: String,
     child: Option<Child>, /* the index of the frame the decoder gives next */ next: i64, /* the frame in `pic` */ pub cur: i64, pub pic: Pic,
     /* the node showing it and the frame it shows */ pub shown: (i64, i64),
 }
 impl Video {
     fn open(path: &Path) -> Result<Self, String> {
-        let out = Command::new(tool("ffprobe")).args(["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,avg_frame_rate,r_frame_rate,duration,color_space,color_range:stream_side_data=rotation:format=duration", "-of", "json"]).arg(path).output().map_err(|e| format!("ffprobe: {e}"))?;
+        let out = Command::new(tool("ffprobe")).args(["-v", "error", "-show_entries", "stream=codec_type,width,height,avg_frame_rate,r_frame_rate,duration,color_space,color_range:stream_side_data=rotation:format=duration", "-of", "json"]).arg(path).output().map_err(|e| format!("ffprobe: {e}"))?;
         let j: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|_| "ffprobe gave no answer".to_string())?;
-        let s = &j["streams"][0];
+        let all = j["streams"].as_array().cloned().unwrap_or_default();
+        let sound = all.iter().any(|s| s["codec_type"] == "audio");
+        let s = all.iter().find(|s| s["codec_type"] == "video").ok_or("no video stream")?;
         let (mut w, mut h) = (s["width"].as_u64().ok_or("no video stream")? as u32, s["height"].as_u64().ok_or("no video stream")? as u32);
         let rate = |k: &str| s[k].as_str().and_then(|r| { let (a, b) = r.split_once('/')?; let (a, b): (f64, f64) = (a.parse().ok()?, b.parse().ok()?); (b > 0.0 && a > 0.0).then_some(a / b) });
         let fps = rate("avg_frame_rate").or(rate("r_frame_rate")).ok_or("no frame rate")?;
@@ -60,7 +62,7 @@ impl Video {
         let matrix = match s["color_space"].as_str() { Some("bt709") => "bt709", Some("smpte170m") | Some("bt470bg") => "bt601", Some("bt2020nc") => "bt2020", _ => if w >= 1280 || h > 576 { "bt709" } else { "bt601" } };
         let range = if s["color_range"].as_str() == Some("pc") { "pc" } else { "tv" };
         let filter = format!("scale=in_color_matrix={matrix}:in_range={range}:flags=bilinear+accurate_rnd+full_chroma_int,format=rgba");
-        Ok(Video { path: path.into(), w, h, fps, duration, filter, child: None, next: 0, cur: -1, pic: Pic::new(w, h, vec![0; (w * h * 4) as usize]), shown: (-1, -1) })
+        Ok(Video { path: path.into(), w, h, fps, duration, sound, filter, child: None, next: 0, cur: -1, pic: Pic::new(w, h, vec![0; (w * h * 4) as usize]), shown: (-1, -1) })
     }
     /// Brings `pic` to the frame shown at `t` seconds of the video. True when it changed.
     fn seek(&mut self, t: f64) -> bool {
@@ -94,7 +96,7 @@ impl Video {
 impl Drop for Video { fn drop(&mut self) { if let Some(mut c) = self.child.take() { let _ = c.kill(); let _ = c.wait(); } } }
 
 #[derive(Default)]
-pub struct Media { pub pics: Vec<Pic>, by_path: HashMap<PathBuf, Option<usize>>, pub videos: HashMap<u32, Video>, probed: HashMap<PathBuf, Option<(u32, u32, f64)>> }
+pub struct Media { pub pics: Vec<Pic>, by_path: HashMap<PathBuf, Option<usize>>, pub videos: HashMap<u32, Video>, probed: HashMap<PathBuf, Option<(u32, u32, f64, bool)>> }
 impl Media {
     /// The image at `path`, decoded on first use.
     pub fn pic(&mut self, path: &Path) -> Option<usize> {
@@ -104,9 +106,9 @@ impl Media {
         i
     }
     /// Width, height and duration of the video at `path`.
-    pub fn probe(&mut self, path: &Path) -> Option<(u32, u32, f64)> {
+    pub fn probe(&mut self, path: &Path) -> Option<(u32, u32, f64, bool)> {
         if let Some(p) = self.probed.get(path) { return *p; }
-        let p = Video::open(path).ok().map(|v| (v.w, v.h, v.duration));
+        let p = Video::open(path).ok().map(|v| (v.w, v.h, v.duration, v.sound));
         self.probed.insert(path.into(), p);
         p
     }

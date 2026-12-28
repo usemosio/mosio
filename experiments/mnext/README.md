@@ -44,8 +44,32 @@ into its own binary. The workflow `.github/workflows/mnext-angle.yml` builds the
 32-core runner) at the ANGLE revision of the Chromium Mosio pins and keeps them as the artifact
 `mnext-angle-linux-x64`; the WebGL results below are the same with that build. Without them a page that asks for WebGL gets `null` and the reason is in `unsupported`.
 
-It prints one JSON line: time per phase, and `unsupported`, the list of things the page used that mnext does not have
-(for example `canvas.toDataURL`). A scene with anything in that list is not rendered correctly and belongs to Chromium.
+It prints one JSON line: time per phase, `rendered`, and `unsupported`.
+
+### A page it cannot draw right is not rendered
+
+mnext draws less than Chromium does, and the danger is a video that looks finished and is wrong: a float that became a
+block, an animation that never ran, text in another font. So everything it knows it would draw differently is looked
+for, and one finding ends the render: the list goes to stderr and into `unsupported`, no output file is left, and the
+exit code is 3 (4 when a worker died). The caller renders that page with Chromium.
+
+| Looked for | How |
+| --- | --- |
+| CSS the engine did not understand: a property, a value, a rule, a selector | Stylo's parse errors, which the patch now reports, `-webkit-` properties included. Properties no frame shows (`cursor`, `user-select`, scroll bars, other engines' prefixes) are let through |
+| CSS it understands and does not draw: `float`, columns, `writing-mode`, CSS animations, a transition that starts, `perspective`, `preserve-3d`, a transform out of the plane, `background-blend-mode`, `box-decoration-break`, counters, tables | The computed style of every shown element, on each frame whose document changed |
+| `iframe`, `object`, `embed`, form controls, `audio`, a video with sound that is not `muted` | The same walk |
+| Text in a font the page did not bring, or a character its fonts have no glyph for (emoji, CJK, Arabic without a font file) | Each text node against the files of the page's `@font-face` rules and `--font` |
+| A script that throws, a promise rejected with no handler, a script, module, image or style sheet that is not there, a URL outside the project | Where each is loaded |
+| What the shim does not have (`element.animate`, `innerHTML` with markup, `canvas.toDataURL`, ...) | Where each is called |
+
+The first frame is looked at before anything is drawn or encoded, so most pages are refused in well under a second.
+`--check` looks at nine frames across the video and renders nothing. `--allow <start of a line>[,...]` accepts
+findings (`--allow "font:"`, `--allow all`), for a difference the author has looked at and does not mind.
+
+Of 61 one-feature pages rendered in both engines, 26 are now refused, each naming its feature; before, 20 of them
+rendered wrong with an empty list. The 35 that render have a worst frame of SSIM 0.987 or more. The walk costs under
+0.2 ms a frame on the scenes here. What it cannot see is a difference nobody has found yet: the list above is what
+those 61 pages and the scenes below turned up, not a proof.
 
 `scripts/cmp.sh <scene> <js>` evaluates one expression in mnext and in Chromium (needs Playwright), which is how the
 layout differences were found. `scripts/ssim.sh <scene> <reference.mp4>` compares a render frame by frame with a
@@ -134,7 +158,7 @@ Not there yet:
 - WebGL: compressed textures, queries, transform feedback and the WebGL 1 extensions
   that add functions (vertex array objects, instancing, draw buffers) are missing; a buffer drawn without
   `preserveDrawingBuffer` is not cleared between frames. Only the three scenes above have been run.
-- ES modules: relative and absolute paths only; no import maps, no dynamic `import()`, no top-level await across frames.
+- ES modules: relative and absolute paths, and bare names through an import map; no dynamic `import()`, no top-level await across frames.
 - No `element.animate`. No sound from a `<video>`, no `<audio>`; `srcset`, `<picture>`, `<source>` inside a video,
   an SVG file as an image set by script or drawn on a canvas, and animated GIF or WebP (the first frame is shown) are missing. A video with a variable frame
   rate is read as if its rate were constant. Media files are read from the project only, not from the network.
@@ -152,5 +176,10 @@ Not there yet:
 - Blitz: answers container size queries from the last layout; a way to restyle everything; `text-wrap: balance`
   (the narrowest width that keeps the line count, placed by the text's alignment); paint changes from the first
   prototype.
+- Stylo and Blitz, for refusing a page: the page's style sheets and `style` attributes are parsed with an error
+  reporter, an unknown `-webkit-` property is reported like any other, and the files of `@font-face` rules are kept
+  with the family name of their rule.
+- Blitz: `clip-path: circle(50%)` takes its percentage of the box's diagonal over the square root of two, and
+  `inset(... round r)` has its rounded corners.
 - stylo_taffy: a subgrid is stretched over its tracks and its aspect ratio does not size it.
 - Taffy: a grid item's size that comes through `aspect-ratio` uses the other axis after its `min`/`max` clamp.

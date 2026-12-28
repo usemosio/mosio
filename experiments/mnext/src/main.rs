@@ -2,6 +2,7 @@
 //! Blitz document (Stylo, Taffy, Parley), Skia draws it, raw frames go to FFmpeg.
 //!   mnext <scene.html> --project <dir> --lib <dir> --size WxH --fps N --frames N [--font f]... [--out f.mp4] [--crf N]
 mod canvas2d;
+mod check;
 mod media;
 mod gl;
 use anyrender::ImageRenderer;
@@ -20,7 +21,7 @@ use std::time::Instant;
 use style::properties::{PropertyDeclarationId, PropertyId};
 
 #[derive(Clone)]
-struct Files { project: PathBuf, lib: PathBuf }
+struct Files { project: PathBuf, lib: PathBuf, /* what it asked for and did not get */ missing: Arc<std::sync::Mutex<Vec<String>>> }
 impl Files {
     fn path(&self, p: &str) -> PathBuf {
         match p.strip_prefix("/_lib/") { Some(r) => self.lib.join(r), None => self.project.join(p.trim_start_matches('/')) }
@@ -28,14 +29,26 @@ impl Files {
 }
 impl NetProvider for Files {
     fn fetch(&self, _doc: usize, req: Request, handler: Box<dyn NetHandler>) {
+        if req.url.scheme() == "data" {
+            return match data_url::DataUrl::process(req.url.as_str()).ok().and_then(|d| d.decode_to_vec().ok()) {
+                Some((b, _)) => handler.bytes(req.url.to_string(), Bytes::from(b)),
+                None => { self.missing.lock().unwrap().push("missing file: a data: URL that cannot be read".into()); handler.error(req.url.to_string(), "bad data URL".into()) }
+            };
+        }
+        if req.url.host_str() != Some("mosio.local") {
+            self.missing.lock().unwrap().push(format!("network: {} is not in the project", req.url));
+            return handler.error(req.url.to_string(), "not in the project".into());
+        }
         match std::fs::read(self.path(req.url.path())) {
-            Ok(b) => handler.bytes(req.url.to_string(), Bytes::from(b)),
-            Err(e) => handler.error(req.url.to_string(), e.to_string()),
+            Ok(b) => {
+                handler.bytes(req.url.to_string(), Bytes::from(b))
+            }
+            Err(e) => { self.missing.lock().unwrap().push(format!("missing file: {}", req.url.path())); handler.error(req.url.to_string(), e.to_string()) }
         }
     }
 }
 
-struct State { media: media::Media, files: Files, media_ms: f64, skia_with_webgl: bool, gr: Option<gl::SkiaGl>, canvas_scale: f32, scale: f64, layers: bool, gl_dir: PathBuf, driver: Option<gl::Driver>, gls: HashMap<u32, gl::Gl>, gl_nodes: HashMap<u32, u64>, canvases: HashMap<u32, canvas2d::Canvas2D>, canvas_nodes: HashMap<u32, u64>, fonts: canvas2d::Fonts, canvas_ms: f64, doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
+struct State { baselined: bool, check: check::Checker, page_fonts: check::PageFonts, allow: Vec<String>, media: media::Media, files: Files, media_ms: f64, skia_with_webgl: bool, gr: Option<gl::SkiaGl>, canvas_scale: f32, scale: f64, layers: bool, gl_dir: PathBuf, driver: Option<gl::Driver>, gls: HashMap<u32, gl::Gl>, gl_nodes: HashMap<u32, u64>, canvases: HashMap<u32, canvas2d::Canvas2D>, canvas_nodes: HashMap<u32, u64>, fonts: canvas2d::Fonts, canvas_ms: f64, doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
 static mut ST: *mut State = std::ptr::null_mut();
 fn st() -> &'static mut State { unsafe { &mut *ST } }
 
@@ -59,6 +72,8 @@ impl State {
         }
         self.resolve_ms += t.elapsed().as_secs_f64() * 1e3;
         self.dirty = false;
+        // what a transition starts from: the page as it was the first time anything read its styles
+        if !self.baselined { self.baselined = true; self.page_fonts.take(); self.check.scan(&self.doc, &self.page_fonts); }
     }
     fn container_sizes(&self) -> Vec<(u64, u32, u32)> {
         let mut out = vec![];
@@ -162,6 +177,23 @@ impl State {
         let data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData::new(v.pic.w, v.pic.h, v.pic.rgba.clone()))));
         if let Some(el) = self.doc.get_node_mut(NodeId::from_u64(node as u64)).and_then(|n| n.element_data_mut()) { el.special_data = data; }
         self.dirty = true;
+    }
+    /// Looks at the page as it is now for what would be drawn differently from Chromium.
+    fn inspect(&mut self) {
+        self.fresh();
+        self.page_fonts.take();
+        self.check.scan(&self.doc, &self.page_fonts);
+    }
+    /// Everything found so far that the user did not allow, sorted.
+    fn blocking(&mut self) -> Vec<String> {
+        for e in blitz_dom::util::CSS_ERRORS.lock().unwrap().drain(..) { if std::env::var("MNEXT_LOG").is_ok() { eprintln!("[css] {e}"); } if let Some(m) = check::css_error(&e) { self.unsup.push(m); } }
+        self.unsup.append(&mut self.files.missing.lock().unwrap());
+        self.unsup.extend(MISSING_SCRIPTS.with(|m| std::mem::take(&mut *m.borrow_mut())));
+        self.unsup.extend(REJECTED.with(|r| r.borrow_mut().drain(..).map(|x| format!("script error: unhandled promise rejection: {}", x.1)).collect::<Vec<_>>()));
+        self.unsup.extend(std::mem::take(&mut self.check.found));
+        self.unsup.sort(); self.unsup.dedup();
+        if self.allow.iter().any(|a| a == "all") { return vec![]; }
+        self.unsup.iter().filter(|u| !self.allow.iter().any(|a| u.starts_with(a.as_str()))).cloned().collect()
     }
     fn place(&mut self, id: NodeId, at: &str) {
         let (p, before) = at.split_once(',').unwrap();
@@ -268,7 +300,7 @@ fn mediacall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, m
     let n = |i, scope: &mut v8::HandleScope| args.get(i).number_value(scope).unwrap_or(-1.0);
     let out = match cmd.as_str() {
         "img" => { let p = st.file(&s(1, scope)); st.media.pic(&p).map(|i| format!("{},{},{}", st.media.pics[i].w, st.media.pics[i].h, i)).unwrap_or_default() }
-        "video" => { let p = st.file(&s(1, scope)); st.media.probe(&p).map(|(w, h, d)| format!("{w},{h},{d}")).unwrap_or_default() }
+        "video" => { let p = st.file(&s(1, scope)); st.media.probe(&p).map(|(w, h, d, sound)| format!("{w},{h},{d},{}", sound as u8)).unwrap_or_default() }
         "seek" => {
             let (vid, node, p, at) = (n(1, scope) as u32, n(2, scope) as i64, st.file(&s(3, scope)), n(4, scope));
             if st.media.video(vid, &p, at).is_none() { st.unsup.push(format!("video {} cannot be decoded", p.display())); }
@@ -389,6 +421,35 @@ fn module_path(base: &str, spec: &str) -> String {
     for x in spec.split('/') { match x { "" | "." => {}, ".." => { parts.pop(); }, x => parts.push(x) } }
     format!("/{}", parts.join("/"))
 }
+thread_local! { /// The page's import map: what a bare name, or a prefix ending in a slash, stands for.
+    static IMPORTS: std::cell::RefCell<Vec<(String, String)>> = const { std::cell::RefCell::new(vec![]) }; }
+fn mapped(spec: &str) -> String {
+    IMPORTS.with(|m| { let m = m.borrow();
+        if let Some(x) = m.iter().find(|x| x.0 == spec) { return x.1.clone(); }
+        m.iter().filter(|x| x.0.ends_with('/') && spec.starts_with(&x.0)).max_by_key(|x| x.0.len()).map(|x| format!("{}{}", x.1, &spec[x.0.len()..])).unwrap_or(spec.to_string()) })
+}
+thread_local! { static MISSING_SCRIPTS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(vec![]) }; }
+thread_local! { /// Promises rejected with nothing handling them: (the promise, what it was rejected with).
+    static REJECTED: std::cell::RefCell<Vec<(i32, String)>> = const { std::cell::RefCell::new(vec![]) }; }
+extern "C" fn on_reject(msg: v8::PromiseRejectMessage) {
+    // SAFETY: called by V8 inside a context
+    let scope = &mut unsafe { v8::CallbackScope::new(&msg) };
+    let id = msg.get_promise().get_identity_hash().get();
+    match msg.get_event() {
+        v8::PromiseRejectEvent::PromiseRejectWithNoHandler => { let v = msg.get_value().map(|v| v.to_rust_string_lossy(scope)).unwrap_or_default(); REJECTED.with(|r| r.borrow_mut().push((id, v.chars().take(160).collect()))); }
+        v8::PromiseRejectEvent::PromiseHandlerAddedAfterReject => REJECTED.with(|r| r.borrow_mut().retain(|x| x.0 != id)),
+        _ => {}
+    }
+}
+/// Ends a render that would not look the way Chromium draws the page: says why, leaves no file.
+fn refuse(what: &[String], out: Option<&str>) -> ! {
+    eprintln!("mnext: not rendered. This page uses what mnext does not draw the way Chromium does:");
+    for w in what { eprintln!("  - {w}"); }
+    eprintln!("Render it with Chromium, or pass --allow <start of a line above>[,...] (or --allow all) to render it anyway.");
+    if let Some(o) = out { let _ = std::fs::remove_file(o); }
+    println!("{}", json!({ "rendered": false, "unsupported": what }));
+    std::process::exit(3)
+}
 fn module<'s>(scope: &mut v8::HandleScope<'s>, path: &str, src: Option<&str>) -> Option<v8::Local<'s, v8::Module>> {
     if let Some(m) = MODS.with(|m| m.borrow().iter().find(|x| x.1 == path).map(|x| x.2.clone())) { return Some(v8::Local::new(scope, m)); }
     let text = match src { Some(s) => s.to_string(), None => std::fs::read_to_string(MOD_FILES.with(|f| f.borrow().as_ref().unwrap().path(path))).ok()? };
@@ -406,9 +467,9 @@ fn resolve<'a>(context: v8::Local<'a, v8::Context>, spec: v8::Local<'a, v8::Stri
     let spec = spec.to_rust_string_lossy(scope);
     let h = referrer.get_identity_hash().get();
     let base = MODS.with(|m| m.borrow().iter().find(|x| x.0 == h).map(|x| x.1.clone())).unwrap_or_default();
-    let path = module_path(&base, &spec);
+    let path = module_path(&base, &mapped(&spec));
     let m = module(scope, &path, None);
-    if m.is_none() { eprintln!("[module {path}, imported by {base}: not found, or it does not compile]"); }
+    if m.is_none() { eprintln!("[module {path}, imported by {base}: not found, or it does not compile]"); st().unsup.push(format!("script error: module {path} not found, or it does not compile")); }
     m
 }
 /// Runs a `<script type=module>`.
@@ -456,10 +517,15 @@ fn scripts(html: &str, files: &Files) -> Vec<(String, String, bool)> {
         let close = open_end + rest[open_end..].find("</script>").unwrap();
         let attr = |k: &str| tag.find(&format!("{k}=\"")).map(|p| tag[p + k.len() + 2..].split('"').next().unwrap().to_string());
         let ty = attr("type").unwrap_or_default();
+        if ty == "importmap" {
+            if let Ok(j) = serde_json::from_str::<Value>(&rest[open_end + 1..close]) {
+                for (k, v) in j["imports"].as_object().into_iter().flatten() { if let Some(v) = v.as_str() { IMPORTS.with(|m| m.borrow_mut().push((k.clone(), v.to_string()))); } }
+            }
+        }
         if ty.is_empty() || ty == "text/javascript" || ty == "module" {
             let m = ty == "module";
             match attr("src") {
-                Some(src) => match std::fs::read_to_string(files.path(&src)) { Ok(s) => out.push((if m { module_path("/scenes/s.html", &src) } else { src }, s, m)), Err(e) => eprintln!("script {src}: {e}") },
+                Some(src) => match std::fs::read_to_string(files.path(&module_path("/scenes/s.html", &src))) { Ok(s) => out.push((if m { module_path("/scenes/s.html", &src) } else { src }, s, m)), Err(e) => { eprintln!("script {src}: {e}"); MISSING_SCRIPTS.with(|m| m.borrow_mut().push(format!("missing file: {src}"))); } },
                 None => out.push((if m { format!("/scenes/s.html#{}", out.len()) } else { "inline".into() }, rest[open_end + 1..close].to_string(), m)),
             }
         }
@@ -488,7 +554,7 @@ fn main() {
     let skia_gl = flag("--skia-gl");
     let fps: u32 = opt("--fps").map(|v| v.parse().unwrap()).unwrap_or(30);
     let frames: u32 = opt("--frames").map(|v| v.parse().unwrap()).unwrap_or(60);
-    let files = Arc::new(Files { project: opt("--project").unwrap().into(), lib: opt("--lib").unwrap().into() });
+    let files = Arc::new(Files { project: opt("--project").unwrap().into(), lib: opt("--lib").unwrap().into(), missing: Default::default() });
     let html = std::fs::read_to_string(&args[1]).unwrap();
 
     let t_open = Instant::now();
@@ -506,7 +572,8 @@ fn main() {
     // ANGLE's libraries (libEGL.so, libGLESv2.so, libvk_swiftshader.so, vk_swiftshader_icd.json), as in a Chromium install
     let gl_dir: PathBuf = opt("--gl").or(std::env::var("MNEXT_GL").ok()).map(Into::into).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().join("gl"));
     MOD_FILES.with(|f| *f.borrow_mut() = Some(files.clone()));
-    let state = Box::leak(Box::new(State { media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl: gpu, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
+    let state = Box::leak(Box::new(State { baselined: false, check: check::Checker::new(), page_fonts: Default::default(), allow: opt("--allow").map(|a| a.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(), media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl: gpu, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
+    for f in &font_files { state.page_fonts.add(None, f); }
     unsafe { ST = state };
     if skia_gl {
         let st = st();
@@ -524,6 +591,7 @@ fn main() {
     v8::V8::initialize_platform(v8::new_single_threaded_default_platform(false).make_shared());
     v8::V8::initialize();
     let isolate = &mut v8::Isolate::new(Default::default());
+    isolate.set_promise_reject_callback(on_reject);
     let hs = &mut v8::HandleScope::new(isolate);
     let context = v8::Context::new(hs, Default::default());
     let scope = &mut v8::ContextScope::new(hs, context);
@@ -550,7 +618,7 @@ fn main() {
     st().apply(&ops);
     st().show_canvases();
     let script_ms = t_js.elapsed().as_secs_f64() * 1e3;
-    if let Some(js) = opt("--eval") { println!("{}", run(scope, &js, "eval")); return; }
+    if let Some(js) = opt("--eval") { println!("{}", run(scope, &js, "eval")); st().inspect(); eprintln!("{:?}", st().blocking()); return; }
 
     let enc_args = (opt("--preset").unwrap_or(if draft { "veryfast" } else { "faster" }.into()), opt("--crf").unwrap_or(if draft { "23" } else { "18" }.into()));
     let out = opt("--out");
@@ -570,6 +638,23 @@ fn main() {
         let works = || Command::new(&ffmpeg).args(["-v", "error", "-f", "lavfi", "-i", "color=black:s=256x256:r=30", "-frames:v", "2", "-c:v", "h264_nvenc", "-f", "null", "-"]).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
         let enc = match want.as_str() { "x264" => "x264", "nvenc" => "nvenc", "auto" => if std::path::Path::new("/dev/nvidiactl").exists() && works() { "nvenc" } else { "x264" }, e => panic!("--encoder {e}: x264, nvenc or auto") };
         unsafe { std::env::set_var("MNEXT_ENC", enc) };
+    }
+    // Before any frame is drawn or encoded: the page at a few moments, and whether it can be rendered at all.
+    // --check stops there and only reports.
+    if opt("--range").is_none() {
+        let at: Vec<u32> = if flag("--check") { let mut v: Vec<u32> = (0..=8).map(|i| (frames - 1) * i / 8).collect(); v.dedup(); v } else { vec![0] };
+        for f in at {
+            let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
+            let st = st();
+            st.apply(&ops);
+            st.show_canvases();
+            st.inspect();
+        }
+        // a video decoder started here would be shared by every worker
+        st().media.videos.clear();
+        let blocking = st().blocking();
+        if !blocking.is_empty() { refuse(&blocking, out.as_deref()); }
+        if flag("--check") { println!("{}", json!({ "rendered": false, "unsupported": st().unsup, "checked_frames": 9.min(frames) })); return; }
     }
     let t_all = Instant::now();
     let mut stats = json!({});
@@ -617,13 +702,24 @@ fn main() {
         for k in 0..workers { let _ = std::fs::remove_file(seg(k)); let _ = std::fs::remove_file(format!("{}.json", seg(k))); }
         let _ = std::fs::remove_file(&list);
         let sum = |key: &str| parts.iter().map(|p| p[key].as_f64().unwrap_or(0.0)).sum::<f64>();
+        for p in &parts { for u in p["unsupported"].as_array().into_iter().flatten() { if let Some(u) = u.as_str() { st().unsup.push(u.to_string()); } } }
         stats = json!({ "workers": workers, "failed_workers": failed, "joined": ok, "drawn": sum("drawn"), "media_ms": sum("media_ms"), "script_ms": sum("script_ms"), "resolve_ms": sum("resolve_ms"), "paint_ms": sum("paint_ms"), "encode_ms": sum("encode_ms"), "canvas_ms": sum("canvas_ms"), "own_page_per_worker": !fork });
     }
     let st = st();
-    st.unsup.sort(); st.unsup.dedup();
+    let blocking = st.blocking();
     stats["frames"] = json!(frames); stats["open_doc_ms"] = json!(doc_ms); stats["open_script_ms"] = json!(script_ms);
     stats["frames_wall_ms"] = json!(t_all.elapsed().as_secs_f64() * 1e3); stats["total_ms"] = json!(t_open.elapsed().as_secs_f64() * 1e3);
-    stats["encoder"] = json!(std::env::var("MNEXT_ENC").unwrap_or_default()); stats["webgl"] = json!(match st.driver.as_ref() { Some(d) if d.gpu => "gpu", Some(_) => "swiftshader", None => "none" }); stats["skia"] = json!(if st.gr.is_some() { "gl" } else { "cpu" }); stats["host_calls"] = json!(st.calls); stats["unsupported"] = json!(st.unsup);
+    stats["encoder"] = json!(std::env::var("MNEXT_ENC").unwrap_or_default()); stats["webgl"] = json!(match st.driver.as_ref() { Some(d) if d.gpu => "gpu", Some(_) => "swiftshader", None => "none" }); stats["skia"] = json!(if st.gr.is_some() { "gl" } else { "cpu" }); stats["host_calls"] = json!(st.calls); stats["unsupported"] = json!(st.unsup); stats["check_ms"] = json!(st.check.ms);
+    // a worker of another mnext reports; the one the user started decides
+    if !blocking.is_empty() && opt("--range").is_none() { refuse(&blocking, out.as_deref()); }
+    if stats["failed_workers"].as_u64().unwrap_or(0) > 0 || stats["joined"].as_bool() == Some(false) {
+        eprintln!("mnext: not rendered: a worker stopped before its frames were done, or the parts could not be joined.");
+        if let Some(o) = out.as_deref() { let _ = std::fs::remove_file(o); }
+        stats["rendered"] = json!(false);
+        println!("{stats}");
+        std::process::exit(4);
+    }
+    stats["rendered"] = json!(out.is_some());
     println!("{stats}");
 }
 
@@ -710,7 +806,7 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
         st.show_canvases();
         t_script += t0.elapsed().as_secs_f64() * 1e3;
         if st.dirty || f == lo {
-            st.fresh();
+            st.inspect();
             let t2 = Instant::now();
             if !st.layers {
                 target.frame(false, &mut buf, |scene| blitz_paint::paint_scene(scene, &mut st.doc, scale, rw, rh, 0, 0));
@@ -774,6 +870,7 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
     let t3 = Instant::now();
     if let Some(mut e) = enc { drop(e.stdin.take()); e.wait().unwrap(); }
     t_enc += t3.elapsed().as_secs_f64() * 1e3;
-    json!({ "drawn": drawn, "script_ms": t_script, "resolve_ms": st().resolve_ms - resolve0, "paint_ms": t_paint, "encode_ms": t_enc, "canvas_ms": st().canvas_ms, "media_ms": st().media_ms,
+    let _ = st().blocking();
+    json!({ "unsupported": st().unsup, "check_ms": st().check.ms, "drawn": drawn, "script_ms": t_script, "resolve_ms": st().resolve_ms - resolve0, "paint_ms": t_paint, "encode_ms": t_enc, "canvas_ms": st().canvas_ms, "media_ms": st().media_ms,
         "still_frames": still_frames, "still_built": still_built, "still_share": if all_cmds > 0 { still_cmds as f64 / all_cmds as f64 } else { 0.0 } })
 }

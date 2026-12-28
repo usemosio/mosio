@@ -13,7 +13,9 @@
   E.dispatchEvent = function (e) { emit(this, e.type); return true; };
   // [width, height, image index] of an image, [width, height, duration] of a video; null when it cannot be read
   const info = (el) => { const src = el.__attrs.src; if (!src) return null;
-    if (el.__msrc !== src) { el.__msrc = src; const r = host(el.__tag, src); el.__m = r ? r.split(',').map(Number) : null; if (!r) host('unsup', el.__tag + ' ' + src + ' cannot be read'); }
+    if (el.__msrc !== src) { el.__msrc = src; const r = host(el.__tag, src); el.__m = r ? r.split(',').map(Number) : null; if (!r) host('unsup', 'missing file: ' + el.__tag + ' ' + src + ' cannot be read');
+      // the output has no sound: a video that would be heard is not rendered whole
+      if (r && el.__tag === 'video' && el.__m[3] && !el.hasAttribute('muted')) host('unsup', 'sound: the sound of video ' + src); }
     return el.__m; };
   const videos = new Set(); let nextVid = 1;
   const loaded = (el) => { const m = info(el); if (el.__tag === 'video') { videos.add(el); if (m) later(el, 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough'); else later(el, 'error'); } else later(el, m ? 'load' : 'error'); };

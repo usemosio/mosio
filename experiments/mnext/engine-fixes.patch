@@ -1,6 +1,6 @@
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/anyrender_skia/src/image_renderer.rs b/vendor/anyrender_skia/src/image_renderer.rs
---- a/vendor/anyrender_skia/src/image_renderer.rs
-+++ b/vendor/anyrender_skia/src/image_renderer.rs
+--- a/vendor/anyrender_skia/src/image_renderer.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/anyrender_skia/src/image_renderer.rs	2026-12-28 02:51:19.147669644 +0000
 @@ -10,6 +10,15 @@
      scene_cache: SkiaSceneCache,
  }
@@ -18,8 +18,8 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  impl ImageRenderer for SkiaImageRenderer {
      type ScenePainter<'a>
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/anyrender_skia/src/scene.rs b/vendor/anyrender_skia/src/scene.rs
---- a/vendor/anyrender_skia/src/scene.rs
-+++ b/vendor/anyrender_skia/src/scene.rs
+--- a/vendor/anyrender_skia/src/scene.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/anyrender_skia/src/scene.rs	2026-12-27 22:33:32.085224719 +0000
 @@ -1433,9 +1433,10 @@
              peniko::ImageQuality::Low => {
                  SkSamplingOptions::new(skia_safe::FilterMode::Nearest, skia_safe::MipmapMode::None)
@@ -32,9 +32,30 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
              ),
              peniko::ImageQuality::High => {
                  SkSamplingOptions::new(skia_safe::FilterMode::Linear, skia_safe::MipmapMode::Linear)
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/cssom.rs b/vendor/blitz-dom/src/cssom.rs
+--- a/vendor/blitz-dom/src/cssom.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/blitz-dom/src/cssom.rs	2026-12-28 04:43:59.220410686 +0000
+@@ -940,7 +940,7 @@
+         let new_block = style::properties::declaration_block::parse_style_attribute(
+             css,
+             &self.url.url_extra_data(),
+-            None,
++            Some(&crate::util::CssErrors),
+             QuirksMode::NoQuirks,
+             rule_type,
+         );
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
---- a/vendor/blitz-dom/src/document.rs
-+++ b/vendor/blitz-dom/src/document.rs
+--- a/vendor/blitz-dom/src/document.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/blitz-dom/src/document.rs	2026-12-28 04:43:59.218545768 +0000
+@@ -1664,7 +1664,7 @@
+                 abort_signal: self.abort_signal.clone(),
+                 import_depth: 0,
+             }),
+-            None,
++            if origin == Origin::Author { Some(&crate::util::CssErrors) } else { None },
+             QuirksMode::NoQuirks,
+             AllowImportRules::Yes,
+         );
 @@ -3025,6 +3025,12 @@
  
      /// Invalidate the styles that a change to the stylist's device affects.
@@ -49,8 +70,8 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          let origins = {
              let guard = &self.guard;
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/layout/inline/layout.rs
---- a/vendor/blitz-dom/src/layout/inline/layout.rs
-+++ b/vendor/blitz-dom/src/layout/inline/layout.rs
+--- a/vendor/blitz-dom/src/layout/inline/layout.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/blitz-dom/src/layout/inline/layout.rs	2026-12-27 22:53:57.967603008 +0000
 @@ -121,13 +121,41 @@
  #[cfg(feature = "floats")]
  const FIT_TOLERANCE: f32 = 0.001;
@@ -130,9 +151,51 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          }
  
          // Out-of-flow candidates bubbled up from this container and its in-flow subtree.
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/net.rs b/vendor/blitz-dom/src/net.rs
+--- a/vendor/blitz-dom/src/net.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/blitz-dom/src/net.rs	2026-12-28 04:52:18.393047683 +0000
+@@ -168,7 +168,7 @@
+                 abort_signal: self.data.abort_signal.clone(),
+                 import_depth: 0,
+             }),
+-            None, // error_reporter
++            Some(&crate::util::CssErrors), // error_reporter
+             QuirksMode::NoQuirks,
+         );
+ 
+@@ -283,7 +283,7 @@
+             self.data.media.clone(),
+             self.data.lock.clone(),
+             Some(&self.data.loader),
+-            None, // error_reporter
++            Some(&crate::util::CssErrors), // error_reporter
+             QuirksMode::NoQuirks,
+         ));
+ 
+@@ -381,6 +381,8 @@
+             _ => {}
+         }
+ 
++        // what the page's own @font-face rules brought, under the name the page gave them
++        if let Some(name) = &self.overrides.family_name { crate::util::PAGE_FONTS.lock().unwrap().push((name.clone(), bytes.to_vec())); }
+         Ok(Resource::Font(bytes, std::mem::take(&mut self.overrides)))
+     }
+ }
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/element.rs
+--- a/vendor/blitz-dom/src/node/element.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/blitz-dom/src/node/element.rs	2026-12-28 04:43:59.220166794 +0000
+@@ -766,7 +766,7 @@
+             ServoArc::new(guard.wrap(parse_style_attribute(
+                 &attr.value,
+                 url_extra_data,
+-                None,
++                Some(&crate::util::CssErrors),
+                 QuirksMode::NoQuirks,
+                 CssRuleType::Style,
+             )))
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/stylo/dom.rs b/vendor/blitz-dom/src/stylo/dom.rs
---- a/vendor/blitz-dom/src/stylo/dom.rs
-+++ b/vendor/blitz-dom/src/stylo/dom.rs
+--- a/vendor/blitz-dom/src/stylo/dom.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/blitz-dom/src/stylo/dom.rs	2026-12-27 23:42:06.532607877 +0000
 @@ -712,8 +712,15 @@
          &self,
          _display: &style::values::specified::Display,
@@ -152,8 +215,8 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  
      fn each_custom_state<F>(&self, _callback: F)
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/stylo/prefs.rs b/vendor/blitz-dom/src/stylo/prefs.rs
---- a/vendor/blitz-dom/src/stylo/prefs.rs
-+++ b/vendor/blitz-dom/src/stylo/prefs.rs
+--- a/vendor/blitz-dom/src/stylo/prefs.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/blitz-dom/src/stylo/prefs.rs	2026-12-27 22:43:05.732331439 +0000
 @@ -10,6 +10,10 @@
          style_config::set_pref!("layout.css.background-clip.text.enabled", true);
          style_config::set_pref!("layout.css.webkit-text-fill-color.enabled", true);
@@ -165,9 +228,30 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          style_config::set_pref!("layout.css.basic-shape-shape.enabled", true);
          style_config::set_pref!("layout.css.tree-counting-functions.enabled", true);
          style_config::set_pref!("layout.css.progress-function.enabled", true);
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/util.rs b/vendor/blitz-dom/src/util.rs
+--- a/vendor/blitz-dom/src/util.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/blitz-dom/src/util.rs	2026-12-28 04:52:18.393261230 +0000
+@@ -328,3 +328,17 @@
+         ::core::matches!(*$tag, $($crate::local_name!($name))|+)
+     };
+ }
++
++/// CSS the parser did not take: a host that renders a page unattended reads this to say so instead of
++/// drawing the page without it.
++pub static CSS_ERRORS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
++/// Collects what Stylo's parser rejects into [`CSS_ERRORS`].
++pub struct CssErrors;
++impl style::error_reporting::ParseErrorReporter for CssErrors {
++    fn report_error(&self, _url: &style::stylesheets::UrlExtraData, _location: style::values::SourceLocation, error: style::error_reporting::ContextualParseError) {
++        CSS_ERRORS.lock().unwrap().push(error.to_string());
++    }
++}
++
++/// The font files of the page's `@font-face` rules as they arrive: (family name in the rule, bytes).
++pub static PAGE_FONTS: std::sync::Mutex<Vec<(String, Vec<u8>)>> = std::sync::Mutex::new(Vec::new());
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/Cargo.toml b/vendor/blitz-paint/Cargo.toml
---- a/vendor/blitz-paint/Cargo.toml
-+++ b/vendor/blitz-paint/Cargo.toml
+--- a/vendor/blitz-paint/Cargo.toml	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/blitz-paint/Cargo.toml	2026-12-27 22:33:31.868149420 +0000
 @@ -44,6 +44,10 @@
  name = "blitz_paint"
  path = "src/lib.rs"
@@ -179,9 +263,40 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  [dependencies.anyrender]
  version = "0.16.0"
  
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/render/clip_path.rs b/vendor/blitz-paint/src/render/clip_path.rs
+--- a/vendor/blitz-paint/src/render/clip_path.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/blitz-paint/src/render/clip_path.rs	2026-12-28 04:48:21.300899072 +0000
+@@ -120,7 +120,11 @@
+         match shape {
+             GenericBasicShape::Circle(circle) => {
+                 let (cx, cy) = resolve_position(&circle.position, w, h, ox, oy);
+-                let r = resolve_shape_radius(&circle.radius, w, h, cx - ox, cy - oy);
++                // a percentage of a circle's radius is of the box's diagonal over the square root of two
++                let r = match &circle.radius {
++                    GenericShapeRadius::Length(lp) => resolve_lp(&lp.0, w.hypot(h) / std::f64::consts::SQRT_2),
++                    other => resolve_shape_radius(other, w, h, cx - ox, cy - oy),
++                };
+                 Some(Circle::new(Point::new(cx, cy), r).into_path(0.1))
+             }
+             GenericBasicShape::Ellipse(ellipse) => {
+@@ -165,8 +169,12 @@
+                 let x1 = (ox + w - right).max(x0);
+                 let y1 = (oy + h - bottom).max(y0);
+ 
+-                // TODO: Support border-radius on inset()
+-                Some(kurbo::Rect::new(x0, y0, x1, y1).into_path(0.1))
++                // `round`: one radius a corner (its horizontal one), no larger than the rectangle allows
++                let (rw, rh) = (x1 - x0, y1 - y0);
++                let corner = |c: &style::values::generics::border::GenericBorderCornerRadius<style::values::generics::NonNegative<LengthPercentage>>| resolve_lp(&c.0.width.0, rw).min(rw / 2.0).min(rh / 2.0).max(0.0);
++                let r = &inset_rect.round;
++                let radii = kurbo::RoundedRectRadii::new(corner(&r.top_left), corner(&r.top_right), corner(&r.bottom_right), corner(&r.bottom_left));
++                Some(kurbo::RoundedRect::from_rect(kurbo::Rect::new(x0, y0, x1, y1), radii).into_path(0.1))
+             }
+             GenericBasicShape::PathOrShape(path_or_shape) => match path_or_shape {
+                 GenericPathOrShapeFunction::Path(path) => svg_path_to_bezpath(
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
---- a/vendor/blitz-paint/src/render.rs
-+++ b/vendor/blitz-paint/src/render.rs
+--- a/vendor/blitz-paint/src/render.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/blitz-paint/src/render.rs	2026-12-27 22:33:32.080149427 +0000
 @@ -1356,7 +1356,11 @@
                  x_offset.px(),
                  y_offset.px(),
@@ -229,9 +344,24 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +        scene.draw_image(img.as_ref(), transform * Affine::scale(1.0 / *rs));
 +    });
 +}
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/properties/declaration_block.rs b/vendor/stylo/properties/declaration_block.rs
+--- a/vendor/stylo/properties/declaration_block.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/stylo/properties/declaration_block.rs	2026-12-28 04:49:08.496072777 +0000
+@@ -1724,9 +1724,9 @@
+         // The error no longer carries the property name, but `slice` is the
+         // declaration text, i.e. `<name>: <value>`.
+         let name = slice.split(':').next().unwrap_or("").trim();
+-        if is_non_mozilla_vendor_identifier(name) {
++        if is_non_mozilla_vendor_identifier(name) && !name.starts_with("-webkit-") {
+             // If the unrecognized property looks like a vendor-specific property,
+-            // silently ignore it instead of polluting the error output.
++            // silently ignore it instead of polluting the error output. Not -webkit-: Chromium draws those.
+             return;
+         }
+         if let Some(alias) = alias_of_known_property(name) {
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/stylesheets/rule_parser.rs b/vendor/stylo/stylesheets/rule_parser.rs
---- a/vendor/stylo/stylesheets/rule_parser.rs
-+++ b/vendor/stylo/stylesheets/rule_parser.rs
+--- a/vendor/stylo/stylesheets/rule_parser.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/stylo/stylesheets/rule_parser.rs	2026-12-27 22:45:30.393704889 +0000
 @@ -283,7 +283,7 @@
              "counter-style" if cfg!(feature = "gecko") => Self::CounterStyle,
              "media" => Self::Media,
@@ -242,8 +372,8 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
              "keyframes" => Self::Keyframes(None),
              "-webkit-keyframes" => Self::Keyframes(Some(VendorPrefix::WebKit)),
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/values/specified/length.rs b/vendor/stylo/values/specified/length.rs
---- a/vendor/stylo/values/specified/length.rs
-+++ b/vendor/stylo/values/specified/length.rs
+--- a/vendor/stylo/values/specified/length.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/stylo/values/specified/length.rs	2026-12-27 22:45:35.343113218 +0000
 @@ -186,12 +186,12 @@
              "dvi" if !in_page_rule => Self::Dvi,
              // Container query lengths. Inherit the limitation from viewport units since
@@ -264,8 +394,8 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          })
      }
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo_taffy/src/wrapper.rs b/vendor/stylo_taffy/src/wrapper.rs
---- a/vendor/stylo_taffy/src/wrapper.rs
-+++ b/vendor/stylo_taffy/src/wrapper.rs
+--- a/vendor/stylo_taffy/src/wrapper.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/stylo_taffy/src/wrapper.rs	2026-12-27 22:42:04.878748221 +0000
 @@ -276,6 +276,12 @@
  
      #[inline]
@@ -315,8 +445,8 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
              self.style.get_position().justify_self.0,
              self.align_axis_is_inline(),
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/taffy/src/compute/grid/types/grid_item.rs b/vendor/taffy/src/compute/grid/types/grid_item.rs
---- a/vendor/taffy/src/compute/grid/types/grid_item.rs
-+++ b/vendor/taffy/src/compute/grid/types/grid_item.rs
+--- a/vendor/taffy/src/compute/grid/types/grid_item.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/taffy/src/compute/grid/types/grid_item.rs	2026-12-27 22:47:49.656180096 +0000
 @@ -715,8 +715,17 @@
      ) -> Option<f32> {
          let box_sizing_adjustment =
