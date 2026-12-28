@@ -30,7 +30,7 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 - **An ASS/SSA caption track with `offset_frames` renders every frame.** On a project with video tracks the render
   stopped with `E_CAPTION_RENDER: failed to fill whole buffer`; on a project of scenes and captions it reported
   success but wrote 25 fps worth of frames (501 of 600 at 30 fps). The frame rate is now stated again after the
-  offset. Tracks without an offset, and SRT/VTT tracks, were not affected.
+  offset, on whole-frame timestamps. Tracks without an offset, and SRT/VTT tracks, were not affected.
 
 ## [0.1.5] - 2026-12-24
 

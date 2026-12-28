@@ -591,13 +591,15 @@ fn word_events(c: &CaptionTrack, pages: &[Cue], off_us: i64, out: &mut String) {
 
 /// The filters around `ass` that move an ASS/SSA track by its offset (each with its leading comma; empty without an
 /// offset): the frames pass libass on shifted timestamps and get their own back. `setpts` drops the stream's frame
-/// rate, and FFmpeg would then write its default 25 fps and drop frames to fit, so `fps` states the rate again (the
-/// timestamps are whole frames: it passes every frame).
+/// rate, and FFmpeg would then write its default 25 fps and drop frames to fit, so `fps` states the rate again. It
+/// passes every frame only when the timestamps are whole frames, so both are rounded: `setpts` cuts the fraction
+/// off, and `15/TB/49` is a hair off 15, which put two frames on one timestamp (`fps` then dropped one, and
+/// returned nothing for a window of one frame).
 fn offset_filters(offset_frames: i32, fps: u32) -> (String, String) {
     if offset_frames == 0 {
         return (String::new(), String::new());
     }
-    (format!(",setpts=PTS-{offset_frames}/TB/{fps}"), format!(",setpts=PTS+{offset_frames}/TB/{fps},fps={fps}"))
+    (format!(",setpts=round(PTS-{offset_frames}/TB/{fps})"), format!(",setpts=round(PTS+{offset_frames}/TB/{fps}),fps={fps}"))
 }
 
 /// Cues visible in global frames [f0, f1) (after the track's frame offset).
@@ -971,8 +973,55 @@ mod tests {
     fn an_offset_track_keeps_the_frame_rate() {
         assert_eq!(offset_filters(0, 30), (String::new(), String::new()));
         // the rate is stated again after the pair: without it a 30 fps render came out with 25 fps worth of frames
-        assert_eq!(offset_filters(15, 30), (",setpts=PTS-15/TB/30".into(), ",setpts=PTS+15/TB/30,fps=30".into()));
-        assert_eq!(offset_filters(-15, 24).1, ",setpts=PTS+-15/TB/24,fps=24");
+        assert_eq!(offset_filters(15, 30), (",setpts=round(PTS-15/TB/30)".into(), ",setpts=round(PTS+15/TB/30),fps=30".into()));
+        assert_eq!(offset_filters(-15, 24).1, ",setpts=round(PTS+-15/TB/24),fps=24");
+    }
+
+    /// An ASS track with an offset through the real caption path: every frame of a window arrives, also of a
+    /// one-frame window and at a rate whose frame duration is not exact in binary (49 fps), and the cue is moved by
+    /// the offset. Needs ffmpeg and Inter Bold like the golden test below; skipped without them.
+    #[test]
+    fn an_offset_ass_track_renders_every_frame() {
+        let font = std::env::var("MOSIO_TEST_FONT").unwrap_or_else(|_| "/usr/share/fonts/opentype/inter/Inter-Bold.otf".into());
+        let have = |b: &str| std::process::Command::new(b).arg("-version").stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok();
+        if !Path::new(&font).is_file() || !have("ffmpeg") {
+            eprintln!("SKIPPED an_offset_ass_track_renders_every_frame: needs ffmpeg and {font}");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("mosio-capoff-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::copy(&font, dir.join("f.otf")).unwrap();
+        let (w, h) = (180u32, 320u32);
+        // one cue from 1.00 s to 3.00 s
+        let mut script = ass_script(&track("a.srt"), &[], w, h, 30);
+        script.push_str("Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,HELLO\n");
+        std::fs::write(dir.join("a.ass"), script).unwrap();
+        let inked = |f: &[u8]| f.as_chunks::<4>().0.iter().any(|p| p[3] > 0);
+        for fps in [30u32, 49] {
+            for off in [-15i32, 0, 15] {
+                let mut c = track("a.ass");
+                c.offset_frames = off;
+                let work = dir.join(format!("work-{fps}-{off}"));
+                std::fs::create_dir_all(&work).unwrap();
+                let window = |f0: u64, f1: u64| -> Vec<Vec<u8>> {
+                    let mut r = CaptionRender::start(&dir, &c, w, h, fps, f0, f1, &work).unwrap();
+                    (f0..f1).map(|i| r.next().unwrap_or_else(|e| panic!("fps {fps} offset {off} [{f0}, {f1}) frame {i}: {e:#}"))).collect()
+                };
+                // the cue starts on frame `fps + off`; one frame of slack on each side for the rounding of its edge
+                let start = (fps as i32 + off) as u64;
+                let n = 2 * fps as u64;
+                let all = window(0, n);
+                assert!(!inked(&all[start as usize - 2]), "fps {fps} offset {off}: blank before the cue");
+                assert!(inked(&all[start as usize + 1]), "fps {fps} offset {off}: the cue is moved by the offset");
+                // windows of one frame (the preview) and windows that do not start at 0 show the same frames
+                for f in [0, start - 2, start + 1] {
+                    assert_eq!(window(f, f + 1), all[f as usize..=f as usize], "fps {fps} offset {off}: frame {f} alone");
+                }
+                assert_eq!(window(start - 5, start + 5), all[start as usize - 5..start as usize + 5], "fps {fps} offset {off}");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
