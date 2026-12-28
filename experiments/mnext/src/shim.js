@@ -62,7 +62,19 @@
     get parentNode() { return this.__pobj || (this.__p != null ? node(this.__p) : this.__id === 0 ? null : null); } get parentElement() { const p = this.parentNode; return p && p.nodeType === 1 ? p : null; }
     get childNodes() { return this.__kids.map((k) => (typeof k === 'number' ? node(k) : k)); } get children() { return this.childNodes.filter((n) => n.nodeType === 1); }
     get firstChild() { return this.childNodes[0] || null; } get lastChild() { const c = this.childNodes; return c[c.length - 1] || null; }
-    get firstElementChild() { return this.children[0] || null; } get childElementCount() { return this.children.length; }
+    get firstElementChild() { return this.children[0] || null; } get lastElementChild() { const c = this.children; return c[c.length - 1] || null; }
+    get nextElementSibling() { let n = this.nextSibling; while (n && n.nodeType !== 1) n = n.nextSibling; return n || null; } get previousElementSibling() { let n = this.previousSibling; while (n && n.nodeType !== 1) n = n.previousSibling; return n || null; }
+    __scrolled() { return (this.__id >= 0 ? H('scrolled', this.__id) : '0,0').split(',').map(Number); }
+    get scrollLeft() { return this.__scrolled()[0]; } set scrollLeft(v) { this.scrollTo(+v || 0, this.__scrolled()[1]); } get scrollTop() { return this.__scrolled()[1]; } set scrollTop(v) { this.scrollTo(this.__scrolled()[0], +v || 0); }
+    scrollTo(x, y) { const o = typeof x === 'object' && x ? x : { left: x, top: y }, at = this.__scrolled(); if (o.behavior === 'smooth') unsup('scroll: smooth scrolling (it jumps to the place here)');
+      if (this.__id >= 0) H('scroll', this.__id, (o.left ?? at[0]) + ',' + (o.top ?? at[1])); }
+    scroll(x, y) { this.scrollTo(x, y); } scrollBy(x, y) { const o = typeof x === 'object' && x ? x : { left: x, top: y }, at = this.__scrolled(); this.scrollTo({ left: at[0] + (o.left || 0), top: at[1] + (o.top || 0), behavior: o.behavior }); }
+    scrollIntoView() { unsup('scroll: scrollIntoView'); }
+    get isConnected() { return this.__id >= 0; } hasChildNodes() { return this.__kids.length > 0; } getAttributeNames() { return Object.keys(this.__attrs); }
+    toggleAttribute(k, on) { const has = k in this.__attrs; if (on ?? !has) { if (!has) this.setAttribute(k, ''); return true; } this.removeAttribute(k); return false; }
+    replaceChild(n, old) { this.insertBefore(n, old); this.removeChild(old); return old; } replaceWith(...n) { const p = this.parentNode; if (!p) return; for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, this); p.removeChild(this); }
+    before(...n) { const p = this.parentNode; if (p) for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, this); } after(...n) { const p = this.parentNode, ref = this.nextSibling; if (p) for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, ref); }
+    replaceChildren(...n) { while (this.firstChild) this.removeChild(this.firstChild); this.append(...n); } get childElementCount() { return this.children.length; }
     get nextSibling() { const p = this.parentNode; if (!p) return null; const c = p.childNodes; return c[c.indexOf(this) + 1] || null; }
     get previousSibling() { const p = this.parentNode; if (!p) return null; const c = p.childNodes; return c[c.indexOf(this) - 1] || null; }
     get ownerSVGElement() { if (!this.__svg || this.__tag === 'svg') return null; let p = this.parentNode; while (p && p.__tag !== 'svg') p = p.parentNode; return p || null; }
@@ -169,7 +181,7 @@
     getElementById(id) { return root().querySelector('[id="' + String(id).replace(/"/g, '\\"') + '"]'); },
     querySelector(s) { return root().querySelector(s); }, querySelectorAll(s) { const r = root(); return (r.matches(s) ? [r] : []).concat(r.querySelectorAll(s)); },
     getElementsByTagName(t) { return root().querySelectorAll(t); }, getElementsByClassName(c) { return root().getElementsByClassName(c); },
-    addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; }, fonts: { ready: Promise.resolve(), load: () => Promise.resolve([]), check: () => true, addEventListener() {} },
+    addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; }, fonts: { get ready() { g.__fontsAsked = true; return Promise.resolve(this); }, load: () => { g.__fontsAsked = true; return Promise.resolve([]); }, check: () => true, addEventListener() {}, forEach() {}, [Symbol.iterator]: function* () {} },
   };
   // a computed transform is a list of functions in Stylo and a matrix in a browser
   const toMatrix = (s) => {
@@ -211,14 +223,15 @@
     MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } }, ResizeObserver: class { observe() {} unobserve() {} disconnect() {} }, IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
     CSS: { supports: (p, v) => (v === undefined ? false : isProp(kebab(p))), escape: (s) => String(s).replace(/[^a-zA-Z0-9_-]/g, (c) => '\\' + c) } });
   const say = (lvl) => (...a) => host('log', lvl, a.map((x) => { try { return typeof x === 'string' ? x : x instanceof Error ? x.stack || String(x) : JSON.stringify(x); } catch (e) { return String(x); } }).join(' '), '');
-  g.console = { log: say('log'), info: say('log'), debug: () => {}, warn: say('warn'), error: say('error'), trace() {}, group() {}, groupEnd() {}, table() {}, time() {}, timeEnd() {}, assert() {} };
+  g.console = { log: say('log'), info: say('log'), debug: () => {}, warn: say('warn'), error: (...a) => { for (const x of a) if (x instanceof Error && /^(TypeError|ReferenceError)$/.test(x.name)) unsup('script error the page caught and logged: ' + x.name + ': ' + x.message); say('error')(...a); }, trace() {}, group() {}, groupEnd() {}, table() {}, time() {}, timeEnd() {}, assert() {} };
 
   // what Mosio and HyperFrames pages register their timelines with
   const tls = [], seekFns = []; g.__hooks = []; g.__before = [];
   g.__mosio = { timeline(tl) { if (tl && typeof tl.totalTime === 'function' && !tls.includes(tl)) { tl.pause(); tls.push(tl); } return tl; }, onSeek(fn) { if (typeof fn === 'function') { seekFns.push(fn); fn(now / 1000, 0); } },
     delayFrame() { return { done() {} }; }, get frame() { return g.__f || 0; }, seed: 1 };
   g.__timelines = g.__timelines || {};
-  g.__frame = (f, fps) => {
+  g.__loading = true;
+  g.__frame = (f, fps) => { g.__loading = false;
     const t = f / fps; now = t * 1000; g.__f = f;
     for (const h of g.__before) h(t, fps);
     for (const k in g.__timelines) g.__mosio.timeline(g.__timelines[k]);

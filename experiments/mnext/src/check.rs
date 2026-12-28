@@ -25,6 +25,11 @@ const RULES: &[(&str, &[&str], &str)] = &[
     ("counter-increment", &["none"], "css: counters"),
     ("counter-reset", &["none"], "css: counters"),
     ("hyphens", &["manual", "none"], "css: hyphens"),
+    ("position", &["static", "relative", "absolute", "fixed"], "css: position: sticky"),
+    ("border-image-source", &["none"], "css: border-image"),
+    ("list-style-type", &["disc", "circle", "square", "decimal", "none"], "css: list-style-type"),
+    ("text-decoration-style", &["solid"], "css: text-decoration-style"),
+    ("outline-style", &["none", "solid", "auto"], "css: outline-style"),
 ];
 /// Elements Chromium draws with something of its own.
 const ELEMENTS: &[(&str, &str)] = &[("iframe", "element: iframe"), ("object", "element: object"), ("embed", "element: embed"), ("input", "element: form control (input)"), ("select", "element: form control (select)"),
@@ -98,11 +103,11 @@ impl PageFonts {
 }
 
 #[derive(Default)]
-pub struct Checker { rules: Vec<(LonghandId, &'static [&'static str], &'static str)>, display: Option<LonghandId>, family: Option<LonghandId>, tdur: Option<LonghandId>, tprop: Option<LonghandId>, tf: Vec<(&'static str, LonghandId)>,
+pub struct Checker { tline: Option<LonghandId>, owidth: Option<LonghandId>, collapse: Option<LonghandId>, rules: Vec<(LonghandId, &'static [&'static str], &'static str)>, display: Option<LonghandId>, family: Option<LonghandId>, tdur: Option<LonghandId>, tprop: Option<LonghandId>, tf: Vec<(&'static str, LonghandId)>,
     watched: Vec<(&'static str, LonghandId)>, last: HashMap<usize, Vec<String>>, pub found: BTreeSet<String>, text_ok: HashMap<(String, char), bool>, pub ms: f64 }
 impl Checker {
     pub fn new() -> Self {
-        Checker { rules: RULES.iter().filter_map(|(p, ok, m)| Some((longhand(p)?, *ok, *m))).collect(), display: longhand("display"), family: longhand("font-family"), tdur: longhand("transition-duration"), tprop: longhand("transition-property"),
+        Checker { rules: RULES.iter().filter_map(|(p, ok, m)| Some((longhand(p)?, *ok, *m))).collect(), tline: longhand("text-decoration-line"), owidth: longhand("outline-width"), collapse: longhand("white-space-collapse"), display: longhand("display"), family: longhand("font-family"), tdur: longhand("transition-duration"), tprop: longhand("transition-property"),
             tf: ["transform", "rotate", "translate", "scale"].iter().filter_map(|p| Some((*p, longhand(p)?))).collect(), watched: WATCHED.iter().filter_map(|p| Some((*p, longhand(p)?))).collect(), ..Default::default() }
     }
     /// Looks at every element that is shown. A transition is compared with what the element had the last time.
@@ -124,6 +129,10 @@ impl Checker {
                     for (l, ok, m) in &self.rules {
                         let v = get(*l);
                         if m.ends_with("counters") && v.split(' ').step_by(2).all(|name| name == "list-item" || name == "none") { continue; }
+                        // inherited or without effect unless the element has the thing they style
+                        if m.ends_with("list-style-type") && !display.contains("list-item") { continue; }
+                        if m.ends_with("text-decoration-style") && self.tline.map(get).is_none_or(|l| l == "none") { continue; }
+                        if m.ends_with("outline-style") && self.owidth.map(get).is_none_or(|w| w == "0px") { continue; }
                         if !v.split(", ").all(|p| ok.contains(&p)) { self.found.insert(format!("{m} on {}", whose())); }
                     }
                     for (p, l) in &self.tf { let v = get(*l); if v != "none" && three_d(p, &v) { self.found.insert(format!("css: 3D transform on {}", whose())); } }
@@ -133,6 +142,7 @@ impl Checker {
                     if t.content.trim().is_empty() { continue; }
                     let Some(cv) = n.parent.and_then(|p| doc.get_node(p)).and_then(|p| p.primary_styles()) else { continue };
                     let family = self.family.map(|l| cv.computed_value_to_string(PropertyDeclarationId::Longhand(l))).unwrap_or_default();
+                    if t.content.contains('\t') && self.collapse.map(|l| cv.computed_value_to_string(PropertyDeclarationId::Longhand(l))).is_some_and(|c| c != "collapse") { self.found.insert("text: a tab in text that keeps its white space".into()); }
                     let names: Vec<String> = family.split(',').map(|x| x.trim().trim_matches('"').trim_matches('\'').to_lowercase()).collect();
                     let faces: Vec<&skia_safe::Typeface> = fonts.faces.iter().filter(|f| names.contains(&f.0)).map(|f| &f.1).collect();
                     if faces.is_empty() { self.found.insert(format!("font: no font file in the page for font-family {family}")); continue; }

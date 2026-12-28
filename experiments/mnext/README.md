@@ -23,6 +23,8 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   -14 LUFS in two linear passes (`--loudness measure` skips that) and put under the pictures as AAC, the pictures
   copied. On a 2 s scene with two files the result has the level of Mosio's own mix of the same project (RMS within
   0.1 %; the samples differ by 1.2 % RMS after AAC). Clips with trims, rates and fades are not done.
+- **`fetch`** reads files of the project (`Response`, `Blob`), `createImageBitmap` makes an image of one, and an
+  element scrolls (`scrollTo`, `scrollLeft`, `scrollTop`; a smooth scroll is a finding).
 - **ES modules** (`<script type=module>`, relative imports, import maps) are loaded by V8.
 - **ICU's data** is in the binary (10 MB), so `Intl` formats and segments text as Chromium does.
 - **One opened page, one copy of the process per core** (`--workers N`): the page is opened and its scripts run once,
@@ -68,20 +70,35 @@ exit code is 3 (4 when a worker died). The caller renders that page with Chromiu
 | Looked for | How |
 | --- | --- |
 | CSS the engine did not understand: a property, a value, a rule, a selector | Stylo's parse errors, which the patch now reports, `-webkit-` properties included. Properties no frame shows (`cursor`, `user-select`, scroll bars, other engines' prefixes) are let through |
-| CSS it understands and does not draw: `float`, columns, `writing-mode`, `perspective`, `preserve-3d`, a transform out of the plane, `background-blend-mode`, `box-decoration-break`, counters, tables | The computed style of every shown element, on each frame whose document changed |
+| CSS it understands and does not draw: `float`, columns, `writing-mode`, `perspective`, `preserve-3d`, a transform out of the plane, `background-blend-mode`, `box-decoration-break`, counters, tables, `position: sticky`, `border-image`, list markers other than the plain ones, underlines and outlines that are not solid, a tab in preformatted text | The computed style of every shown element, on each frame whose document changed |
 | `iframe`, `object`, `embed`, form controls | The same walk |
+| Canvas text in a family no font file was given for; canvas text drawn while the page loads by a page that did not wait for its fonts, and left as it is (Chromium shows a font of the machine there) | Where the text is drawn |
 | Text in a font the page did not bring, or a character its fonts have no glyph for (emoji, CJK, Arabic without a font file) | Each text node against the files of the page's `@font-face` rules and `--font` |
-| A script that throws, a promise rejected with no handler, a script, module, image or style sheet that is not there, a URL outside the project | Where each is loaded |
+| A script that throws, a `TypeError` or `ReferenceError` the page caught and logged, a promise rejected with no handler, a script, module, image or style sheet that is not there, a URL outside the project | Where each is loaded |
 | What the shim does not have (`canvas.toDataURL`, waiting for an `element.animate` animation to finish, ...) | Where each is called |
 
 The first frame is looked at before anything is drawn or encoded, so most pages are refused in well under a second.
 `--check` looks at nine frames across the video and renders nothing. `--allow <start of a line>[,...]` accepts
 findings (`--allow "font:"`, `--allow all`), for a difference the author has looked at and does not mind.
 
-Of 61 one-feature pages rendered in both engines, 21 are refused, each naming its feature, and the 40 that render
-have a worst frame of SSIM 0.987 or more. Before the checks, 20 of the 61 rendered wrong with an empty list. The walk costs under
-0.2 ms a frame on the scenes here. What it cannot see is a difference nobody has found yet: the list above is what
-those 61 pages and the scenes below turned up, not a proof.
+Of 61 one-feature pages rendered in both engines, 29 are refused, each naming its feature, and the 32 that render
+have a worst frame of SSIM 0.996 or more and no 64x64 part of a frame under 0.86. Before the checks, 20 of the 61
+rendered wrong with an empty list. The walk costs under 0.2 ms a frame on the scenes here.
+
+#### The guard: frames next to Chromium's
+
+What the walk cannot see is a difference nobody has found yet. For that, `--guard <dir>` takes pictures of a few
+frames from Chromium (`mosio frames <project> --scene s --frames 0,45,89 --png-dir <dir>`; a PNG named by its
+frame) and compares each of those frames as it is drawn. Two numbers, both on luma with FFmpeg's windows: the SSIM
+of the frame (`--guard-min`, 0.97) and the lowest SSIM of a 64x64 part of it (`--guard-min-part`, 0.8). The second
+is the one that finds things: a wrong list marker moves the frame's SSIM from 0.999 to 0.993 and the part's to 0.60.
+A frame under either ends the render like any finding, and the result lists what was measured in `guard`.
+
+Run on the 61 pages with everything allowed, the part number put every page then known to be wrong at 0.62 or
+less, every page then known to be right at 0.86 or more, and eight pages that had passed the walk in between or
+below: `position: sticky`, `border-image`, roman list markers, the marker of `details`, a tab in `pre`, a wavy
+underline, a dashed outline, canvas text in a font of the machine. Those eight are now findings of the walk. The
+cost is Chromium for the frames the caller picks, so a handful per scene, not the scene.
 
 `scripts/cmp.sh <scene> <js>` evaluates one expression in mnext and in Chromium (needs Playwright), which is how the
 layout differences were found. `scripts/ssim.sh <scene> <reference.mp4>` compares a render frame by frame with a

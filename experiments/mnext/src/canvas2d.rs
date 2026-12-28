@@ -14,9 +14,11 @@ struct Gradient { kind: [f32; 7], stops: Vec<(f32, Color4f)> }
 #[derive(Clone)]
 struct State {
     fill: Style, stroke: Style, line_width: f32, cap: sk::PaintCap, join: sk::PaintJoin, miter: f32, dash: Vec<f32>, dash_offset: f32,
-    alpha: f32, blend: BlendMode, shadow_color: Color4f, shadow_blur: f32, shadow_offset: (f32, f32), font: Font, align: u8, baseline: u8,
+    alpha: f32, blend: BlendMode, shadow_color: Color4f, shadow_blur: f32, shadow_offset: (f32, f32), font: Font, align: u8, baseline: u8, /* families of the font when none has a file */ nofont: Option<String>,
 }
 
+/// Canvas text asked for in a family no font file was given for: Chromium would take a font of the machine.
+pub static MISSING_FONTS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 pub struct Fonts { faces: Vec<(String, i32, Typeface)> }
 impl Fonts {
     pub fn new(files: &[Vec<u8>]) -> Self {
@@ -25,7 +27,8 @@ impl Fonts {
         Fonts { faces }
     }
     /// A CSS font shorthand as canvas takes it: `[style] [weight] <size>px <family>[, ...]`.
-    fn font(&self, css: &str) -> Option<Font> {
+    /// The font, and the families asked for when none of them has a font file (the first file is used then).
+    fn font(&self, css: &str) -> Option<(Font, Option<String>)> {
         let mut weight = 400;
         let mut size = None;
         let mut rest = "";
@@ -43,13 +46,14 @@ impl Fonts {
         let face = rest.split(',').map(|f| f.trim().trim_matches(|c| c == '"' || c == '\'').to_lowercase()).find_map(|fam| {
             self.faces.iter().filter(|f| f.0 == fam).min_by_key(|f| (f.1 - weight).abs()).map(|f| f.2.clone())
         });
+        let missing = face.is_none().then(|| rest.trim().to_string());
         let face = face.or_else(|| self.faces.first().map(|f| f.2.clone())).or_else(|| FontMgr::new().legacy_make_typeface(None, Default::default()))?;
         let mut font = Font::new(face, size);
         font.set_subpixel(true);
         font.set_edging(sk::font::Edging::AntiAlias);
         font.set_hinting(sk::FontHinting::None);
         font.set_linear_metrics(true);
-        Some(font)
+        Some((font, missing))
     }
 }
 
@@ -89,7 +93,7 @@ impl Canvas2D {
         let st = State {
             fill: Style::Color(black), stroke: Style::Color(black), line_width: 1.0, cap: sk::PaintCap::Butt, join: sk::PaintJoin::Miter, miter: 10.0, dash: vec![], dash_offset: 0.0,
             alpha: 1.0, blend: BlendMode::SrcOver, shadow_color: Color4f::new(0.0, 0.0, 0.0, 0.0), shadow_blur: 0.0, shadow_offset: (0.0, 0.0),
-            font: fonts.font("10px sans-serif").unwrap_or_default(), align: 0, baseline: 0,
+            font: fonts.font("10px sans-serif").map(|f| f.0).unwrap_or_default(), align: 0, baseline: 0, nofont: Some("sans-serif".into()),
         };
         Canvas2D { surface, w, h, sw, sh, scale, path: PathBuilder::new(), st, stack: vec![], gradients: HashMap::new(), dirty: true, unsup: vec![] }
     }
@@ -297,7 +301,7 @@ impl Canvas2D {
                 52 => { self.st.shadow_color = color(&strs[buf[a] as usize]); 1 }
                 53 => { self.st.shadow_blur = f(a); 1 }
                 54 => { self.st.shadow_offset = (f(a), f(a + 1)); 2 }
-                55 => { if let Some(font) = fonts.font(&strs[buf[a] as usize]) { self.st.font = font; } 1 }
+                55 => { if let Some((font, missing)) = fonts.font(&strs[buf[a] as usize]) { self.st.font = font; self.st.nofont = missing; } 1 }
                 56 => { self.st.align = buf[a] as u8; 1 }
                 57 => { self.st.baseline = buf[a] as u8; 1 }
                 60 => { self.gradients.insert(buf[a] as u32, Gradient { kind: [0.0, f(a + 1), f(a + 2), f(a + 3), f(a + 4), 0.0, 0.0], stops: vec![] }); 5 }
@@ -311,6 +315,7 @@ impl Canvas2D {
                     let (_, m) = font.metrics();
                     let x = f(a + 1) - match self.st.align { 1 => width / 2.0, 2 => width, _ => 0.0 };
                     let y = f(a + 2) + match self.st.baseline { 1 => -m.ascent, 2 => -(m.ascent + m.descent) / 2.0, 3 => -m.descent, _ => 0.0 };
+                    if let Some(fam) = &self.st.nofont { let mut m = MISSING_FONTS.lock().unwrap(); let what = format!("font: no font file for the canvas font {fam}"); if !m.contains(&what) { m.push(what); } }
                     self.draw(op == 71, |c, p| { c.draw_str(text, (x, y), &font, p); });
                     4
                 }

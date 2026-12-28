@@ -3,6 +3,7 @@
 //!   mnext <scene.html> --project <dir> --lib <dir> --size WxH --fps N --frames N [--font f]... [--out f.mp4] [--crf N]
 mod canvas2d;
 mod check;
+mod guard;
 mod media;
 mod gl;
 mod gpu;
@@ -215,6 +216,7 @@ impl State {
         self.unsup.extend(MISSING_SCRIPTS.with(|m| std::mem::take(&mut *m.borrow_mut())));
         self.unsup.extend(REJECTED.with(|r| r.borrow_mut().drain(..).map(|x| format!("script error: unhandled promise rejection: {}", x.1)).collect::<Vec<_>>()));
         self.unsup.extend(std::mem::take(&mut self.check.found));
+        self.unsup.append(&mut canvas2d::MISSING_FONTS.lock().unwrap());
         self.unsup.sort(); self.unsup.dedup();
         if self.allow.iter().any(|a| a == "all") { return vec![]; }
         self.unsup.iter().filter(|u| !self.allow.iter().any(|a| u.starts_with(a.as_str()))).cloned().collect()
@@ -296,6 +298,8 @@ impl State {
             }
             "newtext" => { let mut m = self.doc.mutate(); let n = m.create_text_node(b); drop(m); self.place(n, a); n.as_u64().to_string() }
             "move" => { let mut m = self.doc.mutate(); m.remove_node(id()); drop(m); self.place(id(), b); String::new() }
+            "scroll" => { self.fresh(); let (x, y) = b.split_once(',').map(|(x, y)| (x.parse().unwrap_or(0.0), y.parse().unwrap_or(0.0))).unwrap_or((0.0, 0.0)); self.doc.scroll_to(id(), x, y, blitz_dom::ScrollBehavior::Instant); self.dirty = true; String::new() }
+            "scrolled" => { self.doc.get_node(id()).map(|n| { let o = n.scroll_offset(); format!("{},{}", o.x, o.y) }).unwrap_or("0,0".into()) }
             "remove" => { let mut m = self.doc.mutate(); m.remove_node(id()); drop(m); self.dirty = true; String::new() }
             "unsup" => { self.unsup.push(a.to_string()); String::new() }
             "log" => { if a != "log" || std::env::var("MNEXT_LOG").is_ok() { eprintln!("[page {a}] {b}"); } String::new() }
@@ -322,6 +326,12 @@ fn mediacall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, m
     let cmd = args.get(0).to_rust_string_lossy(scope);
     let s = |i, scope: &mut v8::HandleScope| args.get(i).to_rust_string_lossy(scope);
     let n = |i, scope: &mut v8::HandleScope| args.get(i).number_value(scope).unwrap_or(-1.0);
+    if cmd == "bytes" {
+        // a file of the project, for fetch(); what is missing or outside the project is recorded by Files
+        let p = st.file(&s(1, scope));
+        if let Ok(b) = std::fs::read(&p) { let store = v8::ArrayBuffer::new_backing_store_from_vec(b).make_shared(); rv.set(v8::ArrayBuffer::with_backing_store(scope, &store).into()); }
+        return;
+    }
     let out = match cmd.as_str() {
         "img" => { let p = st.file(&s(1, scope)); st.media.pic(&p).map(|i| format!("{},{},{}", st.media.pics[i].w, st.media.pics[i].h, i)).unwrap_or_default() }
         "video" => { let p = st.file(&s(1, scope)); st.media.probe(&p).map(|(w, h, d, sound)| format!("{w},{h},{d},{}", sound as u8)).unwrap_or_default() }
@@ -772,9 +782,10 @@ fn main() {
         for k in 0..workers { let _ = std::fs::remove_file(seg(k)); let _ = std::fs::remove_file(format!("{}.json", seg(k))); }
         let _ = std::fs::remove_file(&list);
         let sum = |key: &str| parts.iter().map(|p| p[key].as_f64().unwrap_or(0.0)).sum::<f64>();
+        let seen: Vec<Value> = parts.iter().flat_map(|p| p["guard"].as_array().cloned().unwrap_or_default()).collect();
         for p in &parts { for u in p["notes"].as_array().into_iter().flatten() { if let Some(u) = u.as_str() { note(u.to_string()); } } }
         for p in &parts { for u in p["unsupported"].as_array().into_iter().flatten() { if let Some(u) = u.as_str() { st().unsup.push(u.to_string()); } } }
-        stats = json!({ "workers": workers, "failed_workers": failed, "joined": ok, "drawn": sum("drawn"), "media_ms": sum("media_ms"), "script_ms": sum("script_ms"), "resolve_ms": sum("resolve_ms"), "paint_ms": sum("paint_ms"), "encode_ms": sum("encode_ms"), "canvas_ms": sum("canvas_ms"), "own_page_per_worker": !fork });
+        stats = json!({ "workers": workers, "failed_workers": failed, "joined": ok, "drawn": sum("drawn"), "media_ms": sum("media_ms"), "script_ms": sum("script_ms"), "resolve_ms": sum("resolve_ms"), "paint_ms": sum("paint_ms"), "encode_ms": sum("encode_ms"), "canvas_ms": sum("canvas_ms"), "own_page_per_worker": !fork, "guard": seen });
     }
     let st = st();
     let blocking = st.blocking();
@@ -924,6 +935,10 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
             st.fresh();
         }
     }
+    let args: Vec<String> = std::env::args().collect();
+    let arg = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
+    let mut guard = arg("--guard").map(|d| guard::Guard::open(std::path::Path::new(&d), arg("--guard-min").and_then(|v| v.parse().ok()).unwrap_or(0.97), arg("--guard-min-part").and_then(|v| v.parse().ok()).unwrap_or(0.8)))
+        .and_then(|g| g.map_err(|e| st().unsup.push(format!("guard: {e}"))).ok());
     let resolve0 = st().resolve_ms;
     for f in lo..hi {
         let t0 = Instant::now();
@@ -991,6 +1006,7 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
             t_paint += t2.elapsed().as_secs_f64() * 1e3;
             drawn += 1;
         }
+        if let Some(g) = guard.as_mut() { if let Err(e) = g.frame(f, &buf, w, h) { st.unsup.push(e); } }
         let t3 = Instant::now();
         if let Some(e) = enc.as_mut() { e.stdin.as_mut().unwrap().write_all(&buf).unwrap(); }
         t_enc += t3.elapsed().as_secs_f64() * 1e3;
@@ -999,6 +1015,6 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
     if let Some(mut e) = enc { drop(e.stdin.take()); e.wait().unwrap(); }
     t_enc += t3.elapsed().as_secs_f64() * 1e3;
     let _ = st().blocking();
-    json!({ "notes": *NOTES.lock().unwrap(), "webgpu_ms": st().gpu.as_ref().map(|g| g.ms).unwrap_or(0.0), "unsupported": st().unsup, "check_ms": st().check.ms, "drawn": drawn, "script_ms": t_script, "resolve_ms": st().resolve_ms - resolve0, "paint_ms": t_paint, "encode_ms": t_enc, "canvas_ms": st().canvas_ms, "media_ms": st().media_ms,
+    json!({ "guard": guard.map(|g| g.seen).unwrap_or_default(), "notes": *NOTES.lock().unwrap(), "webgpu_ms": st().gpu.as_ref().map(|g| g.ms).unwrap_or(0.0), "unsupported": st().unsup, "check_ms": st().check.ms, "drawn": drawn, "script_ms": t_script, "resolve_ms": st().resolve_ms - resolve0, "paint_ms": t_paint, "encode_ms": t_enc, "canvas_ms": st().canvas_ms, "media_ms": st().media_ms,
         "still_frames": still_frames, "still_built": still_built, "still_share": if all_cmds > 0 { still_cmds as f64 / all_cmds as f64 } else { 0.0 } })
 }

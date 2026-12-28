@@ -8,6 +8,8 @@
   class ImageData { constructor(a, b, c) { if (typeof a === 'number') { this.width = a; this.height = b; this.data = new Uint8ClampedArray(a * b * 4); } else { this.data = a; this.width = b; this.height = c || a.length / 4 / b; } this.colorSpace = 'srgb'; } }
   g.ImageData = ImageData;
   class CanvasGradient { constructor(cx, id) { this.__cx = cx; this.__id = id; } addColorStop(o, c) { this.__cx.__p(63, this.__id, o, this.__cx.__s(String(c))); } }
+  const early = new Set();
+  g.__hooks.push(() => { if (g.__loading) return; for (const cx of early) if (cx.__earlyText && cx.canvas.__id >= 0) unsup('canvas: text drawn while the page loads, before it waited for its fonts (document.fonts.ready), and not drawn again: Chromium shows it in a font of the machine'); early.clear(); });
   class CanvasRenderingContext2D {
     constructor(canvas) {
       this.canvas = canvas; this.__cid = nextId++; this.__buf = new Float64Array(16384); this.__n = 0; this.__strs = []; this.__smap = new Map(); this.__stack = [];
@@ -15,7 +17,7 @@
         shadowColor: 'rgba(0, 0, 0, 0)', shadowBlur: 0, shadowOffsetX: 0, shadowOffsetY: 0, font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', dash: [], imageSmoothingEnabled: true, filter: 'none' };
       contexts.push(this);
     }
-    __p(...a) { if (this.__n + a.length > this.__buf.length) this.__flush(); for (let i = 0; i < a.length; i++) this.__buf[this.__n++] = a[i]; }
+    __p(...a) { if (this.__earlyText && !g.__loading) this.__earlyText = false; if (this.__n + a.length > this.__buf.length) this.__flush(); for (let i = 0; i < a.length; i++) this.__buf[this.__n++] = a[i]; }
     __s(s) { let i = this.__smap.get(s); if (i === undefined) { i = this.__strs.length; this.__strs.push(s); this.__smap.set(s, i); } return i; }
     __flush() {
       const c = this.canvas;
@@ -34,7 +36,11 @@
     fill(a) { if (a && typeof a === 'object') return unsup('Path2D'); this.__p(30, a === 'evenodd' ? 1 : 0); } stroke(a) { if (a) return unsup('Path2D'); this.__p(31); }
     clip(a) { if (a && typeof a === 'object') return unsup('Path2D'); this.__p(32, a === 'evenodd' ? 1 : 0); }
     fillRect(x, y, w, h) { this.__p(33, x, y, w, h); } strokeRect(x, y, w, h) { this.__p(34, x, y, w, h); } clearRect(x, y, w, h) { this.__p(35, x, y, w, h); }
-    fillText(t, x, y, m) { this.__p(70, this.__s(String(t)), x, y, m === undefined ? -1 : m); } strokeText(t, x, y, m) { this.__p(71, this.__s(String(t)), x, y, m === undefined ? -1 : m); }
+    // Chromium fetches a web font when it is first used: text drawn while the page loads, by a page that has not waited
+    // for its fonts, is in a fallback font there and in the page's font here. It matters when that drawing is what a
+    // frame shows: the canvas is in the page and nothing was drawn on it again by the end of the first frame.
+    __early() { if (g.__loading && !g.__fontsAsked) { this.__earlyText = true; early.add(this); } }
+    fillText(t, x, y, m) { this.__early(); this.__p(70, this.__s(String(t)), x, y, m === undefined ? -1 : m); } strokeText(t, x, y, m) { this.__early(); this.__p(71, this.__s(String(t)), x, y, m === undefined ? -1 : m); }
     measureText(t) { this.__flush(); const [w, asc, desc] = host('measure', this.__cid, String(t)).split(',').map(Number);
       return { width: w, actualBoundingBoxAscent: asc, actualBoundingBoxDescent: desc, fontBoundingBoxAscent: asc, fontBoundingBoxDescent: desc, actualBoundingBoxLeft: 0, actualBoundingBoxRight: w }; }
     createLinearGradient(a, b, c, d) { const id = nextGrad++; this.__p(60, id, a, b, c, d); return new CanvasGradient(this, id); }

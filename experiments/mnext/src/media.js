@@ -42,6 +42,34 @@
   g.Image = function Image(w, h) { const e = document.createElement('img'); if (w != null) e.setAttribute('width', String(w)); if (h != null) e.setAttribute('height', String(h)); return e; };
   g.Image.prototype = E;
 
+  // fetch of a file of the project, and the image a page makes from what it fetched
+  const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', json: 'application/json', js: 'text/javascript', css: 'text/css', html: 'text/html', txt: 'text/plain',
+    glb: 'model/gltf-binary', gltf: 'model/gltf+json', bin: 'application/octet-stream', wasm: 'application/wasm', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', wav: 'audio/wav', woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf' };
+  const text = (buf) => new TextDecoder().decode(buf);
+  class Blob { constructor(parts, o) { this.__parts = parts || []; this.type = (o && o.type) || ''; this.__url = (o && o.__url) || null; this.size = this.__parts.reduce((n, p) => n + (p.byteLength ?? p.size ?? String(p).length), 0); }
+    async arrayBuffer() { const out = new Uint8Array(this.size); let at = 0; for (const p of this.__parts) { const b = typeof p === 'string' ? new TextEncoder().encode(p) : p instanceof Blob ? new Uint8Array(await p.arrayBuffer()) : new Uint8Array(p.buffer || p, p.byteOffset || 0, p.byteLength); out.set(b, at); at += b.length; } return out.buffer; }
+    async text() { return text(await this.arrayBuffer()); }
+    slice() { host('unsup', 'Blob.slice'); return this; } }
+  if (!g.Blob) g.Blob = Blob;
+  class Response { constructor(buf, url, ok) { this.__b = buf; this.url = url; this.ok = ok; this.status = ok ? 200 : 404; this.statusText = ok ? 'OK' : 'Not Found'; this.bodyUsed = false; this.redirected = false; this.type = 'basic';
+      const type = MIME[(url.split(/[?#]/)[0].split('.').pop() || '').toLowerCase()] || 'application/octet-stream', len = String(buf ? buf.byteLength : 0);
+      this.headers = { get: (k) => ({ 'content-type': type, 'content-length': len })[String(k).toLowerCase()] ?? null, has: (k) => ['content-type', 'content-length'].includes(String(k).toLowerCase()), forEach() {} }; this.__type = type; }
+    async arrayBuffer() { return this.__b ? this.__b.slice(0) : new ArrayBuffer(0); } async text() { return this.__b ? text(this.__b) : ''; } async json() { return JSON.parse(await this.text()); }
+    async blob() { return new Blob(this.__b ? [this.__b] : [], { type: this.__type, __url: this.url }); } clone() { return new Response(this.__b, this.url, this.ok); }
+    get body() { host('unsup', 'fetch: reading a response as a stream'); return null; } }
+  g.Response = Response;
+  g.fetch = (input, o) => { const url = String(input && input.url ? input.url : input);
+    if (o && o.method && String(o.method).toUpperCase() !== 'GET') { host('unsup', 'network: fetch with ' + o.method); return Promise.reject(new TypeError('Failed to fetch')); }
+    if (/^data:/.test(url)) { host('unsup', 'fetch of a data: URL'); return Promise.reject(new TypeError('Failed to fetch')); }
+    const buf = host('bytes', url); return Promise.resolve(new Response(buf || null, url, !!buf)); };
+  // The image is the file's, decoded when it is first drawn: no cropping, flipping or resizing at this step.
+  g.createImageBitmap = (src, a, b, c, d, e) => { const o = typeof a === 'object' ? a : e;
+    if (typeof a === 'number' || (o && ((o.imageOrientation && o.imageOrientation !== 'from-image' && o.imageOrientation !== 'none') || o.resizeWidth || o.resizeHeight))) host('unsup', 'createImageBitmap with a crop, a flip or a new size');
+    if (src && src.__url) { const img = document.createElement('img'); img.setAttribute('src', src.__url); return info(img) ? Promise.resolve(img) : Promise.reject(new DOMException('The source image could not be decoded.', 'InvalidStateError')); }
+    if (src && isMedia(src) && info(src)) return Promise.resolve(src);
+    host('unsup', 'createImageBitmap of ' + (src && src.__tag ? 'a ' + src.__tag : src && src.constructor ? src.constructor.name : typeof src)); return Promise.reject(new TypeError('createImageBitmap: unsupported source')); };
+  E.close = function () {};
+
   const clipOf = (v, s) => { if (!v.hasAttribute('data-start')) return { on: true, at: s };
     const st = +v.getAttribute('data-start') || 0, du = v.hasAttribute('data-duration') ? +v.getAttribute('data-duration') : Infinity;
     const rate = +v.getAttribute('data-playback-rate') > 0 ? +v.getAttribute('data-playback-rate') : 1;
