@@ -73,7 +73,9 @@ pub fn export(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, progr
     let plan = plan;
     // scenes needed by any missed window whose frames are not cached
     let mut need_scenes = BTreeSet::new();
-    for &wi in &misses {
+    // the first missed window (as a position in `misses`) that shows each scene: the order scenes are rendered in
+    let mut first_use: HashMap<usize, usize> = HashMap::new();
+    for (mi, &wi) in misses.iter().enumerate() {
         if let Some(pr) = &prep {
             // fast mode: only what the hybrid windows need (the sticker runs are counted below)
             if pr.kinds[wi].as_ref().is_some_and(|k| matches!(k, fast::Kind::Fast(_))) {
@@ -89,10 +91,13 @@ pub fn export(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, progr
                 match l {
                     LayerRef::Html { scene, .. } => {
                         need_scenes.insert(scene);
+                        first_use.entry(scene).or_insert(mi);
                     }
                     LayerRef::HtmlBlend { a, b, .. } => {
                         need_scenes.insert(a);
                         need_scenes.insert(b);
+                        first_use.entry(a).or_insert(mi);
+                        first_use.entry(b).or_insert(mi);
                     }
                     _ => {}
                 }
@@ -169,8 +174,11 @@ pub fn export(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, progr
     // compositor threads per window worker: the cores left per worker, so windows do not oversubscribe
     crate::composite::set_threads((cpus / wworkers).max(1));
     let server = if unit_count == 0 { None } else { Some(AssetServer::start(dir, &env.lib_dir, opts.delays.clone(), &env.renders)?) };
-    let scene_queue: Mutex<VecDeque<usize>> =
-        Mutex::new(if use_fast { (0..fast_jobs.len()).collect() } else { scene_jobs.keys().copied().collect() });
+    let scene_queue: Mutex<VecDeque<usize>> = Mutex::new(if use_fast {
+        (0..fast_jobs.len()).collect()
+    } else {
+        scene_order(scene_jobs.keys().copied(), &first_use, misses.len(), wworkers)
+    });
     let fast_jobs = &fast_jobs;
     // the audio mix (and its loudness passes) does not depend on any picture: it runs beside the scenes and windows
     let audio_job = || -> Result<Mixed> {
@@ -240,8 +248,10 @@ pub fn export(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, progr
                 }
             }));
         }
-        for _ in 0..wworkers {
+        for wk in 0..wworkers {
             let sh = &sh;
+            // this worker's run of consecutive windows: its decoders read each clip straight through
+            let run = window_run(&misses, wk, wworkers);
             s.spawn(move || {
                 let mut wm = WorkerMedia { videos: HashMap::new() };
                 let mut prof = HProfile::default();
@@ -259,7 +269,7 @@ pub fn export(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, progr
                     }
                 };
                 while !sh.stopped() {
-                    let Some(i) = sh.queue.lock_or_recover().pop_front() else { break };
+                    let Some(i) = take_window(&mut sh.queue.lock_or_recover(), run) else { break };
                     match render_window(sh, i, &mut wm, &mut prof) {
                         Ok(WindowOut::Done(e)) => {
                             sh.done.lock_or_recover().insert(i, e);

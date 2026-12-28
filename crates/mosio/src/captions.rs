@@ -589,6 +589,17 @@ fn word_events(c: &CaptionTrack, pages: &[Cue], off_us: i64, out: &mut String) {
     }
 }
 
+/// The filters around `ass` that move an ASS/SSA track by its offset (each with its leading comma; empty without an
+/// offset): the frames pass libass on shifted timestamps and get their own back. `setpts` drops the stream's frame
+/// rate, and FFmpeg would then write its default 25 fps and drop frames to fit, so `fps` states the rate again (the
+/// timestamps are whole frames: it passes every frame).
+fn offset_filters(offset_frames: i32, fps: u32) -> (String, String) {
+    if offset_frames == 0 {
+        return (String::new(), String::new());
+    }
+    (format!(",setpts=PTS-{offset_frames}/TB/{fps}"), format!(",setpts=PTS+{offset_frames}/TB/{fps},fps={fps}"))
+}
+
 /// Cues visible in global frames [f0, f1) (after the track's frame offset).
 pub fn cues_in(cues: &[Cue], fps: u32, offset_frames: i32, f0: u64, f1: u64) -> Vec<Cue> {
     let off = offset_frames as i64 * 1_000_000 / fps as i64;
@@ -835,8 +846,7 @@ fn prepare_scaled(dir: &Path, c: &CaptionTrack, layout: (u32, u32), raster: (u32
     let text = read_caption(&dir.join(&c.src))?;
     let (script, shift, unshift) = if is_ass(&c.src) {
         check_ass(&text)?;
-        let sh = if c.offset_frames != 0 { format!(",setpts=PTS-{}/TB/{fps}", c.offset_frames) } else { String::new() };
-        let un = if c.offset_frames != 0 { format!(",setpts=PTS+{}/TB/{fps}", c.offset_frames) } else { String::new() };
+        let (sh, un) = offset_filters(c.offset_frames, fps);
         (text, sh, un)
     } else {
         let script = ass_script(c, &cues_from_text(c, &text, w, h)?, w, h, fps);
@@ -955,6 +965,14 @@ mod tests {
         let vtt = "WEBVTT\n\n00:01.000 --> 00:02.000 align:center\nHi\n";
         assert_eq!(parse(vtt).unwrap()[0].start_us, 1_000_000);
         assert!(parse("1\n00:00:02,000 --> 00:00:01,000\nx\n").is_err());
+    }
+
+    #[test]
+    fn an_offset_track_keeps_the_frame_rate() {
+        assert_eq!(offset_filters(0, 30), (String::new(), String::new()));
+        // the rate is stated again after the pair: without it a 30 fps render came out with 25 fps worth of frames
+        assert_eq!(offset_filters(15, 30), (",setpts=PTS-15/TB/30".into(), ",setpts=PTS+15/TB/30,fps=30".into()));
+        assert_eq!(offset_filters(-15, 24).1, ",setpts=PTS+-15/TB/24,fps=24");
     }
 
     #[test]
