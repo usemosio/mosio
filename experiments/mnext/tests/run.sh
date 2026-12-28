@@ -5,8 +5,10 @@
 # lossless: the reference, kept in tests/.ref) and by mnext, and the worst frame's SSIM is compared with
 # tests/expected.tsv. "none" there means mnext refuses the case. A case that got worse fails the run.
 #   MOSIO=<mosio binary>  MNEXT=<mnext binary>  MOSIO_HOME=<dir with lib/>  MNEXT_GL=<dir with ANGLE>  JOBS=3
+# Chromium does not always seek a <video> to the same frame twice: delete a case's file in tests/.ref and
+# run again before believing that a case with footage got worse.
 # Files a case shares with others are in tests/blobs under their hash (assets.tsv says where they go); a
-# file over 1 MB or a system font is not in the repository and its cases are skipped.
+# video over 1 MB or a system font is not in the repository and its cases are skipped.
 cd "$(dirname "$0")"; HERE=$PWD
 UPDATE=; [ "$1" = --update ] && { UPDATE=1; shift; }
 export FILTER=${1:-} HERE MOSIO=${MOSIO:-mosio} MNEXT=${MNEXT:-$HERE/../target/release/mnext}

@@ -102,7 +102,7 @@ w_canvas/repro/maxwidth	0.9192
 w_canvas/repro/offscreen_ctx	0.9756
 w_canvas/repro/offscreen_parts	none
 w_canvas/repro/p0	0.9638
-w_canvas/repro/p1	0.8567
+w_canvas/repro/p1	0.8538
 w_canvas/repro/p2	0.8684
 w_canvas/repro/path2d	none
 w_canvas/repro/pattern_canvas	none
@@ -298,9 +298,9 @@ w_media/r_imageset	0.8544
 w_media/r_orient	none
 w_media/r_pattern_img	none
 w_media/r_picture	0.7415
-w_media/r_poster	0.8672
+w_media/r_poster	0.9051
 w_media/r_srcsetw	0.8285
-w_media/r_startt	0.9476
+w_media/r_startt	0.9489
 w_media/r_svg0	0.9517
 w_media/r_vp9alpha	0.6543
 w_media/r_vp9color	0.9876
@@ -314,7 +314,7 @@ w_media/s05_kenburns	0.9935
 w_media/s06_collage	0.9869
 w_media/s07_product	0.9947
 w_media/s08_filters	0.9629
-w_media/s09_picture	0.7961
+w_media/s09_picture	0.8113
 w_media/s10_fullbleed	0.9718
 w_media/s11_sequence	0.7577
 w_media/s12_split	0.9100
@@ -473,7 +473,7 @@ w_xform/dissolve	0.9931
 w_xform/dommatrix	none
 w_xform/flip	0.9924
 w_xform/footage	none
-w_xform/footage_b	0.9899
+w_xform/footage_b	0.9663
 w_xform/glass	0.9931
 w_xform/group3d	0.9380
 w_xform/gsapx	none
