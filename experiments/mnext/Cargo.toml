@@ -41,3 +41,4 @@ blitz-dom = { path = "vendor/blitz-dom" }
 taffy = { path = "vendor/taffy" }
 stylo_taffy = { path = "vendor/stylo_taffy" }
 stylo = { path = "vendor/stylo" }
+parley = { path = "vendor/parley" }

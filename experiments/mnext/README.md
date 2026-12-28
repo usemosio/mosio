@@ -42,6 +42,15 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   -webkit-line-clamp: N` in one rule, which is rewritten to `display: flow-root; line-clamp: N`): the box is as
   high as its N lines and the last one ends in an ellipsis. Shadows and decorations of a line that is cut are
   still drawn for the whole line.
+- **Fonts of the machine** (`sans-serif`, `serif`, `monospace`, `system-ui`, emoji, a script the page has no font
+  for): asked of fontconfig (`fc-match`) the way Chromium on Linux asks. A generic name is the one family fontconfig
+  answers Arial, Times New Roman, Courier New or `system-ui` with; an emoji cluster takes the emoji font first; any
+  other missing letter or sign takes the one file fontconfig gives for that character, thickened or slanted by Skia
+  when the text is bold or italic and the file is not. Eight pages (emoji, emoji beside text signs, CJK, Arabic and
+  Hebrew, Cyrillic, Greek, Thai, Devanagari, the four generic names in four styles) match Chromium on the same
+  machine at 0.993 or more, worst part 0.84. As with Chromium, the picture then depends on the fonts installed: a
+  machine without `fc-match` or without the font gets the finding as before, and a family the page names but
+  does not bring (`Helvetica`) is still a finding. `MNEXT_SYSTEM_FONTS=0` turns it off.
 - **`fetch`** reads files of the project (`Response`, `Blob`), `createImageBitmap` makes an image of one, and an
   element scrolls (`scrollTo`, `scrollLeft`, `scrollTop`; a smooth scroll is a finding).
 - **ES modules** (`<script type=module>`, relative imports, import maps) are loaded by V8.
@@ -62,7 +71,7 @@ Chromium stays the judge: a scene counts as rendered when every frame matches a 
 Linux only (it forks). Needs `curl`, `patch`, FFmpeg on `PATH`, and the Rust toolchain.
 
 ```sh
-scripts/vendor.sh                      # fetch the six engine crates into vendor/ and patch them
+scripts/vendor.sh                      # fetch the seven engine crates into vendor/ and patch them
 cargo build --release
 
 target/release/mnext scenes/moderncss.html \
@@ -92,7 +101,7 @@ exit code is 3 (4 when a worker died). The caller renders that page with Chromiu
 | CSS it understands and does not draw: columns, `writing-mode`, `background-blend-mode`, `box-decoration-break`, counters, tables, `position: sticky`, `border-image`, list markers other than the plain ones, underlines and outlines that are not solid, a tab in preformatted text | The computed style of every shown element, on each frame whose document changed |
 | `iframe`, `object`, `embed`, form controls | The same walk |
 | Canvas text in a family no font file was given for; canvas text drawn while the page loads by a page that did not wait for its fonts, and left as it is (Chromium shows a font of the machine there) | Where the text is drawn |
-| Text in a font the page did not bring, or a character its fonts have no glyph for (emoji, CJK, Arabic without a font file) | Each text node against the files of the page's `@font-face` rules and `--font` |
+| Text in a family the page names but did not bring, or a character neither its fonts nor the machine's have a glyph for | Each text node against the files of the page's `@font-face` rules, `--font`, and the machine's fonts for generic names, emoji and other scripts |
 | A script that throws, a `TypeError` or `ReferenceError` the page caught and logged, a promise rejected with no handler, a script, module, image or style sheet that is not there, a URL outside the project | Where each is loaded |
 | What the shim does not have (`canvas.toDataURL`, waiting for an `element.animate` animation to finish, ...) | Where each is called |
 
@@ -100,8 +109,8 @@ The first frame is looked at before anything is drawn or encoded, so most pages 
 `--check` looks at nine frames across the video and renders nothing. `--allow <start of a line>[,...]` accepts
 findings (`--allow "font:"`, `--allow all`), for a difference the author has looked at and does not mind.
 
-Of 69 one-feature pages rendered in both engines, 23 are refused, each naming its feature, and the 46 that render
-have a worst frame of SSIM 0.992 or more and no 64x64 part of a frame under 0.89. Before the checks, 20 of the 61
+Of 73 one-feature pages rendered in both engines, 19 are refused, each naming its feature, and the 54 that render
+have a worst frame of SSIM 0.992 or more and no 64x64 part of a frame under 0.84. Before the checks, 20 of the 61
 rendered wrong with an empty list. The walk costs under 0.2 ms a frame on the scenes here.
 
 #### The guard: frames next to Chromium's
@@ -289,6 +298,10 @@ away stayed on screen. That was the Stylo bug in the patch notes below.
   context. blitz-paint: the stroke of text, the ellipsis (the glyph of the run's own font), lines after the clamp
   left out, and for `preserve-3d` the matrices of the open 3D scenes, the depth order and a second mark
   (`PROJECTION_OVER`) with which anyrender_skia puts a child's projection in the place of its parent's.
+- Parley (vendored for this one line): a cluster shown as emoji asks the emoji family before the page's families,
+  not after. blitz-dom: a generic family is the one family mnext names for it (fontique always puts the machine's
+  whole list after a generic family, so a missing sign came from whichever font had it). blitz-paint and
+  anyrender_skia: a bold the family does not have is drawn with Skia's fake bold (a third mark, `FAKE_BOLD`).
 - Stylo: an animation taken off an element after it finished with `fill-mode: forwards` or `both` left its last
   values on the element (the style was cascaded with them, and nothing asked for another cascade). The set is now
   marked when an animation is cancelled. The guard found this on the two-minute scene.

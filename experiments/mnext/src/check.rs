@@ -115,8 +115,10 @@ impl Checker {
                     let family = self.family.map(|l| cv.computed_value_to_string(PropertyDeclarationId::Longhand(l))).unwrap_or_default();
                     if t.content.contains('\t') && self.collapse.map(|l| cv.computed_value_to_string(PropertyDeclarationId::Longhand(l))).is_some_and(|c| c != "collapse") { self.found.insert("text: a tab in text that keeps its white space".into()); }
                     let names: Vec<String> = family.split(',').map(|x| x.trim().trim_matches('"').trim_matches('\'').to_lowercase()).collect();
-                    let faces: Vec<&skia_safe::Typeface> = fonts.faces.iter().filter(|f| names.contains(&f.0)).map(|f| &f.1).collect();
+                    // the files of the families that are named, then the machine's fallbacks ("*")
+                    let mut faces: Vec<&skia_safe::Typeface> = fonts.faces.iter().filter(|f| names.contains(&f.0)).map(|f| &f.1).collect();
                     if faces.is_empty() { self.found.insert(format!("font: no font file in the page for font-family {family}")); continue; }
+                    faces.extend(fonts.faces.iter().filter(|f| f.0 == "*").map(|f| &f.1));
                     for c in t.content.chars().filter(|c| !c.is_whitespace() && !c.is_control() && !matches!(*c, '\u{200b}'..='\u{200f}' | '\u{2060}' | '\u{fe0f}' | '\u{feff}')) {
                         let ok = *self.text_ok.entry((family.clone(), c)).or_insert_with(|| faces.iter().any(|f| f.unichar_to_glyph(c as i32) != 0));
                         if !ok { self.found.insert(format!("font: no glyph for {c} (U+{:04X}) in font-family {family}", c as u32)); }
