@@ -15,7 +15,6 @@ const RULES: &[(&str, &[&str], &str)] = &[
     ("column-count", &["auto"], "css: columns"),
     ("column-width", &["auto"], "css: columns"),
     ("writing-mode", &["horizontal-tb"], "css: writing-mode"),
-    ("animation-name", &["none"], "css: animation (@keyframes)"),
     ("perspective", &["none"], "css: perspective"),
     ("transform-style", &["flat"], "css: transform-style: preserve-3d"),
     ("-webkit-line-clamp", &["none"], "css: line-clamp"),
@@ -128,16 +127,6 @@ impl Checker {
                         if !v.split(", ").all(|p| ok.contains(&p)) { self.found.insert(format!("{m} on {}", whose())); }
                     }
                     for (p, l) in &self.tf { let v = get(*l); if v != "none" && three_d(p, &v) { self.found.insert(format!("css: 3D transform on {}", whose())); } }
-                    // a transition: fine while nothing it covers changes
-                    if let (Some(d), Some(tp)) = (self.tdur, self.tprop) {
-                        if get(d).split(", ").any(|x| x != "0s") {
-                            let props = get(tp);
-                            let vals: Vec<String> = self.watched.iter().map(|(p, l)| if props.contains("all") || props.split(", ").any(|x| x == *p) { get(*l) } else { String::new() }).collect();
-                            if let Some(old) = self.last.insert(id.as_u64() as usize, vals.clone()) {
-                                if let Some(i) = (0..vals.len()).find(|i| old[*i] != vals[*i]) { self.found.insert(format!("css: transition of {} on {}", self.watched[i].0, whose())); }
-                            }
-                        }
-                    }
                     stack.extend(n.children.iter().copied());
                 }
                 NodeData::Text(t) => {

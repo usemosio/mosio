@@ -42,6 +42,7 @@ impl NetProvider for Files {
         }
         match std::fs::read(self.path(req.url.path())) {
             Ok(b) => {
+                if req.url.path().ends_with(".css") { note_timed(&b); }
                 handler.bytes(req.url.to_string(), Bytes::from(b))
             }
             Err(e) => { self.missing.lock().unwrap().push(format!("missing file: {}", req.url.path())); handler.error(req.url.to_string(), e.to_string()) }
@@ -188,6 +189,18 @@ impl State {
         let data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData::new(v.pic.w, v.pic.h, v.pic.rgba.clone()))));
         if let Some(el) = self.doc.get_node_mut(NodeId::from_u64(node as u64)).and_then(|n| n.element_data_mut()) { el.special_data = data; }
         self.dirty = true;
+    }
+    /// Moves the clock of CSS animations and transitions to the time of a frame. It only goes forward.
+    fn at(&mut self, t: f64) {
+        let now = blitz_traits::time::Timestamp::from_duration(std::time::Duration::from_secs_f64(t.max(0.0)));
+        if now > self.doc.frame_time() { self.doc.set_frame_time(now); }
+        if self.doc.is_animating() { self.dirty = true; }
+    }
+    /// The clock at the end of a frame's script. An animation or transition a frame starts is taken to have begun at the
+    /// frame before, which is Mosio's rule in Chromium: so the style is settled before the clock moves.
+    fn step(&mut self, t: f64) {
+        if TIMED.load(std::sync::atomic::Ordering::Relaxed) { self.fresh(); }
+        self.at(t);
     }
     /// Looks at the page as it is now for what would be drawn differently from Chromium.
     fn inspect(&mut self) {
@@ -470,6 +483,10 @@ fn mapped(spec: &str) -> String {
         if let Some(x) = m.iter().find(|x| x.0 == spec) { return x.1.clone(); }
         m.iter().filter(|x| x.0.ends_with('/') && spec.starts_with(&x.0)).max_by_key(|x| x.0.len()).map(|x| format!("{}{}", x.1, &spec[x.0.len()..])).unwrap_or(spec.to_string()) })
 }
+/// Set when the page's HTML or a style sheet names an animation or a transition. Those start when a style changes,
+/// so a worker that begins in the middle of the video first goes through the frames before its own.
+static TIMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+fn note_timed(text: &[u8]) { let t = String::from_utf8_lossy(text); if t.contains("@keyframes") || t.contains("transition") || t.contains("animation") { TIMED.store(true, std::sync::atomic::Ordering::Relaxed); } }
 thread_local! { static MISSING_SCRIPTS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(vec![]) }; }
 thread_local! { /// Promises rejected with nothing handling them: (the promise, what it was rejected with).
     static REJECTED: std::cell::RefCell<Vec<(i32, String)>> = const { std::cell::RefCell::new(vec![]) }; }
@@ -598,6 +615,8 @@ fn main() {
     let frames: u32 = opt("--frames").map(|v| v.parse().unwrap()).unwrap_or(60);
     let files = Arc::new(Files { project: opt("--project").unwrap().into(), lib: opt("--lib").unwrap().into(), missing: Default::default() });
     let html = std::fs::read_to_string(&args[1]).unwrap();
+    { let mut styles = String::new(); let mut rest = html.as_str(); while let Some(i) = rest.find("<style") { let j = rest[i..].find("</style>").map(|j| i + j).unwrap_or(rest.len()); styles.push_str(&rest[i..j]); rest = &rest[j..]; }
+      if html.contains("style=") { styles.push_str("transition"); } note_timed(styles.as_bytes()); }
 
     let t_open = Instant::now();
     let mut font_ctx = FontContext::new();
@@ -659,7 +678,7 @@ fn main() {
     context.global(scope).set(scope, key.into(), f.into());
     run(scope, include_str!("media.js"), "media");
     let t_js = Instant::now();
-    for (name, src, module) in scripts(&html, &files) { if module { run_module(scope, &src, &name); } else { run(scope, &src, &name); } }
+    for (name, src, module) in scripts(&html, &files) { if !name.starts_with("/_lib/") && (src.contains("transition") || src.contains("animation") || src.contains(".animate(")) { TIMED.store(true, std::sync::atomic::Ordering::Relaxed); } if module { run_module(scope, &src, &name); } else { run(scope, &src, &name); } }
     let ops = run(scope, "__flush()", "flush");
     st().apply(&ops);
     st().show_canvases();
@@ -693,6 +712,7 @@ fn main() {
             let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
             let st = st();
             st.apply(&ops);
+            st.step(f as f64 / fps as f64);
             st.show_canvases();
             st.inspect();
         }
@@ -843,12 +863,22 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
     let (mut prev, mut prev_same): (Vec<anyrender::recording::RenderCommand>, usize) = (vec![], 0);
     let (mut still_len, mut still_frames, mut still_cmds, mut all_cmds, mut still_built) = (0usize, 0u32, 0usize, 0usize, 0u32);
     let (mut t_script, mut t_paint, mut t_enc, mut drawn) = (0.0, 0.0, 0.0, 0u32);
+    if lo > 0 && TIMED.load(std::sync::atomic::Ordering::Relaxed) {
+        for f in 0..lo {
+            let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
+            let st = st();
+            st.apply(&ops);
+            st.step(f as f64 / fps as f64);
+            st.fresh();
+        }
+    }
     let resolve0 = st().resolve_ms;
     for f in lo..hi {
         let t0 = Instant::now();
         let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
         let st = st();
         st.apply(&ops);
+        st.step(f as f64 / fps as f64);
         st.show_canvases();
         t_script += t0.elapsed().as_secs_f64() * 1e3;
         if st.dirty || f == lo {

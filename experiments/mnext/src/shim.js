@@ -69,7 +69,11 @@
     get textContent() { return this.__id >= 0 ? H('text', this.__id) : this.childNodes.map((n) => n.textContent).join(''); }
     set textContent(v) { v = String(v); if (this.__id >= 0) { const r = H('settext', this.__id, v); this.__kids = r ? [Number(r)] : []; for (const k of this.__kids) els.delete(k); } else { const t = new Text(-1, { text: v }); t.__pobj = this; this.__kids = [t]; } }
     get innerText() { return this.textContent; } set innerText(v) { this.textContent = v; }
-    get innerHTML() { return this.textContent; } set innerHTML(v) { if (/[<&]/.test(v)) unsup('innerHTML with markup'); this.textContent = v; }
+    get innerHTML() { return this.childNodes.map(serialize).join(''); }
+    set innerHTML(v) { v = String(v); if (!/[<&]/.test(v)) { this.textContent = v; return; } while (this.firstChild) this.removeChild(this.firstChild); for (const n of parseHTML(v, this.__svg && this.__tag !== 'foreignObject')) this.appendChild(n); }
+    get outerHTML() { return serialize(this); }
+    insertAdjacentHTML(where, v) { const p = this.parentNode, nodes = parseHTML(String(v), where[0] === 'a' && where[5] === 'b' || where[0] === 'b' && where[6] === 'e' ? this.__svg : p && p.__svg);
+      for (const n of nodes) { if (where === 'beforebegin') p.insertBefore(n, this); else if (where === 'afterend') p.insertBefore(n, this.nextSibling); else if (where === 'afterbegin') this.insertBefore(n, nodes.__at || (nodes.__at = this.firstChild)); else this.appendChild(n); } }
     querySelectorAll(s) { if (this.__id < 0) return []; const r = H('qsa', this.__id, s); return r ? r.split(',').map((x) => node(Number(x))) : []; }
     querySelector(s) { return this.querySelectorAll(s)[0] || null; }
     getElementsByTagName(t) { return this.querySelectorAll(t); } getElementsByClassName(c) { return this.querySelectorAll('.' + c.trim().split(/\s+/).join('.')); }
@@ -92,10 +96,58 @@
     append(...n) { for (const c of n) this.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); } prepend(...n) { for (const c of n.reverse()) this.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, this.firstChild); }
     removeChild(c) { const i = this.__kids.findIndex((k) => (typeof k === 'number' ? node(k) : k) === c); if (i >= 0) this.__kids.splice(i, 1); if (c.__id >= 0 && this.__id >= 0) { H('remove', c.__id); els.delete(c.__id); detach(c); } c.__p = null; c.__pobj = null; return c; }
     remove() { const p = this.parentNode; if (p) p.removeChild(this); }
-    cloneNode() { unsup('cloneNode'); return document.createElement(this.__tag); }
-    focus() {} blur() {} animate() { unsup('element.animate'); return { cancel() {}, finished: Promise.resolve(), pause() {}, play() {} }; }
+    cloneNode(deep) { const c = new Element(-1, { tag: this.__tag, svg: this.__svg, attrs: {}, kids: [] }); for (const k in this.__attrs) c.setAttribute(k, this.__attrs[k]);
+      if (deep) for (const n of this.childNodes) c.appendChild(n.nodeType === 1 ? n.cloneNode(true) : new Text(-1, { text: n.textContent })); return c; }
+    focus() {} blur() {} animate(frames, o) { return animate(this, frames, o); }
     getAnimations() { return []; }
   }
+  // element.animate: the keyframes become a @keyframes rule and the element's `animation`, so the engine that runs CSS animations runs these.
+  let waapi = 0, waSheet = null;
+  const animate = (el, frames, o) => {
+    o = typeof o === 'number' ? { duration: o } : o || {};
+    if (!Array.isArray(frames)) { const keys = Object.keys(frames).filter((k) => !['offset', 'easing', 'composite'].includes(k)), n = Math.max(...keys.map((k) => [].concat(frames[k]).length));
+      frames = Array.from({ length: n }, (_, i) => { const f = {}; for (const k of keys) { const v = [].concat(frames[k]); if (i < v.length) f[k] = v[i]; } return f; }); }
+    if (o.composite && o.composite !== 'replace' || o.iterationStart || o.endDelay || o.timeline) unsup('element.animate with composite, iterationStart, endDelay or a timeline');
+    const name = '__wa' + (++waapi), last = frames.length - 1;
+    const css = frames.map((f, i) => { const at = f.offset != null ? f.offset : last ? i / last : 1;
+      return (at * 100) + '%{' + Object.keys(f).filter((k) => !['offset', 'composite'].includes(k)).map((k) => (k === 'easing' ? 'animation-timing-function' : k === 'cssFloat' ? 'float' : kebab(k)) + ':' + f[k]).join(';') + '}'; }).join('');
+    if (!waSheet) { waSheet = document.createElement('style'); (document.head || document.body).appendChild(waSheet); }
+    waSheet.textContent += '@keyframes ' + name + '{' + css + '}';
+    const dur = o.duration == null || o.duration === 'auto' ? 0 : o.duration, it = o.iterations === Infinity ? 'infinite' : o.iterations ?? 1;
+    const decl = name + ' ' + dur + 'ms ' + (o.easing || 'linear') + ' ' + (o.delay || 0) + 'ms ' + it + ' ' + (o.direction || 'normal') + ' ' + (o.fill && o.fill !== 'auto' ? o.fill : 'none');
+    const list = () => (el.style.animation || '').split(/,(?![^(]*\))/).map((x) => x.trim()).filter((x) => x && x !== 'none');
+    el.style.animation = [...list(), decl].join(', ');
+    const never = () => { unsup('element.animate: waiting for the animation to finish, or changing it while it runs'); return new Promise(() => {}); };
+    return { id: o.id || '', effect: { getTiming: () => ({ ...o }), getComputedTiming: () => ({ ...o }) }, playState: 'running', cancel() { el.style.animation = list().filter((x) => !x.startsWith(name + ' ')).join(', '); }, play() {}, persist() {}, commitStyles() {},
+      get finished() { return never(); }, get ready() { return Promise.resolve(this); }, set onfinish(f) { never(); }, pause() { never(); }, reverse() { never(); }, finish() { never(); }, set currentTime(v) { never(); }, get currentTime() { return null; }, addEventListener() { never(); } };
+  };
+  // innerHTML: markup to nodes and back. Tags, attributes, text, comments and the common entities; no error recovery beyond closing what is open.
+  const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+  const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', copy: '\u00a9', reg: '\u00ae', trade: '\u2122', hellip: '\u2026', mdash: '\u2014', ndash: '\u2013', rarr: '\u2192', larr: '\u2190', times: '\u00d7',
+    middot: '\u00b7', bull: '\u2022', laquo: '\u00ab', raquo: '\u00bb', lsquo: '\u2018', rsquo: '\u2019', ldquo: '\u201c', rdquo: '\u201d', deg: '\u00b0', euro: '\u20ac', check: '\u2713' };
+  const decode = (t) => t.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e) => (e[0] === '#' ? String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : e in ENT ? ENT[e] : (unsup('innerHTML: the entity ' + m), m)));
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const serialize = (n) => (n.nodeType !== 1 ? esc(n.textContent) : '<' + n.__tag + Object.keys(n.__attrs).map((k) => ' ' + k + '="' + esc(n.__attrs[k]).replace(/"/g, '&quot;') + '"').join('') + '>' + (VOID.has(n.__tag) ? '' : n.childNodes.map(serialize).join('') + '</' + n.__tag + '>'));
+  const parseHTML = (html, svg) => {
+    const out = [], open = [];
+    const put = (n) => { if (open.length) open[open.length - 1].appendChild(n); else out.push(n); };
+    const re = /<!--[\s\S]*?-->|<!\w[^>]*>|<\/([a-zA-Z][^\s>]*)\s*>|<([a-zA-Z][^\s\/>]*)((?:\s+[^\s=>\/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*(\/?)>|([^<]+)|</g;
+    let m;
+    while ((m = re.exec(html))) {
+      if (m[1]) { const t = m[1].toLowerCase(); const i = open.map((e) => e.__tag.toLowerCase()).lastIndexOf(t); if (i >= 0) open.length = i; }
+      else if (m[2]) {
+        const inSvg = open.length ? (open[open.length - 1].__svg && open[open.length - 1].__tag !== 'foreignObject') : svg;
+        const isSvg = inSvg || m[2].toLowerCase() === 'svg', el = isSvg ? document.createElementNS('http://www.w3.org/2000/svg', m[2]) : document.createElement(m[2]);
+        for (const a of m[3].matchAll(/([^\s=>\/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) el.setAttribute(isSvg ? a[1] : a[1].toLowerCase(), decode(a[2] ?? a[3] ?? a[4] ?? ''));
+        put(el);
+        const tag = m[2].toLowerCase();
+        if (tag === 'style' || tag === 'script') { const end = html.toLowerCase().indexOf('</' + tag, re.lastIndex), stop = end < 0 ? html.length : end; el.appendChild(document.createTextNode(html.slice(re.lastIndex, stop))); re.lastIndex = stop; open.push(el); }
+        else if (!(m[4] && isSvg) && !VOID.has(tag)) open.push(el);
+      } else if (m[5]) put(document.createTextNode(decode(m[5])));
+      else if (m[0] === '<') put(document.createTextNode('<'));
+    }
+    return out;
+  };
   // a subtree made by the script and never in the document gets its nodes when it is put in
   const attach = (c, parent, before) => {
     if (c.__id >= 0) { H('move', c.__id, parent + ',' + before); return; }

@@ -13,6 +13,11 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   (`src/webgl.js`, `src/gl.rs`), in ANGLE's WebGL mode, so shaders are checked as a browser checks them.
 - **WebGPU** goes to wgpu (`src/webgpu.js`, `src/gpu.rs`): `navigator.gpu` keeps the page's objects and sends each
   call to wgpu, on SwiftShader's Vulkan or, with `--gpu`, the machine's.
+- **CSS animations and transitions** are Stylo's, on a clock that is the time of the frame. One that a frame starts
+  (a class added by the timeline) counts from the frame before, which is the rule of Mosio's runtime in Chromium.
+  `element.animate` becomes a `@keyframes` rule and the element's `animation`. Where a page has any of these, a
+  worker first goes through the frames before its own (script and style, nothing drawn), so that each animation
+  starts when it would have.
 - **ES modules** (`<script type=module>`, relative imports, import maps) are loaded by V8.
 - **ICU's data** is in the binary (10 MB), so `Intl` formats and segments text as Chromium does.
 - **One opened page, one copy of the process per core** (`--workers N`): the page is opened and its scripts run once,
@@ -58,18 +63,18 @@ exit code is 3 (4 when a worker died). The caller renders that page with Chromiu
 | Looked for | How |
 | --- | --- |
 | CSS the engine did not understand: a property, a value, a rule, a selector | Stylo's parse errors, which the patch now reports, `-webkit-` properties included. Properties no frame shows (`cursor`, `user-select`, scroll bars, other engines' prefixes) are let through |
-| CSS it understands and does not draw: `float`, columns, `writing-mode`, CSS animations, a transition that starts, `perspective`, `preserve-3d`, a transform out of the plane, `background-blend-mode`, `box-decoration-break`, counters, tables | The computed style of every shown element, on each frame whose document changed |
+| CSS it understands and does not draw: `float`, columns, `writing-mode`, `perspective`, `preserve-3d`, a transform out of the plane, `background-blend-mode`, `box-decoration-break`, counters, tables | The computed style of every shown element, on each frame whose document changed |
 | `iframe`, `object`, `embed`, form controls, `audio`, a video with sound that is not `muted` | The same walk |
 | Text in a font the page did not bring, or a character its fonts have no glyph for (emoji, CJK, Arabic without a font file) | Each text node against the files of the page's `@font-face` rules and `--font` |
 | A script that throws, a promise rejected with no handler, a script, module, image or style sheet that is not there, a URL outside the project | Where each is loaded |
-| What the shim does not have (`element.animate`, `innerHTML` with markup, `canvas.toDataURL`, ...) | Where each is called |
+| What the shim does not have (`canvas.toDataURL`, waiting for an `element.animate` animation to finish, ...) | Where each is called |
 
 The first frame is looked at before anything is drawn or encoded, so most pages are refused in well under a second.
 `--check` looks at nine frames across the video and renders nothing. `--allow <start of a line>[,...]` accepts
 findings (`--allow "font:"`, `--allow all`), for a difference the author has looked at and does not mind.
 
-Of 61 one-feature pages rendered in both engines, 26 are now refused, each naming its feature; before, 20 of them
-rendered wrong with an empty list. The 35 that render have a worst frame of SSIM 0.987 or more. The walk costs under
+Of 61 one-feature pages rendered in both engines, 21 are refused, each naming its feature, and the 40 that render
+have a worst frame of SSIM 0.987 or more. Before the checks, 20 of the 61 rendered wrong with an empty list. The walk costs under
 0.2 ms a frame on the scenes here. What it cannot see is a difference nobody has found yet: the list above is what
 those 61 pages and the scenes below turned up, not a proof.
 
@@ -188,7 +193,7 @@ Not there yet:
   that add functions (vertex array objects, instancing, draw buffers) are missing; a buffer drawn without
   `preserveDrawingBuffer` is not cleared between frames. Only the three scenes above have been run.
 - ES modules: relative and absolute paths, and bare names through an import map; no dynamic `import()`, no top-level await across frames.
-- No `element.animate`. No sound from a `<video>`, no `<audio>`; `srcset`, `<picture>`, `<source>` inside a video,
+- An animation made with `element.animate` cannot be paused, reversed or waited for. No sound from a `<video>`, no `<audio>`; `srcset`, `<picture>`, `<source>` inside a video,
   an SVG file as an image set by script or drawn on a canvas, and animated GIF or WebP (the first frame is shown) are missing. A video with a variable frame
   rate is read as if its rate were constant. Media files are read from the project only, not from the network.
 - Subgrid only where the subgrid spans one track of its parent.
