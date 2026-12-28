@@ -35,7 +35,9 @@ target/release/mnext scenes/moderncss.html \
 WebGL needs ANGLE's libraries in one directory, named with `--gl <dir>` or `MNEXT_GL` (default: `gl/` beside the
 program): `libEGL.so`, `libGLESv2.so`, `libvk_swiftshader.so`, `vk_swiftshader_icd.json`. They must come from an ANGLE
 build: the files of those names in a Chrome or chrome-headless-shell download are stubs, because Chrome links ANGLE
-into its own binary. Without them a page that asks for WebGL gets `null` and the reason is in `unsupported`.
+into its own binary. The workflow `.github/workflows/mnext-angle.yml` builds them (13 MB, about five minutes on a
+32-core runner) at the ANGLE revision of the Chromium Mosio pins and keeps them as the artifact
+`mnext-angle-linux-x64`; the WebGL results below are the same with that build. Without them a page that asks for WebGL gets `null` and the reason is in `unsupported`.
 
 It prints one JSON line: time per phase, and `unsupported`, the list of things the page used that mnext does not have
 (for example `canvas.toDataURL`). A scene with anything in that list is not rendered correctly and belongs to Chromium.
