@@ -200,8 +200,11 @@ impl State {
     /// The clock at the end of a frame's script. An animation or transition a frame starts is taken to have begun at the
     /// frame before, which is Mosio's rule in Chromium: so the style is settled before the clock moves.
     fn step(&mut self, t: f64) {
+        // settling the style must not hide from the frame loop that the page changed
+        let changed = self.dirty;
         if TIMED.load(std::sync::atomic::Ordering::Relaxed) { self.fresh(); }
         self.at(t);
+        self.dirty |= changed;
     }
     /// Looks at the page as it is now for what would be drawn differently from Chromium.
     fn inspect(&mut self) {

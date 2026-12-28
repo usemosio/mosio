@@ -26,10 +26,22 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
 - **3D transforms**: `perspective` on the parent with its origin, `perspective()`, `rotateX/Y/3d`, `translateZ`,
   `matrix3d`, the `rotate`/`translate`/`scale` properties with a third axis, `backface-visibility`. The element and
   what is in it are drawn flat and projected, so an element with a 3D transform inside another is flattened into
-  its parent's plane, which is what `transform-style: flat` means; `preserve-3d` is still a finding. On
-  `scenes/three-d.html` (six cases, four of them moving, 90 frames) the mean against Chromium is 0.9917 and the
-  worst frame 0.9598, the frame where a turning card is edge-on. `getBoundingClientRect` of such an element answers
-  as if it had no 3D transform.
+  its parent's plane, which is what `transform-style: flat` means. On `scenes/three-d.html` (six cases, four of them
+  moving, 90 frames) the mean against Chromium is 0.9917 and the worst frame 0.9598, the frame where a turning
+  card is edge-on. `getBoundingClientRect` of such an element answers as if it had no 3D transform.
+- **`transform-style: preserve-3d`**: the children of such an element keep their place in space: their matrix is
+  multiplied into their parent's, each is projected on its own, a back that is turned and hidden is left out, and
+  the parent draws them from the farthest to the nearest by the depth of their middles. That order is right for
+  boxes that do not cut through one another (a cube, a card with two sides, a ring); Chromium splits planes that
+  intersect, which is not done. On `scenes/cube.html` (two turning cubes, a card flipping, a ring of eight, 90
+  frames) the mean is 0.9914 and the worst frame 0.9898.
+- **Floats** (`float`, `clear`): Blitz has them behind its `floats` feature, which is on. Seven pages (left, right,
+  two floats, `clear`, a floated image, a clearfix, four boxes that wrap) have a worst frame of 0.9928 or more.
+- **Text**: `-webkit-text-stroke` (drawn over the fill, or under it with `paint-order: stroke`), `text-overflow:
+  ellipsis`, and line clamping in the spelling pages use (`display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: N` in one rule, which is rewritten to `display: flow-root; line-clamp: N`): the box is as
+  high as its N lines and the last one ends in an ellipsis. Shadows and decorations of a line that is cut are
+  still drawn for the whole line.
 - **`fetch`** reads files of the project (`Response`, `Blob`), `createImageBitmap` makes an image of one, and an
   element scrolls (`scrollTo`, `scrollLeft`, `scrollTop`; a smooth scroll is a finding).
 - **ES modules** (`<script type=module>`, relative imports, import maps) are loaded by V8.
@@ -69,15 +81,15 @@ It prints one JSON line: time per phase, `rendered`, and `unsupported`.
 
 ### A page it cannot draw right is not rendered
 
-mnext draws less than Chromium does, and the danger is a video that looks finished and is wrong: a float that became a
-block, an animation that never ran, text in another font. So everything it knows it would draw differently is looked
+mnext draws less than Chromium does, and the danger is a video that looks finished and is wrong: a table that became
+blocks, an animation that never ran, text in another font. So everything it knows it would draw differently is looked
 for, and one finding ends the render: the list goes to stderr and into `unsupported`, no output file is left, and the
 exit code is 3 (4 when a worker died). The caller renders that page with Chromium.
 
 | Looked for | How |
 | --- | --- |
 | CSS the engine did not understand: a property, a value, a rule, a selector | Stylo's parse errors, which the patch now reports, `-webkit-` properties included. Properties no frame shows (`cursor`, `user-select`, scroll bars, other engines' prefixes) are let through |
-| CSS it understands and does not draw: `float`, columns, `writing-mode`, `transform-style: preserve-3d`, `background-blend-mode`, `box-decoration-break`, counters, tables, `position: sticky`, `border-image`, list markers other than the plain ones, underlines and outlines that are not solid, a tab in preformatted text | The computed style of every shown element, on each frame whose document changed |
+| CSS it understands and does not draw: columns, `writing-mode`, `background-blend-mode`, `box-decoration-break`, counters, tables, `position: sticky`, `border-image`, list markers other than the plain ones, underlines and outlines that are not solid, a tab in preformatted text | The computed style of every shown element, on each frame whose document changed |
 | `iframe`, `object`, `embed`, form controls | The same walk |
 | Canvas text in a family no font file was given for; canvas text drawn while the page loads by a page that did not wait for its fonts, and left as it is (Chromium shows a font of the machine there) | Where the text is drawn |
 | Text in a font the page did not bring, or a character its fonts have no glyph for (emoji, CJK, Arabic without a font file) | Each text node against the files of the page's `@font-face` rules and `--font` |
@@ -88,8 +100,8 @@ The first frame is looked at before anything is drawn or encoded, so most pages 
 `--check` looks at nine frames across the video and renders nothing. `--allow <start of a line>[,...]` accepts
 findings (`--allow "font:"`, `--allow all`), for a difference the author has looked at and does not mind.
 
-Of 61 one-feature pages rendered in both engines, 28 are refused, each naming its feature, and the 33 that render
-have a worst frame of SSIM 0.996 or more and no 64x64 part of a frame under 0.86. Before the checks, 20 of the 61
+Of 69 one-feature pages rendered in both engines, 23 are refused, each naming its feature, and the 46 that render
+have a worst frame of SSIM 0.992 or more and no 64x64 part of a frame under 0.89. Before the checks, 20 of the 61
 rendered wrong with an empty list. The walk costs under 0.2 ms a frame on the scenes here.
 
 #### The guard: frames next to Chromium's
@@ -227,7 +239,7 @@ Not there yet:
   rate is read as if its rate were constant. Media files are read from the project only, not from the network.
 - Subgrid only where the subgrid spans one track of its parent.
 - Container sizes are read from the layout before the style pass, so an animated container is one pass behind.
-- `getBoundingClientRect` ignores transforms; CSS `float` is off in this build of Blitz.
+- `getBoundingClientRect` ignores transforms.
 - `min-height` with `max-width` and `aspect-ratio` in block layout still differs from Chromium.
 - Draft does not make a WebGL canvas smaller (a shader reads the canvas size), so those scenes gain only the quicker encode.
 - WebGPU: only the three scenes above have been run, all on SwiftShader.
@@ -271,6 +283,12 @@ away stayed on screen. That was the Stylo bug in the patch notes below.
   perspective) reduced to the 3x3 that takes its plane to the screen; a layer around the element that carries that
   matrix as a mark (a path of two points, so that a recorded scene keeps it); and in the Skia painter a stack of
   such projections that every transform is put under.
+- Stylo: `-webkit-text-stroke` and its two longhands are built for Servo too (they were Gecko only).
+- blitz-dom: the preferences for `line-clamp`, `text-overflow` and `paint-order` are on; the legacy line-clamp
+  rule is rewritten before parsing; a clamped box is as high as its lines; a `preserve-3d` element is a stacking
+  context. blitz-paint: the stroke of text, the ellipsis (the glyph of the run's own font), lines after the clamp
+  left out, and for `preserve-3d` the matrices of the open 3D scenes, the depth order and a second mark
+  (`PROJECTION_OVER`) with which anyrender_skia puts a child's projection in the place of its parent's.
 - Stylo: an animation taken off an element after it finished with `fill-mode: forwards` or `both` left its last
   values on the element (the style was cascaded with them, and nothing asked for another cascade). The set is now
   marked when an animation is cancelled. The guard found this on the two-minute scene.

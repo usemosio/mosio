@@ -1,6 +1,6 @@
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/anyrender_skia/src/image_renderer.rs b/vendor/anyrender_skia/src/image_renderer.rs
 --- a/vendor/anyrender_skia/src/image_renderer.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/anyrender_skia/src/image_renderer.rs	2026-12-28 02:51:19.147669644 +0000
++++ b/vendor/anyrender_skia/src/image_renderer.rs	2026-12-28 07:09:14.838805338 +0000
 @@ -10,6 +10,15 @@
      scene_cache: SkiaSceneCache,
  }
@@ -19,16 +19,17 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      type ScenePainter<'a>
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/anyrender_skia/src/scene.rs b/vendor/anyrender_skia/src/scene.rs
 --- a/vendor/anyrender_skia/src/scene.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/anyrender_skia/src/scene.rs	2026-12-28 06:34:44.480297763 +0000
-@@ -84,6 +84,15 @@
++++ b/vendor/anyrender_skia/src/scene.rs	2026-12-28 07:09:14.839146942 +0000
+@@ -84,6 +84,16 @@
      }
  }
  
 +/// mnext: see `PROJECTION` in blitz-paint.
 +const PROJECTION: f64 = -9.876543212345e250;
++const PROJECTION_OVER: f64 = -9.876543212346e250;
 +thread_local! {
-+    /// The projections of the layers that are open, each already under the ones before it.
-+    static PROJECTIONS: std::cell::RefCell<Vec<skia_safe::M44>> = const { std::cell::RefCell::new(Vec::new()) };
++    /// The projections of the layers that are open, each already under the ones before it, and what it is under.
++    static PROJECTIONS: std::cell::RefCell<Vec<(skia_safe::M44, skia_safe::M44)>> = const { std::cell::RefCell::new(Vec::new()) };
 +    /// For each open layer, whether it is a projection.
 +    static LAYERS: std::cell::RefCell<Vec<bool>> = const { std::cell::RefCell::new(Vec::new()) };
 +}
@@ -36,21 +37,21 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  pub struct SkiaScenePainter<'a> {
      pub(crate) inner: &'a Canvas,
      pub(crate) cache: &'a mut SkiaSceneCache,
-@@ -127,7 +136,12 @@
+@@ -127,7 +137,12 @@
      }
  
      fn set_matrix(&self, transform: kurbo::Affine) {
 -        self.inner.set_matrix(&sk_kurbo::m44_from_affine(transform));
 +        let m = sk_kurbo::m44_from_affine(transform);
 +        // mnext: inside a projection layer every transform is under the projection
-+        match PROJECTIONS.with(|p| p.borrow().last().cloned()) {
++        match PROJECTIONS.with(|p| p.borrow().last().map(|e| e.0.clone())) {
 +            Some(base) => self.inner.set_matrix(&skia_safe::M44::concat(&base, &m)),
 +            None => self.inner.set_matrix(&m),
 +        };
      }
  
      fn clip(&self, fill: peniko::Fill, shape: &impl kurbo::Shape) {
-@@ -564,6 +578,8 @@
+@@ -564,6 +579,8 @@
  impl RenderContext for SkiaScenePainter<'_> {}
  impl PaintScene for SkiaScenePainter<'_> {
      fn reset(&mut self) {
@@ -59,14 +60,14 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          self.inner.clear(self.base_color);
      }
  
-@@ -577,6 +593,27 @@
+@@ -577,6 +594,32 @@
          filter: Option<Arc<Filter>>,
          backdrop_filter: Option<Arc<Filter>>,
      ) {
 +        // mnext: a layer that is a projection, not a clip (blitz-paint pushes it around an element with a 3D transform)
 +        let mut ends = clip.path_elements(0.1);
 +        let mark = match (ends.next(), ends.next()) {
-+            (Some(kurbo::PathEl::MoveTo(a)), Some(kurbo::PathEl::LineTo(b))) if b.y == PROJECTION => Some((a.x, a.y, b.x)),
++            (Some(kurbo::PathEl::MoveTo(a)), Some(kurbo::PathEl::LineTo(b))) if b.y == PROJECTION || b.y == PROJECTION_OVER => Some((a.x, a.y, b.x, b.y == PROJECTION_OVER)),
 +            _ => None,
 +        };
 +        if let Some(r) = mark {
@@ -79,7 +80,12 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +            ]);
 +            self.inner.save();
 +            self.inner.save();
-+            PROJECTIONS.with(|p| { let mut p = p.borrow_mut(); let m = match p.last() { Some(base) => skia_safe::M44::concat(base, &m), None => m }; p.push(m); });
++            PROJECTIONS.with(|p| {
++                let mut p = p.borrow_mut();
++                // a child of a `preserve-3d` element is under what its parent is under, not under its parent
++                let under = match p.last() { Some(e) if r.3 => e.1.clone(), Some(e) => e.0.clone(), None => skia_safe::M44::new_identity() };
++                p.push((skia_safe::M44::concat(&under, &m), under));
++            });
 +            LAYERS.with(|l| l.borrow_mut().push(true));
 +            return;
 +        }
@@ -87,7 +93,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          let blend: peniko::BlendMode = blend.into();
  
          self.reset_paint();
-@@ -608,6 +645,7 @@
+@@ -608,6 +651,7 @@
          transform: kurbo::Affine,
          clip: &impl kurbo::Shape,
      ) {
@@ -95,7 +101,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          self.reset_paint();
          self.cache.paint.set_blend_mode(SkBlendMode::DstIn);
          if mode == anyrender::MaskMode::Luminance {
-@@ -637,6 +675,7 @@
+@@ -637,6 +681,7 @@
          transform: kurbo::Affine,
          clip: &impl kurbo::Shape,
      ) {
@@ -103,7 +109,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          self.inner.save(); // we need to do two saves because of pop_layer
  
          self.set_matrix(transform);
-@@ -645,6 +684,9 @@
+@@ -645,6 +690,9 @@
      }
  
      fn pop_layer(&mut self) {
@@ -113,7 +119,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          self.inner.restore();
          self.inner.restore();
      }
-@@ -1433,9 +1475,10 @@
+@@ -1433,9 +1481,10 @@
              peniko::ImageQuality::Low => {
                  SkSamplingOptions::new(skia_safe::FilterMode::Nearest, skia_safe::MipmapMode::None)
              }
@@ -127,7 +133,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
                  SkSamplingOptions::new(skia_safe::FilterMode::Linear, skia_safe::MipmapMode::Linear)
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/cssom.rs b/vendor/blitz-dom/src/cssom.rs
 --- a/vendor/blitz-dom/src/cssom.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/cssom.rs	2026-12-28 04:43:59.220410686 +0000
++++ b/vendor/blitz-dom/src/cssom.rs	2026-12-28 07:09:14.840184982 +0000
 @@ -940,7 +940,7 @@
          let new_block = style::properties::declaration_block::parse_style_attribute(
              css,
@@ -139,7 +145,16 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          );
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
 --- a/vendor/blitz-dom/src/document.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/document.rs	2026-12-28 04:43:59.218545768 +0000
++++ b/vendor/blitz-dom/src/document.rs	2026-12-28 07:09:14.840237844 +0000
+@@ -1651,7 +1651,7 @@
+ 
+     pub fn make_stylesheet(&self, css: impl AsRef<str>, origin: Origin) -> DocumentStyleSheet {
+         let data = Stylesheet::from_str(
+-            css.as_ref(),
++            &rewrite_legacy_line_clamp(css.as_ref()),
+             self.url.url_extra_data(),
+             origin,
+             ServoArc::new(self.guard.wrap(MediaList::empty())),
 @@ -1664,7 +1664,7 @@
                  abort_signal: self.abort_signal.clone(),
                  import_depth: 0,
@@ -162,9 +177,53 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      fn restyle_for_device_change(&mut self, viewport_units_changed: bool) {
          let origins = {
              let guard = &self.guard;
+@@ -4595,3 +4601,43 @@
+         assert!(doc.has_changes());
+     }
+ }
++
++/// mnext: the old spelling of line clamping, `display: -webkit-box; -webkit-box-orient: vertical;
++/// -webkit-line-clamp: N` in one block, rewritten to what Stylo's Servo build reads: `display: flow-root;
++/// line-clamp: N` (Chromium also makes such a box a block container). A block with only part of the three is left
++/// as it is, and is then reported as not understood.
++pub fn rewrite_legacy_line_clamp(css: &str) -> std::borrow::Cow<'_, str> {
++    if !css.contains("-webkit-line-clamp") {
++        return std::borrow::Cow::Borrowed(css);
++    }
++    let mut out = String::with_capacity(css.len());
++    let mut rest = css;
++    // a block is the text between a `{` and the next `}` with no `{` in it
++    while let Some(close) = rest.find('}') {
++        let open = rest[..close].rfind('{').map_or(0, |i| i + 1);
++        let block = &rest[open..close];
++        out.push_str(&rest[..open]);
++        let decls: Vec<&str> = block.split(';').collect();
++        let name = |d: &str| d.split(':').next().unwrap_or("").trim().to_ascii_lowercase();
++        let value = |d: &str| d.split_once(':').map_or(String::new(), |v| v.1.trim().to_ascii_lowercase());
++        let has = |n: &str, v: Option<&str>| decls.iter().any(|d| name(d) == n && v.is_none_or(|v| value(d).trim_end_matches("!important").trim() == v));
++        if has("-webkit-line-clamp", None) && has("display", Some("-webkit-box")) && has("-webkit-box-orient", Some("vertical")) {
++            let kept: Vec<String> = decls
++                .iter()
++                .filter(|d| name(d) != "-webkit-box-orient")
++                .map(|d| match name(d).as_str() {
++                    "display" if value(d).starts_with("-webkit-box") => "display:flow-root".to_string(),
++                    "-webkit-line-clamp" => format!("line-clamp:{}", d.split_once(':').map_or("", |v| v.1)),
++                    _ => d.to_string(),
++                })
++                .collect();
++            out.push_str(&kept.join(";"));
++        } else {
++            out.push_str(block);
++        }
++        out.push('}');
++        rest = &rest[close + 1..];
++    }
++    out.push_str(rest);
++    std::borrow::Cow::Owned(out)
++}
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/layout/inline/layout.rs
 --- a/vendor/blitz-dom/src/layout/inline/layout.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/layout/inline/layout.rs	2026-12-27 22:53:57.967603008 +0000
++++ b/vendor/blitz-dom/src/layout/inline/layout.rs	2026-12-28 07:09:14.841027262 +0000
 @@ -121,13 +121,41 @@
  #[cfg(feature = "floats")]
  const FIT_TOLERANCE: f32 = 0.001;
@@ -244,20 +303,35 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          }
  
          // Out-of-flow candidates bubbled up from this container and its in-flow subtree.
+@@ -1081,6 +1131,14 @@
+             }
+         }
+ 
++        // mnext: line-clamp: the box is as high as the lines that are shown
++        if let Some(n) = self.nodes[node_id]
++            .primary_styles()
++            .and_then(|s| s.get_box().line_clamp.max_lines.lines.as_ref().map(|n| n.0 as usize))
++            && n < line_count
++        {
++            height = inline_layout.layout.lines().take(n).map(|l| l.metrics().line_height).sum();
++        }
+         let height = height / scale;
+         #[cfg(feature = "floats")]
+         let height = if is_bfc_root {
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/lib.rs b/vendor/blitz-dom/src/lib.rs
 --- a/vendor/blitz-dom/src/lib.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/lib.rs	2026-12-28 06:33:29.689541187 +0000
++++ b/vendor/blitz-dom/src/lib.rs	2026-12-28 07:09:14.841398682 +0000
 @@ -77,6 +77,7 @@
  };
  pub use stylo_taffy::CopyStyleGetters;
  pub use stylo_to_kurbo::resolve_2d_transform;
-+pub use stylo_to_kurbo::resolve_3d_transform;
++pub use stylo_to_kurbo::resolve_transform_4x4;
  
  pub mod net;
  pub mod util;
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/net.rs b/vendor/blitz-dom/src/net.rs
 --- a/vendor/blitz-dom/src/net.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/net.rs	2026-12-28 04:52:18.393047683 +0000
++++ b/vendor/blitz-dom/src/net.rs	2026-12-28 07:09:14.841526417 +0000
 @@ -168,7 +168,7 @@
                  abort_signal: self.data.abort_signal.clone(),
                  import_depth: 0,
@@ -287,7 +361,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  }
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/element.rs
 --- a/vendor/blitz-dom/src/node/element.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/node/element.rs	2026-12-28 04:43:59.220166794 +0000
++++ b/vendor/blitz-dom/src/node/element.rs	2026-12-28 07:09:14.841680889 +0000
 @@ -766,7 +766,7 @@
              ServoArc::new(guard.wrap(parse_style_attribute(
                  &attr.value,
@@ -297,9 +371,24 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
                  QuirksMode::NoQuirks,
                  CssRuleType::Style,
              )))
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.rs
+--- a/vendor/blitz-dom/src/node/node.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/blitz-dom/src/node/node.rs	2026-12-28 07:09:14.841720718 +0000
+@@ -1448,6 +1448,11 @@
+             return true;
+         }
+ 
++        // mnext: a `preserve-3d` element paints its own children, so that they can be put in depth order
++        if box_style.transform_style == style::computed_values::transform_style::T::Preserve3d {
++            return true;
++        }
++
+         if self.applies_atomic_paint_effect() {
+             return true;
+         }
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/stylo/dom.rs b/vendor/blitz-dom/src/stylo/dom.rs
 --- a/vendor/blitz-dom/src/stylo/dom.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/stylo/dom.rs	2026-12-27 23:42:06.532607877 +0000
++++ b/vendor/blitz-dom/src/stylo/dom.rs	2026-12-28 07:09:14.842271576 +0000
 @@ -712,8 +712,15 @@
          &self,
          _display: &style::values::specified::Display,
@@ -320,11 +409,14 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      fn each_custom_state<F>(&self, _callback: F)
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/stylo/prefs.rs b/vendor/blitz-dom/src/stylo/prefs.rs
 --- a/vendor/blitz-dom/src/stylo/prefs.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/stylo/prefs.rs	2026-12-27 22:43:05.732331439 +0000
-@@ -10,6 +10,10 @@
++++ b/vendor/blitz-dom/src/stylo/prefs.rs	2026-12-28 07:09:14.842058927 +0000
+@@ -10,6 +10,13 @@
          style_config::set_pref!("layout.css.background-clip.text.enabled", true);
          style_config::set_pref!("layout.css.webkit-text-fill-color.enabled", true);
          style_config::set_pref!("layout.css.columns.enabled", true);
++        style_config::set_pref!("layout.css.line-clamp.enabled", true); // mnext
++        style_config::set_pref!("layout.css.text-overflow.enabled", true); // mnext
++        style_config::set_pref!("layout.css.svg-properties.enabled", true); // mnext: paint-order on text
 +        style_config::set_pref!("layout.css.has-selector.enabled", true);
 +        style_config::set_pref!("layout.css.grid-template-subgrid-value.enabled", true);
 +        style_config::set_pref!("layout.css.container-queries.enabled", true);
@@ -334,21 +426,22 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          style_config::set_pref!("layout.css.progress-function.enabled", true);
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/stylo_to_kurbo.rs b/vendor/blitz-dom/src/stylo_to_kurbo.rs
 --- a/vendor/blitz-dom/src/stylo_to_kurbo.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/stylo_to_kurbo.rs	2026-12-28 06:33:29.689233573 +0000
-@@ -166,3 +166,78 @@
++++ b/vendor/blitz-dom/src/stylo_to_kurbo.rs	2026-12-28 07:09:14.842298082 +0000
+@@ -166,3 +166,72 @@
          None
      }
  }
 +
-+/// mnext: the transform of an element that leaves the plane of the page, as the 3x3 matrix (row-major) that takes a
-+/// point of the element's border box (CSS px, from its own corner) to the plane of its parent's border box (CSS px,
-+/// from the parent's corner), with the parent's `perspective` in it. `None` for a transform that stays in the plane.
-+/// The flag says that the element's back is turned to the viewer.
-+pub fn resolve_3d_transform(
++/// mnext: the whole transform of an element as a 4x4 matrix (the sixteen numbers m11..m44 of a matrix that a row
++/// vector is multiplied into): from a point of the element's border box (CSS px, from its own corner) to the space
++/// of its parent's border box, with the parent's `perspective` in it. The first flag says the transform leaves the
++/// plane on its own account; the second that it only moves the element along z, which shows under a perspective
++/// or inside a `preserve-3d` parent.
++pub fn resolve_transform_4x4(
 +    box_styles: &BoxStyleStruct,
 +    layout: &taffy::Layout,
 +    parent: Option<(&BoxStyleStruct, &taffy::Layout)>,
-+) -> Option<([f64; 9], bool)> {
++) -> Option<([f64; 16], bool, bool)> {
 +    use euclid::default::Transform3D as M;
 +    use style::values::generics::box_::GenericPerspective;
 +    let reference_box = css_transform_reference_box(layout, box_styles.transform_box);
@@ -395,28 +488,21 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +        _ => None,
 +    });
 +    let eps = 1e-9;
++    let z_shift = own.m43.abs() > eps;
 +    let out_of_plane = own.m13.abs() > eps || own.m23.abs() > eps || own.m31.abs() > eps || own.m32.abs() > eps
 +        || own.m14.abs() > eps || own.m24.abs() > eps || own.m34.abs() > eps || (own.m44 - 1.0).abs() > eps
-+        || (own.m43.abs() > eps && perspective.is_some());
-+    if !out_of_plane {
-+        return None;
-+    }
++        || (z_shift && perspective.is_some());
 +    let mut full = own.then(&M::translation(layout.location.x as f64, layout.location.y as f64, 0.0));
 +    if let Some((d, px, py)) = perspective {
 +        let mut persp = M::identity();
 +        persp.m34 = -1.0 / d;
 +        full = full.then(&M::translation(-px, -py, 0.0)).then(&persp).then(&M::translation(px, py, 0.0));
 +    }
-+    // which way the plane faces: the turn of its two axes on the screen, at its centre
-+    let (cx, cy) = (layout.size.width as f64 / 2.0, layout.size.height as f64 / 2.0);
-+    let at = |x: f64, y: f64| { let w = x * full.m14 + y * full.m24 + full.m44; ((x * full.m11 + y * full.m21 + full.m41) / w, (x * full.m12 + y * full.m22 + full.m42) / w) };
-+    let (c, ax, ay) = (at(cx, cy), at(cx + 1.0, cy), at(cx, cy + 1.0));
-+    let back = (ax.0 - c.0) * (ay.1 - c.1) - (ax.1 - c.1) * (ay.0 - c.0) < 0.0;
-+    Some(([full.m11, full.m21, full.m41, full.m12, full.m22, full.m42, full.m14, full.m24, full.m44], back))
++    Some((full.to_array(), out_of_plane, z_shift))
 +}
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/util.rs b/vendor/blitz-dom/src/util.rs
 --- a/vendor/blitz-dom/src/util.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/util.rs	2026-12-28 04:52:18.393261230 +0000
++++ b/vendor/blitz-dom/src/util.rs	2026-12-28 07:09:14.842621239 +0000
 @@ -328,3 +328,17 @@
          ::core::matches!(*$tag, $($crate::local_name!($name))|+)
      };
@@ -437,7 +523,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +pub static PAGE_FONTS: std::sync::Mutex<Vec<(String, Vec<u8>)>> = std::sync::Mutex::new(Vec::new());
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/Cargo.toml b/vendor/blitz-paint/Cargo.toml
 --- a/vendor/blitz-paint/Cargo.toml	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-paint/Cargo.toml	2026-12-27 22:33:31.868149420 +0000
++++ b/vendor/blitz-paint/Cargo.toml	2026-12-28 07:09:14.837096427 +0000
 @@ -44,6 +44,10 @@
  name = "blitz_paint"
  path = "src/lib.rs"
@@ -451,7 +537,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/render/clip_path.rs b/vendor/blitz-paint/src/render/clip_path.rs
 --- a/vendor/blitz-paint/src/render/clip_path.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-paint/src/render/clip_path.rs	2026-12-28 04:48:21.300899072 +0000
++++ b/vendor/blitz-paint/src/render/clip_path.rs	2026-12-28 07:09:14.837654023 +0000
 @@ -120,7 +120,11 @@
          match shape {
              GenericBasicShape::Circle(circle) => {
@@ -482,8 +568,8 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
                  GenericPathOrShapeFunction::Path(path) => svg_path_to_bezpath(
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 --- a/vendor/blitz-paint/src/render.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-paint/src/render.rs	2026-12-28 06:34:44.479991773 +0000
-@@ -43,6 +43,11 @@
++++ b/vendor/blitz-paint/src/render.rs	2026-12-28 07:09:14.837717495 +0000
+@@ -43,6 +43,33 @@
  };
  
  use kurbo::{self, Affine, Insets, Point, Rect, Shape, Size, Stroke, Vec2};
@@ -492,59 +578,70 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +/// points whose last number is this; its transform and the other three numbers are the 3x3 matrix. anyrender_skia has the
 +/// same number.
 +pub const PROJECTION: f64 = -9.876543212345e250;
++/// The same for a child of a `preserve-3d` element: its projection takes the place of its parent's.
++pub const PROJECTION_OVER: f64 = -9.876543212346e250;
++
++thread_local! {
++    /// mnext: the `preserve-3d` elements that are being drawn: the node, its matrix down to the plane its scene is
++    /// flattened into, and the transform of that plane on the screen.
++    static SCENES_3D: RefCell<Vec<(NodeId, [f64; 16], Affine)>> = const { RefCell::new(Vec::new()) };
++}
++
++/// 3x3 product, row-major.
++fn mul3(a: [f64; 9], b: [f64; 9]) -> [f64; 9] {
++    let mut o = [0.0; 9];
++    for r in 0..3 { for c in 0..3 { o[r * 3 + c] = (0..3).map(|k| a[r * 3 + k] * b[k * 3 + c]).sum(); } }
++    o
++}
++
++/// 4x4 product of matrices that row vectors are multiplied into: `a`, then `b`.
++fn mul4(a: [f64; 16], b: [f64; 16]) -> [f64; 16] {
++    let mut o = [0.0; 16];
++    for r in 0..4 { for c in 0..4 { o[r * 4 + c] = (0..4).map(|k| a[r * 4 + k] * b[k * 4 + c]).sum(); } }
++    o
++}
  use peniko::{self, BlendMode, Fill, ImageData, ImageSampler};
  use style::computed_values::direction::T as Direction;
  use style::computed_values::isolation::T as Isolation;
-@@ -463,6 +468,10 @@
+@@ -463,6 +490,11 @@
      ///
      /// Approaching rendering this way guarantees we have all the styles we need when rendering text with not having
      /// to traverse back to the parent for its styles, or needing to pass down styles
 +    /// mnext: an element whose transform leaves the plane is drawn as it would be without that transform, inside a
 +    /// layer that tells the renderer the projection to put on everything until the layer is popped (see
-+    /// `PROJECTION` in anyrender_skia). `transform-style: preserve-3d` is not done: children are flattened into
-+    /// the plane of their parent, which is what `flat` asks for.
++    /// `PROJECTION` in anyrender_skia). Children of an element with `transform-style: preserve-3d` are not flattened
++    /// into its plane: their matrix is multiplied into their parent's and they get a projection of their own, in
++    /// place of the parent's (`PROJECTION_OVER`); the parent draws them from the farthest to the nearest.
      fn render_element(
          &self,
          scene: &mut impl PaintScene,
-@@ -471,6 +480,64 @@
+@@ -471,6 +503,105 @@
          clip_rect: Rect,
      ) {
          let node = &self.dom.as_ref().tree()[node_id];
-+        let three_d = node.primary_styles().and_then(|styles| {
-+            let parent = node.parent.map(|p| &self.dom.as_ref().tree()[p]);
-+            let parent_styles = parent.and_then(|p| p.primary_styles());
-+            let parent_box = parent_styles.as_ref().zip(parent).map(|(s, p)| (s.get_box(), p.final_layout()));
-+            let (h, back) = blitz_dom::resolve_3d_transform(styles.get_box(), node.final_layout(), parent_box)?;
-+            let hidden = back && styles.get_box().backface_visibility == style::computed_values::backface_visibility::T::Hidden;
-+            Some((h, hidden))
-+        });
-+        let Some((h, hidden)) = three_d else {
++        let three_d = self.three_d(node, parent_style_transform);
++        let Some((acc, root, over, preserve, hidden)) = three_d else {
 +            return self.render_element_flat(scene, node_id, parent_style_transform, clip_rect);
 +        };
 +        if hidden {
 +            return;
 +        }
-+        // 3x3 products, row-major
-+        let mul = |a: [f64; 9], b: [f64; 9]| -> [f64; 9] {
-+            let mut o = [0.0; 9];
-+            for r in 0..3 { for c in 0..3 { o[r * 3 + c] = (0..3).map(|k| a[r * 3 + k] * b[k * 3 + c]).sum(); } }
-+            o
-+        };
 +        let of = |t: Affine| { let c = t.as_coeffs(); [c[0], c[2], c[4], c[1], c[3], c[5], 0.0, 0.0, 1.0] };
 +        let s = self.scale;
-+        // to device pixels on both sides, then from the parent's plane to the screen
-+        let h_dev = mul(mul([s, 0.0, 0.0, 0.0, s, 0.0, 0.0, 0.0, 1.0], h), [1.0 / s, 0.0, 0.0, 0.0, 1.0 / s, 0.0, 0.0, 0.0, 1.0]);
-+        let on_screen = mul(of(parent_style_transform), h_dev);
++        // the plane of the element to the plane the 3D scene is flattened into, in device pixels, then to the screen
++        let h = [acc[0], acc[4], acc[12], acc[1], acc[5], acc[13], acc[3], acc[7], acc[15]];
++        let h_dev = mul3(mul3([s, 0.0, 0.0, 0.0, s, 0.0, 0.0, 0.0, 1.0], h), [1.0 / s, 0.0, 0.0, 0.0, 1.0 / s, 0.0, 0.0, 0.0, 1.0]);
++        let on_screen = mul3(of(root), h_dev);
 +        // everything below is drawn with the transform the element has without its 3D part; take that back out
 +        let flat = self.node_transform(node, parent_style_transform);
-+        let c = mul(on_screen, of(flat.inverse()));
++        let c = mul3(on_screen, of(flat.inverse()));
 +        if c.iter().any(|v| !v.is_finite()) {
 +            return;
 +        }
 +        // the last row and the mark travel as the two points of a path, which a recorded scene keeps as they are
 +        let mut mark = kurbo::BezPath::new();
 +        mark.move_to((c[6], c[7]));
-+        mark.line_to((c[8], PROJECTION));
++        mark.line_to((c[8], if over { PROJECTION_OVER } else { PROJECTION }));
 +        scene.push_layer(
 +            Fill::NonZero,
 +            BlendMode::default(),
@@ -554,10 +651,63 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +            None,
 +            None,
 +        );
++        if preserve {
++            SCENES_3D.with(|l| l.borrow_mut().push((node_id, acc, root)));
++        }
 +        // what is on screen is no longer where the flat transform says: nothing is culled against the viewport
 +        let all = Rect::new(-1e9, -1e9, 1e9, 1e9);
 +        self.render_element_flat(scene, node_id, parent_style_transform, all);
++        if preserve {
++            SCENES_3D.with(|l| l.borrow_mut().pop());
++        }
 +        scene.pop_layer();
++    }
++
++    /// For an element that is drawn through a projection: its matrix down to the plane its 3D scene is flattened
++    /// into, the transform of that plane on the screen, whether it is a child inside a `preserve-3d` parent, whether
++    /// it is such a parent itself, and whether its back is turned and hidden.
++    #[allow(clippy::type_complexity)]
++    fn three_d(&self, node: &Node, parent_style_transform: Affine) -> Option<([f64; 16], Affine, bool, bool, bool)> {
++        use style::computed_values::{backface_visibility::T as Backface, transform_style::T as TransformStyle};
++        let styles = node.primary_styles()?;
++        let parent = node.parent.map(|p| &self.dom.as_ref().tree()[p]);
++        let parent_styles = parent.and_then(|p| p.primary_styles());
++        let parent_box = parent_styles.as_ref().zip(parent).map(|(s, p)| (s.get_box(), p.final_layout()));
++        let (full, out_of_plane, z_shift) = blitz_dom::resolve_transform_4x4(styles.get_box(), node.final_layout(), parent_box)?;
++        let inside = SCENES_3D.with(|l| l.borrow().last().filter(|e| Some(e.0) == node.parent).copied());
++        let preserve = styles.get_box().transform_style == TransformStyle::Preserve3d;
++        let hides_back = styles.get_box().backface_visibility == Backface::Hidden;
++        if !(out_of_plane || preserve || (inside.is_some() && (z_shift || hides_back))) {
++            return None;
++        }
++        let (acc, root) = match inside {
++            Some((_, parent_acc, root)) => (mul4(full, parent_acc), root),
++            None => (full, parent_style_transform),
++        };
++        // which way the plane faces: the turn of its two axes on the screen, at its centre
++        let l = node.final_layout();
++        let (cx, cy) = (l.size.width as f64 / 2.0, l.size.height as f64 / 2.0);
++        let at = |x: f64, y: f64| { let w = x * acc[3] + y * acc[7] + acc[15]; ((x * acc[0] + y * acc[4] + acc[12]) / w, (x * acc[1] + y * acc[5] + acc[13]) / w) };
++        let (c, ax, ay) = (at(cx, cy), at(cx + 1.0, cy), at(cx, cy + 1.0));
++        let back = (ax.0 - c.0) * (ay.1 - c.1) - (ax.1 - c.1) * (ay.0 - c.0) < 0.0;
++        Some((acc, root, inside.is_some(), preserve, back && hides_back))
++    }
++
++    /// How far towards the viewer the middle of a child of the `preserve-3d` element that is being drawn is.
++    fn depth_in_scene(&self, child: &Node) -> f64 {
++        let Some((id, acc, _)) = SCENES_3D.with(|l| l.borrow().last().copied()) else { return 0.0 };
++        let parent = &self.dom.as_ref().tree()[id];
++        let z = |m: &[f64; 16], x: f64, y: f64| (x * m[2] + y * m[6] + m[14]) / (x * m[3] + y * m[7] + m[15]);
++        let own = (child.parent == Some(id))
++            .then(|| {
++                let styles = child.primary_styles()?;
++                let parent_styles = parent.primary_styles()?;
++                let (full, _, _) = blitz_dom::resolve_transform_4x4(styles.get_box(), child.final_layout(), Some((parent_styles.get_box(), parent.final_layout())))?;
++                let l = child.final_layout();
++                Some(z(&mul4(full, acc), l.size.width as f64 / 2.0, l.size.height as f64 / 2.0))
++            })
++            .flatten();
++        own.unwrap_or_else(|| { let l = parent.final_layout(); z(&acc, l.size.width as f64 / 2.0, l.size.height as f64 / 2.0) })
 +    }
 +
 +    fn render_element_flat(
@@ -571,7 +721,68 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  
          // Only draw elements with a style
          let Some(styles) = node.primary_styles() else {
-@@ -1356,7 +1423,11 @@
+@@ -1231,6 +1362,17 @@
+         parent_style_transform: Affine,
+         clip_rect: Rect,
+     ) {
++        // mnext: the children of a `preserve-3d` element are drawn from the farthest to the nearest
++        let in_depth_order = SCENES_3D.with(|l| l.borrow().last().is_some_and(|e| e.0 == self.node.id));
++        let mut later: Vec<(f64, NodeId, Affine)> = Vec::new();
++        let mut draw = |this: &Self, scene: &mut _, id: NodeId, transform: Affine| {
++            if in_depth_order {
++                later.push((this.context.depth_in_scene(&this.context.dom.as_ref().tree()[id]), id, transform));
++            } else {
++                this.render_node(scene, id, transform, clip_rect);
++            }
++        };
++
+         // Negative z_index hoisted nodes
+ 
+         if let Some(hoisted) = &self.node.stacking_context {
+@@ -1240,12 +1382,7 @@
+                     x: position.x as f64 * self.scale,
+                     y: position.y as f64 * self.scale,
+                 };
+-                self.render_node(
+-                    scene,
+-                    hoisted_child.node_id,
+-                    parent_style_transform.pre_translate(pos),
+-                    clip_rect,
+-                );
++                draw(self, scene, hoisted_child.node_id, parent_style_transform.pre_translate(pos));
+             }
+         }
+ 
+@@ -1273,7 +1410,7 @@
+                 } else {
+                     parent_style_transform
+                 };
+-                self.render_node(scene, *child_id, child_transform, clip_rect);
++                draw(self, scene, *child_id, child_transform);
+             }
+         }
+ 
+@@ -1285,14 +1422,13 @@
+                     x: position.x as f64 * self.scale,
+                     y: position.y as f64 * self.scale,
+                 };
+-                self.render_node(
+-                    scene,
+-                    hoisted_child.node_id,
+-                    parent_style_transform.pre_translate(pos),
+-                    clip_rect,
+-                );
++                draw(self, scene, hoisted_child.node_id, parent_style_transform.pre_translate(pos));
+             }
+         }
++        later.sort_by(|a, b| a.0.total_cmp(&b.0));
++        for (_, id, transform) in later {
++            self.render_node(scene, id, transform, clip_rect);
++        }
+     }
+ 
+     #[cfg(feature = "svg")]
+@@ -1356,7 +1492,11 @@
                  x_offset.px(),
                  y_offset.px(),
                  |scene| {
@@ -584,7 +795,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
                  },
              );
              return;
-@@ -1618,3 +1689,33 @@
+@@ -1618,3 +1758,33 @@
          _ => frame.padding_box_shape(),
      }
  }
@@ -618,9 +829,211 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +        scene.draw_image(img.as_ref(), transform * Affine::scale(1.0 / *rs));
 +    });
 +}
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/parley.rs
+--- a/vendor/blitz-paint/src/text/parley.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/blitz-paint/src/text/parley.rs	2026-12-28 07:09:14.837852180 +0000
+@@ -80,6 +80,7 @@
+ pub(crate) struct RunRecord {
+     pub(crate) fill_color: Color,
+     pub(crate) shadows: Option<Arc<[ResolvedTextShadow]>>,
++    pub(crate) stroke: Option<(f64, Color, bool)>,
+ }
+ 
+ /// Reusable scratch storage for drawing text across all inline formatting contexts in a
+@@ -133,7 +134,31 @@
+     // ancestor chain on every run, we cache each node's resolved values here and,
+     // for each run, only resolve styles for the nodes newly descended into (popping
+     // as we ascend). `path_scratch` is a reusable buffer for the run's node path.
+-    for line in lines {
++    // mnext: `line-clamp` (lines after the last one are not drawn, the last one ends in an ellipsis) and
++    // `text-overflow: ellipsis` (a line wider than the box it is clipped by ends in one)
++    let (max_lines, ellipsis_at) = doc
++        .get_node(inline_root_id)
++        .and_then(|node| {
++            let styles = node.primary_styles()?;
++            let l = node.final_layout();
++            let width = (l.size.width - l.padding.left - l.padding.right - l.border.left - l.border.right) as f64 * scale;
++            let max_lines = styles.get_box().line_clamp.max_lines.lines.as_ref().map(|n| n.0 as usize);
++            let clipped = styles.get_box().overflow_x != style::values::computed::Overflow::Visible;
++            let ellipsis = clipped
++                && matches!(styles.get_text().text_overflow.second, style::values::specified::text::TextOverflowSide::Ellipsis);
++            Some((max_lines, (ellipsis || max_lines.is_some()).then_some((width, ellipsis))))
++        })
++        .unwrap_or((None, None));
++    let mut lines = lines.enumerate().peekable();
++    while let Some((line_index, line)) = lines.next() {
++        if max_lines.is_some_and(|n| line_index >= n) {
++            break;
++        }
++        let cut_at: Option<f64> = ellipsis_at.and_then(|(width, overflow)| {
++            let last_of_clamp = max_lines == Some(line_index + 1)
++                && lines.peek().is_some_and(|(_, next)| next.items().next().is_some());
++            (last_of_clamp || (overflow && line.metrics().advance as f64 > width + 0.5)).then_some(width)
++        });
+         // Decorations accumulated for this line, keyed by decorating box, so each box is
+         // painted once (spanning all its runs) using its own font — matching Firefox, which
+         // draws one decoration per box rather than one stepped segment per differently-sized
+@@ -198,6 +223,7 @@
+             run_records.push(RunRecord {
+                 fill_color,
+                 shadows,
++                stroke: stack.last().and_then(|e| e.stroke),
+             });
+ 
+             // Accumulate this run's contribution to each decorating box on its ancestor
+@@ -281,8 +307,23 @@
+         }
+ 
+         // Pass 3: the glyphs themselves.
++        let mut cut_done = false;
+         for (glyph_run, record) in glyph_runs(&line).zip(run_records.iter()) {
+-            draw_glyph_run(scene, &glyph_run, record.fill_color, transform, hint);
++            // mnext: -webkit-text-stroke, over the fill unless paint-order puts it under
++            let stroke = record.stroke.filter(|_| brush_override.is_none());
++            // what of this run is left of the ellipsis, and the ellipsis after it when the run is the one cut
++            let cut = cut_at.map(|width| cut_run(&glyph_run, width));
++            if cut_done {
++                continue;
++            }
++            let cut = cut.map(|(keep, dots)| { cut_done = dots.is_some(); (keep, dots) });
++            if let Some((w, c, true)) = stroke {
++                draw_glyph_run_styled(scene, &glyph_run, c, transform, hint, Some(w), cut);
++            }
++            draw_glyph_run_styled(scene, &glyph_run, record.fill_color, transform, hint, None, cut);
++            if let Some((w, c, false)) = stroke {
++                draw_glyph_run_styled(scene, &glyph_run, c, transform, hint, Some(w), cut);
++            }
+         }
+ 
+         // Pass 4: decorations, on top of the glyphs.
+@@ -329,6 +370,47 @@
+     transform: Affine,
+     hint: bool,
+ ) {
++    draw_glyph_run_styled(scene, glyph_run, color, transform, hint, None, None)
++}
++
++/// mnext: for a line that ends in an ellipsis at `width`: how many glyphs of this run are kept, and, when the run is
++/// the one the line is cut in, the ellipsis (its glyph in the run's font and where it goes).
++pub(crate) fn cut_run(glyph_run: &GlyphRun<'_, TextBrush>, width: f64) -> (usize, Option<(u32, f32, f32)>) {
++    use skrifa::MetadataProvider as _;
++    let run = glyph_run.run();
++    let font = run.font();
++    let dots = skrifa::FontRef::from_index(font.data.as_ref(), font.index).ok().and_then(|f| {
++        let id = f.charmap().map('\u{2026}')?;
++        let coords: &[skrifa::instance::NormalizedCoord] = bytemuck::cast_slice(run.normalized_coords());
++        let advance = f.glyph_metrics(skrifa::instance::Size::new(run.font_size()), coords).advance_width(id)?;
++        Some((id.to_u32(), advance))
++    });
++    let (dots_id, dots_width) = dots.unwrap_or((0, 0.0));
++    let limit = width as f32 - dots_width;
++    let end = glyph_run.offset() + glyph_run.advance();
++    let _ = end;
++    let mut keep = 0;
++    let mut x = glyph_run.offset();
++    for g in glyph_run.positioned_glyphs() {
++        if g.x + g.advance > limit + 0.01 {
++            return (keep, dots.map(|_| (dots_id, x, g.y)));
++        }
++        keep += 1;
++        x = g.x + g.advance;
++    }
++    (keep, None)
++}
++
++/// Draw a glyph run's glyphs in a single colour, filled, or stroked with a line of the given width.
++pub(crate) fn draw_glyph_run_styled(
++    scene: &mut impl PaintScene,
++    glyph_run: &GlyphRun<'_, TextBrush>,
++    color: Color,
++    transform: Affine,
++    hint: bool,
++    stroke: Option<f64>,
++    cut: Option<(usize, Option<(u32, f32, f32)>)>,
++) {
+     let run = glyph_run.run();
+     let font_size = run.font_size();
+     // Zero-size text is invisible, but hinting can give its glyphs ink. Fully
+@@ -356,22 +438,23 @@
+     };
+ 
+     let normalized_coords: &[i16] = bytemuck::cast_slice(run.normalized_coords());
++    let line_style = stroke.map(|w| kurbo::Stroke::new(w).with_join(kurbo::Join::Miter).with_miter_limit(4.0));
+     scene.draw_glyphs(
+         run.font(),
+         font_size,
+         pixel_snap,
+         normalized_coords,
+-        embolden,
+-        Fill::NonZero,
++        if stroke.is_some() { kurbo::Vec2::default() } else { embolden },
++        match &line_style { Some(l) => peniko::StyleRef::Stroke(l), None => peniko::StyleRef::Fill(Fill::NonZero) },
+         &anyrender::Paint::from(color),
+         1.0,
+         transform,
+         glyph_xform,
+-        glyph_run.positioned_glyphs().map(|glyph| anyrender::Glyph {
+-            id: glyph.id as _,
+-            x: glyph.x,
+-            y: glyph.y,
+-        }),
++        glyph_run
++            .positioned_glyphs()
++            .take(cut.map_or(usize::MAX, |c| c.0))
++            .map(|glyph| anyrender::Glyph { id: glyph.id as _, x: glyph.x, y: glyph.y })
++            .chain(cut.and_then(|c| c.1).map(|(id, x, y)| anyrender::Glyph { id: id as _, x, y })),
+         AntiAliasing::Enabled,
+     );
+ }
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/text_decorations.rs
+--- a/vendor/blitz-paint/src/text_decorations.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/blitz-paint/src/text_decorations.rs	2026-12-28 07:09:14.837888014 +0000
+@@ -120,6 +120,8 @@
+     /// Shared (via `Arc`) with the per-run records and decorating boxes so that
+     /// consecutive runs with the same shadow can be batched by pointer equality.
+     pub(crate) text_shadows: Option<Arc<[ResolvedTextShadow]>>,
++    /// mnext: `-webkit-text-stroke` as (width in device pixels, colour, drawn under the fill)
++    pub(crate) stroke: Option<(f64, Color, bool)>,
+ }
+ 
+ /// One `text-shadow` layer with all lengths resolved to device pixels.
+@@ -150,6 +152,7 @@
+             fill_color: Color::BLACK,
+             decoration: None,
+             text_shadows: None,
++            stroke: None,
+         };
+     };
+ 
+@@ -161,6 +164,17 @@
+         .resolve_to_absolute(&itext.color)
+         .as_srgb_color();
+ 
++    let stroke_width = itext._webkit_text_stroke_width.to_f64_px() * scale;
++    let stroke = (stroke_width > 0.0).then(|| {
++        use style::values::specified::svg::PaintOrder;
++        // paint-order: the stroke is under the fill when it comes before it in the list (normal is fill first)
++        let order = styles.get_inherited_svg().paint_order;
++        let at = |what: PaintOrder| (0..3).position(|i| order.order_at(i) == what);
++        let under = matches!((at(PaintOrder::Stroke), at(PaintOrder::Fill)), (Some(s), Some(f)) if s < f)
++            || matches!((at(PaintOrder::Stroke), at(PaintOrder::Fill)), (Some(_), None));
++        (stroke_width, itext._webkit_text_stroke_color.resolve_to_absolute(&itext.color).as_srgb_color(), under)
++    });
++
+     // `text-shadow` inherits, so the run's innermost node carries the effective list.
+     // Lengths are in CSS pixels; glyph runs are laid out in device pixels, so scale here.
+     let text_shadows = (!itext.text_shadow.0.is_empty()).then(|| {
+@@ -228,6 +242,7 @@
+         fill_color,
+         decoration,
+         text_shadows,
++        stroke,
+     }
+ }
+ 
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/properties/declaration_block.rs b/vendor/stylo/properties/declaration_block.rs
 --- a/vendor/stylo/properties/declaration_block.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/stylo/properties/declaration_block.rs	2026-12-28 04:49:08.496072777 +0000
++++ b/vendor/stylo/properties/declaration_block.rs	2026-12-28 07:09:14.854025825 +0000
 @@ -1724,9 +1724,9 @@
          // The error no longer carries the property name, but `slice` is the
          // declaration text, i.e. `<name>: <value>`.
@@ -633,9 +1046,50 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
              return;
          }
          if let Some(alias) = alias_of_known_property(name) {
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/properties/longhands.toml b/vendor/stylo/properties/longhands.toml
+--- a/vendor/stylo/properties/longhands.toml	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/stylo/properties/longhands.toml	2026-12-28 07:09:14.854960670 +0000
+@@ -2520,7 +2520,6 @@
+ type = "Color"
+ initial = "computed_value::T::currentcolor()"
+ struct = "inherited_text"
+-engine = "gecko"
+ ignored_when_colors_disabled = true
+ spec = "https://compat.spec.whatwg.org/#the-webkit-text-stroke-color"
+ affects = "paint"
+@@ -2529,7 +2528,6 @@
+ type = "LineWidth"
+ initial = "app_units::Au(0)"
+ struct = "inherited_text"
+-engine = "gecko"
+ spec = "https://compat.spec.whatwg.org/#the-webkit-text-stroke-width"
+ animation_type = "discrete"
+ affects = "overflow"
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/properties/shorthands.rs b/vendor/stylo/properties/shorthands.rs
+--- a/vendor/stylo/properties/shorthands.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/stylo/properties/shorthands.rs	2026-12-28 07:09:14.855902131 +0000
+@@ -976,7 +976,6 @@
+     }
+ }
+ 
+-#[cfg(feature = "gecko")]
+ pub mod _webkit_text_stroke {
+     pub use crate::properties::generated::shorthands::_webkit_text_stroke::*;
+ 
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/properties/shorthands.toml b/vendor/stylo/properties/shorthands.toml
+--- a/vendor/stylo/properties/shorthands.toml	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/stylo/properties/shorthands.toml	2026-12-28 07:09:14.856063127 +0000
+@@ -550,7 +550,6 @@
+ derive_value_info = false
+ 
+ [-webkit-text-stroke]
+-engine = "gecko"
+ sub_properties = ["-webkit-text-stroke-width", "-webkit-text-stroke-color"]
+ spec = "https://compat.spec.whatwg.org/#the-webkit-text-stroke"
+ derive_serialize = true
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/servo/animation.rs b/vendor/stylo/servo/animation.rs
 --- a/vendor/stylo/servo/animation.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/stylo/servo/animation.rs	2026-12-28 06:18:07.136671558 +0000
++++ b/vendor/stylo/servo/animation.rs	2026-12-28 07:09:14.860371431 +0000
 @@ -1292,8 +1292,12 @@
          E: TElement,
      {
@@ -652,7 +1106,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/stylesheets/rule_parser.rs b/vendor/stylo/stylesheets/rule_parser.rs
 --- a/vendor/stylo/stylesheets/rule_parser.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/stylo/stylesheets/rule_parser.rs	2026-12-27 22:45:30.393704889 +0000
++++ b/vendor/stylo/stylesheets/rule_parser.rs	2026-12-28 07:09:14.864535537 +0000
 @@ -283,7 +283,7 @@
              "counter-style" if cfg!(feature = "gecko") => Self::CounterStyle,
              "media" => Self::Media,
@@ -664,7 +1118,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
              "-webkit-keyframes" => Self::Keyframes(Some(VendorPrefix::WebKit)),
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/values/specified/length.rs b/vendor/stylo/values/specified/length.rs
 --- a/vendor/stylo/values/specified/length.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/stylo/values/specified/length.rs	2026-12-27 22:45:35.343113218 +0000
++++ b/vendor/stylo/values/specified/length.rs	2026-12-28 07:09:14.875506575 +0000
 @@ -186,12 +186,12 @@
              "dvi" if !in_page_rule => Self::Dvi,
              // Container query lengths. Inherit the limitation from viewport units since
@@ -686,7 +1140,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      }
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo_taffy/src/wrapper.rs b/vendor/stylo_taffy/src/wrapper.rs
 --- a/vendor/stylo_taffy/src/wrapper.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/stylo_taffy/src/wrapper.rs	2026-12-27 22:42:04.878748221 +0000
++++ b/vendor/stylo_taffy/src/wrapper.rs	2026-12-28 07:09:14.843341196 +0000
 @@ -276,6 +276,12 @@
  
      #[inline]
@@ -737,7 +1191,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
              self.align_axis_is_inline(),
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/taffy/src/compute/grid/types/grid_item.rs b/vendor/taffy/src/compute/grid/types/grid_item.rs
 --- a/vendor/taffy/src/compute/grid/types/grid_item.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/taffy/src/compute/grid/types/grid_item.rs	2026-12-27 22:47:49.656180096 +0000
++++ b/vendor/taffy/src/compute/grid/types/grid_item.rs	2026-12-28 07:09:14.885383008 +0000
 @@ -715,8 +715,17 @@
      ) -> Option<f32> {
          let box_sizing_adjustment =

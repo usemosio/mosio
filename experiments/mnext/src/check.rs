@@ -11,13 +11,10 @@ fn longhand(name: &str) -> Option<LonghandId> {
 
 /// A computed value that is fine, and what to call the feature when it is anything else.
 const RULES: &[(&str, &[&str], &str)] = &[
-    ("float", &["none"], "css: float"),
     ("column-count", &["auto"], "css: columns"),
     ("column-width", &["auto"], "css: columns"),
     ("writing-mode", &["horizontal-tb"], "css: writing-mode"),
-    ("transform-style", &["flat"], "css: transform-style: preserve-3d"),
     ("-webkit-line-clamp", &["none"], "css: line-clamp"),
-    ("-webkit-text-stroke-width", &["0px"], "css: text-stroke"),
     ("paint-order", &["normal"], "css: paint-order"),
     ("box-decoration-break", &["slice"], "css: box-decoration-break"),
     ("background-blend-mode", &["normal"], "css: background-blend-mode"),
@@ -105,6 +102,8 @@ impl Checker {
                         // inherited or without effect unless the element has the thing they style
                         if m.ends_with("list-style-type") && !display.contains("list-item") { continue; }
                         if m.ends_with("text-decoration-style") && self.tline.map(get).is_none_or(|l| l == "none") { continue; }
+                        // paint-order is drawn for text; in SVG it is not looked at
+                        if m.ends_with("paint-order") && !matches!(tag, "svg" | "g" | "path" | "rect" | "circle" | "ellipse" | "line" | "polyline" | "polygon" | "text" | "tspan" | "use") { continue; }
                         if m.ends_with("outline-style") && self.owidth.map(get).is_none_or(|w| w == "0px") { continue; }
                         if !v.split(", ").all(|p| ok.contains(&p)) { self.found.insert(format!("{m} on {}", whose())); }
                     }
