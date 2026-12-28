@@ -7,6 +7,8 @@ mod guard;
 mod media;
 mod gl;
 mod gpu;
+mod project;
+mod sound;
 use anyrender::ImageRenderer;
 use blitz_dom::node::{ImageData, RasterImageData, SpecialElementData};
 use std::collections::HashMap;
@@ -717,6 +719,8 @@ fn scripts(html: &str, files: &Files) -> Vec<(String, String, bool)> {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // `mnext project <dir> ...`: a whole Mosio project (src/project.rs)
+    if args.get(1).map(String::as_str) == Some("project") { project::run(&args[2..]); }
     let opt = |k: &str| args.iter().position(|a| a == k).map(|i| args[i + 1].clone());
     let all = |k: &str| args.iter().enumerate().filter(|(_, a)| *a == k).map(|(i, _)| args[i + 1].clone()).collect::<Vec<_>>();
     let size = opt("--size").unwrap_or("1280x720".into());
@@ -785,6 +789,9 @@ fn main() {
     let f = v8::Function::new(scope, c2d).unwrap();
     let key = v8::String::new(scope, "__c2d").unwrap();
     context.global(scope).set(scope, key.into(), f.into());
+    // --seed N: the project's seed, for Math.random as Mosio seeds it. --no-webgpu: no navigator.gpu, which is what a
+    // page gets from Mosio's Chromium unless the project asks for a renderer that has it.
+    run(scope, &format!("globalThis.__seed={}", opt("--seed").and_then(|v| v.parse::<u32>().ok()).unwrap_or(1)), "seed");
     run(scope, include_str!("shim.js"), "shim");
     run(scope, include_str!("canvas2d.js"), "canvas2d");
     let f = v8::Function::new(scope, glcall).unwrap();
@@ -795,7 +802,7 @@ fn main() {
     let f = v8::Function::new(scope, gpucall).unwrap();
     let key = v8::String::new(scope, "__gpu").unwrap();
     context.global(scope).set(scope, key.into(), f.into());
-    run(scope, include_str!("webgpu.js"), "webgpu");
+    if !flag("--no-webgpu") { run(scope, include_str!("webgpu.js"), "webgpu"); }
     let f = v8::Function::new(scope, mediacall).unwrap();
     let key = v8::String::new(scope, "__media").unwrap();
     context.global(scope).set(scope, key.into(), f.into());
@@ -910,95 +917,13 @@ fn main() {
         println!("{stats}");
         std::process::exit(4);
     }
-    // Sound is not the page's: Mosio mixes the files its project lists and puts them under the pictures. The same mix here,
-    // for each `--audio file[,start frame[,gain dB]][,key=value...]`: 48 kHz stereo, each file delayed to its frame, summed
-    // without normalising, cut or padded to the length of the pictures; the pictures are copied, not encoded again.
-    // The keys are those of a clip on Mosio's timeline: `in` (seconds into the file), `rate` (1/4 to 8, the pitch kept),
-    // `len` (frames it sounds for), `fadein` and `fadeout` (frames), `curve=power` (equal power; linear otherwise).
-    struct Track { file: String, start: u64, gain: f64, src_in: f64, rate: f64, len: Option<u64>, fade_in: u64, fade_out: u64, power: bool }
-    let mut bad: Vec<String> = vec![];
-    let tracks: Vec<Track> = args.iter().enumerate().filter(|(_, a)| *a == "--audio").filter_map(|(i, _)| args.get(i + 1)).map(|a| {
-        let mut t = Track { file: String::new(), start: 0, gain: 0.0, src_in: 0.0, rate: 1.0, len: None, fade_in: 0, fade_out: 0, power: false };
-        let mut parts: Vec<&str> = a.split(',').collect();
-        while parts.len() > 1 {
-            let Some((k, v)) = parts[parts.len() - 1].split_once('=') else { break };
-            let num = v.parse::<f64>().ok().filter(|n| n.is_finite() && *n >= 0.0);
-            match (k, num) {
-                ("in", Some(n)) => t.src_in = n,
-                ("rate", Some(n)) if (0.25..=8.0).contains(&n) => t.rate = n,
-                ("len", Some(n)) if n >= 1.0 => t.len = Some(n as u64),
-                ("fadein", Some(n)) => t.fade_in = n as u64,
-                ("fadeout", Some(n)) => t.fade_out = n as u64,
-                ("curve", _) if v == "power" || v == "linear" => t.power = v == "power",
-                ("in" | "rate" | "len" | "fadein" | "fadeout" | "curve", _) => bad.push(format!("sound: --audio {a}: {k}={v} is not a value {k} takes")),
-                _ => break,
-            }
-            parts.pop();
+    // the project's sound under the pictures (src/sound.rs)
+    let clips = all("--audio");
+    if let (Some(o), false, true) = (out.as_deref(), clips.is_empty(), opt("--range").is_none()) {
+        match sound::add(o, &clips, frames as u64, fps, opt("--loudness").as_deref() == Some("measure")) {
+            Ok(report) => for (k, v) in report { stats[k] = v; },
+            Err(why) => refuse(&[format!("sound: {why}")], Some(o)),
         }
-        let rest = parts.join(",");
-        let mut p = rest.rsplitn(3, ',').collect::<Vec<_>>(); p.reverse();
-        (t.file, t.start, t.gain) = match p.as_slice() { [f, s, g] if s.parse::<u64>().is_ok() && g.parse::<f64>().is_ok() => (f.to_string(), s.parse().unwrap(), g.parse().unwrap()),
-            [.., s] if p.len() >= 2 && s.parse::<u64>().is_ok() => (p[..p.len() - 1].join(","), s.parse().unwrap(), 0.0), _ => (rest.clone(), 0, 0.0) };
-        t }).collect();
-    if !bad.is_empty() && opt("--range").is_none() { refuse(&bad, out.as_deref()); }
-    if let (Some(o), false, true) = (out.as_deref(), tracks.is_empty(), opt("--range").is_none()) {
-        let t = Instant::now();
-        let ffmpeg = std::env::var("FFMPEG").unwrap_or("ffmpeg".into());
-        let (wav, norm, tmp) = (format!("{o}.mix.wav"), format!("{o}.norm.wav"), format!("{o}.sound.mp4"));
-        let fail = |why: String| -> ! { for f in [&wav, &norm, &tmp] { let _ = std::fs::remove_file(f); } refuse(&[format!("sound: {why}")], Some(o)) };
-        let mut cmd = Command::new(&ffmpeg);
-        cmd.args(["-v", "error", "-nostdin", "-y"]);
-        let mut fc = String::new();
-        for (i, t) in tracks.iter().enumerate() {
-            cmd.args(["-i", &t.file]);
-            let samples = |frames: u64| frames * 48000 / fps as u64;
-            let mut f = format!("[{i}:a]");
-            if t.src_in > 0.0 { f.push_str(&format!("atrim=start={:.6},asetpts=PTS-STARTPTS,", t.src_in)); }
-            f.push_str("aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,");
-            // atempo takes 0.5 and up; slower is two in a row
-            let mut rate = t.rate;
-            while rate < 0.5 { f.push_str("atempo=0.5,"); rate *= 2.0; }
-            if (rate - 1.0).abs() > 1e-9 { f.push_str(&format!("atempo={rate:.9},")); }
-            // a fade out needs the end of the clip: its `len`, or else what is left of the file at this rate
-            let len = t.len.map(samples).or_else(|| (t.fade_out > 0).then(|| {
-                let probe = std::env::var("FFPROBE").unwrap_or("ffprobe".into());
-                let o = Command::new(&probe).args(["-v", "error", "-select_streams", "a:0", "-show_entries", "format=duration", "-of", "csv=p=0", &t.file]).output().ok();
-                let secs = o.and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<f64>().ok()).unwrap_or_else(|| fail(format!("the length of {} could not be read for its fade out; give the clip a len", t.file)));
-                (((secs - t.src_in).max(0.0) / t.rate) * 48000.0) as u64
-            }));
-            if let Some(n) = len { f.push_str(&format!("atrim=end_sample={n},")); }
-            let curve = if t.power { "qsin" } else { "tri" };
-            if t.fade_in > 0 { f.push_str(&format!("afade=t=in:ss=0:ns={}:curve={curve},", samples(t.fade_in))); }
-            if let (true, Some(n)) = (t.fade_out > 0, len) { let ns = samples(t.fade_out).min(n); f.push_str(&format!("afade=t=out:ss={}:ns={ns}:curve={curve},", n - ns)); }
-            f.push_str(&format!("volume={}dB,adelay=delays={}S:all=1[a{i}];", t.gain, samples(t.start)));
-            fc.push_str(&f);
-        }
-        for i in 0..tracks.len() { fc.push_str(&format!("[a{i}]")); }
-        fc.push_str(&format!("amix=inputs={}:normalize=0:duration=longest,apad,atrim=end_sample={},aformat=sample_fmts=s16[out]", tracks.len(), frames as u64 * 48000 / fps as u64));
-        let r = cmd.args(["-filter_complex", &fc, "-map", "[out]", "-c:a", "pcm_s16le", &wav]).output().unwrap();
-        if !r.status.success() { fail(format!("the mix failed: {}", String::from_utf8_lossy(&r.stderr).trim())); }
-        // Loudness as Mosio's default: to -14 LUFS with a true peak of -1.5 dBTP (-1, less 0.5 for the lossy codec), in two passes
-        // and linear (one gain for the whole mix, nothing compressed). `--loudness measure` leaves the mix as it is.
-        let mut mixed = wav.clone();
-        if opt("--loudness").as_deref() != Some("measure") {
-            let target = "I=-14:TP=-1.5:LRA=11";
-            let p1 = Command::new(&ffmpeg).args(["-hide_banner", "-nostats", "-nostdin", "-i", &wav, "-af", &format!("loudnorm={target}:print_format=json"), "-f", "null", "-"]).output().unwrap();
-            let err = String::from_utf8_lossy(&p1.stderr).to_string();
-            let m: Value = err.rfind('{').and_then(|a| err[a..].find('}').map(|b| &err[a..=a + b])).and_then(|t| serde_json::from_str(t).ok()).unwrap_or_else(|| fail("the loudness of the mix could not be measured".into()));
-            let g = |k: &str| m[k].as_str().unwrap_or("0").to_string();
-            let i_in = g("input_i").parse::<f64>().unwrap_or(-99.0);
-            stats["audio_lufs"] = json!(i_in);
-            if i_in > -70.0 {
-                let f = format!("loudnorm={target}:measured_I={}:measured_TP={}:measured_LRA={}:measured_thresh={}:offset={}:linear=true:print_format=json,aresample=48000", i_in.clamp(-99.0, 0.0), g("input_tp"), g("input_lra"), g("input_thresh"), g("target_offset"));
-                let p2 = Command::new(&ffmpeg).args(["-v", "error", "-nostdin", "-y", "-i", &wav, "-af", &f, "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", &norm]).output().unwrap();
-                if !p2.status.success() { fail(format!("loudness: {}", String::from_utf8_lossy(&p2.stderr).trim())); }
-                mixed = norm.clone();
-            }
-        }
-        let r = Command::new(&ffmpeg).args(["-v", "error", "-nostdin", "-y", "-i", o, "-i", &mixed, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", &tmp]).output().unwrap();
-        if !r.status.success() || std::fs::rename(&tmp, o).is_err() { fail(format!("the sound could not be put under the pictures: {}", String::from_utf8_lossy(&r.stderr).trim())); }
-        let _ = std::fs::remove_file(&wav); let _ = std::fs::remove_file(&norm);
-        stats["audio_tracks"] = json!(tracks.len()); stats["audio_ms"] = json!(t.elapsed().as_secs_f64() * 1e3);
     }
     stats["notes"] = json!(*NOTES.lock().unwrap());
     stats["rendered"] = json!(out.is_some());
@@ -1060,6 +985,9 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
     let mut target = Target::new(rw, rh);
     let mut buf = vec![0u8; (rw * rh * 4) as usize];
     let vf = if (rw, rh) == (w, h) { "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p".to_string() } else { format!("scale={w}:{h}:flags=bilinear:out_color_matrix=bt709:out_range=tv,format=yuv420p") };
+    // MNEXT_EDGES=H:T:dir (set by `mnext project`): frames before H and from T on are not encoded but kept as they
+    // were drawn, one file each in dir, for the transition they are blended in.
+    let edges: Option<(u32, u32, String)> = std::env::var("MNEXT_EDGES").ok().and_then(|e| { let mut p = e.splitn(3, ':'); Some((p.next()?.parse().ok()?, p.next()?.parse().ok()?, p.next()?.to_string())) });
     let mut enc = out.map(|out| {
         Command::new(std::env::var("FFMPEG").unwrap_or("ffmpeg".into()))
             .args(["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", &format!("{rw}x{rh}"), "-framerate", &fps.to_string(), "-i", "-"])
@@ -1161,6 +1089,7 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
         }
         if let Some(g) = guard.as_mut() { if let Err(e) = g.frame(f, &buf, w, h) { st.unsup.push(e); } }
         let t3 = Instant::now();
+        if let Some((_, _, dir)) = edges.as_ref().filter(|e| f < e.0 || f >= e.1) { std::fs::write(format!("{dir}/{f}.rgba"), &buf).unwrap(); continue; }
         if let Some(e) = enc.as_mut() { e.stdin.as_mut().unwrap().write_all(&buf).unwrap(); }
         t_enc += t3.elapsed().as_secs_f64() * 1e3;
     }

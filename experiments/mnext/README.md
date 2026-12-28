@@ -22,7 +22,7 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   to 48 kHz stereo, delayed to its frame and summed, the mix is cut or padded to the length of the pictures, brought to
   -14 LUFS in two linear passes (`--loudness measure` skips that) and put under the pictures as AAC, the pictures
   copied. On a 2 s scene with two files the result has the level of Mosio's own mix of the same project (RMS within
-  0.1 %; the samples differ by 1.2 % RMS after AAC). Clips with trims, rates and fades are not done.
+  0.1 %; the samples differ by 1.2 % RMS after AAC).
   A clip takes the keys of a clip on Mosio's timeline after those three: `in=<seconds into the file>`,
   `rate=<1/4 to 8>` (the pitch is kept), `len=<frames it sounds for>`, `fadein=<frames>`, `fadeout=<frames>` and
   `curve=power` (equal power; linear without it), as in `--audio "music.mp3,30,-6,in=4,rate=2,len=90,fadeout=30"`.
@@ -67,6 +67,25 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
 - **The still layer**: the drawing of a frame is recorded first and compared with the last frame's. What the page
   draws first and draws the same way again (a background, cards that do not move) is kept as pixels, and only the rest
   is drawn. Nothing has to be marked in the page; `--no-layers` turns it off.
+- **A whole project** (`mnext project <dir> --out f.mp4 [--workers N] [--output name] [--fallback cmd args...]`):
+  reads `mosio.json`, checks every scene first, and only when all of them pass renders them, joins them with the
+  project's transitions (`crossfade`, `wipe-left`, `push-left`: Mosio's own blends, on the same frames) and adds the
+  project's sound. A scene encodes its own frames; only the frames a transition blends are kept as drawn, blended
+  and encoded apart, and the pieces are joined without encoding anything twice. A scene gets what Mosio gives it:
+  `Math.random` seeded from the project's seed and the scene's id (mulberry32, the same numbers), and no WebGPU.
+  A project mnext does not do (media tracks, native captions, external renders, more than one video, project
+  inputs, `timing.json`, a transparent background, an output that is not H.264 4:2:0) or a scene with a finding is
+  not rendered: the reasons are printed and the exit code is 3, or with `--fallback` that command runs in its place
+  (`--fallback mosio render <dir> -o f.mp4`), so one command always ends in a video. Against Mosio's Chromium render
+  of the same projects on four cores: six scenes with five transitions at 1920x1080 (735 frames) mean SSIM 0.9913,
+  worst frame 0.984, 10.3 s against 11.3 to 11.8 s; one 600-frame scene 0.992, 20.6 s against 30.0 s; one 300-frame
+  scene 0.9989, 1.8 s against 3.1 s; the three kinds of transition and a sound track in one project 0.9914. At
+  1080p most of the time is x264 in both, which is why the six-scene project is only a tenth faster.
+  One project of seven effect scenes showed three things the one-feature pages had not: `backdrop-filter` with
+  `filter` on one element spread past the rounded box (fixed), a canvas of random particles differed (the seed,
+  fixed), and a scene that animates the attributes of an SVG filter from `__mosio.onSeek` differs from Mosio's
+  render because that render stands still on its first frame while mnext's moves as the script says (worst 0.947,
+  left as it is).
 - **Draft** (`--draft`): the frame is drawn at half size and scaled up by the encoder, with a quicker encode
   (`veryfast`, crf 23). `--scale S` sets the size alone. A 2D canvas is drawn at the smaller size too; a WebGL one is not.
 
@@ -304,6 +323,8 @@ away stayed on screen. That was the Stylo bug in the patch notes below.
   context. blitz-paint: the stroke of text, the ellipsis (the glyph of the run's own font), lines after the clamp
   left out, and for `preserve-3d` the matrices of the open 3D scenes, the depth order and a second mark
   (`PROJECTION_OVER`) with which anyrender_skia puts a child's projection in the place of its parent's.
+- blitz-paint: an element with a `backdrop-filter` shows what is behind it through its border box only, corners
+  included; with a `filter` as well, the part of the wider layer outside the box is emptied before it is drawn.
 - Parley (vendored for this one line): a cluster shown as emoji asks the emoji family before the page's families,
   not after. blitz-dom: a generic family is the one family mnext names for it (fontique always puts the machine's
   whole list after a generic family, so a missing sign came from whichever font had it). blitz-paint and

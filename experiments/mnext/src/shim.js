@@ -240,7 +240,11 @@
   // what Mosio and HyperFrames pages register their timelines with
   const tls = [], seekFns = []; g.__hooks = []; g.__before = [];
   g.__mosio = { timeline(tl) { if (tl && typeof tl.totalTime === 'function' && !tls.includes(tl)) { tl.pause(); tls.push(tl); } return tl; }, onSeek(fn) { if (typeof fn === 'function') { seekFns.push(fn); fn(now / 1000, 0); } },
-    delayFrame() { return { done() {} }; }, get frame() { return g.__f || 0; }, seed: 1 };
+    delayFrame() { return { done() {} }; }, get frame() { return g.__f || 0; }, seed: g.__seed };
+  // Math.random as Mosio's runtime seeds it (mulberry32 from the project's seed), so a page draws the same
+  // particles here as there, and the same in every run and every worker
+  { let s = g.__seed >>> 0;
+    Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let x = s; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
   g.__timelines = g.__timelines || {};
   g.__loading = true;
   g.__frame = (f, fps) => { g.__loading = false;
