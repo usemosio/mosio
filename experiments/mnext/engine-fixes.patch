@@ -359,6 +359,23 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
              return;
          }
          if let Some(alias) = alias_of_known_property(name) {
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/servo/animation.rs b/vendor/stylo/servo/animation.rs
+--- a/vendor/stylo/servo/animation.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/vendor/stylo/servo/animation.rs	2026-12-28 06:18:07.136671558 +0000
+@@ -1292,8 +1292,12 @@
+         E: TElement,
+     {
+         for animation in self.animations.iter_mut() {
+-            if animation.is_cancelled_in_new_style(new_style) {
++            if animation.state != AnimationState::Canceled && animation.is_cancelled_in_new_style(new_style) {
+                 animation.state = AnimationState::Canceled;
++                // mnext: the style of this traversal was cascaded with the animation's values still in it; mark the
++                // set so that the caller cascades again without them. Otherwise an animation that had finished with
++                // `fill-mode: forwards` leaves its last values on the element after it is taken away.
++                self.dirty = true;
+             }
+         }
+ 
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/stylesheets/rule_parser.rs b/vendor/stylo/stylesheets/rule_parser.rs
 --- a/vendor/stylo/stylesheets/rule_parser.rs	2006-07-24 01:21:28.000000000 +0000
 +++ b/vendor/stylo/stylesheets/rule_parser.rs	2026-12-27 22:45:30.393704889 +0000

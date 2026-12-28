@@ -224,7 +224,29 @@ Not there yet:
 - `min-height` with `max-width` and `aspect-ratio` in block layout still differs from Chromium.
 - Draft does not make a WebGL canvas smaller (a shader reads the canvas size), so those scenes gain only the quicker encode.
 - WebGPU: only the three scenes above have been run, all on SwiftShader.
-- Only these thirteen short scenes have been run.
+- Only these scenes, thirteen short ones and one of two minutes, have been run.
+
+### Two minutes
+
+`scenes/long.html` runs 120 s (3,600 frames at 1280x720): CSS transitions and animations started and taken away by
+the timeline every few seconds, an animation that never ends, text that changes and wraps again, a 2D canvas drawn
+every frame. With the encoder settings of the Chromium runs (x264 `ultrafast`, crf 0), on four cores:
+
+| | Time | Against Chromium played in order |
+| --- | --- | --- |
+| Mosio, Chromium, 1 browser | 45.2 s | the reference |
+| Mosio, Chromium, 3 browsers (its default here) | 25.8 s | 74 frames differ, the worst 0.880 |
+| mnext, 1 process | 16.8 s | mean 0.9938, worst 0.9840 |
+| mnext, 4 processes | 9.6 s | mean 0.9940, worst 0.9842 |
+
+Memory stays where it starts: the largest process is at 198 MB after 600 frames and after 3,600 (87 MB with the
+`ultrafast` encoder). The 74 frames of the three-browser render are transitions cut at the places where one browser's
+part ends and the next begins: a browser that starts in the middle has not seen the class change that started the
+transition. mnext has every worker go through the frames before its own for a page with transitions or animations
+(script and style, nothing drawn), which is why four processes are not four times one.
+
+The guard was run on five frames of this scene and stopped the first render: a box whose animation had been taken
+away stayed on screen. That was the Stylo bug in the patch notes below.
 
 ## What the patch changes
 
@@ -238,5 +260,8 @@ Not there yet:
   with the family name of their rule.
 - Blitz: `clip-path: circle(50%)` takes its percentage of the box's diagonal over the square root of two, and
   `inset(... round r)` has its rounded corners.
+- Stylo: an animation taken off an element after it finished with `fill-mode: forwards` or `both` left its last
+  values on the element (the style was cascaded with them, and nothing asked for another cascade). The set is now
+  marked when an animation is cancelled. The guard found this on the two-minute scene.
 - stylo_taffy: a subgrid is stretched over its tracks and its aspect ratio does not size it.
 - Taffy: a grid item's size that comes through `aspect-ratio` uses the other axis after its `min`/`max` clamp.
