@@ -9,6 +9,7 @@ mod gl;
 mod gpu;
 mod project;
 mod sound;
+mod still;
 mod yuv;
 use anyrender::ImageRenderer;
 use blitz_dom::node::{ImageData, RasterImageData, SpecialElementData};
@@ -1185,7 +1186,7 @@ fn main() {
         let seen: Vec<Value> = parts.iter().flat_map(|p| p["guard"].as_array().cloned().unwrap_or_default()).collect();
         for p in &parts { for u in p["notes"].as_array().into_iter().flatten() { if let Some(u) = u.as_str() { note(u.to_string()); } } }
         for p in &parts { for u in p["unsupported"].as_array().into_iter().flatten() { if let Some(u) = u.as_str() { st().unsup.push(u.to_string()); } } }
-        stats = json!({ "workers": workers, "failed_workers": failed, "joined": ok, "drawn": sum("drawn"), "media_ms": sum("media_ms"), "preroll_ms": sum("preroll_ms"), "script_ms": sum("script_ms"), "resolve_ms": sum("resolve_ms"), "paint_ms": sum("paint_ms"), "encode_ms": sum("encode_ms"), "canvas_ms": sum("canvas_ms"), "own_page_per_worker": !fork, "guard": seen, "workers_drawn": parts.iter().map(|p| p["drawn"].clone()).collect::<Vec<_>>(), "workers_ms": parts.iter().map(|p| p["busy_ms"].clone()).collect::<Vec<_>>() });
+        stats = json!({ "workers": workers, "failed_workers": failed, "joined": ok, "drawn": sum("drawn"), "media_ms": sum("media_ms"), "preroll_ms": sum("preroll_ms"), "script_ms": sum("script_ms"), "resolve_ms": sum("resolve_ms"), "paint_ms": sum("paint_ms"), "encode_ms": sum("encode_ms"), "canvas_ms": sum("canvas_ms"), "own_page_per_worker": !fork, "held_frames": sum("held_frames"), "part_frames": sum("part_frames"), "part_bad": sum("part_bad"), "guard": seen, "workers_drawn": parts.iter().map(|p| p["drawn"].clone()).collect::<Vec<_>>(), "workers_ms": parts.iter().map(|p| p["busy_ms"].clone()).collect::<Vec<_>>() });
     }
     let st = st();
     let blocking = st.blocking();
@@ -1311,6 +1312,10 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
     let (mut prev, mut prev_same): (Vec<anyrender::recording::RenderCommand>, usize) = (vec![], 0);
     let (mut patterns, mut held) = (vec![], 0u32);
     let (mut still_len, mut still_frames, mut still_cmds, mut all_cmds, mut still_built) = (0usize, 0u32, 0usize, 0usize, 0u32);
+    // Frames of which only the rectangles that can have changed are drawn (src/still.rs). MNEXT_STILL=0 draws every
+    // frame whole; MNEXT_STILL=check also draws it whole and counts the frames where the two differ.
+    let how = std::env::var("MNEXT_STILL").unwrap_or_default();
+    let (mut side, mut check, mut part_frames, mut part_pixels, mut part_bad) = (vec![], vec![], 0u32, 0.0, 0u32);
     let (mut t_script, mut t_paint, mut t_enc, mut drawn) = (0.0, 0.0, 0.0, 0u32);
     let args: Vec<String> = std::env::args().collect();
     let arg = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
@@ -1397,7 +1402,26 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
                     still_built += 1;
                 }
                 all_cmds += cmds.len();
-                if still_len > 0 {
+                // only the rectangles that can have changed, on the last frame's pixels (src/still.rs)
+                let plan = match &mut target { Target::Cpu(r, _) if drawn > 0 && how != "0" => still::plan(r, &prev, &cmds, rw, rh, still_len), _ => None };
+                if let (Some(plan), Target::Cpu(r, kept)) = (plan, &mut target) {
+                    still::draw(r, &plan, &cmds, tol, rw, (still_len > 0).then_some(&kept[..]), &mut side, &mut buf);
+                    part_frames += 1;
+                    part_pixels += plan.rects.iter().map(|r| r.area()).sum::<f64>() / (rw * rh) as f64;
+                    if how == "check" {
+                        check.resize(buf.len(), 0);
+                        let all = anyrender::Scene { tolerance: tol, commands: cmds };
+                        anyrender::ImageRenderer::render(r, |p| p.replay_bounded(&all), &mut check[..]);
+                        cmds = all.commands;
+                        if check != buf {
+                            part_bad += 1;
+                            let at: Vec<usize> = (0..buf.len() / 4).filter(|i| buf[i * 4..i * 4 + 4] != check[i * 4..i * 4 + 4]).collect();
+                            let (xs, ys): (Vec<usize>, Vec<usize>) = at.iter().map(|i| (i % rw as usize, i / rw as usize)).unzip();
+                            eprintln!("mnext: still check: frame {f}: {} pixels differ in {:?}..{:?} x {:?}..{:?}; drawn {:?}", at.len(), xs.iter().min(), xs.iter().max(), ys.iter().min(), ys.iter().max(), plan.rects);
+                            buf.copy_from_slice(&check);
+                        }
+                    }
+                } else if still_len > 0 {
                     let tail = part(&cmds, still_len, cmds.len());
                     target.frame(true, &mut buf, |p| p.replay_bounded(&tail));
                     still_frames += 1; still_cmds += still_len;
@@ -1433,7 +1457,7 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
     t_enc += t3.elapsed().as_secs_f64() * 1e3;
     let _ = st().blocking();
     json!({ "preroll_ms": t_skip, "busy_ms": busy.elapsed().as_secs_f64() * 1e3, "guard": guard.map(|g| g.seen).unwrap_or_default(), "notes": *NOTES.lock().unwrap(), "webgpu_ms": st().gpu.as_ref().map(|g| g.ms).unwrap_or(0.0), "unsupported": st().unsup, "check_ms": st().check.ms, "drawn": drawn, "script_ms": t_script, "resolve_ms": st().resolve_ms - resolve0, "paint_ms": t_paint, "encode_ms": t_enc, "canvas_ms": st().canvas_ms, "media_ms": st().media_ms,
-        "held_frames": held, "still_frames": still_frames, "still_built": still_built, "still_share": if all_cmds > 0 { still_cmds as f64 / all_cmds as f64 } else { 0.0 } })
+        "held_frames": held, "part_frames": part_frames, "part_share": if part_frames > 0 { part_pixels / part_frames as f64 } else { 0.0 }, "part_bad": part_bad, "still_frames": still_frames, "still_built": still_built, "still_share": if all_cmds > 0 { still_cmds as f64 / all_cmds as f64 } else { 0.0 } })
 }
 
 /// A number as `getComputedStyle` writes it: six significant digits.

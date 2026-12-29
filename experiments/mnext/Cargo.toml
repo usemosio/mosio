@@ -13,6 +13,7 @@ blitz-dom = { version = "=0.3.0-beta.8", features = ["floats"] }
 blitz-html = "=0.3.0-beta.8"
 blitz-paint = "=0.3.0-beta.8"
 blitz-traits = "=0.3.0-beta.8"
+kurbo = "0.13"
 anyrender = "0.16"
 anyrender_skia = "0.14"
 serde_json = "1"
