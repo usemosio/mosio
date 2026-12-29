@@ -1,6 +1,155 @@
+diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/anyrender_skia/src/blur.rs b/vendor/anyrender_skia/src/blur.rs
+--- a/vendor/anyrender_skia/src/blur.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/vendor/anyrender_skia/src/blur.rs	2026-12-29 17:03:06.092276101 +0000
+@@ -0,0 +1,145 @@
++//! mnext: a Gaussian blur of 8-bit pixels as three box blurs (the Filter Effects specification's way, which Skia and
++//! so Chromium take from a sigma of 2), made for many columns at once. Three running sums, one inside the other, over
++//! the input's own third difference are the three boxes: no window has to be kept, and a step reads only a few rows of
++//! the input. The sums wrap around; the last one fits in 32 bits while a window is at most 255 wide.
++
++/// The box as wide as the specification says for this sigma.
++pub(crate) fn window(sigma: f32) -> usize {
++    (f64::from(sigma) * 3.0 * (2.0 * std::f64::consts::PI).sqrt() / 4.0 + 0.5).floor() as usize
++}
++
++/// How far a blur with this window reaches to each side.
++pub(crate) fn reach(window: usize) -> usize {
++    if window % 2 == 1 { 3 * (window - 1) / 2 } else { 3 * window / 2 - 1 }
++}
++
++/// Which windows are made here.
++pub(crate) fn fits(sigma: f32) -> bool { sigma >= 2.0 && window(sigma) <= 255 }
++
++/// Bytes worked on side by side: the sums of a strip stay in the nearest cache, and memory is read along the rows.
++const STRIP: usize = 1024;
++
++/// One row further: `lines` are the rows of the third difference, `to` the row that is ready (none before the first).
++#[inline(always)]
++fn step(lines: [&[u8]; 6], even: bool, sums: &mut [[u32; STRIP]; 3], n: usize, (weight, half): (u32, u32), to: Option<&mut [u8]>) {
++    let [l0, l1, l2, l3, l4, l5] = lines.map(|l| &l[..n]);
++    let [a, b, c] = sums;
++    let (a, b, c) = (&mut a[..n], &mut b[..n], &mut c[..n]);
++    let mut add = |i: usize, d: i16| {
++        a[i] = a[i].wrapping_add(d as i32 as u32);
++        b[i] = b[i].wrapping_add(a[i]);
++        c[i] = c[i].wrapping_add(b[i]);
++    };
++    if even {
++        for i in 0..n { add(i, l0[i] as i16 - 2 * l1[i] as i16 - l2[i] as i16 + l3[i] as i16 + 2 * l4[i] as i16 - l5[i] as i16); }
++    } else {
++        for i in 0..n { add(i, l0[i] as i16 - l3[i] as i16 + 3 * (l2[i] as i16 - l1[i] as i16)); }
++    }
++    if let Some(to) = to {
++        let to = &mut to[..n];
++        for i in 0..n { to[i] = ((c[i].wrapping_add(half) as u64 * weight as u64) >> 32) as u8; }
++    }
++}
++
++/// Blurs down the columns of `src` (rows of `row` bytes, `rows` of them) into `dst`, whose first row is `above` rows
++/// over the source's first; outside the source is nothing.
++#[inline(always)]
++fn down(src: &[u8], row: usize, rows: usize, dst: &mut [u8], above: isize, window: usize) {
++    let out_rows = dst.len() / row;
++    let w = window as isize;
++    let even = window % 2 == 0;
++    // the third difference: which rows go into the first sum (how many times: `step`). An even box has no middle:
++    // two of them half a pixel to each side, and one box a pixel wider.
++    let (taps, volume) = if even {
++        ([0, w, w + 1, 2 * w, 2 * w + 1, 3 * w + 1], (window * window * (window + 1)) as u64)
++    } else {
++        ([0, w, 2 * w, 3 * w, 3 * w, 3 * w], (window * window * window) as u64)
++    };
++    let weight = ((1u64 << 32) as f64 / volume as f64).round() as u32;
++    let half = ((volume + 1) / 2) as u32;
++    let reach = reach(window) as isize;
++    let zero = [0u8; STRIP];
++    let first = -above;
++    let mut x = 0;
++    while x < row {
++        let n = STRIP.min(row - x);
++        let mut sums = [[0u32; STRIP]; 3];
++        // the sums start before the first row that is wanted: the input's first row enters at `-reach`
++        for y in (-reach).min(first)..out_rows as isize + first {
++            let lines = taps.map(|back| {
++                let at = y + reach - back;
++                if at < 0 || at >= rows as isize { &zero[..] } else { &src[at as usize * row + x..][..n] }
++            });
++            let to = (y >= first).then(|| (y - first) as usize * row + x);
++            step(lines, even, &mut sums, n, (weight, half), to.map(|to| &mut dst[to..to + n]));
++        }
++        x += STRIP;
++    }
++}
++
++/// Rows to columns, of pixels of `N` bytes.
++#[inline(always)]
++fn turn<const N: usize>(src: &[u8], w: usize, h: usize, dst: &mut [u8]) {
++    const B: usize = 8;
++    let (src, dst) = (&src.as_chunks::<N>().0[..w * h], &mut dst.as_chunks_mut::<N>().0[..w * h]);
++    for y0 in (0..h).step_by(B) {
++        for x0 in (0..w).step_by(B) {
++            if y0 + B <= h && x0 + B <= w {
++                let from: [&[[u8; N]; B]; B] = std::array::from_fn(|y| src[(y0 + y) * w + x0..][..B].try_into().unwrap());
++                for x in 0..B {
++                    let to: &mut [[u8; N]; B] = (&mut dst[(x0 + x) * h + y0..][..B]).try_into().unwrap();
++                    for y in 0..B { to[y] = from[y][x]; }
++                }
++            } else {
++                for y in y0..(y0 + B).min(h) {
++                    for x in x0..(x0 + B).min(w) { dst[x * h + y] = src[y * w + x]; }
++                }
++            }
++        }
++    }
++}
++
++/// Bytes of rows blurred across at a time: turned, they stay in the cache.
++const PIECE: usize = 256;
++
++#[inline(always)]
++fn both<const N: usize>(src: Vec<u8>, w: usize, h: usize, (left, top, out_w, out_h): (isize, isize, usize, usize), (wx, wy): (usize, usize)) -> Vec<u8> {
++    let mut across = src;
++    let piece = PIECE / N;
++    if wx > 1 {
++        let from = across;
++        across = vec![0u8; out_w * h * N];
++        let (mut turned, mut blurred) = (vec![0u8; w * piece * N], vec![0u8; out_w * piece * N]);
++        for (from, to) in from.chunks(w * piece * N).zip(across.chunks_mut(out_w * piece * N)) {
++            let rows = from.len() / (w * N);
++            let (turned, blurred) = (&mut turned[..w * rows * N], &mut blurred[..out_w * rows * N]);
++            turn::<N>(from, w, rows, turned);
++            down(turned, rows * N, w, blurred, left, wx);
++            turn::<N>(blurred, rows, out_w, to);
++        }
++    }
++    if wy <= 1 { return across; }
++    let mut out = vec![0u8; out_w * out_h * N];
++    down(&across, out_w * N, h, &mut out, top, wy);
++    out
++}
++
++#[cfg(target_arch = "x86_64")]
++#[target_feature(enable = "avx2")]
++fn both_avx2<const N: usize>(src: Vec<u8>, w: usize, h: usize, out: (isize, isize, usize, usize), windows: (usize, usize)) -> Vec<u8> { both::<N>(src, w, h, out, windows) }
++#[cfg(target_arch = "x86_64")]
++#[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
++fn both_avx512<const N: usize>(src: Vec<u8>, w: usize, h: usize, out: (isize, isize, usize, usize), windows: (usize, usize)) -> Vec<u8> { both::<N>(src, w, h, out, windows) }
++
++/// Blurs `src`, `w` by `h` pixels of `N` bytes, into a picture of `out` = (how far it starts left of the source, how
++/// far above it, its width, its height). A window of 0 or 1 leaves that direction as it is (its start is then 0 and its
++/// size the source's).
++pub(crate) fn blur<const N: usize>(src: Vec<u8>, w: usize, h: usize, out: (isize, isize, usize, usize), windows: (usize, usize)) -> Vec<u8> {
++    #[cfg(target_arch = "x86_64")]
++    {
++        // SAFETY: the processor has what the function is compiled for
++        if is_x86_feature_detected!("avx512f") && is_x86_feature_detected!("avx512bw") && is_x86_feature_detected!("avx512dq") && is_x86_feature_detected!("avx512vl") { return unsafe { both_avx512::<N>(src, w, h, out, windows) }; }
++        if is_x86_feature_detected!("avx2") { return unsafe { both_avx2::<N>(src, w, h, out, windows) }; }
++    }
++    both::<N>(src, w, h, out, windows)
++}
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/anyrender_skia/src/bounded.rs b/vendor/anyrender_skia/src/bounded.rs
 --- a/vendor/anyrender_skia/src/bounded.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/vendor/anyrender_skia/src/bounded.rs	2026-12-29 17:03:05.098358690 +0000
++++ b/vendor/anyrender_skia/src/bounded.rs	2026-12-29 17:03:06.092291361 +0000
 @@ -0,0 +1,299 @@
 +//! mnext: a layer for `opacity` or blending is as large as its clip, and blitz-paint's clip for one is the whole
 +//! page: twelve cards that fade were twelve full-size pictures cleared and composited every frame. A recorded
@@ -48,7 +197,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +}
 +
 +/// The smallest rectangle of a picture that holds all that is not transparent.
-+fn used_pixels(bytes: &[u8], row: usize, width: usize) -> Option<IRect> {
++pub(crate) fn used_pixels(bytes: &[u8], row: usize, width: usize) -> Option<IRect> {
 +    let (mut x0, mut y0, mut x1, mut y1) = (width, usize::MAX, 0, 0);
 +    for (y, line) in bytes.chunks(row).enumerate() {
 +        let alpha = |x: usize| line[x * 4 + 3] != 0;
@@ -303,7 +452,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +}
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/anyrender_skia/src/image_renderer.rs b/vendor/anyrender_skia/src/image_renderer.rs
 --- a/vendor/anyrender_skia/src/image_renderer.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/anyrender_skia/src/image_renderer.rs	2026-12-29 17:03:05.098383778 +0000
++++ b/vendor/anyrender_skia/src/image_renderer.rs	2026-12-29 17:03:06.092094518 +0000
 @@ -10,6 +10,21 @@
      scene_cache: SkiaSceneCache,
  }
@@ -355,21 +504,21 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/anyrender_skia/src/kept.rs b/vendor/anyrender_skia/src/kept.rs
 --- a/vendor/anyrender_skia/src/kept.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/vendor/anyrender_skia/src/kept.rs	2026-12-29 17:03:05.098449822 +0000
-@@ -0,0 +1,230 @@
++++ b/vendor/anyrender_skia/src/kept.rs	2026-12-29 17:03:06.092070458 +0000
+@@ -0,0 +1,336 @@
 +//! mnext: filtered layers kept between frames. A recorded scene says what is drawn in a layer, so a layer drawn with the
 +//! same content as before is the same picture: the filter runs once and its picture is put down again. The layer's
 +//! opacity, blending and clip are not part of the picture. It is kept from the second request: a layer that changes
 +//! every frame costs only the comparison.
 +
 +use anyrender::PaintScene;
-+use anyrender::filters::FilterEffect;
++use anyrender::filters::{FilterColorSpace, FilterEffect, FilterInput, FilterSource};
 +use anyrender::recording::{LayerCommand, RenderCommand as C, Scene};
 +use kurbo::{Affine, Rect, Shape};
 +use skia_safe::{Canvas, Contains, IRect, Image, ImageInfo, Paint};
 +use std::cell::Cell;
 +
-+use crate::SkiaScenePainter;
++use crate::{SkiaScenePainter, blur};
 +use crate::scene::projected;
 +
 +/// All kept pictures together, for one renderer (a worker has its own): seven full-HD layers.
@@ -455,6 +604,28 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +    f.nodes().iter().any(|n| !matches!(n.effect, FilterEffect::ColorMatrix(_) | FilterEffect::ComponentTransfer(_) | FilterEffect::Flood(_) | FilterEffect::Offset(_)))
 +}
 +
++/// A filter that is made here: how far it blurs, in pixels of the frame, and for a shadow its offset and colour.
++struct Plain { sigma: (f32, f32), shadow: Option<((i32, i32), peniko::Color)> }
++
++/// The layer's filter when it is one blur or one shadow and nothing else.
++fn plain_blur(l: &LayerCommand) -> Option<Plain> {
++    let [node] = l.filter.as_ref()?.nodes() else { return None };
++    let c = l.transform.as_coeffs();
++    if c[1] != 0.0 || c[2] != 0.0 || node.color_space != FilterColorSpace::Srgb || !matches!(node.inputs.primary, None | Some(FilterInput::Source(FilterSource::SourceGraphic))) { return None; }
++    let (x, y, shadow) = match &node.effect {
++        FilterEffect::GaussianBlur(b) => (b.std_deviation_x, b.std_deviation_y, None),
++        FilterEffect::DropShadow(d) => {
++            let by = (f64::from(d.dx) * c[0], f64::from(d.dy) * c[3]);
++            let whole = (by.0.round(), by.1.round());
++            if (by.0 - whole.0).abs() > 1e-4 || (by.1 - whole.1).abs() > 1e-4 || whole.0.abs().max(whole.1.abs()) > 1e5 { return None; }
++            (d.std_deviation_x, d.std_deviation_y, Some(((whole.0 as i32, whole.1 as i32), d.color)))
++        }
++        _ => return None,
++    };
++    let sigma = (x * c[0].abs() as f32, y * c[3].abs() as f32);
++    (blur::fits(sigma.0) && blur::fits(sigma.1)).then_some(Plain { sigma, shadow })
++}
++
 +/// Whether a layer is not turned or slanted: Skia filters one that is upright and samples it then, from where it starts.
 +fn upright(t: Affine) -> bool { let c = t.as_coeffs(); c[1] == 0.0 && c[2] == 0.0 }
 +
@@ -501,11 +672,12 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +
 +    /// Draws a filtered layer from its kept picture. False: it is to be drawn as it comes.
 +    fn kept_layer(&mut self, l: &LayerCommand, cmds: &[C], tolerance: f64) -> bool {
-+        let Some(at) = self.cache.kept.layer(cmds) else {
++        let found = self.cache.kept.layer(cmds);
++        if found.is_none() {
 +            let k = &mut self.cache.kept;
 +            if k.entries.len() < ENTRIES && !cmds.iter().any(marked) { k.entries.push(Entry { commands: cmds.to_vec(), picture: None, used: k.now }); }
-+            return false;
-+        };
++            if plain_blur(l).is_none() || cmds.iter().any(marked) { return false; }
++        }
 +        // what of it can be seen
 +        let bounds = self.layer_queue.front().copied().flatten();
 +        self.inner.save();
@@ -515,7 +687,13 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +        let drawn = match need {
 +            None => true,
 +            Some(need) if need.is_empty() => true,
-+            Some(need) => self.put_kept(l, cmds, tolerance, at, need, bounds),
++            Some(need) => match found {
++                Some(at) => self.put_kept(l, cmds, tolerance, at, need, bounds),
++                None => match self.make_blurred(l, cmds, tolerance, need, bounds) {
++                    Some(made) => { if let Some((image, r)) = made { self.put(l, &image, r); } true }
++                    None => false,
++                },
++            },
 +        };
 +        self.inner.restore();
 +        if drawn {
@@ -555,7 +733,84 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +        paint.set_alpha_f(l.alpha);
 +        paint.set_blend_mode(crate::scene::blend_mode(l.blend));
 +        self.inner.reset_matrix();
++        // (through a filter that does nothing: Skia rounds the opacity and the blending of a filter's result its own way)
++        paint.set_image_filter(skia_safe::image_filters::offset((0.0, 0.0), None, None));
 +        self.inner.draw_image(image, (r.left - o.0, r.top - o.1), Some(&paint));
++    }
++
++    /// The pixels `need` of a layer whose filter is only a blur, blurred here (`blur.rs`): what is drawn in it, and as
++    /// much of the frame as that covers. `Some(None)`: nothing can be seen. `None`: Skia has to do it.
++    fn make_blurred(&mut self, l: &LayerCommand, cmds: &[C], tolerance: f64, need: IRect, bounds: Option<IRect>) -> Option<Option<(Image, IRect)>> {
++        let Plain { sigma: (sx, sy), shadow } = plain_blur(l)?;
++        let (wx, wy) = (blur::window(sx), blur::window(sy));
++        let (gx, gy) = (blur::reach(wx) as i32, blur::reach(wy) as i32);
++        let mut from = need.with_outset((gx, gy));
++        if let Some((by, _)) = shadow { from = IRect::join(&from.with_offset((-by.0, -by.1)), &need); }
++        if let Some(b) = bounds { let Some(both) = IRect::intersect(&from, &b) else { return Some(None) }; from = both; }
++        if area(&from) > 1 << 25 { return None; }
++        // drawn from where Skia's own layer would start, so that sampling and dithering fall where they do there (it
++        // gives a layer with a filter one more pixel on each side). A new surface takes memory only where it is drawn on.
++        let whole = crate::scene::layer_reach(l, need)?;
++        let Some(from) = IRect::intersect(&from, &whole) else { return Some(None) };
++        if whole.width() > 1 << 14 || whole.height() > 1 << 14 { return None; }
++        let info = ImageInfo::new_n32_premul((whole.width(), whole.height()), self.inner.image_info().color_space());
++        let mut surface = self.inner.new_surface(&info, None)?;
++        let part = from.with_offset((-whole.left, -whole.top));
++        surface.canvas().clip_irect(part, None);
++        let queue = std::mem::take(&mut self.layer_queue);
++        let content = Scene { tolerance, commands: cmds[1..cmds.len() - 1].to_vec() };
++        with_origin((whole.left, whole.top), || SkiaScenePainter::new(surface.canvas(), &mut *self.cache).replay_bounded(&content));
++        self.layer_queue = queue;
++        let pixels = surface.peek_pixels()?;
++        let row = pixels.row_bytes();
++        let bytes = &pixels.bytes()?[part.top as usize * row + part.left as usize * 4..];
++        let bytes = &bytes[..bytes.len().min(part.height() as usize * row)];
++        let Some(used) = crate::bounded::used_pixels(bytes, row, from.width() as usize) else { return Some(None) };
++        let at = used.with_offset((from.left, from.top));
++        let mut reached = at.with_outset((gx, gy));
++        if let Some((by, _)) = shadow { reached = reached.with_offset(by); }
++        let blurred_at = IRect::intersect(&reached, &need);
++        let shown = match (shadow, blurred_at) {
++            (None, None) => return Some(None),
++            (None, r) => r,
++            (Some(_), r) => match (IRect::intersect(&at, &need), r) { (Some(a), Some(b)) => Some(IRect::join(&a, &b)), (a, b) => a.or(b) },
++        };
++        let Some(out) = shown else { return Some(None) };
++        // the filter's own region cuts its input and its result: only one that cuts nothing is made here
++        let node = &l.filter.as_ref()?.nodes()[0];
++        let inside = |r: &IRect, region: kurbo::Rect| {
++            let d = l.transform.transform_rect_bbox(region);
++            f64::from(r.left) >= d.x0 && f64::from(r.top) >= d.y0 && f64::from(r.right) <= d.x1 && f64::from(r.bottom) <= d.y1
++        };
++        if !inside(&at, node.region) || !inside(&out, node.subregion) { return None; }
++        let (w, h) = (used.width() as usize, used.height() as usize);
++        let line = |y: i32| &bytes[y as usize * row + used.left as usize * 4..][..w * 4];
++        let info = info.with_dimensions((out.width(), out.height()));
++        let place = |r: &IRect, by: (i32, i32)| ((at.left + by.0 - r.left) as isize, (at.top + by.1 - r.top) as isize, r.width() as usize, r.height() as usize);
++        let Some((by, color)) = shadow else {
++            let mut src = Vec::with_capacity(w * h * 4);
++            for y in used.top..used.bottom { src.extend_from_slice(line(y)); }
++            let blurred = blur::blur::<4>(src, w, h, place(&out, (0, 0)), (wx, wy));
++            let image = skia_safe::images::raster_from_data(&info, skia_safe::Data::new_copy(&blurred), out.width() as usize * 4)?;
++            return Some(Some((image, out)));
++        };
++        // a shadow is made of the picture's alpha alone, and the picture goes on top of it
++        let mut made = self.inner.new_surface(&info, None)?;
++        made.canvas().clear(skia_safe::Color::TRANSPARENT);
++        if let Some(r) = blurred_at {
++            let mut src = Vec::with_capacity(w * h);
++            for y in used.top..used.bottom { src.extend(line(y).as_chunks::<4>().0.iter().map(|p| p[3])); }
++            let blurred = blur::blur::<1>(src, w, h, place(&r, by), (wx, wy));
++            let black: Vec<u8> = blurred.iter().flat_map(|a| [0, 0, 0, *a]).collect();
++            let size = info.with_dimensions((r.width(), r.height()));
++            let black = skia_safe::images::raster_from_data(&size, skia_safe::Data::new_copy(&black), r.width() as usize * 4)?;
++            let mut paint = Paint::default();
++            paint.set_color_filter(skia_safe::color_filters::blend_with_color_space(crate::scene::color4f(color), None, skia_safe::BlendMode::SrcIn));
++            made.canvas().draw_image(black, (r.left - out.left, r.top - out.top), Some(&paint));
++        }
++        made.canvas().draw_image(surface.image_snapshot(), (whole.left - out.left, whole.top - out.top), None);
++        let image = made.image_snapshot();
++        Some(Some((image, out)))
 +    }
 +
 +    /// The filtered layer alone, without its clip, opacity and blending: the pixels `r` of the frame.
@@ -589,17 +844,18 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +}
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/anyrender_skia/src/lib.rs b/vendor/anyrender_skia/src/lib.rs
 --- a/vendor/anyrender_skia/src/lib.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/anyrender_skia/src/lib.rs	2026-12-29 17:03:05.098581214 +0000
-@@ -1,4 +1,6 @@
++++ b/vendor/anyrender_skia/src/lib.rs	2026-12-29 17:03:06.092151082 +0000
+@@ -1,4 +1,7 @@
 +mod bounded;
  mod image_renderer;
++mod blur;
 +mod kept;
  mod scene;
  mod window_renderer;
  
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/anyrender_skia/src/scene.rs b/vendor/anyrender_skia/src/scene.rs
 --- a/vendor/anyrender_skia/src/scene.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/anyrender_skia/src/scene.rs	2026-12-29 17:03:05.098542622 +0000
++++ b/vendor/anyrender_skia/src/scene.rs	2026-12-29 17:03:06.092235249 +0000
 @@ -38,11 +38,14 @@
      typeface: GenerationalCache<(u64, u32), Typeface>,
      normalized_typeface: GenerationalCache<NormalizedTypefaceCacheKey, Typeface>,
@@ -1001,12 +1257,21 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          let m = affine.as_coeffs();
          let scale_x = m[0] as f32;
          let shear_y = m[1] as f32;
-@@ -1918,3 +2058,27 @@
+@@ -1918,3 +2058,36 @@
          assert!(weak.upgrade().is_none(), "blob outlived the cache");
      }
  }
 +
 +pub(crate) fn blend_mode(b: peniko::BlendMode) -> SkBlendMode { sk_peniko::blend_mode_from(b) }
++
++pub(crate) fn color4f(c: peniko::Color) -> skia_safe::Color4f { color4f_from_alpha_color(c) }
++
++/// mnext: the pixels Skia's layer for `l` holds when `need` of it is to be seen.
++pub(crate) fn layer_reach(l: &anyrender::recording::LayerCommand, need: skia_safe::IRect) -> Option<skia_safe::IRect> {
++    let filter = convert_filter(l.filter.as_ref()?)?;
++    let m = sk_kurbo::m44_from_affine(l.transform).to_m33();
++    Some(filter.filter_bounds(need, &m, skia_safe::image_filter::MapDirection::Reverse, None).with_outset((1, 1)))
++}
 +
 +/// mnext: the parts of a layer, for `kept.rs`.
 +impl SkiaScenePainter<'_> {
@@ -1031,7 +1296,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +pub(crate) fn projected() -> bool { PROJECTIONS.with(|p| !p.borrow().is_empty()) }
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/anyrender_skia/src/window_renderer.rs b/vendor/anyrender_skia/src/window_renderer.rs
 --- a/vendor/anyrender_skia/src/window_renderer.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/anyrender_skia/src/window_renderer.rs	2026-12-29 17:03:05.098524036 +0000
++++ b/vendor/anyrender_skia/src/window_renderer.rs	2026-12-29 17:03:06.092210249 +0000
 @@ -346,6 +346,7 @@
              inner: surface.canvas(),
              cache: &mut state.scene_cache,
@@ -1042,7 +1307,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/anyrender_svg/src/lib.rs b/vendor/anyrender_svg/src/lib.rs
 --- a/vendor/anyrender_svg/src/lib.rs	2026-12-29 07:43:29.454158652 +0000
-+++ b/vendor/anyrender_svg/src/lib.rs	2026-12-29 17:03:05.134995214 +0000
++++ b/vendor/anyrender_svg/src/lib.rs	2026-12-29 17:03:06.111986287 +0000
 @@ -66,12 +66,16 @@
  ///
  /// This will draw a red box over (some) unsupported elements.
@@ -1063,7 +1328,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/anyrender_svg/src/render.rs b/vendor/anyrender_svg/src/render.rs
 --- a/vendor/anyrender_svg/src/render.rs	2026-12-29 07:43:29.454300594 +0000
-+++ b/vendor/anyrender_svg/src/render.rs	2026-12-29 17:03:05.135049623 +0000
++++ b/vendor/anyrender_svg/src/render.rs	2026-12-29 17:03:06.112040641 +0000
 @@ -69,7 +69,7 @@
                      };
                      let rect = group_transform
@@ -1103,7 +1368,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
                  transform,
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/anyrender_svg/src/util.rs b/vendor/anyrender_svg/src/util.rs
 --- a/vendor/anyrender_svg/src/util.rs	2026-12-29 07:43:29.454419383 +0000
-+++ b/vendor/anyrender_svg/src/util.rs	2026-12-29 17:03:05.135069948 +0000
++++ b/vendor/anyrender_svg/src/util.rs	2026-12-29 17:03:06.112060920 +0000
 @@ -54,6 +54,20 @@
      conv_stroke
  }
@@ -1192,7 +1457,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      img: &usvg::ImageKind,
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/assets/default.css b/vendor/blitz-dom/assets/default.css
 --- a/vendor/blitz-dom/assets/default.css	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/assets/default.css	2026-12-29 17:03:05.099824805 +0000
++++ b/vendor/blitz-dom/assets/default.css	2026-12-29 17:03:06.093438635 +0000
 @@ -40,6 +40,10 @@
  svg|svg:not(:root) {
      overflow: hidden;
@@ -1288,7 +1553,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +q::after { content: close-quote; }
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/cssom.rs b/vendor/blitz-dom/src/cssom.rs
 --- a/vendor/blitz-dom/src/cssom.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/cssom.rs	2026-12-29 17:03:05.099987293 +0000
++++ b/vendor/blitz-dom/src/cssom.rs	2026-12-29 17:03:06.093587805 +0000
 @@ -940,7 +940,7 @@
          let new_block = style::properties::declaration_block::parse_style_attribute(
              css,
@@ -1300,7 +1565,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          );
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
 --- a/vendor/blitz-dom/src/document.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/document.rs	2026-12-29 17:03:05.099875669 +0000
++++ b/vendor/blitz-dom/src/document.rs	2026-12-29 17:03:06.093483844 +0000
 @@ -276,6 +276,11 @@
      /// last [`resolve`](Self::resolve_frame), to be applied (coalesced into a single
      /// device rebuild) at the start of the next resolve.
@@ -1555,7 +1820,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +}
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layout/construct.rs
 --- a/vendor/blitz-dom/src/layout/construct.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/layout/construct.rs	2026-12-29 17:03:05.100231277 +0000
++++ b/vendor/blitz-dom/src/layout/construct.rs	2026-12-29 17:03:06.093899312 +0000
 @@ -206,8 +206,11 @@
  
  /// The wrap rules take the child, its outer display, and whether an anonymous
@@ -1871,7 +2136,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      fn find_inline_layout_embedded_boxes_recursive(
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/layout/damage.rs b/vendor/blitz-dom/src/layout/damage.rs
 --- a/vendor/blitz-dom/src/layout/damage.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/layout/damage.rs	2026-12-29 17:03:05.100499252 +0000
++++ b/vendor/blitz-dom/src/layout/damage.rs	2026-12-29 17:03:06.094156685 +0000
 @@ -410,7 +410,13 @@
              }
          }
@@ -1902,7 +2167,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
                      let old_image = elem_images[idx].as_ref();
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/layout/inline/build.rs
 --- a/vendor/blitz-dom/src/layout/inline/build.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/layout/inline/build.rs	2026-12-29 17:03:05.100296016 +0000
++++ b/vendor/blitz-dom/src/layout/inline/build.rs	2026-12-29 17:03:06.093960819 +0000
 @@ -12,7 +12,6 @@
  
  use crate::{
@@ -2140,7 +2405,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +}
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/layout/inline/layout.rs
 --- a/vendor/blitz-dom/src/layout/inline/layout.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/layout/inline/layout.rs	2026-12-29 17:03:05.100318049 +0000
++++ b/vendor/blitz-dom/src/layout/inline/layout.rs	2026-12-29 17:03:06.093978158 +0000
 @@ -1,3 +1,4 @@
 +use crate::node::ListItemLayoutPosition;
  use blitz_traits::node_id::NodeId;
@@ -2494,7 +2759,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          }
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/layout/list.rs b/vendor/blitz-dom/src/layout/list.rs
 --- a/vendor/blitz-dom/src/layout/list.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/layout/list.rs	2026-12-29 17:03:05.100358901 +0000
++++ b/vendor/blitz-dom/src/layout/list.rs	2026-12-29 17:03:06.094014255 +0000
 @@ -1,6 +1,5 @@
  use blitz_traits::node_id::NodeId;
  use markup5ever::local_name;
@@ -2638,7 +2903,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  const ALPHABET: [char; 26] = [
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/layout/mod.rs b/vendor/blitz-dom/src/layout/mod.rs
 --- a/vendor/blitz-dom/src/layout/mod.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/layout/mod.rs	2026-12-29 17:03:05.100376726 +0000
++++ b/vendor/blitz-dom/src/layout/mod.rs	2026-12-29 17:03:06.094031649 +0000
 @@ -447,7 +447,8 @@
                      let (intrinsic_sizes, default_object_size) = match &element_data.special_data {
                          SpecialElementData::Image(image_data) => match &**image_data {
@@ -2758,7 +3023,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          node_id: NodeId,
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/layout/paint_tree.rs b/vendor/blitz-dom/src/layout/paint_tree.rs
 --- a/vendor/blitz-dom/src/layout/paint_tree.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/layout/paint_tree.rs	2026-12-29 17:03:05.100423968 +0000
++++ b/vendor/blitz-dom/src/layout/paint_tree.rs	2026-12-29 17:03:06.094079950 +0000
 @@ -63,6 +63,18 @@
          position.y += location.y - scroll_offset.y as f32;
          current = node.containing_block();
@@ -2877,7 +3142,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      /// Appendix E step 8) rather than leaving them to an ancestor: positioned
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/table.rs
 --- a/vendor/blitz-dom/src/layout/table.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/layout/table.rs	2026-12-29 17:03:05.100521622 +0000
++++ b/vendor/blitz-dom/src/layout/table.rs	2026-12-29 17:03:06.094176368 +0000
 @@ -6,7 +6,7 @@
  
  use atomic_refcell::AtomicRefCell;
@@ -3214,7 +3479,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      fn resolve_calc_value(&self, calc: CalcHandle, parent_size: f32) -> f32 {
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/lib.rs b/vendor/blitz-dom/src/lib.rs
 --- a/vendor/blitz-dom/src/lib.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/lib.rs	2026-12-29 17:03:05.100598176 +0000
++++ b/vendor/blitz-dom/src/lib.rs	2026-12-29 17:03:06.094243785 +0000
 @@ -73,10 +73,12 @@
  
  pub use cssom::{CssRuleInfo, CssomError};
@@ -3241,7 +3506,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  pub use tree::NodeTree;
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/motion_path.rs b/vendor/blitz-dom/src/motion_path.rs
 --- a/vendor/blitz-dom/src/motion_path.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/vendor/blitz-dom/src/motion_path.rs	2026-12-29 17:03:05.101247735 +0000
++++ b/vendor/blitz-dom/src/motion_path.rs	2026-12-29 17:03:06.094857452 +0000
 @@ -0,0 +1,208 @@
 +//! mnext: `offset-path` as Chromium places a box on it (CSS Motion Path): the box's anchor goes to the point
 +//! `offset-distance` along the path, turned as `offset-rotate` says.
@@ -3453,7 +3718,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +}
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/mutator.rs b/vendor/blitz-dom/src/mutator.rs
 --- a/vendor/blitz-dom/src/mutator.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/mutator.rs	2026-12-29 17:03:05.100548387 +0000
++++ b/vendor/blitz-dom/src/mutator.rs	2026-12-29 17:03:06.094198908 +0000
 @@ -455,7 +455,7 @@
  
          if (tag, attr) == tag_and_attr!("input", "checked") {
@@ -3514,7 +3779,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
                  self.doc.nodes[target_id].clear_image_data();
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/net.rs b/vendor/blitz-dom/src/net.rs
 --- a/vendor/blitz-dom/src/net.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/net.rs	2026-12-29 17:03:05.100627554 +0000
++++ b/vendor/blitz-dom/src/net.rs	2026-12-29 17:03:06.094269903 +0000
 @@ -168,7 +168,7 @@
                  abort_signal: self.data.abort_signal.clone(),
                  import_depth: 0,
@@ -3577,7 +3842,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          let svg_err = {
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/element.rs
 --- a/vendor/blitz-dom/src/node/element.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/node/element.rs	2026-12-29 17:03:05.100707693 +0000
++++ b/vendor/blitz-dom/src/node/element.rs	2026-12-29 17:03:06.094343042 +0000
 @@ -86,6 +86,11 @@
      pub mask_images: ThinVec<Option<ImageResourceData>>,
  
@@ -3671,7 +3936,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      /// `final_layout`. Paint draws text from the unrounded origin so that it keeps its sub-pixel
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/node/mod.rs b/vendor/blitz-dom/src/node/mod.rs
 --- a/vendor/blitz-dom/src/node/mod.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/node/mod.rs	2026-12-29 17:03:05.100822162 +0000
++++ b/vendor/blitz-dom/src/node/mod.rs	2026-12-29 17:03:06.094404774 +0000
 @@ -7,6 +7,10 @@
  mod node;
  pub(crate) mod scrollbar;
@@ -3685,7 +3950,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  mod svg;
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.rs
 --- a/vendor/blitz-dom/src/node/node.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/node/node.rs	2026-12-29 17:03:05.100896693 +0000
++++ b/vendor/blitz-dom/src/node/node.rs	2026-12-29 17:03:06.094466788 +0000
 @@ -93,6 +93,9 @@
      // The actual tree we belong to. This is unsafe!!
      tree: *mut crate::NodeTree,
@@ -3775,7 +4040,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          }
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/node/serialize.rs b/vendor/blitz-dom/src/node/serialize.rs
 --- a/vendor/blitz-dom/src/node/serialize.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/node/serialize.rs	2026-12-29 17:03:05.100667264 +0000
++++ b/vendor/blitz-dom/src/node/serialize.rs	2026-12-29 17:03:06.094308340 +0000
 @@ -7,6 +7,10 @@
  use stylo_taffy::CopyStyleGetters;
  
@@ -4659,7 +4924,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      use markup5ever::{LocalName, Namespace, Prefix, QualName, local_name, ns};
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/node/svg.rs b/vendor/blitz-dom/src/node/svg.rs
 --- a/vendor/blitz-dom/src/node/svg.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/node/svg.rs	2026-12-29 17:03:05.100734039 +0000
++++ b/vendor/blitz-dom/src/node/svg.rs	2026-12-29 17:03:06.094366187 +0000
 @@ -80,6 +80,8 @@
      pub tree: Arc<usvg::Tree>,
      /// The dimensions declared on the root `<svg>` element.
@@ -4696,7 +4961,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
              return stretch;
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/resolve.rs b/vendor/blitz-dom/src/resolve.rs
 --- a/vendor/blitz-dom/src/resolve.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/resolve.rs	2026-12-29 17:03:05.100938414 +0000
++++ b/vendor/blitz-dom/src/resolve.rs	2026-12-29 17:03:06.094503717 +0000
 @@ -122,6 +122,8 @@
          self.resolve_layout_children();
          #[cfg(debug_assertions)]
@@ -4727,7 +4992,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          let h = self.nodes[node_id].final_layout().size.height as f64 * scale;
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/resolved_style.rs b/vendor/blitz-dom/src/resolved_style.rs
 --- a/vendor/blitz-dom/src/resolved_style.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/resolved_style.rs	2026-12-29 17:03:05.100974537 +0000
++++ b/vendor/blitz-dom/src/resolved_style.rs	2026-12-29 17:03:06.094536811 +0000
 @@ -133,6 +133,18 @@
      ))
  }
@@ -4749,7 +5014,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  /// sorted alphabetically.
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/stylo/dom.rs b/vendor/blitz-dom/src/stylo/dom.rs
 --- a/vendor/blitz-dom/src/stylo/dom.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/stylo/dom.rs	2026-12-29 17:03:05.101077837 +0000
++++ b/vendor/blitz-dom/src/stylo/dom.rs	2026-12-29 17:03:06.094638041 +0000
 @@ -712,8 +712,17 @@
          &self,
          _display: &style::values::specified::Display,
@@ -4772,7 +5037,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      fn each_custom_state<F>(&self, _callback: F)
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/stylo/prefs.rs b/vendor/blitz-dom/src/stylo/prefs.rs
 --- a/vendor/blitz-dom/src/stylo/prefs.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/stylo/prefs.rs	2026-12-29 17:03:05.101059545 +0000
++++ b/vendor/blitz-dom/src/stylo/prefs.rs	2026-12-29 17:03:06.094621847 +0000
 @@ -10,6 +10,18 @@
          style_config::set_pref!("layout.css.background-clip.text.enabled", true);
          style_config::set_pref!("layout.css.webkit-text-fill-color.enabled", true);
@@ -4794,7 +5059,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          style_config::set_pref!("layout.css.progress-function.enabled", true);
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/stylo/presentational_hints.rs b/vendor/blitz-dom/src/stylo/presentational_hints.rs
 --- a/vendor/blitz-dom/src/stylo/presentational_hints.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/stylo/presentational_hints.rs	2026-12-29 17:03:05.101169824 +0000
++++ b/vendor/blitz-dom/src/stylo/presentational_hints.rs	2026-12-29 17:03:06.094733437 +0000
 @@ -568,6 +568,15 @@
              ));
          }
@@ -4813,7 +5078,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          // leftmargin and topmargin set one side each.
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/stylo/traversal.rs b/vendor/blitz-dom/src/stylo/traversal.rs
 --- a/vendor/blitz-dom/src/stylo/traversal.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/stylo/traversal.rs	2026-12-29 17:03:05.101192697 +0000
++++ b/vendor/blitz-dom/src/stylo/traversal.rs	2026-12-29 17:03:06.094756507 +0000
 @@ -315,7 +315,11 @@
  
      // Note: yes these are kinda backwards (see `flush_pseudo_elements`)
@@ -4851,7 +5116,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
                  (_, Some(_)) => true,
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/stylo_to_kurbo.rs b/vendor/blitz-dom/src/stylo_to_kurbo.rs
 --- a/vendor/blitz-dom/src/stylo_to_kurbo.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/stylo_to_kurbo.rs	2026-12-29 17:03:05.101210754 +0000
++++ b/vendor/blitz-dom/src/stylo_to_kurbo.rs	2026-12-29 17:03:06.094816355 +0000
 @@ -55,9 +55,16 @@
  //   - Translate by the negated computed X, Y and Z values of transform-origin.
  //
@@ -4979,7 +5244,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +}
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/text/parley/document.rs b/vendor/blitz-dom/src/text/parley/document.rs
 --- a/vendor/blitz-dom/src/text/parley/document.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/text/parley/document.rs	2026-12-29 17:03:05.101383638 +0000
++++ b/vendor/blitz-dom/src/text/parley/document.rs	2026-12-29 17:03:06.094979888 +0000
 @@ -26,7 +26,7 @@
          families
              .iter()
@@ -4991,7 +5256,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          width: stylo_to_parley::font_width(font_styles.font_width),
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/text/parley/stylo_to_parley.rs b/vendor/blitz-dom/src/text/parley/stylo_to_parley.rs
 --- a/vendor/blitz-dom/src/text/parley/stylo_to_parley.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/text/parley/stylo_to_parley.rs	2026-12-29 17:03:05.101347866 +0000
++++ b/vendor/blitz-dom/src/text/parley/stylo_to_parley.rs	2026-12-29 17:03:06.094953169 +0000
 @@ -76,6 +76,21 @@
      (!names_generic).then_some(parley::GenericFamily::Serif)
  }
@@ -5072,7 +5337,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      // Wrapping and breaking
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-dom/src/util.rs b/vendor/blitz-dom/src/util.rs
 --- a/vendor/blitz-dom/src/util.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-dom/src/util.rs	2026-12-29 17:03:05.101226431 +0000
++++ b/vendor/blitz-dom/src/util.rs	2026-12-29 17:03:06.094832543 +0000
 @@ -178,7 +178,8 @@
          },
          font: &crate::text::svg_fonts::SvgFontResolver::new(font_ctx),
@@ -5483,7 +5748,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +}
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/Cargo.toml b/vendor/blitz-paint/Cargo.toml
 --- a/vendor/blitz-paint/Cargo.toml	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-paint/Cargo.toml	2026-12-29 17:03:05.089432019 +0000
++++ b/vendor/blitz-paint/Cargo.toml	2026-12-29 17:03:06.091418685 +0000
 @@ -44,6 +44,10 @@
  name = "blitz_paint"
  path = "src/lib.rs"
@@ -5497,7 +5762,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/blend.rs b/vendor/blitz-paint/src/blend.rs
 --- a/vendor/blitz-paint/src/blend.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-paint/src/blend.rs	2026-12-29 17:03:05.089538671 +0000
++++ b/vendor/blitz-paint/src/blend.rs	2026-12-29 17:03:06.091507687 +0000
 @@ -24,3 +24,16 @@
      }
      .into()
@@ -5517,7 +5782,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +}
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/filters.rs b/vendor/blitz-paint/src/filters.rs
 --- a/vendor/blitz-paint/src/filters.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-paint/src/filters.rs	2026-12-29 17:03:05.089463553 +0000
++++ b/vendor/blitz-paint/src/filters.rs	2026-12-29 17:03:06.091451646 +0000
 @@ -5,18 +5,19 @@
  use anyrender::filters::{Filter, FilterEffect};
  use kurbo::Rect;
@@ -5555,7 +5820,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          StyloFilter::Url(_) => return None,
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/gradient.rs b/vendor/blitz-paint/src/gradient.rs
 --- a/vendor/blitz-paint/src/gradient.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-paint/src/gradient.rs	2026-12-29 17:03:05.089519233 +0000
++++ b/vendor/blitz-paint/src/gradient.rs	2026-12-29 17:03:06.091490866 +0000
 @@ -1,8 +1,9 @@
  use crate::color::{Color, ToColorColor};
 -use color::DynamicColor;
@@ -5676,7 +5941,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/lib.rs b/vendor/blitz-paint/src/lib.rs
 --- a/vendor/blitz-paint/src/lib.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-paint/src/lib.rs	2026-12-29 17:03:05.098179080 +0000
++++ b/vendor/blitz-paint/src/lib.rs	2026-12-29 17:03:06.091899107 +0000
 @@ -11,6 +11,7 @@
  mod kurbo_css;
  mod layers;
@@ -5695,7 +5960,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      feature = "font-embolden",
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src/render/background.rs
 --- a/vendor/blitz-paint/src/render/background.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-paint/src/render/background.rs	2026-12-29 17:03:05.097978167 +0000
++++ b/vendor/blitz-paint/src/render/background.rs	2026-12-29 17:03:06.091707723 +0000
 @@ -139,6 +139,14 @@
          let background_clip: BoxModelBox = last_clip.into();
          let background_clip_path = self.box_path(background_clip);
@@ -5878,7 +6143,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  }
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/render/border.rs
 --- a/vendor/blitz-paint/src/render/border.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-paint/src/render/border.rs	2026-12-29 17:03:05.098006402 +0000
++++ b/vendor/blitz-paint/src/render/border.rs	2026-12-29 17:03:06.091730882 +0000
 @@ -4,13 +4,14 @@
  use kurbo::{BezPath, Cap, Circle, Insets, Join, PathEl, Point, Rect, Shape as _, Stroke, Vec2};
  use peniko::{Color, Fill};
@@ -6372,7 +6637,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/render/clip_path.rs b/vendor/blitz-paint/src/render/clip_path.rs
 --- a/vendor/blitz-paint/src/render/clip_path.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-paint/src/render/clip_path.rs	2026-12-29 17:03:05.097901082 +0000
++++ b/vendor/blitz-paint/src/render/clip_path.rs	2026-12-29 17:03:06.091642919 +0000
 @@ -1,4 +1,5 @@
  use super::ElementCx;
 +use blitz_dom::{BaseDocument, ElementData};
@@ -6475,7 +6740,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
                  GenericPathOrShapeFunction::Path(path) => svg_path_to_bezpath(
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/render/form_controls.rs b/vendor/blitz-paint/src/render/form_controls.rs
 --- a/vendor/blitz-paint/src/render/form_controls.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-paint/src/render/form_controls.rs	2026-12-29 17:03:05.097930923 +0000
++++ b/vendor/blitz-paint/src/render/form_controls.rs	2026-12-29 17:03:06.091663294 +0000
 @@ -8,6 +8,14 @@
  
  impl ElementCx<'_, '_> {
@@ -6595,7 +6860,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  fn draw_checkbox(
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 --- a/vendor/blitz-paint/src/render.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-paint/src/render.rs	2026-12-29 17:03:05.098195095 +0000
++++ b/vendor/blitz-paint/src/render.rs	2026-12-29 17:03:06.091914112 +0000
 @@ -2,6 +2,7 @@
  mod border;
  mod box_shadow;
@@ -7684,7 +7949,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +}
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/scene3d.rs b/vendor/blitz-paint/src/scene3d.rs
 --- a/vendor/blitz-paint/src/scene3d.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/vendor/blitz-paint/src/scene3d.rs	2026-12-29 17:03:05.098030905 +0000
++++ b/vendor/blitz-paint/src/scene3d.rs	2026-12-29 17:03:06.091751108 +0000
 @@ -0,0 +1,159 @@
 +//! mnext: the planes of one 3D rendering context (`transform-style: preserve-3d`). Chromium puts them all in a BSP
 +//! tree, whatever their nesting: a plane that goes through another's is cut along the line where they meet, and the
@@ -7847,7 +8112,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +}
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/parley.rs
 --- a/vendor/blitz-paint/src/text/parley.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-paint/src/text/parley.rs	2026-12-29 17:03:05.098152610 +0000
++++ b/vendor/blitz-paint/src/text/parley.rs	2026-12-29 17:03:06.091872403 +0000
 @@ -14,65 +14,180 @@
  };
  use crate::{FONT_EMBOLDEN_ENABLED, SELECTION_COLOR};
@@ -8354,7 +8619,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      let lum = color.discard_alpha().relative_luminance() as f64;
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/text_decorations.rs
 --- a/vendor/blitz-paint/src/text_decorations.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/blitz-paint/src/text_decorations.rs	2026-12-29 17:03:05.089478258 +0000
++++ b/vendor/blitz-paint/src/text_decorations.rs	2026-12-29 17:03:06.091466174 +0000
 @@ -2,14 +2,14 @@
  use anyrender::{AntiAliasing, PaintScene};
  use blitz_dom::CopyStyleGetters;
@@ -8740,7 +9005,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
                  flush_line_decorations(
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/parley/src/layout/line_break.rs b/vendor/parley/src/layout/line_break.rs
 --- a/vendor/parley/src/layout/line_break.rs	2026-12-28 07:23:36.811220354 +0000
-+++ b/vendor/parley/src/layout/line_break.rs	2026-12-29 17:03:05.099087953 +0000
++++ b/vendor/parley/src/layout/line_break.rs	2026-12-29 17:03:06.092735878 +0000
 @@ -1441,7 +1441,8 @@
                          return self.yield_floated_box();
                      }
@@ -8762,7 +9027,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
                      // The next line starts with the rest of this cluster.
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/parley/src/layout/spacing.rs b/vendor/parley/src/layout/spacing.rs
 --- a/vendor/parley/src/layout/spacing.rs	2026-12-28 07:23:36.811292292 +0000
-+++ b/vendor/parley/src/layout/spacing.rs	2026-12-29 17:03:05.099238517 +0000
++++ b/vendor/parley/src/layout/spacing.rs	2026-12-29 17:03:06.092917783 +0000
 @@ -214,8 +214,12 @@
          let mut gaps = self
              .spacing
@@ -8779,7 +9044,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
              gaps.after += self.justification.amount_per_opportunity;
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/parley/src/layout/style_metrics.rs b/vendor/parley/src/layout/style_metrics.rs
 --- a/vendor/parley/src/layout/style_metrics.rs	2026-12-28 07:23:36.811303797 +0000
-+++ b/vendor/parley/src/layout/style_metrics.rs	2026-12-29 17:03:05.099288421 +0000
++++ b/vendor/parley/src/layout/style_metrics.rs	2026-12-29 17:03:06.092965914 +0000
 @@ -269,9 +269,9 @@
      };
      let shift = match align.shift {
@@ -8795,7 +9060,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      alignment + shift
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/parley/src/shape/mod.rs b/vendor/parley/src/shape/mod.rs
 --- a/vendor/parley/src/shape/mod.rs	2026-12-28 07:23:36.811399838 +0000
-+++ b/vendor/parley/src/shape/mod.rs	2026-12-29 17:03:05.099415565 +0000
++++ b/vendor/parley/src/shape/mod.rs	2026-12-29 17:03:06.093085295 +0000
 @@ -294,7 +294,9 @@
              if is_emoji {
                  use core::iter::once;
@@ -8809,7 +9074,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
              } else if self.fonts_id != Some(fonts_id) {
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/properties/declaration_block.rs b/vendor/stylo/properties/declaration_block.rs
 --- a/vendor/stylo/properties/declaration_block.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/stylo/properties/declaration_block.rs	2026-12-29 17:03:05.108039205 +0000
++++ b/vendor/stylo/properties/declaration_block.rs	2026-12-29 17:03:06.097236847 +0000
 @@ -1724,9 +1724,9 @@
          // The error no longer carries the property name, but `slice` is the
          // declaration text, i.e. `<name>: <value>`.
@@ -8824,7 +9089,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          if let Some(alias) = alias_of_known_property(name) {
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/properties/longhands.toml b/vendor/stylo/properties/longhands.toml
 --- a/vendor/stylo/properties/longhands.toml	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/stylo/properties/longhands.toml	2026-12-29 17:03:05.107710608 +0000
++++ b/vendor/stylo/properties/longhands.toml	2026-12-29 17:03:06.096983120 +0000
 @@ -129,7 +129,6 @@
  type = "ColorOrAuto"
  initial = "generics::color::ColorOrAuto::Auto"
@@ -8891,7 +9156,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  affects = "overflow"
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/properties/shorthands.rs b/vendor/stylo/properties/shorthands.rs
 --- a/vendor/stylo/properties/shorthands.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/stylo/properties/shorthands.rs	2026-12-29 17:03:05.107770081 +0000
++++ b/vendor/stylo/properties/shorthands.rs	2026-12-29 17:03:06.097041855 +0000
 @@ -518,7 +518,6 @@
      }
  }
@@ -8938,7 +9203,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/properties/shorthands.toml b/vendor/stylo/properties/shorthands.toml
 --- a/vendor/stylo/properties/shorthands.toml	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/stylo/properties/shorthands.toml	2026-12-29 17:03:05.107878254 +0000
++++ b/vendor/stylo/properties/shorthands.toml	2026-12-29 17:03:06.097096621 +0000
 @@ -209,7 +209,7 @@
  kind = "two_properties"
  
@@ -8966,7 +9231,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  derive_serialize = true
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/servo/animation.rs b/vendor/stylo/servo/animation.rs
 --- a/vendor/stylo/servo/animation.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/stylo/servo/animation.rs	2026-12-29 17:03:05.109152690 +0000
++++ b/vendor/stylo/servo/animation.rs	2026-12-29 17:03:06.102378637 +0000
 @@ -62,7 +62,8 @@
  
      /// The output of the timing function given the progress ration of this animation.
@@ -9192,7 +9457,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
          // Determine the set of animating properties. This is not equivalent to the set of changed properties
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/stylesheets/rule_parser.rs b/vendor/stylo/stylesheets/rule_parser.rs
 --- a/vendor/stylo/stylesheets/rule_parser.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/stylo/stylesheets/rule_parser.rs	2026-12-29 17:03:05.122060916 +0000
++++ b/vendor/stylo/stylesheets/rule_parser.rs	2026-12-29 17:03:06.103225391 +0000
 @@ -283,7 +283,7 @@
              "counter-style" if cfg!(feature = "gecko") => Self::CounterStyle,
              "media" => Self::Media,
@@ -9204,7 +9469,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
              "-webkit-keyframes" => Self::Keyframes(Some(VendorPrefix::WebKit)),
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/values/specified/font.rs b/vendor/stylo/values/specified/font.rs
 --- a/vendor/stylo/values/specified/font.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/stylo/values/specified/font.rs	2026-12-29 17:03:05.124053839 +0000
++++ b/vendor/stylo/values/specified/font.rs	2026-12-29 17:03:06.105251758 +0000
 @@ -1000,35 +1000,9 @@
      /// of different styles and font instances when "random" floating-point sizes are used.
      #[inline]
@@ -9246,7 +9511,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/values/specified/length.rs b/vendor/stylo/values/specified/length.rs
 --- a/vendor/stylo/values/specified/length.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/stylo/values/specified/length.rs	2026-12-29 17:03:05.124087400 +0000
++++ b/vendor/stylo/values/specified/length.rs	2026-12-29 17:03:06.105288739 +0000
 @@ -186,12 +186,12 @@
              "dvi" if !in_page_rule => Self::Dvi,
              // Container query lengths. Inherit the limitation from viewport units since
@@ -9268,7 +9533,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      }
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo/values/specified/svg.rs b/vendor/stylo/values/specified/svg.rs
 --- a/vendor/stylo/values/specified/svg.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/stylo/values/specified/svg.rs	2026-12-29 17:03:05.124031696 +0000
++++ b/vendor/stylo/values/specified/svg.rs	2026-12-29 17:03:06.105229982 +0000
 @@ -617,9 +617,14 @@
  )]
  #[repr(u8)]
@@ -9286,7 +9551,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/stylo_taffy/src/wrapper.rs b/vendor/stylo_taffy/src/wrapper.rs
 --- a/vendor/stylo_taffy/src/wrapper.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/stylo_taffy/src/wrapper.rs	2026-12-29 17:03:05.105698641 +0000
++++ b/vendor/stylo_taffy/src/wrapper.rs	2026-12-29 17:03:06.095231936 +0000
 @@ -44,6 +44,8 @@
      pub style: T,
      /// Extra node-derived flags that are not part of the stylo style
@@ -9395,7 +9660,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
              self.align_axis_is_inline(),
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/taffy/src/compute/block.rs b/vendor/taffy/src/compute/block.rs
 --- a/vendor/taffy/src/compute/block.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/taffy/src/compute/block.rs	2026-12-29 17:03:05.134012298 +0000
++++ b/vendor/taffy/src/compute/block.rs	2026-12-29 17:03:06.111203846 +0000
 @@ -585,13 +585,15 @@
      // while probing intrinsic sizes, so measure passes stay content-based. Only a
      // newly-filled axis is adopted (and clamped); an incoming known size is left
@@ -9415,7 +9680,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/taffy/src/compute/flexbox.rs b/vendor/taffy/src/compute/flexbox.rs
 --- a/vendor/taffy/src/compute/flexbox.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/taffy/src/compute/flexbox.rs	2026-12-29 17:03:05.125213941 +0000
++++ b/vendor/taffy/src/compute/flexbox.rs	2026-12-29 17:03:06.110523928 +0000
 @@ -259,6 +259,18 @@
      node: NodeId,
      inputs: LayoutInput,
@@ -9437,7 +9702,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/taffy/src/compute/grid/mod.rs b/vendor/taffy/src/compute/grid/mod.rs
 --- a/vendor/taffy/src/compute/grid/mod.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/taffy/src/compute/grid/mod.rs	2026-12-29 17:03:05.125396603 +0000
++++ b/vendor/taffy/src/compute/grid/mod.rs	2026-12-29 17:03:06.110688241 +0000
 @@ -43,6 +43,8 @@
  #[cfg(feature = "grid_lanes")]
  mod lanes;
@@ -9640,7 +9905,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      #[cfg_attr(not(feature = "content_size"), allow(unused_mut))]
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/taffy/src/compute/grid/subgrid.rs b/vendor/taffy/src/compute/grid/subgrid.rs
 --- a/vendor/taffy/src/compute/grid/subgrid.rs	1970-01-01 00:00:00.000000000 +0000
-+++ b/vendor/taffy/src/compute/grid/subgrid.rs	2026-12-29 17:03:05.133953108 +0000
++++ b/vendor/taffy/src/compute/grid/subgrid.rs	2026-12-29 17:03:06.111144557 +0000
 @@ -0,0 +1,235 @@
 +//! mnext: `subgrid`. Chromium sizes the parent's tracks from the subgrid's own items (the subgrid's margin, border,
 +//! padding and gap standing in as extra margins on them), and then lays the subgrid out on the parent's tracks.
@@ -9879,7 +10144,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +}
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/taffy/src/compute/grid/types/grid_item.rs b/vendor/taffy/src/compute/grid/types/grid_item.rs
 --- a/vendor/taffy/src/compute/grid/types/grid_item.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/taffy/src/compute/grid/types/grid_item.rs	2026-12-29 17:03:05.133754894 +0000
++++ b/vendor/taffy/src/compute/grid/types/grid_item.rs	2026-12-29 17:03:06.111008035 +0000
 @@ -715,8 +715,17 @@
      ) -> Option<f32> {
          let box_sizing_adjustment =
@@ -9902,7 +10167,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
              .get(axis)
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/taffy/src/compute/mod.rs b/vendor/taffy/src/compute/mod.rs
 --- a/vendor/taffy/src/compute/mod.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/taffy/src/compute/mod.rs	2026-12-29 17:03:05.134068766 +0000
++++ b/vendor/taffy/src/compute/mod.rs	2026-12-29 17:03:06.111248919 +0000
 @@ -48,6 +48,8 @@
  
  #[cfg(feature = "grid")]
@@ -9937,7 +10202,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
 +}
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/taffy/src/lib.rs b/vendor/taffy/src/lib.rs
 --- a/vendor/taffy/src/lib.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/taffy/src/lib.rs	2026-12-29 17:03:05.134102265 +0000
++++ b/vendor/taffy/src/lib.rs	2026-12-29 17:03:06.111269485 +0000
 @@ -106,6 +106,8 @@
  #[cfg(feature = "grid")]
  #[doc(inline)]
@@ -9949,7 +10214,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
  pub use crate::compute::{
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/taffy/src/style/grid.rs b/vendor/taffy/src/style/grid.rs
 --- a/vendor/taffy/src/style/grid.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/taffy/src/style/grid.rs	2026-12-29 17:03:05.134181518 +0000
++++ b/vendor/taffy/src/style/grid.rs	2026-12-29 17:03:06.111334882 +0000
 @@ -216,6 +216,12 @@
      /// Defines the size of implicitly created rows
      fn grid_template_row_names(&self) -> Option<Self::TemplateLineNames<'_>>;
@@ -9965,7 +10230,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      fn grid_auto_flow(&self) -> GridAutoFlow {
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/taffy/src/style/mod.rs b/vendor/taffy/src/style/mod.rs
 --- a/vendor/taffy/src/style/mod.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/taffy/src/style/mod.rs	2026-12-29 17:03:05.134429424 +0000
++++ b/vendor/taffy/src/style/mod.rs	2026-12-29 17:03:06.111492415 +0000
 @@ -1582,6 +1582,11 @@
          (*self).grid_template_row_names()
      }
@@ -9980,7 +10245,7 @@ diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock 
      }
 diff -ruN -x .cargo-ok -x Cargo.toml.orig -x .cargo_vcs_info.json -x Cargo.lock a/vendor/taffy/src/tree/traits.rs b/vendor/taffy/src/tree/traits.rs
 --- a/vendor/taffy/src/tree/traits.rs	2006-07-24 01:21:28.000000000 +0000
-+++ b/vendor/taffy/src/tree/traits.rs	2026-12-29 17:03:05.134539509 +0000
++++ b/vendor/taffy/src/tree/traits.rs	2026-12-29 17:03:06.111570535 +0000
 @@ -347,6 +347,14 @@
      /// Interpreted in the container's axes (see [`LayoutPartialTree::get_core_container_style`]).
      fn get_grid_child_style(&self, child_node_id: NodeId) -> Self::GridItemStyle<'_>;
