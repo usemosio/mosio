@@ -4,6 +4,13 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+
+- **`mosio render --engine auto` tries the experimental renderer without a browser** (`mnext`, a separate program named in
+  `$MOSIO_MNEXT`) and renders with Chromium whenever mnext refuses or fails, saying why (`W_ENGINE_FALLBACK`).
+  `--engine mnext` stops with the reasons instead, `$MOSIO_ENGINE` sets the default. mnext has no browser sandbox: for
+  your own compositions only. Without the option nothing changes: Chromium renders.
+
 ### Changed
 
 - **A render converts its JPEG captures to video about six times faster.** The 8-bit 4:2:0 output now goes through

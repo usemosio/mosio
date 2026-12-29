@@ -171,6 +171,13 @@ pub fn kill_pid(pid: u32) {
     unsafe { libc::kill(pid as libc::pid_t, libc::SIGKILL) };
 }
 
+/// Kill the process group of `pid`, a child started with [`harden_command`] (so the group is its own). The caller makes
+/// sure the pid is still its own child.
+pub fn kill_group(pid: u32) {
+    // SAFETY: kill(2) with a negated pid signals that process group.
+    unsafe { libc::kill(-(pid as libc::pid_t), libc::SIGKILL) };
+}
+
 /// Fill `buf` from the kernel's random source.
 pub fn fill_random(buf: &mut [u8]) -> std::io::Result<()> {
     use std::io::Read;

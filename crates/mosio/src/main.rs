@@ -460,6 +460,14 @@ mod tests {
                 assert_eq!(parse(&["mosio", "render", "p", "--fast", "--encoder", "libx264"]), (true, Some("libx264".into())));
                 assert_eq!(parse(&["mosio", "render", "p", "--encoder", "vaapi"]).1.as_deref(), Some("vaapi"));
                 assert!(Cli::try_parse_from(["mosio", "render", "p", "--encoder", "cuda"]).is_err());
+                let engine = |argv: &[&str]| match Cli::try_parse_from(argv).unwrap().cmd {
+                    Cmd::Render { engine, .. } => engine,
+                    _ => panic!("not a render"),
+                };
+                assert_eq!(engine(&["mosio", "render", "p"]), None);
+                assert_eq!(engine(&["mosio", "render", "p", "--engine", "auto"]), Some(Engine::Auto));
+                assert!(Cli::try_parse_from(["mosio", "render", "p", "--engine", "servo"]).is_err());
+                assert!(Cli::try_parse_from(["mosio", "render", "p", "--engine", "auto", "--cloud"]).is_err());
             })
             .unwrap()
             .join()

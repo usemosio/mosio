@@ -66,6 +66,9 @@ pub(crate) struct SplitArgs {
     pub(crate) end: Option<f64>,
 }
 
+/// `--timeout-ms` when it is not given.
+pub(crate) const DEFAULT_TIMEOUT_MS: u64 = 15000;
+
 #[derive(clap::Args, Clone)]
 pub(crate) struct RenderArgs {
     /// output preset from mosio.json "output"; `draft` is built in when the project defines none: half size, quick encode
@@ -87,7 +90,7 @@ pub(crate) struct RenderArgs {
     #[arg(long)]
     pub(crate) workers: Option<usize>,
     /// frame-ready barrier timeout per frame
-    #[arg(long, default_value_t = 15000)]
+    #[arg(long, default_value_t = DEFAULT_TIMEOUT_MS)]
     pub(crate) timeout_ms: u64,
     /// test hook: delay serving a path, e.g. --delay /assets/fonts/Inter-Bold.otf=60000
     #[arg(long = "delay", value_name = "PATH=MS")]

@@ -69,6 +69,7 @@ pub(crate) fn render_cmd(
     base: &BaseArgs,
     video: Option<&str>,
     r: &RenderArgs,
+    engine: Option<Engine>,
     split: &SplitArgs,
     emit: Option<export::Progress>,
 ) -> Result<Value> {
@@ -92,6 +93,14 @@ pub(crate) fn render_cmd(
     if defaulted {
         apply_quality(&mut o, quality)?;
     }
+    let mut engine = engine::Choice::new(engine)?;
+    if engine.mnext().is_some() {
+        let sandbox = crate::sandbox::mode() == crate::sandbox::Mode::Required;
+        let why = engine::unsupported_options(r, split, (fresh, emit.is_some()), quality, out, sandbox);
+        if !why.is_empty() {
+            engine.give_up(&engine::Miss::refused(why), emit.as_ref())?;
+        }
+    }
     let ranged = split.start.is_some() || split.end.is_some();
     if split.plan.is_some() || split.part.is_some() || split.parts.is_some() || split.max_frames.is_some() {
         anyhow::ensure!(!ranged, "E_SPLIT_ARGS: --start/--end render one range of the video; leave out --plan and --part");
@@ -100,7 +109,9 @@ pub(crate) fn render_cmd(
             "E_SPLIT_ARGS: a split render encodes with libx264; leave out --encoder"
         );
         anyhow::ensure!(!r.fast, "E_SPLIT_ARGS: a split render is exact (its parts join from any machine); leave out --fast");
-        return split_cmd(cli_lock, project, out, video, &o, split);
+        let mut v = split_cmd(cli_lock, project, out, video, &o, split)?;
+        engine.report(&mut v);
+        return Ok(v);
     }
     // reject a draft-quality export before taking the lock (no revision is committed for an invalid request)
     if o.render_quality == blender::Quality::Proxy && !videos::load(project, video)?.0.renders.is_empty() {
@@ -127,6 +138,33 @@ pub(crate) fn render_cmd(
     // the revision being rendered is known (and reported) before any rendering starts
     if let Some(e) = &emit {
         (e.0)(json!({ "event": "revision", "revision": rev, "tree": tree }));
+    }
+    if let Some(bin) = engine.mnext() {
+        let preset = encode::OutputPreset::from_project(&p.output, &o.preset, p.fps_int())?;
+        let out = out.map_or_else(|| sel.out_file(project, &p.name, ".mp4"), |o| Ok(o.to_path_buf()))?;
+        let job = engine::Job {
+            bin: &bin,
+            lock: cli_lock,
+            p: &p,
+            dir: project,
+            out: &out,
+            preset: &preset,
+            workers: r.workers,
+            base: base.as_ref(),
+        };
+        match engine::render(&job)? {
+            Ok(mut v) => {
+                v["revision"] = json!(rev);
+                v["video"] = sel.json(&p);
+                if !sel.warnings.is_empty() {
+                    v["warnings"] = json!(sel.warnings);
+                }
+                engine.report(&mut v);
+                add_render_warnings(&mut v, &p, project, None, &out, emit.as_ref())?;
+                return Ok(v);
+            }
+            Err(miss) => engine.give_up(&miss, emit.as_ref())?,
+        }
     }
     // external renders (Blender) of the snapshot's manifest; part of the Env and of every scene key
     let (env, renders) = blender::project_env(&lock_path(cli_lock)?, &p, project, o.render_quality, true, None)?;
@@ -177,6 +215,7 @@ pub(crate) fn render_cmd(
             ws.push(json!({ "code": "W_ENCODER_FALLBACK", "message": format!("--encoder {choice}: {why}; encoded with libx264") }));
             v["warnings"] = json!(ws);
         }
+        engine.report(v);
     };
     if o.range.is_some() && ((p.is_hybrid() && !audio_only) || shot_captioned) {
         bail!(

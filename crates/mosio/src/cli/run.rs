@@ -279,6 +279,7 @@ pub(crate) fn dispatch(cli: &Cli) -> Result<Step> {
             v,
             base,
             r,
+            engine,
             split,
             draft,
             share,
@@ -331,6 +332,7 @@ pub(crate) fn dispatch(cli: &Cli) -> Result<Step> {
                 base,
                 v.video.as_deref(),
                 r,
+                *engine,
                 split,
                 emit.clone(),
             )

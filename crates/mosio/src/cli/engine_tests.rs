@@ -1,0 +1,157 @@
+//! Tests for `engine`: what keeps a render from mnext, and what is left behind when it does not render.
+
+use super::*;
+
+fn args() -> RenderArgs {
+    RenderArgs {
+        preset: "default".into(),
+        encoder: None,
+        fast: false,
+        workers: None,
+        timeout_ms: DEFAULT_TIMEOUT_MS,
+        delays: vec![],
+        capture: None,
+        quality: None,
+        render_quality: "final".into(),
+    }
+}
+
+fn why(r: &RenderArgs, s: &SplitArgs) -> Vec<String> {
+    unsupported_options(r, s, (false, false), "high", None, false)
+}
+
+fn manifest(extra: &str) -> project::Project {
+    project::Project::parse(&format!(
+        r#"{{"mosio": 1, "name": "t", "width": 64, "height": 64, "fps": 30, "scenes": [{{"id": "a", "src": "a.html", "frames": 3}}]{extra}}}"#
+    ))
+    .unwrap()
+}
+
+fn preset_why(extra: &str, name: &str) -> Vec<String> {
+    let p = manifest(extra);
+    unsupported_preset(&p, &encode::OutputPreset::from_project(&p.output, name, p.fps_int()).unwrap())
+}
+
+#[test]
+fn the_flag_wins_over_the_environment_and_neither_means_nothing_is_said() {
+    assert_eq!(requested(None, None).unwrap(), None);
+    assert_eq!(requested(None, Some("")).unwrap(), None);
+    assert_eq!(requested(None, Some("auto")).unwrap(), Some(Engine::Auto));
+    assert_eq!(requested(Some(Engine::Chromium), Some("mnext")).unwrap(), Some(Engine::Chromium));
+    assert!(requested(None, Some("firefox")).unwrap_err().to_string().starts_with("E_ENGINE:"));
+    let mut v = json!({ "ok": true });
+    Choice { asked: None, mnext: None, warning: None }.report(&mut v);
+    assert_eq!(v, json!({ "ok": true }), "a render without --engine reports what it always did");
+}
+
+#[test]
+fn an_option_mnext_cannot_honour_is_a_reason_against_it() {
+    let (r, s) = (args(), SplitArgs::default());
+    assert!(why(&r, &s).is_empty());
+    assert!(why(&RenderArgs { workers: Some(2), encoder: Some("libx264".into()), ..args() }, &s).is_empty());
+    for (what, r) in [
+        ("--encoder", RenderArgs { encoder: Some("auto".into()), ..args() }),
+        ("--fast", RenderArgs { fast: true, ..args() }),
+        ("--timeout-ms", RenderArgs { timeout_ms: 1, ..args() }),
+        ("--delay", RenderArgs { delays: vec!["/a=1".into()], ..args() }),
+        ("--capture", RenderArgs { capture: Some("png".into()), ..args() }),
+        ("--render-quality", RenderArgs { render_quality: "proxy".into(), ..args() }),
+    ] {
+        let w = why(&r, &s);
+        assert!(w.len() == 1 && w[0].contains(what), "{what}: {w:?}");
+    }
+    for (what, s) in [
+        ("--plan", SplitArgs { plan: Some(None), ..Default::default() }),
+        ("--start", SplitArgs { end: Some(1.0), ..Default::default() }),
+        ("--cache-dir", SplitArgs { cache_dir: Some("c".into()), ..Default::default() }),
+    ] {
+        let w = why(&r, &s);
+        assert!(w.len() == 1 && w[0].contains(what), "{what}: {w:?}");
+    }
+    let all = unsupported_options(&r, &s, (true, true), "fast", Some(Path::new("a.mov")), true);
+    assert_eq!(all.len(), 5, "{all:?}");
+    assert!(unsupported_options(&r, &s, (false, false), "master", Some(Path::new("a.MP4")), false).is_empty());
+}
+
+#[test]
+fn a_preset_mnext_encodes_differently_is_a_reason_against_it() {
+    assert!(preset_why("", "default").is_empty());
+    assert!(preset_why(r#", "output": {"web": {"crf": 28, "preset": "slow"}}"#, "web").is_empty());
+    assert!(preset_why("", "draft")[0].contains("scale 0.5"));
+    for (field, what) in [
+        (r#""scale": 0.5"#, "scale"),
+        (r#""gop_frames": 12"#, "gop_frames"),
+        (r#""threads": 1"#, "threads"),
+        (r#""pix_fmt": "yuv444p""#, "yuv444p"),
+    ] {
+        let w = preset_why(&format!(r#", "output": {{"default": {{{field}}}}}"#), "default");
+        assert!(w.len() == 1 && w[0].contains(what), "{field}: {w:?}");
+    }
+    // sound only matters to a project that has some
+    let quiet = r#", "output": {"default": {"audio": {"bitrate_kbps": 96, "loudness": {"target_lufs": -20}}}}"#;
+    assert!(preset_why(quiet, "default").is_empty());
+    let audio = format!(r#"{quiet}, "audio": [{{"id": "m", "src": "m.wav"}}]"#);
+    assert_eq!(preset_why(&audio, "default").len(), 2);
+}
+
+#[test]
+fn auto_falls_back_with_a_warning_and_mnext_stops_with_the_reasons() {
+    let miss = Miss::refused(["one", "two", "three", "four"].map(String::from).to_vec());
+    let choice = |e| Choice { asked: Some(e), mnext: Some("/mnext".into()), warning: None };
+    let mut auto = choice(Engine::Auto);
+    auto.give_up(&miss, None).unwrap();
+    assert!(auto.mnext().is_none());
+    let mut v = json!({ "warnings": [{ "code": "W_X" }] });
+    auto.report(&mut v);
+    assert_eq!((v["engine"].as_str(), v["warnings"][1]["code"].as_str()), (Some("chromium"), Some("W_ENGINE_FALLBACK")));
+    assert!(v["warnings"][1]["message"].as_str().unwrap().ends_with("one; two; three (and 1 more)"));
+    let e = choice(Engine::Mnext).give_up(&miss, None).unwrap_err().to_string();
+    assert!(e.starts_with("E_ENGINE_REFUSED:") && e.contains("four"), "{e}");
+}
+
+/// A stand-in for mnext that runs `body` with `$out` set to the `--out` file.
+#[cfg(unix)]
+fn render_with(dir: &Path, body: &str) -> std::result::Result<Value, Miss> {
+    use std::os::unix::fs::PermissionsExt;
+    let bin = dir.join("mnext");
+    std::fs::write(&bin, format!("#!/bin/sh\nout=$4\n{body}\n")).unwrap();
+    std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let p = manifest("");
+    let preset = encode::OutputPreset::from_project(&p.output, "default", 30).unwrap();
+    let out = dir.join("out/v.mp4");
+    let lock = dir.join("toolchain.lock.json");
+    render(&Job { bin: &bin, lock: Some(&lock), p: &p, dir, out: &out, preset: &preset, workers: Some(1), base: None }).unwrap()
+}
+
+#[cfg(unix)]
+#[test]
+fn only_a_whole_video_is_published_and_nothing_else_is_left() {
+    let d = tempfile::tempdir().unwrap();
+    let out = d.path().join("out");
+    let files = || std::fs::read_dir(&out).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect::<Vec<_>>();
+    let refused = r#"echo partial > "$out"; echo '{"rendered": false, "unsupported": ["scene a: css x"]}'; exit 3"#;
+    let m = render_with(d.path(), refused).unwrap_err();
+    assert_eq!((m.code, m.why), ("E_ENGINE_REFUSED", vec!["scene a: css x".to_string()]));
+    let m = render_with(d.path(), r#"echo partial > "$out"; echo boom >&2; exit 4"#).unwrap_err();
+    assert!(m.code == "E_ENGINE_FAILED" && m.why[0].contains("boom"), "{m:?}");
+    for body in [
+        // no file, and a video of another length
+        r#"echo '{"rendered": true, "frames": 3}'"#,
+        r#"echo video > "$out"; echo '{"rendered": true, "frames": 2}'"#,
+    ] {
+        assert_eq!(render_with(d.path(), body).unwrap_err().code, "E_ENGINE_FAILED", "{body}");
+    }
+    assert_eq!(files(), Vec::<String>::new());
+    std::fs::write(out.join("v.frames.json"), "{}").unwrap();
+    let v = render_with(d.path(), r#"echo video > "$out"; echo '{"rendered": true, "frames": 3, "unsupported": []}'"#).unwrap();
+    assert_eq!((v["ok"].as_bool(), v["total_frames"].as_u64()), (Some(true), Some(3)));
+    assert_eq!(files(), ["v.mp4"], "the frame hashes of an earlier render go");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_run_that_never_ends_is_a_failure() {
+    let mut cmd = std::process::Command::new("/bin/sh");
+    let e = run(cmd.args(["-c", "sleep 60 & sleep 60"]), Duration::from_millis(200)).unwrap().err().unwrap();
+    assert!(e.contains("did not finish"), "{e}");
+}
