@@ -198,7 +198,6 @@ pub fn run(args: &[String]) -> ! {
         let t = Instant::now();
         // the size the frames were drawn at (half with --draft, as in main.rs)
         let (rw, rh) = if flag("--draft") { ((((w as f64 * 0.5) as u64 + 1) & !1).max(2), (((h as f64 * 0.5) as u64 + 1) & !1).max(2)) } else { (w, h) };
-        let vf = if (rw, rh) == (w, h) { "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p".to_string() } else { format!("scale={w}:{h}:flags=bilinear:out_color_matrix=bt709:out_range=tv,format=yuv420p") };
         let mut list = String::new();
         for (i, s) in scenes.iter().enumerate() {
             list.push_str(&format!("file '{i}.mp4'\n"));
@@ -207,16 +206,21 @@ pub fn run(args: &[String]) -> ! {
         // the transitions, all at once: each reads its frames, blends them and feeds an encoder of its own
         let one = |i: usize, s: &Scene| -> bool {
             let mut enc = Command::new(&ffmpeg)
-                .args(["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", &format!("{rw}x{rh}"), "-framerate", &fps.to_string(), "-i", "-"])
-                .args(["-vf", &vf, "-c:v", "libx264", "-preset", &speed, "-crf", &crf, "-threads", "2", "-g", &(2 * fps).to_string()])
+                .args(crate::yuv::input_args((rw, rh), (w, h), fps))
+                .args(["-c:v", "libx264", "-preset", &speed, "-crf", &crf, "-threads", "2", "-g", &(2 * fps).to_string()])
                 .args(["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", &format!("{parts}/t{i}.mp4")])
                 .stdin(Stdio::piped()).spawn().unwrap();
             let mut sink = enc.stdin.take().unwrap();
             let mut ok = true;
+            let mut planes = vec![];
             for k in 0..s.tail.0 {
                 let (a, b) = (std::fs::read(format!("{parts}/{i}/{}.rgba", s.frames - s.tail.0 + k)), std::fs::read(format!("{parts}/{}/{k}.rgba", i + 1)));
                 ok &= match (a, b) {
-                    (Ok(a), Ok(b)) if a.len() == b.len() && a.len() as u64 == rw * rh * 4 => sink.write_all(&blend(&s.tail.1, &a, &b, rw as usize, k, s.tail.0)).is_ok(),
+                    (Ok(a), Ok(b)) if a.len() == b.len() && a.len() as u64 == rw * rh * 4 => {
+                        let mixed = blend(&s.tail.1, &a, &b, rw as usize, k, s.tail.0);
+                        let frame = if (rw, rh) == (w, h) { crate::yuv::from_rgba(&mixed, rw as usize, rh as usize, &mut planes); &planes } else { &mixed };
+                        sink.write_all(frame).is_ok()
+                    }
                     _ => false,
                 };
             }

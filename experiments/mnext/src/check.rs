@@ -3,6 +3,9 @@
 //! wrong place. The list comes from rendering one small page per feature in both engines.
 use blitz_dom::{BaseDocument, NodeData};
 use std::collections::{BTreeSet, HashMap};
+use std::rc::Rc;
+use style::properties::ComputedValues;
+use style::servo_arc::Arc;
 use style::properties::{LonghandId, PropertyDeclarationId, PropertyId};
 
 fn longhand(name: &str) -> Option<LonghandId> {
@@ -105,7 +108,20 @@ fn subgrid_beyond(doc: &BaseDocument, id: blitz_dom::NodeId) -> bool {
 pub struct Checker { tline: Option<LonghandId>, owidth: Option<LonghandId>, rules: Vec<(LonghandId, &'static [&'static str], &'static str)>, display: Option<LonghandId>, family: Option<LonghandId>,
     pub found: BTreeSet<String>, text_ok: HashMap<(String, char), bool>, pub ms: f64,
     /// the scale each `will-change: transform` element had the first time it was seen
-    drawn_at: HashMap<blitz_dom::NodeId, f64> }
+    drawn_at: HashMap<blitz_dom::NodeId, f64>,
+    /// What the last scans learnt about each element and text, good for as long as its computed values are the same
+    /// ones (an element the style engine does not restyle keeps them, and they never change in place).
+    styled: HashMap<blitz_dom::NodeId, Styled>, texts: HashMap<blitz_dom::NodeId, Text>, sheets: HashMap<String, Sheet>, scans: u32 }
+
+/// What an element's computed values alone say: which of the other checks it needs, and whether the checks that
+/// read nothing else found nothing (`clean`), so they need not be made again.
+#[derive(Clone)]
+struct Styled { cv: Arc<ComputedValues>, at: u32, clean: bool, display: Rc<str>, will_change: bool, offset: Option<Rc<str>>, svg_css: bool, non_scaling: bool, clip_url: Option<Rc<str>>, line_clamp: bool, abs_inset: bool }
+/// A text that had all its glyphs, in this style, with this many font files in the page.
+struct Text { cv: Arc<ComputedValues>, at: u32, faces: usize, text: String }
+/// What a <style> sheet's text holds: `line-clamp`, a container style query, and the selectors that hide content.
+#[derive(Clone)]
+struct Sheet { line_clamp: bool, style_query: bool, hidden: Vec<String> }
 impl Checker {
     pub fn new() -> Self {
         Checker { rules: RULES.iter().filter_map(|(p, ok, m)| Some((longhand(p)?, *ok, *m))).collect(), tline: longhand("text-decoration-line"), owidth: longhand("outline-width"), display: longhand("display"), family: longhand("font-family"),
@@ -114,16 +130,38 @@ impl Checker {
     /// Looks at every element that is shown. A transition is compared with what the element had the last time.
     pub fn scan(&mut self, doc: &BaseDocument, fonts: &PageFonts) {
         let t = std::time::Instant::now();
+        self.scans += 1;
+        let scans = self.scans;
         let mut stack = vec![doc.root_node().id];
         while let Some(id) = stack.pop() {
             let Some(n) = doc.get_node(id) else { continue };
             match &n.data {
                 NodeData::Element(el) => {
-                    let hides = |css: &str| css.split_whitespace().collect::<String>().contains("content-visibility:hidden");
+                    let hides = |css: &str| css.contains("content-visibility") && css.split_whitespace().collect::<String>().contains("content-visibility:hidden");
                     let Some(cv) = n.primary_styles() else { stack.extend(n.children.iter().copied()); continue };
+                    let cv: &Arc<ComputedValues> = &cv;
                     let get = |l: LonghandId| cv.computed_value_to_string(PropertyDeclarationId::Longhand(l));
-                    let display = self.display.map(get).unwrap_or_default();
-                    if display == "none" { continue; }
+                    let known = self.styled.get_mut(&id).filter(|k| Arc::ptr_eq(&k.cv, cv)).map(|k| { k.at = scans; k.clone() });
+                    let mut now = known.unwrap_or_else(|| {
+                        let tag = el.name.local.as_ref() as &str;
+                        let value = |p: &str| longhand(p).map(get).unwrap_or_default();
+                        Styled { cv: cv.clone(), at: scans, clean: false,
+                            display: self.display.map(get).unwrap_or_default().into(),
+                            will_change: value("will-change").contains("transform"),
+                            offset: longhand("offset-path").map(get).filter(|v| v != "none").map(Rc::from),
+                            svg_css: el.name.ns == blitz_dom::ns!(svg) && tag != "svg" && ["transform", "translate", "rotate", "scale", "filter", "mix-blend-mode", "clip-path", "mask-image"].iter()
+                                .any(|p| longhand(p).map(get).is_some_and(|v| v != "none" && v != "normal")),
+                            non_scaling: el.name.ns == blitz_dom::ns!(svg) && value("vector-effect") == "non-scaling-stroke",
+                            clip_url: if el.name.ns == blitz_dom::ns!(svg) { None } else { value("clip-path").split_once("url(").and_then(|c| c.1.split_once('#')).map(|c| c.1.split(['"', ')']).next().unwrap_or("").into()) },
+                            line_clamp: longhand("line-clamp").map(get).is_some_and(|v| v != "none"),
+                            abs_inset: value("position") == "absolute" && ["top", "right", "bottom", "left"].iter().any(|s| longhand(s).map(get).is_some_and(|v| v != "auto")),
+                        }
+                    });
+                    let display: &str = &now.display;
+                    if display == "none" { self.styled.insert(id, now); continue; }
+                    // the checks that read nothing but the computed values (and the element's name): made again only
+                    // when those are others, or when they found something the last time
+                    let mut style_found: Vec<String> = vec![];
                     let tag = el.name.local.as_ref() as &str;
                     // the HyperFrames runtime redraws such a video or picture through a shader of its own
                     if el.attrs().iter().any(|a| &*a.name.local == "data-color-grading") {
@@ -132,21 +170,14 @@ impl Checker {
                     let whose = || match el.attr(blitz_dom::local_name!("id")) { Some(i) => format!("<{tag} id=\"{i}\">"), None => format!("<{tag}>") };
                     // Chromium keeps the pixels of a `will-change: transform` element at the size it was first drawn
                     // (at least 1:1), so one made much bigger afterwards is soft there and sharp here
-                    if longhand("will-change").map(get).is_some_and(|v| v.contains("transform")) {
+                    if now.will_change {
                         let now = n.transform().as_ref().map_or(1.0, |t| { let c = t.as_coeffs(); c[0].hypot(c[1]).max(c[2].hypot(c[3])) });
                         if now > 1.5 * *self.drawn_at.entry(id).or_insert(now.max(1.0)) {
                             self.found.insert(format!("css: will-change: transform on an element scaled up after it was first drawn ({})", whose()));
                         }
                     }
-                    // Text in a positioned inline element is drawn over the positioned boxes of its block, which is
-                    // where `z-index: auto` puts it. Any other z-index is an order that is not kept.
-                    if display == "inline" && longhand("position").map(get).is_some_and(|v| v == "relative")
-                        && longhand("z-index").map(get).is_some_and(|v| v != "auto") {
-                        self.found.insert(format!("css: z-index on a positioned inline element ({})", whose()));
-                    }
                     // `offset-path` moves a box in the plane along a path, a basic shape or a ray; not the other kinds of it
-                    if longhand("offset-path").map(get).is_some_and(|v| v != "none"
-                        && (v.contains("contain") || v.contains("shape(")
+                    if now.offset.as_deref().is_some_and(|v| (v.contains("contain") || v.contains("shape(")
                             || ["content-box", "padding-box", "fill-box", "stroke-box", "view-box"].iter().any(|b| v.contains(b))
                             || v == "border-box" && n.layout_parent.get().and_then(|p| doc.get_node(p)).is_some_and(|p| p.primary_styles().is_some_and(|s| {
                                 let b = s.get_border(); b.border_top_left_radius.0.width.0.to_length().is_none_or(|l| l.px() != 0.0) }))
@@ -164,7 +195,7 @@ impl Checker {
                     // Inside an <svg> the drawing is the SVG renderer's. It is handed the painting properties, a 2D
                     // transform, and `clip-path` and `mask` that name an element; nothing else of CSS. It reads a `filter`
                     // attribute or a `filter` in the element's own `style` itself.
-                    if el.name.ns == blitz_dom::ns!(svg) && tag != "svg" {
+                    if now.svg_css {
                         for p in ["transform", "translate", "rotate", "scale", "filter", "mix-blend-mode", "clip-path", "mask-image"] {
                             let Some(v) = longhand(p).map(get).filter(|v| v != "none" && v != "normal") else { continue };
                             let own_filter = || el.attr(blitz_dom::local_name!("style")).is_some_and(|s| s.split(';').any(|d| d.split_once(':').is_some_and(|d| d.0.trim() == "filter")))
@@ -207,7 +238,7 @@ impl Checker {
                     }
                     // A stroke that keeps its width is made thinner by how much the drawing is scaled, which is not
                     // worked out for a scale of its own group
-                    if el.name.ns == blitz_dom::ns!(svg) && longhand("vector-effect").map(get).is_some_and(|v| v == "non-scaling-stroke") {
+                    if now.non_scaling {
                         let mut at = Some(id);
                         while let Some(a) = at.and_then(|a| doc.get_node(a)).filter(|a| a.data.downcast_element().is_some_and(|e| e.name.ns == blitz_dom::ns!(svg) && &*e.name.local != "svg")) {
                             let value = |p: &str| a.primary_styles().and_then(|c| longhand(p).map(|l| c.computed_value_to_string(PropertyDeclarationId::Longhand(l)))).unwrap_or_default();
@@ -235,17 +266,8 @@ impl Checker {
                         }
                         if found { self.found.insert(format!("svg: var() where the SVG renderer reads it, on {}", whose())); }
                     }
-                    if el.name.ns != blitz_dom::ns!(svg) {
-                        let clip = longhand("clip-path").map(get).unwrap_or_default();
-                        if let Some(id) = clip.split_once("url(").and_then(|c| c.1.split_once('#')).map(|c| c.1.split(['"', ')']).next().unwrap_or("")) {
-                            if let Err(why) = blitz_paint::url_clip_path(doc, id, 1.0, 1.0) { self.found.insert(format!("css: clip-path: url(#{id}) with {why}, on {}", whose())); }
-                        }
-                    }
-                    if display == "table-caption" { self.found.insert("css: a table caption".into()); }
-                    // The lines of a table with collapsed borders are drawn solid or not at all.
-                    if display.contains("table") && longhand("border-collapse").map(get).is_some_and(|v| v == "collapse")
-                        && ["top", "right", "bottom", "left"].iter().any(|s| longhand(&format!("border-{s}-style")).map(get).is_some_and(|v| !["solid", "none", "hidden"].contains(&v.as_str()))) {
-                        self.found.insert(format!("css: a collapsed border that is not solid, on {}", whose()));
+                    if let Some(id) = now.clip_url.as_deref() {
+                        if let Err(why) = blitz_paint::url_clip_path(doc, id, 1.0, 1.0) { self.found.insert(format!("css: clip-path: url(#{id}) with {why}, on {}", whose())); }
                     }
                     if let Some((_, m)) = ELEMENTS.iter().find(|e| e.0 == tag) { self.found.insert(m.to_string()); }
                     // `::marker` is drawn with its own color, and outside the item with its own font
@@ -266,15 +288,6 @@ impl Checker {
                     if display.contains("grid") && subgrid_beyond(doc, id) {
                         self.found.insert(format!("css: a subgrid inside a subgrid, with line names, baseline alignment or columns of its own ({})", whose()));
                     }
-                    // Rows and row groups are not boxes here: their `opacity` and translation are put on the cells, and
-                    // nothing else that would change how one looks
-                    if matches!(display.as_str(), "table-row" | "table-row-group" | "table-header-group" | "table-footer-group") {
-                        let moved_only = longhand("transform").map(get).is_none_or(|v| v == "none" || v.starts_with("matrix(1, 0, 0, 1,")
-                            || v.split_inclusive(')').all(|f| f.trim().starts_with("translate")));
-                        if !moved_only || ["rotate", "scale", "filter"].iter().any(|p| longhand(p).map(get).is_some_and(|v| v != "none")) {
-                            self.found.insert(format!("css: rotate, scale or filter on a table row ({})", whose()));
-                        }
-                    }
                     // `::first-letter` is not drawn: only a rule that changes what the letter looks like is refused
                     for (pseudo, name) in [(style::selector_parser::PseudoElement::FirstLetter, "::first-letter"), (style::selector_parser::PseudoElement::FirstLine, "::first-line")] {
                     if let Some(letter) = n.try_stylo_element_data().and_then(|d| d.get()).and_then(|d| d.styles.pseudos.get(&pseudo).cloned()) {
@@ -288,13 +301,6 @@ impl Checker {
                         }
                     }
                     }
-                    // every corner is drawn as the quarter of an ellipse
-                    for c in ["top-left", "top-right", "bottom-right", "bottom-left"] {
-                        let shaped = longhand(&format!("corner-{c}-shape")).map(get).is_some_and(|v| v != "round" && v != "superellipse(1)");
-                        if shaped && longhand(&format!("border-{c}-radius")).map(get).is_some_and(|r| r.split(' ').any(|x| x != "0px" && x != "0%")) {
-                            self.found.insert(format!("css: corner-shape on {}", whose()));
-                        }
-                    }
                     // `content-visibility: hidden` leaves the contents out in Chromium and is not done here. The style
                     // engine does not know the property, so the text of the page's own style is read for it.
                     if el.attr(blitz_dom::local_name!("style")).is_some_and(|s| s.split(';').any(|d| d.trim_start().starts_with("line-clamp"))) { self.found.insert(format!("css: line-clamp ({})", whose())); }
@@ -303,20 +309,16 @@ impl Checker {
                     if let Some(content) = longhand("content") {
                         let data = n.try_stylo_element_data().and_then(|s| s.get());
                         let pseudos = data.as_ref().into_iter().flat_map(|d| d.styles.pseudos.as_array()[..2].iter().flatten());
-                        for style in std::iter::once(&*cv).map(|v| &**v).chain(pseudos.map(|p| &**p)) {
+                        for style in (!now.clean).then_some(&**cv).into_iter().chain(pseudos.map(|p| &**p)) {
                             let v = style.computed_value_to_string(PropertyDeclarationId::Longhand(content));
                             if v.starts_with("url(") || v.contains("-gradient(") {
                                 self.found.insert(format!("css: an image in `content` ({})", whose()));
                             }
                         }
                     }
-                    // `-webkit-line-clamp` clamps a `display: -webkit-box` only, which is read as `flow-root`
-                    if longhand("line-clamp").map(get).is_some_and(|v| v != "none") && display != "flow-root" {
-                        self.found.insert(format!("css: line-clamp without display: -webkit-box ({})", whose()));
-                    }
                     // Chromium's ellipsis at the end of a right-aligned clamp goes past the box, and a box in the line
                     // (a picture, an inline block) is cut off whole where it is in the ellipsis' way: neither is done
-                    if longhand("line-clamp").map(get).is_some_and(|v| v != "none") {
+                    if now.line_clamp {
                         let atomic = |c: &blitz_dom::NodeId| doc.get_node(*c).is_some_and(|c| c.element_data().is_some_and(|e| matches!(&*e.name.local, "img" | "svg" | "video" | "canvas")
                             || c.primary_styles().zip(longhand("display")).is_some_and(|(s, l)| s.computed_value_to_string(PropertyDeclarationId::Longhand(l)).starts_with("inline-"))));
                         if longhand("text-align").map(get).is_some_and(|v| v == "right" || v == "end" || v == "-moz-right") || n.children.iter().any(atomic) {
@@ -324,7 +326,7 @@ impl Checker {
                         }
                     }
                     // Chromium places a box against a positioned inline element around it; here it is placed against the block
-                    if longhand("position").map(get).is_some_and(|v| v == "absolute") && ["top", "right", "bottom", "left"].iter().any(|s| longhand(s).map(get).is_some_and(|v| v != "auto")) {
+                    if now.abs_inset {
                         let mut at = n.parent;
                         while let Some(a) = at.and_then(|a| doc.get_node(a)) {
                             let value = |p: &str| a.primary_styles().and_then(|c| longhand(p).map(|l| c.computed_value_to_string(PropertyDeclarationId::Longhand(l)))).unwrap_or_default();
@@ -335,41 +337,83 @@ impl Checker {
                             at = a.parent;
                         }
                     }
-                    // the ellipsis is put at the right end of a line, not at the left of a right-to-left one
-                    if longhand("direction").map(get).is_some_and(|v| v == "rtl") && longhand("text-overflow").map(get).is_some_and(|v| v.contains("ellipsis")) && longhand("overflow-x").map(get).is_some_and(|v| v != "visible") {
-                        self.found.insert(format!("css: text-overflow: ellipsis in right-to-left text ({})", whose()));
+                    if !now.clean {
+                        // Text in a positioned inline element is drawn over the positioned boxes of its block, which is
+                        // where `z-index: auto` puts it. Any other z-index is an order that is not kept.
+                        if display == "inline" && longhand("position").map(get).is_some_and(|v| v == "relative")
+                            && longhand("z-index").map(get).is_some_and(|v| v != "auto") {
+                            style_found.push(format!("css: z-index on a positioned inline element ({})", whose()));
+                        }
+                        if display == "table-caption" { style_found.push("css: a table caption".into()); }
+                        // The lines of a table with collapsed borders are drawn solid or not at all.
+                        if display.contains("table") && longhand("border-collapse").map(get).is_some_and(|v| v == "collapse")
+                            && ["top", "right", "bottom", "left"].iter().any(|s| longhand(&format!("border-{s}-style")).map(get).is_some_and(|v| !["solid", "none", "hidden"].contains(&v.as_str()))) {
+                            style_found.push(format!("css: a collapsed border that is not solid, on {}", whose()));
+                        }
+                        // Rows and row groups are not boxes here: their `opacity` and translation are put on the cells, and
+                        // nothing else that would change how one looks
+                        if matches!(display, "table-row" | "table-row-group" | "table-header-group" | "table-footer-group") {
+                            let moved_only = longhand("transform").map(get).is_none_or(|v| v == "none" || v.starts_with("matrix(1, 0, 0, 1,")
+                                || v.split_inclusive(')').all(|f| f.trim().starts_with("translate")));
+                            if !moved_only || ["rotate", "scale", "filter"].iter().any(|p| longhand(p).map(get).is_some_and(|v| v != "none")) {
+                                style_found.push(format!("css: rotate, scale or filter on a table row ({})", whose()));
+                            }
+                        }
+                        // every corner is drawn as the quarter of an ellipse
+                        for c in ["top-left", "top-right", "bottom-right", "bottom-left"] {
+                            let shaped = longhand(&format!("corner-{c}-shape")).map(get).is_some_and(|v| v != "round" && v != "superellipse(1)");
+                            if shaped && longhand(&format!("border-{c}-radius")).map(get).is_some_and(|r| r.split(' ').any(|x| x != "0px" && x != "0%")) {
+                                style_found.push(format!("css: corner-shape on {}", whose()));
+                            }
+                        }
+                        // `-webkit-line-clamp` clamps a `display: -webkit-box` only, which is read as `flow-root`
+                        if longhand("line-clamp").map(get).is_some_and(|v| v != "none") && display != "flow-root" {
+                            style_found.push(format!("css: line-clamp without display: -webkit-box ({})", whose()));
+                        }
+                        // the ellipsis is put at the right end of a line, not at the left of a right-to-left one
+                        if longhand("direction").map(get).is_some_and(|v| v == "rtl") && longhand("text-overflow").map(get).is_some_and(|v| v.contains("ellipsis")) && longhand("overflow-x").map(get).is_some_and(|v| v != "visible") {
+                            style_found.push(format!("css: text-overflow: ellipsis in right-to-left text ({})", whose()));
+                        }
+                        for (l, ok, m) in &self.rules {
+                            let v = get(*l);
+                            if m.ends_with("counters") && v.split(' ').step_by(2).all(|name| name == "list-item" || name == "none") { continue; }
+                            // inherited or without effect unless the element has the thing they style
+                            if m.ends_with("list-style-type") && !display.contains("list-item") { continue; }
+                            // a string as the marker is drawn as it is written
+                            if m.ends_with("list-style-type") && v.starts_with('"') { continue; }
+                            if m.ends_with("text-decoration-style") && self.tline.map(get).is_none_or(|l| l == "none") { continue; }
+                            // paint-order is drawn for text, and by the SVG renderer for fill and stroke (not for markers)
+                            if m.ends_with("paint-order") && (el.name.ns == blitz_dom::ns!(svg) && !v.starts_with("markers") || !matches!(tag, "svg" | "g" | "path" | "rect" | "circle" | "ellipse" | "line" | "polyline" | "polygon" | "text" | "tspan" | "use")) { continue; }
+                            // a gradient as the border's image is drawn; a picture is not
+                            if m.ends_with("border-image") && v.contains("gradient(") { continue; }
+                            if m.ends_with("outline-style") && self.owidth.map(get).is_none_or(|w| w == "0px") { continue; }
+                            if !v.split(", ").all(|p| ok.contains(&p)) { style_found.push(format!("{m} on {}", whose())); }
+                        }
                     }
-                    for (l, ok, m) in &self.rules {
-                        let v = get(*l);
-                        if m.ends_with("counters") && v.split(' ').step_by(2).all(|name| name == "list-item" || name == "none") { continue; }
-                        // inherited or without effect unless the element has the thing they style
-                        if m.ends_with("list-style-type") && !display.contains("list-item") { continue; }
-                        // a string as the marker is drawn as it is written
-                        if m.ends_with("list-style-type") && v.starts_with('"') { continue; }
-                        if m.ends_with("text-decoration-style") && self.tline.map(get).is_none_or(|l| l == "none") { continue; }
-                        // paint-order is drawn for text, and by the SVG renderer for fill and stroke (not for markers)
-                        if m.ends_with("paint-order") && (el.name.ns == blitz_dom::ns!(svg) && !v.starts_with("markers") || !matches!(tag, "svg" | "g" | "path" | "rect" | "circle" | "ellipse" | "line" | "polyline" | "polygon" | "text" | "tspan" | "use")) { continue; }
-                        // a gradient as the border's image is drawn; a picture is not
-                        if m.ends_with("border-image") && v.contains("gradient(") { continue; }
-                        if m.ends_with("outline-style") && self.owidth.map(get).is_none_or(|w| w == "0px") { continue; }
-                        if !v.split(", ").all(|p| ok.contains(&p)) { self.found.insert(format!("{m} on {}", whose())); }
-                    }
+                    now.clean = style_found.is_empty();
+                    self.found.extend(style_found);
+                    self.styled.insert(id, now);
                     stack.extend(n.children.iter().copied());
                 }
                 NodeData::Text(t) => {
                     if t.content.trim().is_empty() { continue; }
                     let Some(cv) = n.parent.and_then(|p| doc.get_node(p)).and_then(|p| p.primary_styles()) else { continue };
-                    let family = self.family.map(|l| cv.computed_value_to_string(PropertyDeclarationId::Longhand(l))).unwrap_or_default();
+                    let cv: &Arc<ComputedValues> = &cv;
+                    // a tab depends on what else is on the line, so it is looked at every time (at no cost without one)
                     if n.parent.and_then(|p| doc.get_node(p)).and_then(|p| blitz_dom::util::leading_tabs(n, p)).is_some_and(|t| t.1) { self.found.insert("text: a tab after other text on its line, in text that keeps its white space".into()); }
+                    if let Some(k) = self.texts.get_mut(&id).filter(|k| Arc::ptr_eq(&k.cv, cv) && k.faces == fonts.faces.len() && k.text == t.content) { k.at = scans; continue; }
+                    let family = self.family.map(|l| cv.computed_value_to_string(PropertyDeclarationId::Longhand(l))).unwrap_or_default();
                     let names: Vec<String> = family.split(',').map(|x| x.trim().trim_matches('"').trim_matches('\'').to_lowercase()).collect();
                     // the files of the families that are named, then the machine's fallbacks ("*")
                     let mut faces: Vec<&skia_safe::Typeface> = fonts.faces.iter().filter(|f| names.contains(&f.0)).map(|f| &f.1).collect();
                     if faces.is_empty() { self.found.insert(format!("font: no font file in the page for font-family {family}")); continue; }
                     faces.extend(fonts.faces.iter().filter(|f| f.0 == "*").map(|f| &f.1));
+                    let mut all = true;
                     for c in t.content.chars().filter(|c| !c.is_whitespace() && !c.is_control() && !matches!(*c, '\u{200b}'..='\u{200f}' | '\u{2060}' | '\u{fe0f}' | '\u{feff}')) {
                         let ok = *self.text_ok.entry((family.clone(), c)).or_insert_with(|| faces.iter().any(|f| f.unichar_to_glyph(c as i32) != 0));
-                        if !ok { self.found.insert(format!("font: no glyph for {c} (U+{:04X}) in font-family {family}", c as u32)); }
+                        if !ok { self.found.insert(format!("font: no glyph for {c} (U+{:04X}) in font-family {family}", c as u32)); all = false; }
                     }
+                    if all { self.texts.insert(id, Text { cv: cv.clone(), at: scans, faces: fonts.faces.len(), text: t.content.clone() }); }
                 }
                 _ => stack.extend(n.children.iter().copied()),
             }
@@ -377,16 +421,24 @@ impl Checker {
         // the <style> sheets, which are in the <head> the walk above does not go into
         for id in doc.query_selector_all("style").unwrap_or_default() {
             let Some(css) = doc.get_node(id).map(|n| n.text_content()) else { continue };
-            // Chromium reads only the `-webkit-` spelling of line clamping
-            if css.match_indices("line-clamp").any(|(i, _)| !css[..i].ends_with("-webkit-") && css[i + 10..].trim_start().starts_with(':')) { self.found.insert("css: line-clamp".into()); }
-            // a `@container style(..)` query is never true here, without a word from the parser
-            if css.split("@container").skip(1).any(|r| r.split('{').next().is_some_and(|q| q.contains("style("))) { self.found.insert("css: @container style(..)".into()); }
-            for rule in css.split('}') {
-                if !rule.split_whitespace().collect::<String>().contains("content-visibility:hidden") { continue; }
-                let selector = rule.split('{').rev().nth(1).unwrap_or("").trim();
+            // the text is read once; which of its selectors match is asked every time
+            let sheet = self.sheets.entry(css).or_insert_with_key(|css| Sheet {
+                // Chromium reads only the `-webkit-` spelling of line clamping
+                line_clamp: css.match_indices("line-clamp").any(|(i, _)| !css[..i].ends_with("-webkit-") && css[i + 10..].trim_start().starts_with(':')),
+                // a `@container style(..)` query is never true here, without a word from the parser
+                style_query: css.split("@container").skip(1).any(|r| r.split('{').next().is_some_and(|q| q.contains("style("))),
+                hidden: css.split('}').filter(|rule| rule.split_whitespace().collect::<String>().contains("content-visibility:hidden"))
+                    .map(|rule| rule.split('{').rev().nth(1).unwrap_or("").trim().to_string()).collect(),
+            });
+            if sheet.line_clamp { self.found.insert("css: line-clamp".into()); }
+            if sheet.style_query { self.found.insert("css: @container style(..)".into()); }
+            for selector in &sheet.hidden {
                 if !matches!(doc.query_selector_all(selector), Ok(v) if v.is_empty()) { self.found.insert(format!("css: content-visibility: hidden ({selector})")); }
             }
         }
+        // what is no longer on the page is forgotten
+        self.styled.retain(|_, k| k.at == scans);
+        self.texts.retain(|_, k| k.at == scans);
         self.ms += t.elapsed().as_secs_f64() * 1e3;
     }
 }

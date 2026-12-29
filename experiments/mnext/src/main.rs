@@ -9,6 +9,7 @@ mod gl;
 mod gpu;
 mod project;
 mod sound;
+mod yuv;
 use anyrender::ImageRenderer;
 use blitz_dom::node::{ImageData, RasterImageData, SpecialElementData};
 use std::collections::HashMap;
@@ -1264,14 +1265,16 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
     let (rw, rh) = if scale == 1.0 { (w, h) } else { ((((w as f64 * scale) as u32 + 1) & !1).max(2), (((h as f64 * scale) as u32 + 1) & !1).max(2)) };
     let mut target = Target::new(rw, rh);
     let mut buf = vec![0u8; (rw * rh * 4) as usize];
-    let vf = if (rw, rh) == (w, h) { "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p".to_string() } else { format!("scale={w}:{h}:flags=bilinear:out_color_matrix=bt709:out_range=tv,format=yuv420p") };
+    // the frame as the encoder takes it (src/yuv.rs), and whether `buf` has changed since it was made
+    let direct = (rw, rh) == (w, h);
+    let (mut planes, mut stale) = (vec![], true);
     // MNEXT_EDGES=H:T:dir (set by `mnext project`): frames before H and from T on are not encoded but kept as they
     // were drawn, one file each in dir, for the transition they are blended in.
     let edges: Option<(u32, u32, String)> = std::env::var("MNEXT_EDGES").ok().and_then(|e| { let mut p = e.splitn(3, ':'); Some((p.next()?.parse().ok()?, p.next()?.parse().ok()?, p.next()?.to_string())) });
     let encoder = |out: &str| {
         Command::new(std::env::var("FFMPEG").unwrap_or("ffmpeg".into()))
-            .args(["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", &format!("{rw}x{rh}"), "-framerate", &fps.to_string(), "-i", "-"])
-            .args(["-vf", &vf]).args(if std::env::var("MNEXT_ENC").is_ok_and(|e| e == "nvenc") {
+            .args(yuv::input_args((rw as u64, rh as u64), (w as u64, h as u64), fps))
+            .args(if std::env::var("MNEXT_ENC").is_ok_and(|e| e == "nvenc") {
                 // constant quality, eight steps above x264's crf for about the same picture
                 let cq = (enc_args.1.parse::<f32>().unwrap_or(18.0) + 8.0).min(51.0).to_string();
                 vec!["-c:v".to_string(), "h264_nvenc".into(), "-preset".into(), if matches!(enc_args.0.as_str(), "ultrafast" | "superfast" | "veryfast") { "p1" } else { "p4" }.into(), "-rc".into(), "vbr".into(), "-cq".into(), cq, "-b:v".into(), "0".into(), "-g".into(), (2 * fps).to_string()]
@@ -1324,6 +1327,7 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
         if st.dirty || f == lo {
             st.inspect();
             let t2 = Instant::now();
+            let held_before = held;
             if !st.layers {
                 target.frame(false, &mut buf, |scene| blitz_paint::paint_scene(scene, &mut st.doc, scale, rw, rh, 0, 0));
             } else {
@@ -1384,11 +1388,15 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
             }
             t_paint += t2.elapsed().as_secs_f64() * 1e3;
             drawn += 1;
+            stale |= held == held_before;
         }
         if let Some(g) = guard.as_mut() { if let Err(e) = g.frame(f, &buf, w, h) { st.unsup.push(e); } }
         let t3 = Instant::now();
         if let Some((_, _, dir)) = edges.as_ref().filter(|e| f < e.0 || f >= e.1) { std::fs::write(format!("{dir}/{f}.rgba"), &buf).unwrap(); continue; }
-        if let Some(out) = out.as_deref() { enc.get_or_insert_with(|| encoder(out)).stdin.as_mut().unwrap().write_all(&buf).unwrap(); }
+        if let Some(out) = out.as_deref() {
+            if direct && stale { yuv::from_rgba(&buf, rw as usize, rh as usize, &mut planes); stale = false; }
+            enc.get_or_insert_with(|| encoder(out)).stdin.as_mut().unwrap().write_all(if direct { &planes } else { &buf }).unwrap();
+        }
         t_enc += t3.elapsed().as_secs_f64() * 1e3;
     }
     // this range's encoder finishes while the next range is drawn
