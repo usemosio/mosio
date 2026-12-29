@@ -4,6 +4,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-29
+
 ### Changed
 
 - **A render converts its JPEG captures to video about six times faster.** The 8-bit 4:2:0 output now goes through
