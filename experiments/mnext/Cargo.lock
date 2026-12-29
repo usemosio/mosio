@@ -285,6 +285,7 @@ dependencies = [
  "png",
  "rayon",
  "selectors",
+ "skia-safe",
  "skrifa",
  "slotmap",
  "smallvec",

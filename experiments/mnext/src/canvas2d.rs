@@ -434,12 +434,15 @@ impl Canvas2D {
         let mut bytes = std::io::Cursor::new(Vec::new());
         let jpeg = kind == "image/jpeg";
         let done = if jpeg {
-            // no alpha in a JPEG: Chromium puts the picture on black
-            for p in img.pixels_mut() { let a = p.0[3] as u32; for c in 0..3 { p.0[c] = ((p.0[c] as u32 * a + 127) / 255) as u8; } }
-            let q = if (0.0..=1.0).contains(&quality) { (quality * 100.0).round().max(1.0) as u8 } else { 92 };
-            image::DynamicImage::ImageRgba8(img).to_rgb8().write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut bytes, q))
-        } else { img.write_to(&mut bytes, image::ImageFormat::Png) };
-        if done.is_err() { return "data:,".into(); }
+            // Chromium's own encoder (libjpeg-turbo behind Skia) as Blink sets it: no alpha in a JPEG, so the picture
+            // goes on black, and the colours are kept at half the size except at quality 1
+            use sk::jpeg_encoder::{AlphaOption, Downsample, Options};
+            let q = if (0.0..=1.0).contains(&quality) { (quality * 100.0 + 0.5) as u32 } else { 92 };
+            let options = Options { quality: q, downsample: if q == 100 { Downsample::No } else { Downsample::BothDirections }, alpha_option: AlphaOption::BlendOnBlack, ..Default::default() };
+            let info = ImageInfo::new((w as i32, h as i32), sk::ColorType::RGBA8888, sk::AlphaType::Unpremul, None);
+            sk::Pixmap::new(&info, &mut img, (w * 4) as usize).is_some_and(|p| sk::jpeg_encoder::encode(&p, &mut bytes, &options))
+        } else { img.write_to(&mut bytes, image::ImageFormat::Png).is_ok() };
+        if !done { return "data:,".into(); }
         format!("data:image/{};base64,{}", if jpeg { "jpeg" } else { "png" }, base64(&bytes.into_inner()))
     }
 
