@@ -299,7 +299,7 @@ impl Checker {
                     // A stroke that keeps its width is made thinner by how much the drawing is scaled, which is not
                     // worked out where a group is stretched one way, skewed or has a viewport of its own (the groups
                     // around it are not in its own style, so this is asked every time)
-                    if now.non_scaling && n.svg_drawn_scale().is_none() {
+                    if now.non_scaling && n.svg_drawn_scale().is_none() && !n.non_scaling_marked() {
                         self.found.insert("svg: non-scaling-stroke under a scaled element".into());
                     }
                     // the SVG renderer has no custom properties: `var()` in an attribute, or anywhere in what a `<use>`

@@ -126,7 +126,9 @@
     set innerHTML(v) { if (this.__content != null) { this.content.innerHTML = v; return; } v = String(v); if (!/[<&]/.test(v)) { this.textContent = v; return; } while (this.firstChild) this.removeChild(this.firstChild); for (const n of parseHTML(v, this.__svg && this.__tag !== 'foreignObject')) this.appendChild(n); }
     get outerHTML() { return serialize(this); }
     insertAdjacentHTML(where, v) { const p = this.parentNode, nodes = parseHTML(String(v), where[0] === 'a' && where[5] === 'b' || where[0] === 'b' && where[6] === 'e' ? this.__svg : p && p.__svg);
-      for (const n of nodes) { if (where === 'beforebegin') p.insertBefore(n, this); else if (where === 'afterend') p.insertBefore(n, this.nextSibling); else if (where === 'afterbegin') this.insertBefore(n, nodes.__at || (nodes.__at = this.firstChild)); else this.appendChild(n); } }
+      // (the node the new ones go before is the one that is there now: asked again for each, they would end up reversed)
+      const at = where === 'beforebegin' ? this : where === 'afterend' ? this.nextSibling : where === 'afterbegin' ? this.firstChild : null, to = where === 'beforebegin' || where === 'afterend' ? p : this;
+      for (const n of nodes) to.insertBefore(n, at); }
     querySelectorAll(s) { if (this.__id < 0) return []; const r = H('qsa', this.__id, s); return r ? r.split(',').map((x) => { const n = node(Number(x)); if (this.__inert) n.__inert = true; return n; }) : []; }
     querySelector(s) { return this.querySelectorAll(s)[0] || null; }
     getElementsByTagName(t) { return this.querySelectorAll(t); } getElementsByClassName(c) { return this.querySelectorAll('.' + c.trim().split(/\s+/).join('.')); }

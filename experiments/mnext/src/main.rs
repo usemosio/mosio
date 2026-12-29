@@ -64,7 +64,7 @@ impl NetProvider for Files {
     }
 }
 
-struct State { css_waiting: Vec<(String, String)>, gpu: Option<gpu::Gpu>, real_gpu: bool, baselined: bool, check: check::Checker, page_fonts: check::PageFonts, allow: Vec<String>, media: media::Media, files: Files, media_ms: f64, skia_with_webgl: bool, gr: Option<gl::SkiaGl>, canvas_scale: f32, scale: f64, layers: bool, gl_dir: PathBuf, driver: Option<gl::Driver>, gls: HashMap<u32, gl::Gl>, gl_nodes: HashMap<u32, u64>, canvases: HashMap<u32, canvas2d::Canvas2D>, canvas_nodes: HashMap<u32, u64>, fonts: canvas2d::Fonts, canvas_ms: f64, doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
+struct State { css_waiting: Vec<(String, String)>, gpu: Option<gpu::Gpu>, real_gpu: bool, baselined: bool, check: check::Checker, page_fonts: check::PageFonts, allow: Vec<String>, media: media::Media, files: Files, media_ms: f64, skia_with_webgl: bool, gr: Option<gl::SkiaGl>, canvas_scale: f32, scale: f64, layers: bool, gl_dir: PathBuf, driver: Option<gl::Driver>, gls: HashMap<u32, gl::Gl>, gl_nodes: HashMap<u32, u64>, canvases: HashMap<u32, canvas2d::Canvas2D>, canvas_nodes: HashMap<u32, u64>, fonts: canvas2d::Fonts, canvas_ms: f64, doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, redraw: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
 static mut ST: *mut State = std::ptr::null_mut();
 fn st() -> &'static mut State { unsafe { &mut *ST } }
 
@@ -99,6 +99,8 @@ impl State {
         }
         self.resolve_ms += t.elapsed().as_secs_f64() * 1e3;
         self.dirty = false;
+        // (a script that asks for a box settles the page: what it changed still has to be drawn)
+        self.redraw = true;
         // what a transition starts from: the page as it was the first time anything read its styles
         if !self.baselined { self.baselined = true; self.page_fonts.take(); self.check.scan(&self.doc, &self.page_fonts); }
     }
@@ -413,11 +415,42 @@ impl State {
             _ => String::new(),
         }
     }
+    /// The corners of an element's box on screen where a transform on the way up leaves the plane (as the painter
+    /// projects them: `three_d` in blitz-paint); None where every one is flat
+    fn corners_3d(&self, id: NodeId, corners: [(f64, f64); 4]) -> Option<[(f64, f64); 4]> {
+        use style::computed_values::transform_style::T as Keep;
+        let mut p = corners.map(|(x, y)| [x, y, 0.0, 1.0]);
+        let (mut at, mut deep) = (Some(id), false);
+        while let Some(n) = at.and_then(|i| self.doc.get_node(i)) {
+            at = n.parent;
+            let Some(styles) = n.primary_styles() else { continue };
+            let parent = n.parent.and_then(|i| self.doc.get_node(i));
+            let above = parent.and_then(|p| p.primary_styles());
+            let keeps = above.as_ref().is_some_and(|s| s.get_box().transform_style == Keep::Preserve3d);
+            let above_box = above.as_ref().zip(parent).map(|(s, p)| (s.get_box(), p.final_layout()));
+            if let (Some((m, out_of_plane, z_shift)), Some(o)) = (blitz_dom::resolve_transform_4x4(styles.get_box(), n.final_layout(), above_box), self.doc.get_client_bounding_rect(n.id)) {
+                deep |= out_of_plane || (keeps && z_shift);
+                let l = n.final_layout().location;
+                let (lx, ly) = (l.x as f64, l.y as f64);
+                p = p.map(|[x, y, z, w]| {
+                    let v = [x - o.x * w, y - o.y * w, z, w];
+                    let mut q = [0.0; 4];
+                    for (c, q) in q.iter_mut().enumerate() { *q = (0..4).map(|r| v[r] * m[r * 4 + c]).sum(); }
+                    [q[0] + (o.x - lx) * q[3], q[1] + (o.y - ly) * q[3], q[2], q[3]]
+                });
+            }
+            if !keeps { p = p.map(|[x, y, _, w]| [x, y, 0.0, w]); }
+        }
+        deep.then(|| p.map(|[x, y, _, w]| (x / w, y / w)))
+    }
     /// `getBoundingClientRect()`: the box round what the element's own 2D transform and those above it make of its
     /// border box, as [x, y, width, height]
     fn screen_rect(&self, id: NodeId) -> Option<(f64, f64, f64, f64)> {
         let r = self.doc.get_client_bounding_rect(id)?;
         let mut p = [(r.x, r.y), (r.x + r.width, r.y), (r.x, r.y + r.height), (r.x + r.width, r.y + r.height)];
+        if let Some(q) = self.corners_3d(id, p) {
+            return Some(round_box(q));
+        }
         let mut at = Some(id);
         while let Some(n) = at.and_then(|i| self.doc.get_node(i)) {
             if let (Some(t), Some(o)) = (n.transform().as_deref().copied(), self.doc.get_client_bounding_rect(n.id)) {
@@ -426,8 +459,7 @@ impl State {
             }
             at = n.parent;
         }
-        let (x, y) = (p.iter().map(|p| p.0).fold(f64::MAX, f64::min), p.iter().map(|p| p.1).fold(f64::MAX, f64::min));
-        Some((x, y, p.iter().map(|p| p.0).fold(f64::MIN, f64::max) - x, p.iter().map(|p| p.1).fold(f64::MIN, f64::max) - y))
+        Some(round_box(p))
     }
     fn host(&mut self, cmd: &str, a: &str, b: &str) -> String {
         let id = || nid(a);
@@ -927,6 +959,12 @@ fn run(scope: &mut v8::HandleScope, src: &str, name: &str) -> String {
 }
 
 /// The page's scripts in the order they run (modules after the others): (name, source, is a module).
+/// the box round four points, as [x, y, width, height]
+fn round_box(p: [(f64, f64); 4]) -> (f64, f64, f64, f64) {
+    let (x, y) = (p.iter().map(|p| p.0).fold(f64::MAX, f64::min), p.iter().map(|p| p.1).fold(f64::MAX, f64::min));
+    (x, y, p.iter().map(|p| p.0).fold(f64::MIN, f64::max) - x, p.iter().map(|p| p.1).fold(f64::MIN, f64::max) - y)
+}
+
 fn scripts(html: &str, files: &Files) -> Vec<(String, String, bool)> {
     let mut out = vec![];
     let mut rest = html;
@@ -1003,7 +1041,7 @@ fn main() {
     // ANGLE's libraries (libEGL.so, libGLESv2.so, libvk_swiftshader.so, vk_swiftshader_icd.json), as in a Chromium install
     let gl_dir: PathBuf = opt("--gl").or(std::env::var("MNEXT_GL").ok()).map(Into::into).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().join("gl"));
     MOD_FILES.with(|f| *f.borrow_mut() = Some(files.clone()));
-    let state = Box::leak(Box::new(State { css_waiting: Vec::new(), gpu: None, real_gpu: gpu, baselined: false, check: check::Checker::new(), page_fonts: Default::default(), allow: opt("--allow").map(|a| a.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(), media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl: gpu, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files, &system), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
+    let state = Box::leak(Box::new(State { css_waiting: Vec::new(), gpu: None, real_gpu: gpu, baselined: false, check: check::Checker::new(), page_fonts: Default::default(), allow: opt("--allow").map(|a| a.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(), media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl: gpu, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files, &system), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, redraw: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
     for f in &font_files { state.page_fonts.add(None, f); }
     for (name, bytes) in &system { state.page_fonts.add(Some(name), bytes); }
     unsafe { ST = state };
@@ -1352,8 +1390,9 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
             st.animate(f, fps);
         st.show_canvases();
         t_script += t0.elapsed().as_secs_f64() * 1e3;
-        if st.dirty || f == lo {
+        if st.dirty || st.redraw || f == lo {
             st.inspect();
+            st.redraw = false;
             let t2 = Instant::now();
             let held_before = held;
             if !st.layers {

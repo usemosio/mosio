@@ -203,7 +203,7 @@
     __play(cmds) { for (const [n, a] of cmds) this[n](...a); }
     // does `use` on the path given, or else on the context's own, which is left as it was
     __with(path, use) { if (!(path instanceof Path2D)) return use(); this.__p(23); this.__play(path.__c); const r = use(); this.__p(24); return r; }
-    fill(a, b) { const p = a instanceof Path2D; this.__with(a, () => this.__p(30, (p ? b : a) === 'evenodd' ? 1 : 0)); } stroke(a) { this.__with(a, () => this.__p(31)); }
+    fill(a, b) { placed(); const p = a instanceof Path2D; this.__with(a, () => this.__p(30, (p ? b : a) === 'evenodd' ? 1 : 0)); } stroke(a) { placed(); this.__with(a, () => this.__p(31)); }
     clip(a, b) { const p = a instanceof Path2D; this.__with(a, () => this.__p(32, (p ? b : a) === 'evenodd' ? 1 : 0)); }
     isPointInPath(...a) { return this.__hit(a, false); } isPointInStroke(...a) { return this.__hit(a, true); }
     __hit(a, stroke) { const path = a[0] instanceof Path2D ? a.shift() : null; return this.__with(path, () => { this.__flush(); return host('inpath', this.__cid, +a[0], +a[1], a[2] === 'evenodd', stroke) === '1'; }); }
@@ -255,8 +255,9 @@
       // drawn now: the source may change before the frame ends
       if (src.canvas) this.__flush();
     }
-    getImageData(x, y, w, h) { this.__flush(); const d = new Uint8ClampedArray(w * h * 4); host('get', this.__cid, x, y, w, h, d); return new ImageData(d, w, h); }
+    getImageData(x, y, w, h) { this.__flush(); const d = new Uint8ClampedArray(w * h * 4); host('get', this.__cid, x, y, w, h, d); const im = new ImageData(d, w, h); if (w * h >= 65536) readBack = { im, paths: 0 }; return im; }
     putImageData(im, x, y, dx, dy, dw, dh) {
+      if (readBack && im === readBack.im) readBack = null;
       this.__flush();
       let { width: w, height: h, data } = im;
       // only the part of the data in the dirty rectangle is written
@@ -305,6 +306,11 @@
   prop('fontKerning', (cx, v) => (['auto', 'normal', 'none'].includes(v) ? cx.__p(75, v === 'none' ? 1 : 0) : false));
   prop('fontStretch', (cx, v) => { if (v !== 'normal') unsup('canvas fontStretch'); });
   const unsup = (w) => host('unsup', w);
+  // A large picture read back and not written again, then thousands of paths: they are placed by its pixels. Those are
+  // not the same to the last bit as Chromium's (edges are smoothed differently), and one pixel on the other side of a
+  // threshold moves every stroke placed after it.
+  let readBack = null;
+  const placed = () => { if (readBack && ++readBack.paths === 2000) unsup('canvas: thousands of paths placed by the pixels read back from a canvas (the pixels differ slightly from Chromium\'s, and the paths with them)'); };
 
   const E = g.Element.prototype;
   E.getContext = function (type) {
