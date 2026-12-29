@@ -2,4 +2,5 @@
 /vendor/
 /out/
 /tests/.ref/
+/tests/.refpng/
 /tests/.work/

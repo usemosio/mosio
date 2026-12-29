@@ -1,18 +1,19 @@
 #!/bin/bash
 # tests/run.sh [--update] [filter]
 # Every case in tests/cases is a small Mosio project that one difference from Chromium was cut down to
-# (or a whole scene of what a video can hold). Each is rendered by `mosio render --preset ref` (Chromium,
-# lossless: the reference, kept in tests/.ref) and by mnext, and the worst frame's SSIM is compared with
+# (or a whole scene of what a video can hold). Each is rendered by `mosio render --preset ref --capture png`
+# (Chromium, PNG screenshots encoded without loss: the reference, kept in tests/.refpng) and by mnext, also
+# without loss, so the score is the drawing and not an encoder; the worst frame's SSIM is compared with
 # tests/expected.tsv. "none" there means mnext refuses the case. A case that got worse fails the run.
 #   MOSIO=<mosio binary>  MNEXT=<mnext binary>  MOSIO_HOME=<dir with lib/>  MNEXT_GL=<dir with ANGLE>  JOBS=3
-# Chromium does not always seek a <video> to the same frame twice: delete a case's file in tests/.ref and
+# Chromium does not always seek a <video> to the same frame twice: delete a case's file in tests/.refpng and
 # run again before believing that a case with footage got worse.
 # Files a case shares with others are in tests/blobs under their hash (assets.tsv says where they go); a
 # video over 1 MB or a system font is not in the repository and its cases are skipped.
 cd "$(dirname "$0")"; HERE=$PWD
 UPDATE=; [ "$1" = --update ] && { UPDATE=1; shift; }
 export FILTER=${1:-} HERE MOSIO=${MOSIO:-mosio} MNEXT=${MNEXT:-$HERE/../target/release/mnext}
-mkdir -p .ref .work
+mkdir -p .refpng .work
 one() {
   c=$1; w=$HERE/.work/$c; rm -rf "$w"; mkdir -p "$w"; cp -r "$HERE/cases/$c/." "$w/"
   if [ -f "$w/assets.tsv" ]; then
@@ -21,9 +22,9 @@ one() {
       mkdir -p "$(dirname "$w/$path")"; cp "$HERE/blobs/$blob" "$w/$path"
     done < "$w/assets.tsv"
   fi
-  ref=$HERE/.ref/$(echo "$c" | tr / _).mp4
-  [ -f "$ref" ] || "$MOSIO" render "$w" --preset ref --no-cache --workers 1 -o "$ref" >/dev/null 2>&1 || { echo -e "$c\tnoref"; rm -rf "$w"; return; }
-  if timeout 600 "$MNEXT" project "$w" --out "$w/o.mp4" --workers 1 >/dev/null 2>&1; then
+  ref=$HERE/.refpng/$(echo "$c" | tr / _).mp4
+  [ -f "$ref" ] || "$MOSIO" render "$w" --preset ref --capture png --no-cache --workers 1 -o "$ref" >/dev/null 2>&1 || { echo -e "$c\tnoref"; rm -rf "$w"; return; }
+  if timeout 600 "$MNEXT" project "$w" --out "$w/o.mp4" --output ref --workers 1 >/dev/null 2>&1; then
     s=$(ffmpeg -v error -i "$w/o.mp4" -i "$ref" -lavfi "ssim=stats_file=-" -f null - 2>/dev/null | awk '{split($5,a,":"); if(m==""||a[2]<m)m=a[2]} END{printf "%.4f", m}')
   else s=none; fi
   echo -e "$c\t$s"; rm -rf "$w"
