@@ -40,6 +40,20 @@ jobs:
           fi
           ls -la /home/runner/cache/gl
           echo "MNEXT_GL=/home/runner/cache/gl" >> "$GITHUB_ENV"
+      # The references are Chromium's pictures, so text needs the fonts they were made with. No root here: the
+      # packages are unpacked into the user's own font folder, once, and the references made before are dropped.
+      - name: fonts
+        run: |
+          if [ ! -f /home/runner/cache/fonts.done ]; then
+            d=$(mktemp -d) && cd "$d"
+            apt-get download fonts-crosextra-caladea fonts-crosextra-carlito fonts-dejavu-core fonts-dejavu-mono \
+              fonts-freefont-ttf fonts-inter fonts-ipafont-gothic fonts-jetbrains-mono fonts-liberation fonts-liberation2 \
+              fonts-noto-color-emoji fonts-opensymbol fonts-tlwg-loma-otf fonts-unifont fonts-wqy-zenhei
+            for f in *.deb; do dpkg -x "$f" x; done
+            mkdir -p ~/.local/share/fonts/mnext && cp -r x/usr/share/fonts/. ~/.local/share/fonts/mnext/ && fc-cache -f
+            rm -rf /home/runner/cache/refpng/* "$d" && touch /home/runner/cache/fonts.done
+          fi
+          fc-list : family | sort -u | wc -l
       - name: build
         run: |
           scripts/vendor.sh
