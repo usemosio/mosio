@@ -285,7 +285,7 @@ w_layout/testimonials_b	0.9937
 w_media/r_avif	0.9915
 w_media/r_bgbox	none
 w_media/r_bgbox_valid	0.9926
-w_media/r_ctxfilter	0.8960
+w_media/r_ctxfilter	0.9987
 w_media/r_datarate	0.9614
 w_media/r_datastart	0.9880
 w_media/r_downscale	0.9822
@@ -296,9 +296,9 @@ w_media/r_frames	0.9962
 w_media/r_gif	0.9974
 w_media/r_imageset	0.9982
 w_media/r_orient	none
-w_media/r_pattern_img	0.6180
+w_media/r_pattern_img	0.9957
 w_media/r_picture	0.9886
-w_media/r_poster	0.8885
+w_media/r_poster	0.9943
 w_media/r_srcsetw	0.9973
 w_media/r_startt	0.9955
 w_media/r_svg0	0.9987
