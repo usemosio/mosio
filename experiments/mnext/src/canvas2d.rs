@@ -53,6 +53,8 @@ impl Fonts {
     /// family, weight and style of the rule, as Chromium does, whatever the file calls itself.
     pub fn take_page_fonts(&mut self) {
         let fetched: Vec<blitz_dom::util::PageFont> = { let f = blitz_dom::util::PAGE_FONTS.lock().unwrap(); f[self.seen.min(f.len())..].to_vec() };
+        // a new FontMgr reads the machine's whole font list, and this is asked on every canvas call
+        if fetched.is_empty() { return; }
         self.seen += fetched.len();
         let mgr = FontMgr::new();
         for p in fetched {

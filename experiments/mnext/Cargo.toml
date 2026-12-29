@@ -39,6 +39,7 @@ debug = false
 [patch.crates-io]
 blitz-paint = { path = "vendor/blitz-paint" }
 anyrender_skia = { path = "vendor/anyrender_skia" }
+anyrender_svg = { path = "vendor/anyrender_svg" }
 blitz-dom = { path = "vendor/blitz-dom" }
 taffy = { path = "vendor/taffy" }
 stylo_taffy = { path = "vendor/stylo_taffy" }

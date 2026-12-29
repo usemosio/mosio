@@ -941,6 +941,8 @@ fn scripts(html: &str, files: &Files) -> Vec<(String, String, bool)> {
 const PATH_RES: f32 = 64.0;
 
 fn main() {
+    // Skia picks its code for newer processors (AVX2, AVX-512) only when told to; without this it draws with SSE2.
+    skia_safe::graphics::init();
     let args: Vec<String> = std::env::args().collect();
     // `mnext project <dir> ...`: a whole Mosio project (src/project.rs)
     if args.get(1).map(String::as_str) == Some("project") { project::run(&args[2..]); }
@@ -964,7 +966,7 @@ fn main() {
     let files = Arc::new(Files { project: opt("--project").unwrap().into(), lib: opt("--lib").unwrap().into(), missing: Default::default(), asked: Default::default() });
     let html = std::fs::read_to_string(&args[1]).unwrap();
     { let mut styles = String::new(); let mut rest = html.as_str(); while let Some(i) = rest.find("<style") { let j = rest[i..].find("</style>").map(|j| i + j).unwrap_or(rest.len()); styles.push_str(&rest[i..j]); rest = &rest[j..]; }
-      if html.contains("style=") { styles.push_str("transition"); } note_timed(styles.as_bytes()); }
+      if html.contains("style=") { styles.push_str(&html); } note_timed(styles.as_bytes()); }
 
     let t_open = Instant::now();
     let mut font_ctx = FontContext::new();

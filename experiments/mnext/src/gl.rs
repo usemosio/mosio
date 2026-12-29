@@ -364,9 +364,28 @@ impl Gl {
                         let h = h as usize;
                         for y in 0..h / 2 { let (top, bottom) = px.split_at_mut((h - 1 - y) * row); top[y * row..(y + 1) * row].swap_with_slice(&mut bottom[..row]); }
                     }
+                    // A canvas or an image is RGBA here; what the page asked for may hold fewer channels, tightly packed.
+                    let mut align = 0;
+                    if let (Some(px), Some(Arg::Str(_))) = (owned.as_mut(), a.get(8)) {
+                        let keep: &[usize] = match (fmt, ty) {
+                            (0x1908, 0x1401) => &[],            // RGBA
+                            (0x1907, 0x1401) => &[0, 1, 2],     // RGB
+                            (0x8227, 0x1401) => &[0, 1],        // RG
+                            (0x1903 | 0x1909, 0x1401) => &[0],  // RED, LUMINANCE
+                            (0x190A, 0x1401) => &[0, 3],        // LUMINANCE_ALPHA
+                            (0x1906, 0x1401) => &[3],           // ALPHA
+                            _ => return Ret::Str(format!("a canvas, an image or a video as format 0x{fmt:x}, type 0x{ty:x}")),
+                        };
+                        if !keep.is_empty() {
+                            *px = px.chunks_exact(4).flat_map(|q| keep.iter().map(move |&c| q[c])).collect();
+                            (f.GetIntegerv)(0x0CF5, &mut align);
+                            (f.PixelStorei)(0x0CF5, 1);
+                        }
+                    }
                     if let Some(px) = owned.as_mut() { p = px.as_mut_ptr(); l = px.len(); }
                     let _ = l;
                     if sub { (f.TexSubImage2D)(n(0) as u32, n(1) as i32, n(2) as i32, n(5) as i32, w, h, fmt, ty, p as P) } else { (f.TexImage2D)(n(0) as u32, n(1) as i32, n(2) as i32, w, h, n(5) as i32, fmt, ty, p as P) }
+                    if align > 0 { (f.PixelStorei)(0x0CF5, align); }
                     Ret::None
                 }
                 _ => Ret::Str(format!("\u{1}{op}")),
