@@ -872,6 +872,11 @@ fn system_fonts(ctx: &mut FontContext, html: &str) -> Vec<(String, Vec<u8>)> {
     out
 }
 
+/// Whether a script names a CSS property that begins with `word`. A longer name that only ends so is another thing:
+/// GSAP's own `_animationCycle` is in every copy of it a page brings along.
+fn names(script: &str, word: &str) -> bool {
+    script.match_indices(word).any(|(i, _)| !script[..i].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_' || c == '$'))
+}
 fn note_timed(text: &[u8]) { let t = String::from_utf8_lossy(text); note_history(&t); if t.contains("@keyframes") || t.contains("transition") || t.contains("animation") { TIMED.store(true, std::sync::atomic::Ordering::Relaxed); } }
 /// What the result says without stopping the render.
 static NOTES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
@@ -1100,7 +1105,7 @@ fn main() {
     // mnext: web fonts come in for a script that Chromium waits for (a file asked for after the body began, a module),
     // for `document.fonts.ready` and before `load`; an inline script sees the fallback fonts (see `hold_fonts`)
     let head = &html[..html.find("<body").unwrap_or(0)];
-    for (name, src, module) in scripts(&html, &files) { if !name.starts_with("/_lib/") { note_history(&src); } if module || !(name == "inline" || head.contains(&name)) { run(scope, "__fontsIn()", "fonts"); } if !name.starts_with("/_lib/") && (src.contains("transition") || src.contains("animation") || src.contains(".animate(")) { TIMED.store(true, std::sync::atomic::Ordering::Relaxed); } if module { run_module(scope, &src, &name); } else { run(scope, &src, &name); } }
+    for (name, src, module) in scripts(&html, &files) { if !name.starts_with("/_lib/") { note_history(&src); } if module || !(name == "inline" || head.contains(&name)) { run(scope, "__fontsIn()", "fonts"); } if !name.starts_with("/_lib/") && (names(&src, "transition") || names(&src, "animation") || src.contains(".animate(")) { TIMED.store(true, std::sync::atomic::Ordering::Relaxed); } if module { run_module(scope, &src, &name); } else { run(scope, &src, &name); } }
     run(scope, "__fontsIn()", "fonts");
     run(scope, "__fireLoad()", "load");
     let ops = run(scope, "__flush()", "flush");
