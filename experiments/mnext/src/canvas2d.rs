@@ -357,6 +357,25 @@ fn blend(s: &str) -> Option<BlendMode> {
     })
 }
 
+/// What `f` draws with the matrix `m` on `c` for a layer with this filter, as a picture of no more than the pixels
+/// `drawn` and its place (no picture: nothing to be seen). A layer of the whole canvas starts further out the further
+/// its filter reaches, and what is sampled is rounded from there: the drawing is made in a surface that starts there
+/// too, so its pixels are the same. The memory of a new surface is only taken where something is drawn.
+fn apart(c: &sk::Canvas, m: &Matrix, drawn: sk::IRect, filter: Option<&sk::ImageFilter>, f: impl Fn(&sk::Canvas)) -> Option<(Option<sk::Image>, (i32, i32))> {
+    let Some(clip) = c.device_clip_bounds() else { return Some((None, (0, 0))) };
+    // (Skia gives a layer with a filter one more pixel on each side)
+    let whole = filter.map_or(clip, |f| f.filter_bounds(clip, &Matrix::new_identity(), sk::image_filter::MapDirection::Reverse, None).with_outset((1, 1)));
+    let Some(r) = sk::IRect::intersect(&drawn, &whole) else { return Some((None, (0, 0))) };
+    if whole.width() > 1 << 14 || whole.height() > 1 << 14 { return None; }
+    let mut surface = c.new_surface(&c.image_info().with_dimensions((whole.width(), whole.height())), None)?;
+    let part = r.with_offset((-whole.left, -whole.top));
+    let on = surface.canvas();
+    on.clip_irect(part, None);
+    on.set_matrix(&Matrix::concat(&Matrix::translate((-whole.left as f32, -whole.top as f32)), m).into());
+    f(on);
+    Some((Some(surface.image_snapshot_with_bounds(part)?), (r.left, r.top)))
+}
+
 impl Canvas2D {
     /// `scale` draws the canvas smaller than the page asked for (draft); the page still sees `w` by `h`.
     /// With `gpu`, the canvas is a texture of that context.
@@ -536,12 +555,14 @@ impl Canvas2D {
         if self.st.quality == 2 && up { return sk::SamplingOptions::from(sk::CubicResampler::mitchell()); }
         sk::SamplingOptions::new(sk::FilterMode::Linear, if mips || self.st.quality > 0 { sk::MipmapMode::Linear } else { sk::MipmapMode::None })
     }
-    fn draw(&mut self, stroke: bool, f: impl Fn(&sk::Canvas, &Paint)) { let p = self.paint(stroke); self.put(p, false, f) }
+    /// `held` holds all that `f` draws, before a line's width, in the context's units.
+    fn draw(&mut self, stroke: bool, held: Rect, f: impl Fn(&sk::Canvas, &Paint)) { let p = self.paint(stroke); self.put(p, false, held, f) }
     /// Draws with `p`, and first its shadow if there is one. As in Chromium, the shadow is the same drawing with its
     /// colour replaced by the shadow colour (keeping the drawing's own alpha, so a gradient's fade stays) and its
     /// coverage blurred, moved by the offset. Blur and offset are in device pixels. A picture's shadow, a filtered
-    /// drawing and the operations that reach past the drawing go through a layer of their own.
-    fn put(&mut self, mut p: Paint, picture: bool, f: impl Fn(&sk::Canvas, &Paint)) {
+    /// drawing and the operations that reach past the drawing go through a layer of their own, no larger than the
+    /// drawing and what its filter adds around it (else a blur goes over the whole canvas).
+    fn put(&mut self, mut p: Paint, picture: bool, held: Rect, f: impl Fn(&sk::Canvas, &Paint)) {
         let s = &self.st;
         let blend = s.blend;
         let shadow = blend != BlendMode::Src && s.shadow_color.a > 0.0 && (s.shadow_blur > 0.0 || s.shadow_offset != (0.0, 0.0));
@@ -549,19 +570,30 @@ impl Canvas2D {
         let (color, filter, layers) = (s.shadow_color, s.filter.clone(), everywhere(blend) || s.filter.is_some() || (shadow && picture));
         let c = self.surface.canvas();
         if layers {
+            // the pixels the drawing can touch; None when that is not known, or when all of the canvas changes
+            let m = c.local_to_device_as_3x3();
+            // (a stroke reaches half its width, more at a pointed corner or a square end)
+            let line = if p.style() == PaintStyle::Fill { 0.0 } else { p.stroke_width() / 2.0 * p.stroke_miter().max(1.5) };
+            let drawn = (!everywhere(blend)).then(|| m.map_rect(held.with_outset((line, line))).0)
+                .filter(|r| r.is_finite() && [r.left, r.top, r.right, r.bottom].iter().all(|v| v.abs() < 1e6))
+                .map(|r| sk::IRect::new(r.left.floor() as i32 - 2, r.top.floor() as i32 - 2, r.right.ceil() as i32 + 2, r.bottom.ceil() as i32 + 2));
             p.set_blend_mode(BlendMode::SrcOver);
             // a layer in the canvas's own pixels, put on it with the operation asked for
             let layer = |filter: Option<sk::ImageFilter>| {
-                let m = c.local_to_device_as_3x3();
                 let mut lp = Paint::default();
                 lp.set_blend_mode(blend);
-                lp.set_image_filter(filter);
                 c.save();
                 c.reset_matrix();
-                c.save_layer(&sk::canvas::SaveLayerRec::default().paint(&lp));
-                c.set_matrix(&m.into());
-                f(c, &p);
-                c.restore();
+                if let Some((image, at)) = drawn.and_then(|r| apart(c, &m, r, filter.as_ref(), |c| f(c, &p))) {
+                    lp.set_image_filter(filter);
+                    if let Some(image) = image { c.draw_image(image, at, Some(&lp)); }
+                } else {
+                    lp.set_image_filter(filter);
+                    c.save_layer(&sk::canvas::SaveLayerRec::default().paint(&lp));
+                    c.set_matrix(&m.into());
+                    f(c, &p);
+                    c.restore();
+                }
                 c.restore();
             };
             if shadow { layer(sk::image_filters::drop_shadow_only((dx, dy), (sigma, sigma), color, None, filter.clone(), None)); }
@@ -606,10 +638,10 @@ impl Canvas2D {
             if let Some((big, at)) = enlarge(img, s, to, (self.sw, self.sh)) {
                 let Some(inv) = m.invert() else { return };
                 let (at, nearest) = (inv.map_rect(at).0, sk::SamplingOptions::new(sk::FilterMode::Nearest, sk::MipmapMode::None));
-                return self.put(p, true, |c, p| { c.draw_image_rect_with_sampling_options(&big, None, at, nearest, p); });
+                return self.put(p, true, at, |c, p| { c.draw_image_rect_with_sampling_options(&big, None, at, nearest, p); });
             }
         }
-        self.put(p, true, |c, p| { c.draw_image_rect_with_sampling_options(img, Some((&s, sk::canvas::SrcRectConstraint::Strict)), d, sampling, p); });
+        self.put(p, true, d, |c, p| { c.draw_image_rect_with_sampling_options(img, Some((&s, sk::canvas::SrcRectConstraint::Strict)), d, sampling, p); });
     }
     /// The path is kept in the coordinates of the current transform: when the transform changes, the points move with it.
     fn retransform(&mut self, old: Matrix) {
@@ -676,7 +708,7 @@ impl Canvas2D {
                     if op == 30 { path.set_fill_type(if buf[a] != 0.0 { PathFillType::EvenOdd } else { PathFillType::Winding }); }
                     // Chromium strokes nothing for a path that is one point (`moveTo` and `lineTo` the same place)
                     let b = path.bounds();
-                    if op == 30 || b.width() > 0.0 || b.height() > 0.0 { self.draw(op == 31, |c, p| { c.draw_path(&path, p); }); }
+                    if op == 30 || b.width() > 0.0 || b.height() > 0.0 { self.draw(op == 31, *b, |c, p| { c.draw_path(&path, p); }); }
                     if op == 30 { 1 } else { 0 }
                 }
                 32 => {
@@ -685,7 +717,7 @@ impl Canvas2D {
                     self.surface.canvas().clip_path(&path, None, true);
                     1
                 }
-                33 | 34 => { let r = Rect::from_xywh(f(a), f(a + 1), f(a + 2), f(a + 3)); self.draw(op == 34, |c, p| { c.draw_rect(r, p); }); 4 }
+                33 | 34 => { let r = Rect::from_xywh(f(a), f(a + 1), f(a + 2), f(a + 3)); self.draw(op == 34, r, |c, p| { c.draw_rect(r, p); }); 4 }
                 35 => {
                     let mut p = Paint::default();
                     // a canvas made without alpha is cleared to black
@@ -743,7 +775,11 @@ impl Canvas2D {
                     let x = f(a + 1) - squeeze * self.anchor(t.width);
                     let y = f(a + 2) + by;
                     if let Some(fam) = &self.st.nofont { let mut m = MISSING_FONTS.lock().unwrap(); let what = format!("font: no font file for the canvas font {fam}"); if !m.contains(&what) { m.push(what); } }
-                    self.draw(op == 71, |c, p| {
+                    // (some room for a bold that is made, and for what a slant adds)
+                    let more = 2.0 + 0.3 * self.st.font.size();
+                    let ink = t.ink.with_outset((more, more));
+                    let held = Rect::from_ltrb(x + ink.left * squeeze, y + ink.top, x + ink.right * squeeze, y + ink.bottom);
+                    self.draw(op == 71, held, |c, p| {
                         c.save();
                         c.translate((x, y));
                         c.scale((squeeze, 1.0));
