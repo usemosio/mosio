@@ -208,6 +208,7 @@ pub fn run(args: &[String]) -> ! {
             let mut enc = Command::new(&ffmpeg)
                 .args(crate::yuv::input_args((rw, rh), (w, h), fps))
                 .args(["-c:v", "libx264", "-preset", &speed, "-crf", &crf, "-threads", "2", "-g", &(2 * fps).to_string()])
+                .args(crate::light_x264(&speed))
                 .args(["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", &format!("{parts}/t{i}.mp4")])
                 .stdin(Stdio::piped()).spawn().unwrap();
             let mut sink = enc.stdin.take().unwrap();
