@@ -166,7 +166,8 @@ enum How {
     /// clipped to the rectangle: the shape is an upright rectangle or no edge of it passes through, and the colour of
     /// each pixel is a function of its place alone (a solid colour or a gradient)
     Clipped,
-    /// clipped to the rectangle's rows only: a picture is sampled along a row, from the row's start
+    /// clipped to the rectangle's rows only: a picture is sampled along a row, from the row's start, and a translucent
+    /// colour is blended along it
     Rows,
 }
 
@@ -176,7 +177,10 @@ fn how(cmds: &[C], it: &Item, b: Option<Rect>, r: Rect) -> How {
     match &cmds[it.at.start] {
         C::Fill(f) => {
             // the colour of a pixel is then a function of its place alone, not of where its row began
-            let flat = matches!(f.brush, Paint::Solid(_) | Paint::Gradient(_));
+            // (a colour that is not opaque is blended several pixels at a time, and what is left at the end of the row is
+            // rounded another way: its rows are drawn from end to end)
+            let flat = match f.brush { Paint::Solid(c) => c.components[3] == 1.0, Paint::Gradient(_) => true, _ => false };
+            let rows = matches!(f.brush, Paint::Solid(_));
             // an upright rectangle: its sides stay where they are however much of it is drawn
             let c = f.transform.as_coeffs();
             let upright = c[1] == 0.0 && c[2] == 0.0 && f.shape.elements().len() <= 6 && f.shape.segments().all(|s| matches!(s, kurbo::PathSeg::Line(l) if l.p0.x == l.p1.x || l.p0.y == l.p1.y));
@@ -184,6 +188,7 @@ fn how(cmds: &[C], it: &Item, b: Option<Rect>, r: Rect) -> How {
                 // all of the rectangle is inside the shape, or none of it
                 if f.transform.determinant() != 0.0 && !f.shape.contains(f.transform.inverse() * r.center()) { return How::Not; }
                 if flat { return How::Clipped; }
+                if rows && upright { return How::Rows; }
             }
             if !upright { How::Whole } else if flat { How::Clipped } else { How::Rows }
         }
