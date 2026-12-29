@@ -23,7 +23,10 @@ one() {
     done < "$w/assets.tsv"
   fi
   ref=$HERE/.refpng/$(echo "$c" | tr / _).mp4
-  [ -f "$ref" ] || "$MOSIO" render "$w" --preset ref --capture png --no-cache --workers 1 -o "$ref" >/dev/null 2>&1 || { echo -e "$c\tnoref"; rm -rf "$w"; return; }
+  # Chromium does not show the same video frame on every page it opens, and with PNG its own check of that is exact
+  # and stops the render: those cases keep the JPEG capture, whose check allows a small difference
+  [ -f "$ref" ] || "$MOSIO" render "$w" --preset ref --capture png --no-cache --workers 1 -o "$ref" >/dev/null 2>&1 ||
+    "$MOSIO" render "$w" --preset ref --no-cache --workers 1 -o "$ref" >/dev/null 2>&1 || { echo -e "$c\tnoref"; rm -rf "$w"; return; }
   if timeout 600 "$MNEXT" project "$w" --out "$w/o.mp4" --output ref --workers 1 >/dev/null 2>&1; then
     s=$(ffmpeg -v error -i "$w/o.mp4" -i "$ref" -lavfi "ssim=stats_file=-" -f null - 2>/dev/null | awk '{split($5,a,":"); if(m==""||a[2]<m)m=a[2]} END{printf "%.4f", m}')
   else s=none; fi

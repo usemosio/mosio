@@ -399,9 +399,13 @@ Not there yet:
 - Only these scenes, thirteen short ones and one of two minutes, have been run.
 
 After three rounds of fixes across painting, inline SVG, layout, type, animation timing, Canvas 2D, media and
-speed, the suite in `tests/` stands at 450 of 525 cases matching Chromium (0.99 or more on the worst frame), 27
-refused and 15 skipped for missing files; the rest are drawn below 0.99 and listed with their scores in
-`tests/expected.tsv`. Drawn since the first round, where they were refused: subgrid across several tracks,
+speed, the suite in `tests/` stands at 473 of the 510 cases that can run here matching Chromium (0.99 or more on the
+worst frame), 31 refused and 6 drawn below 0.99; 15 more need files that are not in the repository. Both sides are
+measured without loss: the reference is Chromium's PNG screenshots, mnext's output is lossless x264. With the JPEG
+references and crf 18 output used before, the same build scored 450, because noisy pictures (`feTurbulence`) lost
+up to 0.04 to the encoders alone. Cases with a video keep a JPEG reference: Chromium does not show the same video
+frame on every page it opens, and its own check of that is exact with PNG. The scores are in `tests/expected.tsv`.
+Drawn since the first round, where they were refused: subgrid across several tracks,
 `::first-letter`, `offset-path`, 3D planes that cut through each other (split and drawn back to front), `DOMMatrix`
 in 3D or from a CSS string, AVIF, animated GIF, WebP and APNG, `srcset`, `<picture>`, `image-set()`, a video poster,
 collapsed table borders that differ, right-to-left text (`direction`, `unicode-bidi`), `text-wrap: pretty` and a
@@ -409,9 +413,7 @@ string `list-style-type`. Text is drawn without hinting, as Chromium draws it. S
 `<foreignObject>`, multi-column layout, vertical `writing-mode`, hyphenation, form controls, `box-decoration-break`,
 `filter: url()` on HTML, `<legend>`, ruby text, `@container style()`, an SVG filter inside a drawing turned in 3D,
 `will-change: transform` on an element scaled up after its first frame, and canvas text drawn once before a web
-font has loaded. Some scores under 0.99 are the measurement, not the picture: references are Chromium screenshots
-through JPEG at quality 95, and on noisy pictures (`feTurbulence`) Chromium's own lossless frame scores 0.97
-against them. `Date` follows the frame clock like `performance.now()`: with the real clock a library's first tick,
+font has loaded. `Date` follows the frame clock like `performance.now()`: with the real clock a library's first tick,
 and so the picture, depended on how busy the machine was.
 
 Speed on seven real projects of 35 to 60 s (1080p, 30 fps), four cores and four workers, against Mosio's Chromium
