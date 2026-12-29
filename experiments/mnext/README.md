@@ -398,19 +398,30 @@ Not there yet:
 - WebGPU: only the three scenes above have been run, all on SwiftShader.
 - Only these scenes, thirteen short ones and one of two minutes, have been run.
 
-After two rounds of fixes across painting, inline SVG, layout, type, animation timing, Canvas 2D and media, the
-suite in `tests/` stands at 436 of 525 cases matching Chromium (0.99 or more on the worst frame), 31 refused
-and 15 skipped for missing files; the rest are drawn below 0.99 and listed with their scores in
-`tests/expected.tsv`. The second round draws what the first had to refuse: subgrid across several tracks,
-`::first-letter`, `offset-path`, 3D planes that cut through each other (split
-and drawn back to front), `DOMMatrix` in 3D or from a CSS string, AVIF, animated GIF, WebP and APNG, `srcset`,
-`<picture>`, `image-set()`, a video poster, and collapsed table borders that differ. Still refused by name: HTML
-inside `<foreignObject>`, multi-column layout, vertical `writing-mode`, right-to-left text, form controls,
-`box-decoration-break`, `filter: url()` on HTML, `<legend>`, ruby text and `@container style()`. Three stored references
-(`w_media/r_poster`, `r_ctxfilter`, `r_pattern_img`) had been photographed before a picture loaded; three fresh
-Chromium renders of each agreed with one another and not with the stored one, so they were replaced. `Date` follows the frame clock like
-`performance.now()`: with the real clock a library's first tick, and so the picture, depended on how busy the
-machine was.
+After three rounds of fixes across painting, inline SVG, layout, type, animation timing, Canvas 2D, media and
+speed, the suite in `tests/` stands at 450 of 525 cases matching Chromium (0.99 or more on the worst frame), 27
+refused and 15 skipped for missing files; the rest are drawn below 0.99 and listed with their scores in
+`tests/expected.tsv`. Drawn since the first round, where they were refused: subgrid across several tracks,
+`::first-letter`, `offset-path`, 3D planes that cut through each other (split and drawn back to front), `DOMMatrix`
+in 3D or from a CSS string, AVIF, animated GIF, WebP and APNG, `srcset`, `<picture>`, `image-set()`, a video poster,
+collapsed table borders that differ, right-to-left text (`direction`, `unicode-bidi`), `text-wrap: pretty` and a
+string `list-style-type`. Text is drawn without hinting, as Chromium draws it. Still refused by name: HTML inside
+`<foreignObject>`, multi-column layout, vertical `writing-mode`, hyphenation, form controls, `box-decoration-break`,
+`filter: url()` on HTML, `<legend>`, ruby text, `@container style()`, an SVG filter inside a drawing turned in 3D,
+`will-change: transform` on an element scaled up after its first frame, and canvas text drawn once before a web
+font has loaded. Some scores under 0.99 are the measurement, not the picture: references are Chromium screenshots
+through JPEG at quality 95, and on noisy pictures (`feTurbulence`) Chromium's own lossless frame scores 0.97
+against them. `Date` follows the frame clock like `performance.now()`: with the real clock a library's first tick,
+and so the picture, depended on how busy the machine was.
+
+Speed on seven real projects of 35 to 60 s (1080p, 30 fps), four cores and four workers, against Mosio's Chromium
+renderer on the same machine: 104 s against 151 s in total, between level (12.1 against 12.4 s) and 1.9 times
+faster. What made the difference: layers, blur and drop-shadow layers included, are bounded to what they hold instead
+of the whole canvas; a tiled background that does not change is not drawn again; a drawing equal to the last one is
+skipped; and on pages without CSS animations, canvases or WebGL the workers take small chunks from a shared counter
+instead of one contiguous range each. Encoding is now most of the time on most of these projects. Bounding layers
+is not pixel-exact against the unbounded drawing (a few hundred edge pixels per frame at most); scores against
+Chromium did not move.
 
 ### Two minutes
 

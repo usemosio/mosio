@@ -66,8 +66,14 @@ impl Video {
         let alpha = vpx && (tags["alpha_mode"].as_str() == Some("1") || tags["ALPHA_MODE"].as_str() == Some("1"));
         let decoder = alpha.then(|| if codec == "vp9" { "libvpx-vp9" } else { "libvpx" });
         let range = if s["color_range"].as_str() == Some("pc") { "pc" } else { "tv" };
-        let filter = format!("scale=in_color_matrix={matrix}:in_range={range}:flags=bilinear+accurate_rnd+full_chroma_int,format=rgba");
+        // Chromium repeats the chroma sample over its four pixels; it does not blend neighbouring ones
+        let filter = format!("scale=in_color_matrix={matrix}:in_range={range}:flags=neighbor+accurate_rnd+full_chroma_int,format=rgba");
         Ok(Video { path: path.into(), w, h, fps, duration, sound, filter, child: None, next: 0, cur: -1, pic: Pic::new(w, h, vec![0; (w * h * 4) as usize]), shown: (-1, -1), decoder })
+    }
+    /// Stops the decoder and keeps the picture: the next seek starts another one.
+    pub fn close(&mut self) {
+        if let Some(mut c) = self.child.take() { let _ = c.kill(); let _ = c.wait(); }
+        self.shown = (-1, -1);
     }
     /// Brings `pic` to the frame shown at `t` seconds of the video. True when it changed.
     fn seek(&mut self, t: f64) -> bool {

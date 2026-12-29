@@ -105,6 +105,8 @@ impl Fonts {
     fn face_for(&self, own: usize, c: char) -> usize {
         let has = |f: &Face| f.tf.unichar_to_glyph(c as i32) != 0;
         if self.faces.get(own).is_none_or(has) { return own; }
+        // a Unicode space the font has no glyph for is shaped from the font's own space, at the width of its kind
+        if matches!(c as u32, 0xA0 | 0x2000..=0x200A | 0x202F | 0x205F | 0x3000) && self.faces[own].tf.unichar_to_glyph(' ' as i32) != 0 { return own; }
         self.faces.iter().position(|f| f.family == "*" && has(f)).or_else(|| self.faces.iter().position(has)).unwrap_or(own)
     }
     fn shape(&self, st: &State, text: &str) -> Shaped {
@@ -145,6 +147,15 @@ impl Fonts {
             if rtl == Some(true) { own_parts.reverse(); }
             parts.append(&mut own_parts);
         }
+        // Chromium shapes a text word by word, each space by itself: a font's kerning with the space is not applied
+        let parts = parts.into_iter().flat_map(|(face, small, part, rtl)| {
+            let mut words: Vec<(usize, bool, String, Option<bool>)> = part.split_inclusive(' ').flat_map(|w| {
+                let (word, space) = w.strip_suffix(' ').map_or((w, ""), |word| (word, " "));
+                [word, space].into_iter().filter(|w| !w.is_empty()).map(|w| (face, small, w.to_string(), rtl)).collect::<Vec<_>>()
+            }).collect();
+            if rtl == Some(true) { words.reverse(); }
+            words
+        });
         for (face, small, part, rtl) in parts {
             let size = if small { font.size() * 0.7 } else { font.size() };
             let mut run_font = font.clone();
@@ -200,6 +211,13 @@ fn lines(font: &Font) -> Lines {
     let (a, d) = typo.filter(|t| t.0 + t.1 > 0.0).unwrap_or((ascent, descent));
     let em_ascent = if a + d > 0.0 { (a * font.size() / (a + d) * 64.0).round() / 64.0 } else { font.size() };
     Lines { ascent, descent, em_ascent, em_descent: font.size() - em_ascent }
+}
+
+/// The contrast and gamma Chromium on Linux gives its glyph masks, the canvas's as the page's (anyrender_skia has the
+/// same two numbers): dark text comes out thicker and light text thinner than with Skia's own.
+fn surface_props() -> sk::SurfaceProps {
+    let p = sk::SurfaceProps::default();
+    sk::SurfaceProps::new_with_text_properties(p.flags(), p.pixel_geometry(), 0.2, 1.2)
 }
 
 pub struct Canvas2D {
@@ -287,6 +305,41 @@ fn filter(text: &str, k: f32) -> Result<Option<sk::ImageFilter>, bool> {
     Ok(out)
 }
 
+/// The part `s` of a picture, enlarged to the pixels whose centres the device box `d` covers (within the canvas and
+/// the margin a shadow or blur can bring back into it), as Skia's fixed-point bilinear filter makes them.
+fn enlarge(img: &sk::Image, s: Rect, d: Rect, size: (i32, i32)) -> Option<(sk::Image, Rect)> {
+    let span = |lo: f32, hi: f32, n: i32| (((lo - 0.5).ceil() as i32).max(-n), ((hi - 0.5).ceil() as i32).min(2 * n));
+    let ((x0, x1), (y0, y1)) = (span(d.left, d.right, size.0), span(d.top, d.bottom, size.1));
+    // the source pixels it may read: those of the part asked for that the picture has
+    let (left, top) = ((s.left.floor() as i32).max(0), (s.top.floor() as i32).max(0));
+    let (w, h) = ((s.right.ceil() as i32).min(img.width()) - left, (s.bottom.ceil() as i32).min(img.height()) - top);
+    if x1 <= x0 || y1 <= y0 || w <= 0 || h <= 0 { return None; }
+    let info = |w: i32, h: i32| ImageInfo::new((w, h), sk::ColorType::RGBA8888, sk::AlphaType::Premul, None);
+    let mut src = vec![0u8; w as usize * h as usize * 4];
+    if !img.read_pixels(&info(w, h), &mut src, w as usize * 4, (left, top), sk::image::CachingHint::Allow) { return None; }
+    // for each place along one side: the two source pixels and the second one's weight
+    let taps = |from: i32, to: i32, d0: f32, dl: f32, s0: f32, sl: f32, first: i32, n: i32| -> Vec<(usize, usize, u32)> {
+        (from..to).map(|i| {
+            let at = s0 as f64 + (i as f64 + 0.5 - d0 as f64) * sl as f64 / dl as f64 - 0.5 - first as f64;
+            let fixed = (at * 65536.0).floor() as i64 >> 12;
+            let k = (fixed >> 4) as i32;
+            (k.clamp(0, n - 1) as usize, (k + 1).clamp(0, n - 1) as usize, (fixed & 15) as u32)
+        }).collect()
+    };
+    let across = taps(x0, x1, d.left, d.width(), s.left, s.width(), left, w);
+    let down = taps(y0, y1, d.top, d.height(), s.top, s.height(), top, h);
+    let mut out = Vec::with_capacity(across.len() * down.len() * 4);
+    for &(r0, r1, fy) in &down {
+        for &(c0, c1, fx) in &across {
+            let (a, b, c, e) = ((r0 * w as usize + c0) * 4, (r0 * w as usize + c1) * 4, (r1 * w as usize + c0) * 4, (r1 * w as usize + c1) * 4);
+            let (wa, wb, wc, we) = ((16 - fx) * (16 - fy), fx * (16 - fy), (16 - fx) * fy, fx * fy);
+            out.extend((0..4).map(|k| ((src[a + k] as u32 * wa + src[b + k] as u32 * wb + src[c + k] as u32 * wc + src[e + k] as u32 * we) >> 8) as u8));
+        }
+    }
+    let big = sk::images::raster_from_data(&info(x1 - x0, y1 - y0), Data::new_copy(&out), (x1 - x0) as usize * 4)?;
+    Some((big, Rect::from_ltrb(x0 as f32, y0 as f32, x1 as f32, y1 as f32)))
+}
+
 /// The composite operations that change the canvas where the drawing is not, too.
 fn everywhere(b: BlendMode) -> bool { matches!(b, BlendMode::SrcIn | BlendMode::SrcOut | BlendMode::DstIn | BlendMode::DstATop | BlendMode::Src) }
 
@@ -309,8 +362,8 @@ impl Canvas2D {
         let (w, h) = (w.max(1), h.max(1));
         let (sw, sh) = (((w as f32 * scale).ceil() as i32).max(1), ((h as f32 * scale).ceil() as i32).max(1));
         let info = ImageInfo::new_n32_premul((sw, sh), None);
-        let mut surface = gpu.and_then(|g| sk::gpu::surfaces::render_target(g, sk::gpu::Budgeted::Yes, &info, None, sk::gpu::SurfaceOrigin::TopLeft, None, false, None))
-            .unwrap_or_else(|| surfaces::raster_n32_premul((sw, sh)).unwrap());
+        let mut surface = gpu.and_then(|g| sk::gpu::surfaces::render_target(g, sk::gpu::Budgeted::Yes, &info, None, sk::gpu::SurfaceOrigin::TopLeft, Some(&surface_props()), false, None))
+            .unwrap_or_else(|| surfaces::raster(&info, None, Some(&surface_props())).unwrap());
         surface.canvas().clear(sk::Color::TRANSPARENT);
         if scale != 1.0 { surface.canvas().scale((scale, scale)); }
         let black = Color4f::new(0.0, 0.0, 0.0, 1.0);
@@ -529,7 +582,13 @@ impl Canvas2D {
     /// drawImage: the part `s` of a picture into the box `d`.
     fn picture(&mut self, img: &sk::Image, s: Rect, d: Rect, mips: bool) {
         // a negative width or height names the same rectangle from its other side: nothing is mirrored
-        let (s, d) = (s.sorted(), d.sorted());
+        let (mut s, mut d) = (s.sorted(), d.sorted());
+        // what reaches past the picture is not drawn: the box asked for loses the same share of itself
+        let mut inside = s;
+        if !inside.intersect(Rect::from_iwh(img.width(), img.height())) || s.width() == 0.0 || s.height() == 0.0 { return; }
+        let (kx, ky) = (d.width() / s.width(), d.height() / s.height());
+        d = Rect::from_ltrb(d.left + (inside.left - s.left) * kx, d.top + (inside.top - s.top) * ky, d.right - (s.right - inside.right) * kx, d.bottom - (s.bottom - inside.bottom) * ky);
+        s = inside;
         let m = self.surface.canvas().local_to_device_as_3x3();
         let up = d.width().abs() * m.scale_x().hypot(m.skew_y()) > s.width().abs();
         let sampling = self.sampling(mips, up);
@@ -538,6 +597,16 @@ impl Canvas2D {
         p.set_anti_alias(!m.rect_stays_rect());
         p.set_blend_mode(self.st.blend);
         p.set_alpha_f(self.st.alpha);
+        // a picture enlarged upright at quality "low": Chromium's raster canvas weighs its four pixels in sixteenths
+        let upright = m.rect_stays_rect() && m.scale_x() > 0.0 && m.scale_y() > 0.0;
+        let to = m.map_rect(d).0;
+        if upright && self.st.smooth && self.st.quality == 0 && (to.width() > s.width() + 0.01 || to.height() > s.height() + 0.01) {
+            if let Some((big, at)) = enlarge(img, s, to, (self.sw, self.sh)) {
+                let Some(inv) = m.invert() else { return };
+                let (at, nearest) = (inv.map_rect(at).0, sk::SamplingOptions::new(sk::FilterMode::Nearest, sk::MipmapMode::None));
+                return self.put(p, true, |c, p| { c.draw_image_rect_with_sampling_options(&big, None, at, nearest, p); });
+            }
+        }
         self.put(p, true, |c, p| { c.draw_image_rect_with_sampling_options(img, Some((&s, sk::canvas::SrcRectConstraint::Strict)), d, sampling, p); });
     }
     /// The path is kept in the coordinates of the current transform: when the transform changes, the points move with it.

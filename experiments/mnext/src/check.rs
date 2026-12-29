@@ -15,7 +15,6 @@ const RULES: &[(&str, &[&str], &str)] = &[
     ("column-count", &["auto"], "css: columns"),
     ("column-width", &["auto"], "css: columns"),
     ("writing-mode", &["horizontal-tb"], "css: writing-mode"),
-    ("-webkit-line-clamp", &["none"], "css: line-clamp"),
     ("paint-order", &["normal"], "css: paint-order"),
     ("box-decoration-break", &["slice"], "css: box-decoration-break"),
     ("hyphens", &["manual", "none"], "css: hyphens"),
@@ -25,10 +24,8 @@ const RULES: &[(&str, &[&str], &str)] = &[
     ("overflow-clip-margin", &["0px"], "css: overflow-clip-margin"),
     ("font-variant-alternates", &["normal"], "css: font-variant-alternates"),
     ("font-size-adjust", &["none"], "css: font-size-adjust"),
-    ("direction", &["ltr"], "css: direction: rtl"),
-    ("unicode-bidi", &["normal", "isolate", "embed"], "css: unicode-bidi"),
     ("text-overflow", &["clip", "ellipsis"], "css: text-overflow with a string"),
-    ("text-wrap-style", &["auto", "stable", "balance"], "css: text-wrap: pretty"),
+    ("text-wrap-style", &["auto", "stable", "balance", "pretty"], "css: text-wrap"),
     ("text-justify", &["auto"], "css: text-justify"),
     ("list-style-image", &["none"], "css: list-style-image"),
     ("empty-cells", &["show"], "css: empty-cells"),
@@ -46,7 +43,7 @@ const ELEMENTS: &[(&str, &str)] = &[("iframe", "element: iframe"), ("object", "e
 fn harmless(decl: &str) -> bool {
     let name = decl.trim().split(':').next().unwrap_or("").trim().to_ascii_lowercase();
     const NO_EFFECT: &[&str] = &["cursor", "pointer-events", "user-select", "-webkit-user-select", "touch-action", "scroll-behavior", "will-change", "-webkit-font-smoothing", "-moz-osx-font-smoothing",
-        "text-rendering", "-webkit-tap-highlight-color", "appearance", "-webkit-appearance", "-webkit-overflow-scrolling", "-webkit-text-size-adjust", "text-size-adjust", "resize", "caret-color", "accent-color",
+        "text-rendering", "hanging-punctuation", "-webkit-tap-highlight-color", "appearance", "-webkit-appearance", "-webkit-overflow-scrolling", "-webkit-text-size-adjust", "text-size-adjust", "resize", "caret-color", "accent-color",
         "print-color-adjust", "-webkit-print-color-adjust", "color-adjust", "overflow-anchor", "-webkit-touch-callout", "-webkit-user-drag", "-webkit-user-modify", "-webkit-margin-end", "-webkit-margin-start", "-webkit-padding-end", "-webkit-padding-start", "zoom", "scrollbar-width", "scrollbar-color", "scrollbar-gutter", "overscroll-behavior", "contain", "content-visibility", "color-scheme", "font-display", "font-smooth", "speak", "orphans", "widows", "page-break-inside", "break-inside",
         "-webkit-backface-visibility", "backface-visibility", "-webkit-transform", "-webkit-transition", "-webkit-animation", "-webkit-box-sizing", "-webkit-border-radius", "-webkit-box-shadow", "-webkit-mask", "-webkit-mask-image", "-webkit-backdrop-filter", "-webkit-filter", "-webkit-clip-path"];
     name.starts_with("-moz-") || name.starts_with("-ms-") || name.starts_with("-o-") || name.starts_with("-khtml-") || name.starts_with("scroll-") || name.starts_with("overscroll-") || NO_EFFECT.contains(&name.as_str())
@@ -106,7 +103,9 @@ fn subgrid_beyond(doc: &BaseDocument, id: blitz_dom::NodeId) -> bool {
 
 #[derive(Default)]
 pub struct Checker { tline: Option<LonghandId>, owidth: Option<LonghandId>, rules: Vec<(LonghandId, &'static [&'static str], &'static str)>, display: Option<LonghandId>, family: Option<LonghandId>,
-    pub found: BTreeSet<String>, text_ok: HashMap<(String, char), bool>, pub ms: f64 }
+    pub found: BTreeSet<String>, text_ok: HashMap<(String, char), bool>, pub ms: f64,
+    /// the scale each `will-change: transform` element had the first time it was seen
+    drawn_at: HashMap<blitz_dom::NodeId, f64> }
 impl Checker {
     pub fn new() -> Self {
         Checker { rules: RULES.iter().filter_map(|(p, ok, m)| Some((longhand(p)?, *ok, *m))).collect(), tline: longhand("text-decoration-line"), owidth: longhand("outline-width"), display: longhand("display"), family: longhand("font-family"),
@@ -126,7 +125,19 @@ impl Checker {
                     let display = self.display.map(get).unwrap_or_default();
                     if display == "none" { continue; }
                     let tag = el.name.local.as_ref() as &str;
+                    // the HyperFrames runtime redraws such a video or picture through a shader of its own
+                    if el.attrs().iter().any(|a| &*a.name.local == "data-color-grading") {
+                        self.found.insert(format!("data-color-grading on <{tag}> (the picture is not graded)"));
+                    }
                     let whose = || match el.attr(blitz_dom::local_name!("id")) { Some(i) => format!("<{tag} id=\"{i}\">"), None => format!("<{tag}>") };
+                    // Chromium keeps the pixels of a `will-change: transform` element at the size it was first drawn
+                    // (at least 1:1), so one made much bigger afterwards is soft there and sharp here
+                    if longhand("will-change").map(get).is_some_and(|v| v.contains("transform")) {
+                        let now = n.transform().as_ref().map_or(1.0, |t| { let c = t.as_coeffs(); c[0].hypot(c[1]).max(c[2].hypot(c[3])) });
+                        if now > 1.5 * *self.drawn_at.entry(id).or_insert(now.max(1.0)) {
+                            self.found.insert(format!("css: will-change: transform on an element scaled up after it was first drawn ({})", whose()));
+                        }
+                    }
                     // Text in a positioned inline element is drawn over the positioned boxes of its block, which is
                     // where `z-index: auto` puts it. Any other z-index is an order that is not kept.
                     if display == "inline" && longhand("position").map(get).is_some_and(|v| v == "relative")
@@ -141,6 +152,14 @@ impl Checker {
                                 let b = s.get_border(); b.border_top_left_radius.0.width.0.to_length().is_none_or(|l| l.px() != 0.0) }))
                             || longhand("transform").map(get).is_some_and(|t| t.contains("3d(") || t.contains("rotateX") || t.contains("rotateY") || t.contains("perspective")))) {
                         self.found.insert(format!("css: offset-path with another box than border-box, round corners of it, `contain`, shape() or a 3D transform on {}", whose()));
+                    }
+                    // Chromium rasterizes a filtered drawing that is turned in 3D at a size of its own choosing, often far
+                    // under the size it is shown at (thin lines come out as smears there, sharp here)
+                    if el.name.ns == blitz_dom::ns!(svg) && tag != "svg" && el.attr(blitz_dom::local_name!("filter")).is_some_and(|v| v.starts_with("url("))
+                        && std::iter::successors(Some(n), |n| n.parent.and_then(|p| doc.get_node(p))).any(|a| a.primary_styles().is_some_and(|s| {
+                            let t = s.computed_value_to_string(PropertyDeclarationId::Longhand(LonghandId::Transform));
+                            ["rotateX(", "rotateY(", "rotate3d(", "matrix3d("].iter().any(|f| t.contains(f)) })) {
+                        self.found.insert("svg: a filter in a drawing turned in 3D".into());
                     }
                     // Inside an <svg> the drawing is the SVG renderer's. It is handed the painting properties, a 2D
                     // transform, and `clip-path` and `mask` that name an element; nothing else of CSS. It reads a `filter`
@@ -278,6 +297,7 @@ impl Checker {
                     }
                     // `content-visibility: hidden` leaves the contents out in Chromium and is not done here. The style
                     // engine does not know the property, so the text of the page's own style is read for it.
+                    if el.attr(blitz_dom::local_name!("style")).is_some_and(|s| s.split(';').any(|d| d.trim_start().starts_with("line-clamp"))) { self.found.insert(format!("css: line-clamp ({})", whose())); }
                     if el.attr(blitz_dom::local_name!("style")).is_some_and(hides) { self.found.insert(format!("css: content-visibility: hidden ({})", whose())); }
                     // Chromium puts a picture given in `content` into the box; only strings and counters are written here
                     if let Some(content) = longhand("content") {
@@ -290,13 +310,42 @@ impl Checker {
                             }
                         }
                     }
+                    // `-webkit-line-clamp` clamps a `display: -webkit-box` only, which is read as `flow-root`
+                    if longhand("line-clamp").map(get).is_some_and(|v| v != "none") && display != "flow-root" {
+                        self.found.insert(format!("css: line-clamp without display: -webkit-box ({})", whose()));
+                    }
+                    // Chromium's ellipsis at the end of a right-aligned clamp goes past the box, and a box in the line
+                    // (a picture, an inline block) is cut off whole where it is in the ellipsis' way: neither is done
+                    if longhand("line-clamp").map(get).is_some_and(|v| v != "none") {
+                        let atomic = |c: &blitz_dom::NodeId| doc.get_node(*c).is_some_and(|c| c.element_data().is_some_and(|e| matches!(&*e.name.local, "img" | "svg" | "video" | "canvas")
+                            || c.primary_styles().zip(longhand("display")).is_some_and(|(s, l)| s.computed_value_to_string(PropertyDeclarationId::Longhand(l)).starts_with("inline-"))));
+                        if longhand("text-align").map(get).is_some_and(|v| v == "right" || v == "end" || v == "-moz-right") || n.children.iter().any(atomic) {
+                            self.found.insert(format!("css: line-clamp on right-aligned text or around a box in the line ({})", whose()));
+                        }
+                    }
+                    // Chromium places a box against a positioned inline element around it; here it is placed against the block
+                    if longhand("position").map(get).is_some_and(|v| v == "absolute") && ["top", "right", "bottom", "left"].iter().any(|s| longhand(s).map(get).is_some_and(|v| v != "auto")) {
+                        let mut at = n.parent;
+                        while let Some(a) = at.and_then(|a| doc.get_node(a)) {
+                            let value = |p: &str| a.primary_styles().and_then(|c| longhand(p).map(|l| c.computed_value_to_string(PropertyDeclarationId::Longhand(l)))).unwrap_or_default();
+                            if value("position") != "static" && !value("position").is_empty() || !matches!(value("transform").as_str(), "" | "none") {
+                                if value("display") == "inline" { self.found.insert(format!("css: a box placed against a positioned inline element ({})", whose())); }
+                                break;
+                            }
+                            at = a.parent;
+                        }
+                    }
+                    // the ellipsis is put at the right end of a line, not at the left of a right-to-left one
+                    if longhand("direction").map(get).is_some_and(|v| v == "rtl") && longhand("text-overflow").map(get).is_some_and(|v| v.contains("ellipsis")) && longhand("overflow-x").map(get).is_some_and(|v| v != "visible") {
+                        self.found.insert(format!("css: text-overflow: ellipsis in right-to-left text ({})", whose()));
+                    }
                     for (l, ok, m) in &self.rules {
                         let v = get(*l);
-                        // a block's own direction is drawn; an inline element's is not
-                        if m.ends_with("direction: rtl") && !display.starts_with("inline") { continue; }
                         if m.ends_with("counters") && v.split(' ').step_by(2).all(|name| name == "list-item" || name == "none") { continue; }
                         // inherited or without effect unless the element has the thing they style
                         if m.ends_with("list-style-type") && !display.contains("list-item") { continue; }
+                        // a string as the marker is drawn as it is written
+                        if m.ends_with("list-style-type") && v.starts_with('"') { continue; }
                         if m.ends_with("text-decoration-style") && self.tline.map(get).is_none_or(|l| l == "none") { continue; }
                         // paint-order is drawn for text, and by the SVG renderer for fill and stroke (not for markers)
                         if m.ends_with("paint-order") && (el.name.ns == blitz_dom::ns!(svg) && !v.starts_with("markers") || !matches!(tag, "svg" | "g" | "path" | "rect" | "circle" | "ellipse" | "line" | "polyline" | "polygon" | "text" | "tspan" | "use")) { continue; }
@@ -328,6 +377,8 @@ impl Checker {
         // the <style> sheets, which are in the <head> the walk above does not go into
         for id in doc.query_selector_all("style").unwrap_or_default() {
             let Some(css) = doc.get_node(id).map(|n| n.text_content()) else { continue };
+            // Chromium reads only the `-webkit-` spelling of line clamping
+            if css.match_indices("line-clamp").any(|(i, _)| !css[..i].ends_with("-webkit-") && css[i + 10..].trim_start().starts_with(':')) { self.found.insert("css: line-clamp".into()); }
             // a `@container style(..)` query is never true here, without a word from the parser
             if css.split("@container").skip(1).any(|r| r.split('{').next().is_some_and(|q| q.contains("style("))) { self.found.insert("css: @container style(..)".into()); }
             for rule in css.split('}') {

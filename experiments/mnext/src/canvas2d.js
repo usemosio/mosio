@@ -147,8 +147,11 @@
     if (c.some((v) => v[0] < 0 || v[1] < 0) || l.length < 1 || l.length > 4) throw new RangeError("Failed to execute 'roundRect': radius is negative or there are not 1 to 4 radii");
     const [a, b = a, d = a, e = b] = c; return [a, b, d, e];
   };
-  const early = new Set();
+  const early = new Set(), first = new Set();
   g.__hooks.push(() => { if (g.__loading) return; for (const cx of early) if (cx.__earlyText && cx.canvas.__id >= 0) unsup('canvas: text drawn while the page loads, before it waited for its fonts (document.fonts.ready), and not drawn again: Chromium shows it in a font of the machine'); early.clear(); });
+  // and what that first frame's text is not wiped by stays under what is drawn later
+  g.__hooks.push(() => { if (g.__loading) return; for (const cx of first) if (!cx.__wiped && cx.canvas.__id >= 0 && webFont(cx.__font0)) unsup('canvas: text on a canvas the first frame does not wipe, in a page with web fonts: Chromium draws it once before the fonts come in and it stays'); first.clear(); });
+  const webFont = (font) => { const f = font.toLowerCase(); return [...document.querySelectorAll('style')].some((s) => [...s.textContent.matchAll(/@font-face\s*\{[^}]*?font-family\s*:\s*["']?([^"';}]+)/g)].some((m) => f.includes(m[1].trim().toLowerCase()))); };
   class CanvasRenderingContext2D {
     constructor(canvas) {
       this.canvas = canvas; this.__cid = nextId++; this.__buf = new Float64Array(16384); this.__n = 0; this.__strs = []; this.__smap = new Map(); this.__stack = [];
@@ -158,13 +161,20 @@
       this.__first = { ...this.__v };
       contexts.push(this);
       // not to be seen by `for in`: a library (p5) copies what it finds on a context and writes it back after a resize
-      this.__node = undefined; this.__earlyText = false; this.__opaque = false;
+      this.__node = undefined; this.__earlyText = false; this.__opaque = false; this.__wiped = false; this.__text0 = false; this.__font0 = '';
       for (const k of Object.keys(this)) if (k.startsWith('__')) Object.defineProperty(this, k, { enumerable: false });
     }
     // ctx.reset(), and what setting the canvas's width or height does
-    reset() { this.__v = { ...this.__first, dash: [] }; this.__stack = []; this.__p(8); if (this.__opaque) this.__p(9); }
+    // whether the box, in the context's coordinates, takes in the whole canvas
+    __covers(x, y, w, h) {
+      const i = this.getTransform().inverse(), W = this.canvas.width, H = this.canvas.height;
+      return [[0, 0], [W, 0], [0, H], [W, H]].every(([px, py]) => { const p = i.transformPoint({ x: px, y: py }); return p.x >= Math.min(x, x + w) - 0.5 && p.x <= Math.max(x, x + w) + 0.5 && p.y >= Math.min(y, y + h) - 0.5 && p.y <= Math.max(y, y + h) + 0.5; });
+    }
+    // text drawn early is gone only when something later is drawn over the whole canvas: Chromium keeps the rest
+    __over(x, y, w, h) { if (!g.__loading && (this.__earlyText || (g.__f === 0 && !this.__wiped)) && this.__covers(x, y, w, h)) { this.__earlyText = false; this.__wiped = true; } }
+    reset() { this.__earlyText = false; this.__wiped = true; this.__v = { ...this.__first, dash: [] }; this.__stack = []; this.__p(8); if (this.__opaque) this.__p(9); }
     isContextLost() { return false; }
-    __p(...a) { if (this.__earlyText && !g.__loading) this.__earlyText = false; if (this.__n + a.length > this.__buf.length) this.__flush(); for (let i = 0; i < a.length; i++) this.__buf[this.__n++] = a[i]; }
+    __p(...a) { if (this.__n + a.length > this.__buf.length) this.__flush(); for (let i = 0; i < a.length; i++) this.__buf[this.__n++] = a[i]; }
     // (a string's number is good until the next flush: flush first where the call it goes into would not fit)
     __s(s) { if (this.__n > this.__buf.length - 16) this.__flush(); let i = this.__smap.get(s); if (i === undefined) { i = this.__strs.length; this.__strs.push(s); this.__smap.set(s, i); } return i; }
     __flush() {
@@ -198,13 +208,20 @@
     isPointInPath(...a) { return this.__hit(a, false); } isPointInStroke(...a) { return this.__hit(a, true); }
     __hit(a, stroke) { const path = a[0] instanceof Path2D ? a.shift() : null; return this.__with(path, () => { this.__flush(); return host('inpath', this.__cid, +a[0], +a[1], a[2] === 'evenodd', stroke) === '1'; }); }
     getTransform() { this.__flush(); return new DOMMatrix(host('matrix', this.__cid).split(',').map(Number)); }
-    fillRect(x, y, w, h) { this.__p(33, x, y, w, h); } strokeRect(x, y, w, h) { this.__p(34, x, y, w, h); } clearRect(x, y, w, h) { this.__p(35, x, y, w, h); }
+    fillRect(x, y, w, h) { this.__over(x, y, w, h); this.__p(33, x, y, w, h); } strokeRect(x, y, w, h) { this.__p(34, x, y, w, h); } clearRect(x, y, w, h) { this.__over(x, y, w, h); this.__p(35, x, y, w, h); }
     // Chromium fetches a web font when it is first used: text drawn while the page loads, by a page that has not waited
     // for its fonts, is in a fallback font there and in the page's font here. It matters when that drawing is what a
     // frame shows: the canvas is in the page and nothing was drawn on it again by the end of the first frame.
-    __early() { if (g.__loading && !g.__fontsAsked) { this.__earlyText = true; early.add(this); } }
+    __early() {
+      if (g.__loading && !g.__fontsAsked) { this.__earlyText = true; early.add(this); }
+      // Chromium also plays the timeline's first frame before the page's fonts have come in
+      else if (!g.__loading && g.__f === 0 && !this.__text0 && webFont(this.__v.font)) { this.__text0 = true; this.__font0 = this.__v.font; first.add(this); }
+    }
     fillText(t, x, y, m) { this.__early(); this.__p(70, this.__s(String(t)), x, y, m === undefined ? -1 : m); } strokeText(t, x, y, m) { this.__early(); this.__p(71, this.__s(String(t)), x, y, m === undefined ? -1 : m); }
-    measureText(t) { this.__flush(); const m = host('measure', this.__cid, String(t)).split(',').map(Number);
+    measureText(t) {
+      // before the page has waited for its fonts, Chromium measures in a font of the machine, not in the web font
+      if (g.__loading && !g.__fontsAsked && webFont(this.__v.font)) unsup('canvas measureText of a web font while the page loads, before it waited for its fonts (document.fonts.ready): Chromium measures a font of the machine');
+      this.__flush(); const m = host('measure', this.__cid, String(t)).split(',').map(Number);
       return { width: m[0], actualBoundingBoxLeft: m[1], actualBoundingBoxRight: m[2], actualBoundingBoxAscent: m[3], actualBoundingBoxDescent: m[4], fontBoundingBoxAscent: m[5], fontBoundingBoxDescent: m[6], hangingBaseline: m[7], alphabeticBaseline: m[8], ideographicBaseline: m[9] }; }
     createLinearGradient(a, b, c, d) { const id = nextGrad++; this.__p(60, id, a, b, c, d); return new CanvasGradient(this, id); }
     createRadialGradient(a, b, c, d, e, f) { const id = nextGrad++; this.__p(61, id, a, b, c, d, e, f); return new CanvasGradient(this, id); }
@@ -231,6 +248,7 @@
     drawImage(img, ...a) {
       const src = this.__source(img);
       if (!src) return g.__mediaSource && g.__mediaSource.empty(img) ? undefined : unsup('drawImage of something other than a canvas, an image or a video');
+      if (this.__earlyText || (g.__f === 0 && !this.__wiped)) { const d = a.length === 8 ? a.slice(4) : a.length === 4 ? a : [a[0], a[1], src.w, src.h]; this.__over(...d); }
       // 80: another 2D canvas (or this one); 81: an image or the frame a video is at
       const op = src.canvas ? 80 : 81, { id, w, h } = src;
       if (a.length === 2) this.__p(op, id, 0, 0, w, h, a[0], a[1], w, h); else if (a.length === 4) this.__p(op, id, 0, 0, w, h, ...a); else this.__p(op, id, ...a);
@@ -252,6 +270,7 @@
         for (let r = 0; r < dh; r++) part.set(data.subarray(((dy + r) * w + dx) * 4, ((dy + r) * w + dx + dw) * 4), r * dw * 4);
         x = Math.trunc(x) + dx; y = Math.trunc(y) + dy; w = dw; h = dh; data = part;
       }
+      if (!g.__loading && x <= 0 && y <= 0 && x + w >= this.canvas.width && y + h >= this.canvas.height) { this.__earlyText = false; if (g.__f === 0) this.__wiped = true; }
       host('put', this.__cid, x, y, w, h, data);
     }
     createImageData(w, h) { return typeof w === 'object' ? new ImageData(w.width, w.height) : new ImageData(w, h); }
@@ -320,6 +339,10 @@
     const c = document.createElement('canvas'); c.width = w; c.height = h; c.__offscreen = true;
     c.convertToBlob = (o) => Promise.resolve(blob(c, o && o.type, o && o.quality));
     c.transferToImageBitmap = () => { const b = bitmapOf(c, c.width, c.height); c.getContext('2d').reset(); return b; };
+    // in Chromium it is no element, and shows nothing of its own to `Object.keys`
+    c.__ctx2d = c.__ctx2d || null; c.__ctxKind = c.__ctxKind || '';
+    for (const k of Object.keys(c)) Object.defineProperty(c, k, { enumerable: false });
+    Object.defineProperty(c, 'constructor', { value: g.OffscreenCanvas, configurable: true });
     return c;
   };
   const is = (K, key) => Object.defineProperty(K, Symbol.hasInstance, { value: (o) => !!o && o[key] === true });

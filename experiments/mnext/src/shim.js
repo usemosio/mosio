@@ -33,9 +33,10 @@
   const map_plain = /^-?[\d.]+(px|%|em|rem|deg|s|ms)?$/;
   function mkStyle(el) {
     const map = new Map(decls(el.__attrs.style || ''));
-    const write = () => { let s = ''; for (const [k, v] of map) s += k + ':' + v + ';'; el.__attrs.style = s; if (el.__id >= 0) dirty.add(el); };
+    // Chromium writes the attribute as `name: value; name: value;`, which a page that prints it shows
+    const write = () => { let s = ''; for (const [k, v] of map) s += (s && ' ') + k + ': ' + v + ';'; el.__attrs.style = s; if (el.__id >= 0) dirty.add(el); };
     const api = {
-      setProperty(k, v) { k = kebab(k); if (v === '' || v == null) map.delete(k); else { v = String(v); if (!valueOk(k, v)) return; map.set(k, v); } write(); },
+      setProperty(k, v) { k = kebab(k); if (v === '' || v == null) map.delete(k); else { v = String(v).trim(); if (!valueOk(k, v)) return; map.set(k, k === 'transform' ? v.replace(/translate\w*\([^)]*\)/g, (f) => f.replace(/([(,]\s*)0(?=\s*[,)])/g, '$10px')) : v); } write(); },
       getPropertyValue(k) { return map.get(kebab(k)) ?? ''; },
       removeProperty(k) { k = kebab(k); const o = map.get(k) ?? ''; map.delete(k); write(); return o; },
     };
