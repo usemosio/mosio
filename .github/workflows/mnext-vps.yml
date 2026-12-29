@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: mnext-vps
@@ -27,6 +28,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # ANGLE on SwiftShader, which mnext draws WebGL with: built by mnext-angle.yml, kept in the machine's cache
+      - name: ANGLE
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f /home/runner/cache/gl/libGLESv2.so ]; then
+            id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/mnext-angle.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].id')
+            rm -rf /tmp/angle && gh run download "$id" -R "$GITHUB_REPOSITORY" -n mnext-angle-linux-x64 -D /tmp/angle
+            mkdir -p /home/runner/cache/gl && find /tmp/angle -type f \( -name '*.so*' -o -name '*.json' \) -exec cp {} /home/runner/cache/gl/ \;
+          fi
+          ls -la /home/runner/cache/gl
+          echo "MNEXT_GL=/home/runner/cache/gl" >> "$GITHUB_ENV"
       - name: build
         run: |
           scripts/vendor.sh
@@ -35,6 +48,7 @@ jobs:
       - name: suite
         run: |
           # the machine is shared: at most 5 jobs. A case that got worse fails the run.
+          set -o pipefail
           JOBS=5 tests/run.sh | tee suite.txt
       - name: results
         if: always()
