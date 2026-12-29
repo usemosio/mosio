@@ -20,7 +20,7 @@ const RULES: &[(&str, &[&str], &str)] = &[
     ("writing-mode", &["horizontal-tb"], "css: writing-mode"),
     ("paint-order", &["normal"], "css: paint-order"),
     ("box-decoration-break", &["slice"], "css: box-decoration-break"),
-    ("hyphens", &["manual", "none"], "css: hyphens"),
+    ("hyphens", &["manual"], "css: hyphens"),
     // drawn as if they were not there, found by a page per row of Blitz's own status list
     ("contain", &["none", "layout", "paint", "layout paint", "content"], "css: contain: size or style"),
     ("content-visibility", &["visible", "auto"], "css: content-visibility"),
@@ -104,11 +104,16 @@ fn subgrid_beyond(doc: &BaseDocument, id: blitz_dom::NodeId) -> bool {
         || n.children.iter().any(|c| lines.iter().any(|p| named(*c, p)) || baseline(*c))
 }
 
+/// Whether `will-change` names something that moves the box (`translate`, `rotate` and `scale` count as `transform`).
+fn moves(cv: &ComputedValues) -> bool { cv.get_box().will_change.bits.contains(style::values::specified::box_::WillChangeBits::TRANSFORM) }
+
 #[derive(Default)]
 pub struct Checker { tline: Option<LonghandId>, owidth: Option<LonghandId>, rules: Vec<(LonghandId, &'static [&'static str], &'static str)>, display: Option<LonghandId>, family: Option<LonghandId>,
     pub found: BTreeSet<String>, text_ok: HashMap<(String, char), bool>, pub ms: f64,
-    /// the scale each `will-change: transform` element had the first time it was seen
-    drawn_at: HashMap<blitz_dom::NodeId, f64>,
+    /// the raster scale of each `will-change: transform` layer that was drawn the last time
+    drawn_at: HashMap<blitz_dom::NodeId, (f64, f64)>,
+    /// whether the last scan met a box with `will-change: transform`: without one there is no layer to look for
+    hinted: bool,
     /// What the last scans learnt about each element and text, good for as long as its computed values are the same
     /// ones (an element the style engine does not restyle keeps them, and they never change in place).
     styled: HashMap<blitz_dom::NodeId, Styled>, texts: HashMap<blitz_dom::NodeId, Text>, sheets: HashMap<String, Sheet>, scans: u32 }
@@ -116,7 +121,7 @@ pub struct Checker { tline: Option<LonghandId>, owidth: Option<LonghandId>, rule
 /// What an element's computed values alone say: which of the other checks it needs, and whether the checks that
 /// read nothing else found nothing (`clean`), so they need not be made again.
 #[derive(Clone)]
-struct Styled { cv: Arc<ComputedValues>, at: u32, clean: bool, display: Rc<str>, will_change: bool, offset: Option<Rc<str>>, svg_css: bool, non_scaling: bool, clip_url: Option<Rc<str>>, line_clamp: bool, abs_inset: bool }
+struct Styled { cv: Arc<ComputedValues>, at: u32, clean: bool, display: Rc<str>, will_change: bool, hyphens_auto: bool, offset: Option<Rc<str>>, svg_css: bool, non_scaling: bool, clip_url: Option<Rc<str>>, line_clamp: bool, abs_inset: bool }
 /// A text that had all its glyphs, in this style, with this many font files in the page.
 struct Text { cv: Arc<ComputedValues>, at: u32, faces: usize, text: String }
 /// What a <style> sheet's text holds: `line-clamp`, a container style query, and the selectors that hide content.
@@ -127,11 +132,69 @@ impl Checker {
         Checker { rules: RULES.iter().filter_map(|(p, ok, m)| Some((longhand(p)?, *ok, *m))).collect(), tline: longhand("text-decoration-line"), owidth: longhand("outline-width"), display: longhand("display"), family: longhand("font-family"),
             ..Default::default() }
     }
+    /// Which `will-change: transform` layers are drawn now, and at what scale each was rasterized: the one it had when
+    /// it was first drawn, at least 1:1. Chromium keeps it for as long as the layer is drawn, whatever its transform
+    /// does, and makes a new one after `display: none`, `visibility: hidden` or `opacity: 0`.
+    /// Every frame of the page has to go through here (one that is only passed over has no scan before it).
+    pub fn layers(&mut self, doc: &mut BaseDocument) {
+        let (mut now, mut layers) = (HashMap::new(), HashMap::new());
+        if let Some(root) = doc.try_root_element() { self.layer(doc, root.id, [1.0, 0.0, 0.0, 1.0], false, &mut now, &mut layers); }
+        self.drawn_at = now;
+        doc.raster_layers = layers;
+    }
+    /// The same right after a `scan`, which has seen whether there is any such layer.
+    pub fn scanned_layers(&mut self, doc: &mut BaseDocument) {
+        if self.hinted { return self.layers(doc); }
+        self.drawn_at.clear();
+        doc.raster_layers.clear();
+    }
+    /// Returns whether something in here cannot be drawn into a picture of its own.
+    fn layer(&mut self, doc: &BaseDocument, id: blitz_dom::NodeId, parent: [f64; 4], hinted: bool, now: &mut HashMap<blitz_dom::NodeId, (f64, f64)>, layers: &mut HashMap<blitz_dom::NodeId, (f64, f64)>) -> bool {
+        use style::values::specified::box_::WillChangeBits as W;
+        let Some(n) = doc.get_node(id) else { return false };
+        if n.element_data().is_none() { return false; }
+        let Some(cv) = n.primary_styles() else { return false };
+        if cv.get_box().display.is_none() { return false; }
+        let will = cv.get_box().will_change.bits;
+        let effects = cv.get_effects();
+        if effects.opacity == 0.0 && !will.contains(W::OPACITY) { return false; }
+        // the linear part of the transform to the screen (a move changes no scale)
+        let [a, b, c, d, ..] = n.transform().as_ref().map_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0], |t| t.as_coeffs());
+        let at = [parent[0] * a + parent[2] * b, parent[1] * a + parent[3] * b, parent[0] * c + parent[2] * d, parent[1] * c + parent[3] * d];
+        if (at[0] * at[3] - at[1] * at[2]).abs() < 1e-12 { return false; }
+        let ops = &cv.get_box().transform.0;
+        // a box that Chromium composites on its own gets its own picture, at the scale of the moment it starts
+        let own = will.contains(W::TRANSFORM) || hinted && (will.intersects(W::OPACITY) || ops.iter().any(|o| style::values::generics::transform::ToMatrix::is_3d(o)));
+        let mut bad = !effects.backdrop_filter.0.is_empty()
+            || ops.iter().any(|o| { use style::values::generics::transform::TransformOperation as T; matches!(o, T::RotateX(..) | T::RotateY(..) | T::Rotate3D(..) | T::Matrix3D(..) | T::Perspective(..)) });
+        let inside = hinted || will.contains(W::TRANSFORM);
+        for c in n.before().iter().chain(&n.children).chain(n.after().iter()) {
+            bad |= self.layer(doc, *c, at, inside, now, layers);
+        }
+        if own && cv.get_inherited_box().visibility == style::computed_values::visibility::T::Visible {
+            let (sx, sy) = (at[0].hypot(at[1]), at[2].hypot(at[3]));
+            let r = *self.drawn_at.get(&id).unwrap_or(&(sx.max(1.0), sy.max(1.0)));
+            now.insert(id, r);
+            if !bad { layers.insert(id, r); }
+            else if sx > 1.5 * r.0 || sy > 1.5 * r.1 {
+                let what = n.element_data().map(|e| e.name.local.to_string()).unwrap_or_default();
+                self.found.insert(format!("css: will-change: transform with a backdrop-filter or 3D transform in it, scaled up after it was first drawn (<{what}>)"));
+            }
+        }
+        bad
+    }
     /// Looks at every element that is shown. A transition is compared with what the element had the last time.
     pub fn scan(&mut self, doc: &BaseDocument, fonts: &PageFonts) {
         let t = std::time::Instant::now();
         self.scans += 1;
         let scans = self.scans;
+        self.hinted = false;
+        // the page says it is in Indonesian or Malay, and nothing in it in another language
+        // (asked at most once a scan, and only where something has `hyphens: auto`; not a matter of an element's style)
+        let unhyphenated = std::cell::LazyCell::new(|| {
+            let mut languages = doc.query_selector_all("[lang]").unwrap_or_default().into_iter().filter_map(|id| doc.get_node(id)?.data.downcast_element()?.attr(blitz_dom::LocalName::from("lang")).map(str::to_lowercase)).peekable();
+            doc.query_selector("html[lang]").ok().flatten().is_some() && languages.all(|l| matches!(l.split('-').next(), Some("id" | "ms")))
+        });
         let mut stack = vec![doc.root_node().id];
         while let Some(id) = stack.pop() {
             let Some(n) = doc.get_node(id) else { continue };
@@ -147,7 +210,8 @@ impl Checker {
                         let value = |p: &str| longhand(p).map(get).unwrap_or_default();
                         Styled { cv: cv.clone(), at: scans, clean: false,
                             display: self.display.map(get).unwrap_or_default().into(),
-                            will_change: value("will-change").contains("transform"),
+                            will_change: moves(cv),
+                            hyphens_auto: value("hyphens") == "auto",
                             offset: longhand("offset-path").map(get).filter(|v| v != "none").map(Rc::from),
                             svg_css: el.name.ns == blitz_dom::ns!(svg) && tag != "svg" && ["transform", "translate", "rotate", "scale", "filter", "mix-blend-mode", "clip-path", "mask-image"].iter()
                                 .any(|p| longhand(p).map(get).is_some_and(|v| v != "none" && v != "normal")),
@@ -168,14 +232,8 @@ impl Checker {
                         self.found.insert(format!("data-color-grading on <{tag}> (the picture is not graded)"));
                     }
                     let whose = || match el.attr(blitz_dom::local_name!("id")) { Some(i) => format!("<{tag} id=\"{i}\">"), None => format!("<{tag}>") };
-                    // Chromium keeps the pixels of a `will-change: transform` element at the size it was first drawn
-                    // (at least 1:1), so one made much bigger afterwards is soft there and sharp here
-                    if now.will_change {
-                        let now = n.transform().as_ref().map_or(1.0, |t| { let c = t.as_coeffs(); c[0].hypot(c[1]).max(c[2].hypot(c[3])) });
-                        if now > 1.5 * *self.drawn_at.entry(id).or_insert(now.max(1.0)) {
-                            self.found.insert(format!("css: will-change: transform on an element scaled up after it was first drawn ({})", whose()));
-                        }
-                    }
+                    // what is in a layer Chromium made for `will-change: transform` is looked at in `layers`
+                    self.hinted |= now.will_change || n.before().iter().chain(n.after().iter()).any(|p| doc.get_node(*p).and_then(|p| p.primary_styles()).is_some_and(|c| moves(&c)));
                     // `offset-path` moves a box in the plane along a path, a basic shape or a ray; not the other kinds of it
                     if now.offset.as_deref().is_some_and(|v| (v.contains("contain") || v.contains("shape(")
                             || ["content-box", "padding-box", "fill-box", "stroke-box", "view-box"].iter().any(|b| v.contains(b))
@@ -201,12 +259,14 @@ impl Checker {
                             let own_filter = || el.attr(blitz_dom::local_name!("style")).is_some_and(|s| s.split(';').any(|d| d.split_once(':').is_some_and(|d| d.0.trim() == "filter")))
                                 || el.attrs().iter().find(|a| &*a.name.local == "filter").and_then(|a| a.value.split_once('#')).is_some_and(|a| v.contains(&format!("#{}", a.1.trim_end_matches([')', '"', '\'', ' ']))));
                             let drawn = match p {
-                                "filter" => own_filter(),
+                                "filter" => own_filter() || v.starts_with("url(") && v.matches('(').count() == 1 && v.ends_with(')'),
                                 "transform" => !["3d(", "rotateX", "rotateY", "perspective"].iter().any(|f| v.contains(f)) || v.starts_with("translate3d(") && v.ends_with(", 0px)"),
                                 "translate" => v.split(' ').nth(2).is_none(),
                                 "rotate" => !v.contains(' '),
                                 "scale" => v.split(' ').nth(2).is_none(),
-                                "clip-path" | "mask-image" => v.starts_with("url(") && !v.contains(", "),
+                                "clip-path" => v.starts_with("url(") && !v.contains(", ") || v.starts_with("inset(") && !v.contains("round") && !v.contains("calc("),
+                                "mask-image" => v.starts_with("url(") && !v.contains(", "),
+                                "mix-blend-mode" => true,
                                 _ => false,
                             };
                             if !drawn { self.found.insert(format!("css: {p} set by CSS on an element inside <svg> (not drawn)")); }
@@ -237,25 +297,18 @@ impl Checker {
                         self.found.insert("svg: custom properties on a <use>".into());
                     }
                     // A stroke that keeps its width is made thinner by how much the drawing is scaled, which is not
-                    // worked out for a scale of its own group
-                    if now.non_scaling {
-                        let mut at = Some(id);
-                        while let Some(a) = at.and_then(|a| doc.get_node(a)).filter(|a| a.data.downcast_element().is_some_and(|e| e.name.ns == blitz_dom::ns!(svg) && &*e.name.local != "svg")) {
-                            let value = |p: &str| a.primary_styles().and_then(|c| longhand(p).map(|l| c.computed_value_to_string(PropertyDeclarationId::Longhand(l)))).unwrap_or_default();
-                            let t = value("transform");
-                            let sized = t.contains("scale") || t.contains("skew") || t.split("matrix(").skip(1).any(|m| {
-                                let v: Vec<f64> = m.split(')').next().unwrap_or("").split(',').filter_map(|x| x.trim().parse().ok()).collect();
-                                v.len() == 6 && ((v[0].hypot(v[1]) - 1.0).abs() > 1e-3 || (v[2].hypot(v[3]) - 1.0).abs() > 1e-3)
-                            });
-                            if sized || !matches!(value("scale").as_str(), "" | "none" | "1") { self.found.insert("svg: non-scaling-stroke under a scaled element".into()); }
-                            at = a.parent;
-                        }
+                    // worked out where a group is stretched one way, skewed or has a viewport of its own (the groups
+                    // around it are not in its own style, so this is asked every time)
+                    if now.non_scaling && n.svg_drawn_scale().is_none() {
+                        self.found.insert("svg: non-scaling-stroke under a scaled element".into());
                     }
                     // the SVG renderer has no custom properties: `var()` in an attribute, or anywhere in what a `<use>`
                     // copies from a hidden sprite, is read by Chromium and not by it
                     if el.name.ns == blitz_dom::ns!(svg) {
                         let var = |e: &blitz_dom::ElementData, style: bool| e.attrs().iter().any(|a| (style || &*a.name.local != "style") && !a.name.local.starts_with("data-") && a.value.contains("var("));
-                        let mut found = var(el, false);
+                        // (on an element of the drawing itself the computed value is written for a paint or a font)
+                        let mut found = el.attrs().iter().any(|a| &*a.name.local != "style" && !a.name.local.starts_with("data-") && a.value.contains("var(")
+                            && !blitz_dom::node::SVG_VAR_ATTRS.contains(&&*a.name.local));
                         if tag == "use" {
                             let target = el.attrs().iter().find(|a| &*a.name.local == "href").and_then(|a| a.value.strip_prefix('#')).and_then(|i| doc.query_selector_all(&format!("[id=\"{i}\"]")).ok()).and_then(|v| v.first().copied());
                             let mut under: Vec<_> = target.into_iter().collect();
@@ -337,6 +390,9 @@ impl Checker {
                             at = a.parent;
                         }
                     }
+                    // The pinned Chromium breaks words by itself only where it has a dictionary for the language: none
+                    // for Indonesian or Malay, where `hyphens: auto` breaks no word
+                    if now.hyphens_auto && !*unhyphenated { self.found.insert(format!("css: hyphens on {}", whose())); }
                     if !now.clean {
                         // Text in a positioned inline element is drawn over the positioned boxes of its block, which is
                         // where `z-index: auto` puts it. Any other z-index is an order that is not kept.
@@ -376,6 +432,8 @@ impl Checker {
                         }
                         for (l, ok, m) in &self.rules {
                             let v = get(*l);
+                            // depends on the page's languages too: looked at above, every time
+                            if *m == "css: hyphens" && v == "auto" { continue; }
                             if m.ends_with("counters") && v.split(' ').step_by(2).all(|name| name == "list-item" || name == "none") { continue; }
                             // inherited or without effect unless the element has the thing they style
                             if m.ends_with("list-style-type") && !display.contains("list-item") { continue; }
@@ -412,6 +470,12 @@ impl Checker {
                     for c in t.content.chars().filter(|c| !c.is_whitespace() && !c.is_control() && !matches!(*c, '\u{200b}'..='\u{200f}' | '\u{2060}' | '\u{fe0f}' | '\u{feff}')) {
                         let ok = *self.text_ok.entry((family.clone(), c)).or_insert_with(|| faces.iter().any(|f| f.unichar_to_glyph(c as i32) != 0));
                         if !ok { self.found.insert(format!("font: no glyph for {c} (U+{:04X}) in font-family {family}", c as u32)); all = false; }
+                        // In bold monospace text Chromium takes a sign the named fonts lack from another file than the
+                        // one fontconfig has for the character alone
+                        else if cv.get_font().font_weight.value() >= 600.0 && names.iter().any(|n| n == "monospace") && matches!(c as u32, 0x2190..=0x2bff)
+                            && !fonts.faces.iter().any(|f| names.contains(&f.0) && f.1.unichar_to_glyph(c as i32) != 0) {
+                            self.found.insert(format!("font: {c} (U+{:04X}) in bold monospace text, not in its fonts", c as u32)); all = false;
+                        }
                     }
                     if all { self.texts.insert(id, Text { cv: cv.clone(), at: scans, faces: fonts.faces.len(), text: t.content.clone() }); }
                 }

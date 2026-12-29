@@ -9,6 +9,8 @@
     dirty.clear(); if (!ops.length) return ''; const s = JSON.stringify(ops); ops = []; return s;
   };
   const H = (cmd, a, b) => host(cmd, a == null ? '' : String(a), b == null ? '' : String(b), pend());
+  // the web fonts held back while the first scripts run come in (only while loading: a frame has them)
+  g.__fontsIn = () => { if (g.__loading) H('fontsin'); };
   g.__imgsrc = (el) => (el.__id >= 0 ? H('imgsrc', el.__id) : '');
   const kebab = (s) => (s[0] === '-' ? s : s.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase()).replace(/^(webkit|moz|ms)-/, '-$1-'));
   const propOk = new Map();
@@ -80,9 +82,15 @@
     getAttributeNS(n, k) { return this.getAttribute(k); } setAttributeNS(n, k, v) { this.setAttribute(k, v); }
     get id() { return this.__attrs.id || ''; } set id(v) { this.setAttribute('id', v); }
     get className() { return this.__attrs.class || ''; } set className(v) { this.setAttribute('class', v); }
-    get classList() { const e = this, get = () => (e.__attrs.class || '').split(/\s+/).filter(Boolean), put = (a) => e.setAttribute('class', a.join(' '));
-      return { contains: (c) => get().includes(c), add: (...c) => put([...new Set([...get(), ...c])]), remove: (...c) => put(get().filter((x) => !c.includes(x))),
-        toggle: (c, on) => { const has = get().includes(c); if (on ?? !has) { put([...new Set([...get(), c])]); return true; } put(get().filter((x) => x !== c)); return false; }, get length() { return get().length; } }; }
+    get classList() { const e = this, get = () => [...new Set((e.__attrs.class || '').split(/\s+/).filter(Boolean))], put = (a) => e.setAttribute('class', a.join(' '));
+      const list = { contains: (c) => get().includes(c), add: (...c) => put([...new Set([...get(), ...c])]), remove: (...c) => put(get().filter((x) => !c.includes(x))),
+        toggle: (c, on) => { const has = get().includes(c); if (on ?? !has) { put([...new Set([...get(), c])]); return true; } put(get().filter((x) => x !== c)); return false; }, get length() { return get().length; },
+        // as in Chromium it is also a list of the names: by number, `item`, `forEach`, `for of`
+        replace: (a, b) => { const c = get(); if (!c.includes(a)) return false; put([...new Set(c.map((x) => (x === a ? b : x)))]); return true; },
+        item: (i) => get()[i] ?? null, forEach: (f, self) => get().forEach((x, i) => f.call(self, x, i, proxy)), [Symbol.iterator]: () => get()[Symbol.iterator](),
+        entries: () => get().entries(), keys: () => get().keys(), values: () => get().values(), toString: () => e.className, get value() { return e.className; }, set value(v) { e.className = v; } };
+      const proxy = new Proxy(list, { get: (t, k) => (typeof k === 'string' && /^\d+$/.test(k) ? get()[k] : t[k]) });
+      return proxy; }
     get dataset() { const e = this; return new Proxy({}, { get: (t, k) => e.__attrs['data-' + kebab(String(k))], set: (t, k, v) => (e.setAttribute('data-' + kebab(String(k)), v), true) }); }
     get parentNode() { return this.__pobj || (this.__p != null ? node(this.__p) : this.__id === 0 ? null : null); } get parentElement() { const p = this.parentNode; return p && p.nodeType === 1 ? p : null; }
     get childNodes() { return this.__kids.map((k) => (typeof k === 'number' ? node(k) : k)); } get children() { return this.childNodes.filter((n) => n.nodeType === 1); }
@@ -127,7 +135,8 @@
     getClientRects() { return [this.getBoundingClientRect()]; }
     // The box of an SVG shape in its own units, from its attributes: what GSAP asks before it moves a part of an SVG
     // (and what tells it the element is SVG, so that it writes the `transform` attribute, which is what is drawn).
-    getBBox() {
+    get getBBox() { return this.__svg ? this.__getBBox : undefined; }
+    __getBBox() {
       if (!this.__svg || this.__tag === 'svg') { const r = this.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }
       const n = (k) => parseFloat(this.getAttribute(k)) || 0, of = (x0, y0, x1, y1) => ({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 });
       switch (this.__tag) {
@@ -191,8 +200,11 @@
       let sx = w / v[2], sy = h / v[3]; if (!/none/.test(par)) sx = sy = (/slice/.test(par) ? Math.max : Math.min)(sx, sy);
       const at = (k) => /none/.test(par) ? 0 : new RegExp(k + 'Min').test(par) ? 0 : new RegExp(k + 'Max').test(par) ? 1 : 0.5;
       return { a: sx, b: 0, c: 0, d: sy, e: (w - v[2] * sx) * at('x') - v[0] * sx, f: (h - v[3] * sy) * at('Y') - v[1] * sy }; }
-    getScreenCTM() { const m = this.getCTM(); if (!m) return null; let root = this; while (root.__tag !== 'svg' && root.parentNode) root = root.parentNode; const r = root.getBoundingClientRect(); return { ...m, e: m.e + r.x, f: m.f + r.y }; }
-    getCTM() { if (!this.__svg) return null; let m = this.__viewMatrix(); const chain = []; for (let p = this; p && p.__svg && p.__tag !== 'svg'; p = p.parentNode) chain.unshift(p);
+    // as in Chromium only an SVG element has these (GSAP takes an element with getCTM and no parent for one)
+    get getScreenCTM() { return this.__svg ? this.__getScreenCTM : undefined; }
+    __getScreenCTM() { const m = this.getCTM(); if (!m) return null; let root = this; while (root.__tag !== 'svg' && root.parentNode) root = root.parentNode; const r = root.getBoundingClientRect(); return { ...m, e: m.e + r.x, f: m.f + r.y }; }
+    get getCTM() { return this.__svg ? this.__getCTM : undefined; }
+    __getCTM() { if (!this.__svg) return null; let m = this.__viewMatrix(); const chain = []; for (let p = this; p && p.__svg && p.__tag !== 'svg'; p = p.parentNode) chain.unshift(p);
       for (const p of chain) { const q = p.__svgMatrix(); m = { a: m.a * q.a + m.c * q.b, b: m.b * q.a + m.d * q.b, c: m.a * q.c + m.c * q.d, d: m.b * q.c + m.d * q.d, e: m.a * q.e + m.c * q.f + m.e, f: m.b * q.e + m.d * q.f + m.f }; } return m; }
     get offsetWidth() { return Math.round(this.__box()[2]); } get offsetHeight() { return Math.round(this.__box()[3]); } get clientWidth() { return this.offsetWidth; } get clientHeight() { return this.offsetHeight; }
     get offsetLeft() { return Math.round(this.__box()[0]); } get offsetTop() { return Math.round(this.__box()[1]); } get offsetParent() { return this.parentElement; } get scrollWidth() { return this.offsetWidth; } get scrollHeight() { return this.offsetHeight; }
@@ -336,7 +348,7 @@
     getElementById(id) { return root().querySelector('[id="' + String(id).replace(/"/g, '\\"') + '"]'); },
     querySelector(s) { return root().querySelector(s); }, querySelectorAll(s) { const r = root(); return (r.matches(s) ? [r] : []).concat(r.querySelectorAll(s)); },
     getElementsByTagName(t) { return root().querySelectorAll(t); }, getElementsByClassName(c) { return root().getElementsByClassName(c); },
-    addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; }, getAnimations() { return [...running]; }, timeline: { get currentTime() { return now; } }, fonts: { get ready() { g.__fontsAsked = true; return Promise.resolve(this); }, load: () => { g.__fontsAsked = true; return Promise.resolve([]); }, check: () => true, addEventListener() {}, forEach() {}, [Symbol.iterator]: function* () {} },
+    addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; }, getAnimations() { return [...running]; }, timeline: { get currentTime() { return now; } }, fonts: { get ready() { g.__fontsAsked = true; return Promise.resolve().then(() => (g.__fontsIn(), this)); }, load: () => { g.__fontsAsked = true; return Promise.resolve().then(() => (g.__fontsIn(), [])); }, check: () => true, addEventListener() {}, forEach() {}, [Symbol.iterator]: function* () {} },
   };
   // a computed transform is a list of functions in Stylo and a matrix in a browser
   const toMatrix = (s) => {

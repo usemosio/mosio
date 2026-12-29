@@ -464,7 +464,7 @@ w_type/s14_intl	none
 w_type/s14b	0.9951
 w_type/s15_kinetic	0.9993
 w_type/s16_reveal	0.9979
-w_xform/camera	none
+w_xform/camera	0.9984
 w_xform/carousel	0.9980
 w_xform/curve	0.9996
 w_xform/curve_b	0.9996

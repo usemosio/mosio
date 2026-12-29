@@ -31,6 +31,12 @@ impl Files {
     fn path(&self, p: &str) -> PathBuf {
         match p.strip_prefix("/_lib/") { Some(r) => self.lib.join(r), None => self.project.join(p.trim_start_matches('/')) }
     }
+    /// The engine's own scene primitives are built into Mosio, not installed: a scene loads them without listing
+    /// them in "libraries". `mosio.min.js` here is the pinned engine's file.
+    fn read(&self, p: &str) -> std::io::Result<Vec<u8>> {
+        if p == "/_lib/mosio/mosio.min.js" { return Ok(include_bytes!("mosio.min.js").to_vec()); }
+        std::fs::read(self.path(p))
+    }
 }
 impl NetProvider for Files {
     fn fetch(&self, _doc: usize, req: Request, handler: Box<dyn NetHandler>) {
@@ -45,7 +51,9 @@ impl NetProvider for Files {
             self.missing.lock().unwrap().push(format!("network: {} is not in the project", req.url));
             return handler.error(req.url.to_string(), "not in the project".into());
         }
-        match std::fs::read(self.path(req.url.path())) {
+        // a reference into the page itself (`url(#id)` of a filter) is not a file of the project
+        if req.url.path() == "/scenes/s.html" { return handler.error(req.url.to_string(), "the page itself".into()); }
+        match self.read(req.url.path()) {
             Ok(b) => {
                 if req.url.path().ends_with(".css") { note_timed(&b); }
                 handler.bytes(req.url.to_string(), Bytes::from(b))
@@ -264,6 +272,7 @@ impl State {
         self.fresh();
         self.page_fonts.take();
         self.check.scan(&self.doc, &self.page_fonts);
+        self.check.scanned_layers(&mut self.doc);
     }
     /// Everything found so far that the user did not allow, sorted.
     fn blocking(&mut self) -> Vec<String> {
@@ -425,6 +434,7 @@ impl State {
             "root" => self.doc.root_element().id.as_u64().to_string(),
             "win" => format!("{},{}", self.w, self.h),
             // the length of an SVG path, all its pieces together, and the point at a distance along it
+            "fontsin" => { self.doc.release_fonts(); self.dirty = true; String::new() }
             "pathlen" => skia_safe::Path::from_svg(a).map(|p| { let mut m = skia_safe::PathMeasure::new(&p, false, Some(PATH_RES)); let mut len = 0.0; loop { len += m.length(); if !m.next_contour() { break; } } len.to_string() }).unwrap_or("0".into()),
             "pathpoint" => skia_safe::Path::from_svg(a).and_then(|p| {
                 let mut m = skia_safe::PathMeasure::new(&p, false, Some(PATH_RES));
@@ -704,6 +714,9 @@ fn mapped(spec: &str) -> String {
 /// Set when the page's HTML or a style sheet names an animation or a transition. Those start when a style changes,
 /// so a worker that begins in the middle of the video first goes through the frames before its own.
 static TIMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// A page with `will-change`: how a frame looks depends on the frames before it (the raster scale of a layer).
+static HISTORY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+fn note_history(text: &str) { if text.contains("will-change") || text.contains("willChange") { HISTORY.store(true, std::sync::atomic::Ordering::Relaxed); } }
 /// The machine's fonts, where Chromium would use them: for the generic families, for emoji, and for the letters of
 /// other scripts that the page's text has. fontconfig is asked, as Chromium asks it, so the answer is the machine's
 /// and a page that leans on it is drawn the same only next to a Chromium on the same machine. Returns the files
@@ -783,9 +796,9 @@ fn system_fonts(ctx: &mut FontContext, html: &str) -> Vec<(String, Vec<u8>)> {
             u32::from_str_radix(&digits, radix).ok().and_then(char::from_u32)
         }).collect::<Vec<_>>()
     };
-    // Not on a page with monospace text: there Chromium's choice for some signs (a star, a heavy arrow) is another
-    // font than the one found here, and such a page stays refused
-    let written = if html.contains("monospace") { vec![] } else { [spelled("\\u", 16), spelled("&#x", 16), spelled("&#", 10)].concat() };
+    let named: Vec<char> = [("&larr;", '\u{2190}'), ("&uarr;", '\u{2191}'), ("&rarr;", '\u{2192}'), ("&darr;", '\u{2193}'), ("&harr;", '\u{2194}'), ("&rArr;", '\u{21d2}'), ("&check;", '\u{2713}'), ("&cross;", '\u{2717}'), ("&starf;", '\u{2605}'), ("&star;", '\u{2606}')]
+        .iter().filter(|e| html.contains(e.0)).map(|e| e.1).collect();
+    let written = [spelled("\\u", 16), spelled("&#x", 16), spelled("&#", 10), named].concat();
     for c in html.chars().chain(written).filter(|c| matches!(*c as u32, 0x2070..=0x2bff | 0x3000..=0x303f | 0x1f000..=0x1faff)) {
         // Chromium asks for each sign's font by itself. These are drawn by the emoji font (Unicode's
         // Emoji_Presentation and the keycap mark): the file fontconfig has for one must not take other signs.
@@ -823,7 +836,7 @@ fn system_fonts(ctx: &mut FontContext, html: &str) -> Vec<(String, Vec<u8>)> {
     out
 }
 
-fn note_timed(text: &[u8]) { let t = String::from_utf8_lossy(text); if t.contains("@keyframes") || t.contains("transition") || t.contains("animation") { TIMED.store(true, std::sync::atomic::Ordering::Relaxed); } }
+fn note_timed(text: &[u8]) { let t = String::from_utf8_lossy(text); note_history(&t); if t.contains("@keyframes") || t.contains("transition") || t.contains("animation") { TIMED.store(true, std::sync::atomic::Ordering::Relaxed); } }
 /// What the result says without stopping the render.
 static NOTES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 fn note(n: String) { let mut l = NOTES.lock().unwrap(); if !l.contains(&n) { l.push(n); } }
@@ -851,7 +864,7 @@ fn refuse(what: &[String], out: Option<&str>) -> ! {
 }
 fn module<'s>(scope: &mut v8::HandleScope<'s>, path: &str, src: Option<&str>) -> Option<v8::Local<'s, v8::Module>> {
     if let Some(m) = MODS.with(|m| m.borrow().iter().find(|x| x.1 == path).map(|x| x.2.clone())) { return Some(v8::Local::new(scope, m)); }
-    let text = match src { Some(s) => s.to_string(), None => std::fs::read_to_string(MOD_FILES.with(|f| f.borrow().as_ref().unwrap().path(path))).ok()? };
+    let text = match src { Some(s) => s.to_string(), None => MOD_FILES.with(|f| f.borrow().as_ref().unwrap().read(path)).ok().map(|b| String::from_utf8_lossy(&b).into_owned())? };
     let code = v8::String::new(scope, &text)?;
     let name = v8::String::new(scope, path)?;
     let origin = v8::ScriptOrigin::new(scope, name.into(), 0, 0, false, 0, None, false, false, true, None);
@@ -927,7 +940,7 @@ fn scripts(html: &str, files: &Files) -> Vec<(String, String, bool)> {
         if ty.is_empty() || ty == "text/javascript" || ty == "module" {
             let m = ty == "module";
             match attr("src") {
-                Some(src) => match std::fs::read_to_string(files.path(&module_path("/scenes/s.html", &src))) { Ok(s) => out.push((if m { module_path("/scenes/s.html", &src) } else { src }, s, m)), Err(e) => { eprintln!("script {src}: {e}"); MISSING_SCRIPTS.with(|m| m.borrow_mut().push(format!("missing file: {src}"))); } },
+                Some(src) => match files.read(&module_path("/scenes/s.html", &src)).map(|b| String::from_utf8_lossy(&b).into_owned()) { Ok(s) => out.push((if m { module_path("/scenes/s.html", &src) } else { src }, s, m)), Err(e) => { eprintln!("script {src}: {e}"); MISSING_SCRIPTS.with(|m| m.borrow_mut().push(format!("missing file: {src}"))); } },
                 None => out.push((if m { format!("/scenes/s.html#{}", out.len()) } else { "inline".into() }, rest[open_end + 1..close].to_string(), m)),
             }
         }
@@ -967,7 +980,7 @@ fn main() {
     let files = Arc::new(Files { project: opt("--project").unwrap().into(), lib: opt("--lib").unwrap().into(), missing: Default::default(), asked: Default::default() });
     let html = std::fs::read_to_string(&args[1]).unwrap();
     { let mut styles = String::new(); let mut rest = html.as_str(); while let Some(i) = rest.find("<style") { let j = rest[i..].find("</style>").map(|j| i + j).unwrap_or(rest.len()); styles.push_str(&rest[i..j]); rest = &rest[j..]; }
-      if html.contains("style=") { styles.push_str(&html); } note_timed(styles.as_bytes()); }
+      if html.contains("style=") { styles.push_str(&html); } note_timed(styles.as_bytes()); note_history(&html); }
 
     let t_open = Instant::now();
     let mut font_ctx = FontContext::new();
@@ -981,7 +994,8 @@ fn main() {
         font_ctx: Some(font_ctx),
         ..Default::default()
     };
-    let doc = HtmlDocument::from_html(&html, cfg).into_inner();
+    let mut doc = HtmlDocument::from_html(&html, cfg).into_inner();
+    doc.hold_fonts = true;
     // ANGLE's libraries (libEGL.so, libGLESv2.so, libvk_swiftshader.so, vk_swiftshader_icd.json), as in a Chromium install
     let gl_dir: PathBuf = opt("--gl").or(std::env::var("MNEXT_GL").ok()).map(Into::into).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().join("gl"));
     MOD_FILES.with(|f| *f.borrow_mut() = Some(files.clone()));
@@ -1041,7 +1055,11 @@ fn main() {
     run(scope, include_str!("browser.js"), "browser");
     let t_js = Instant::now();
     run(scope, "__idGlobals()", "ids");
-    for (name, src, module) in scripts(&html, &files) { if !name.starts_with("/_lib/") && (src.contains("transition") || src.contains("animation") || src.contains(".animate(")) { TIMED.store(true, std::sync::atomic::Ordering::Relaxed); } if module { run_module(scope, &src, &name); } else { run(scope, &src, &name); } }
+    // mnext: web fonts come in for a script that Chromium waits for (a file asked for after the body began, a module),
+    // for `document.fonts.ready` and before `load`; an inline script sees the fallback fonts (see `hold_fonts`)
+    let head = &html[..html.find("<body").unwrap_or(0)];
+    for (name, src, module) in scripts(&html, &files) { if !name.starts_with("/_lib/") { note_history(&src); } if module || !(name == "inline" || head.contains(&name)) { run(scope, "__fontsIn()", "fonts"); } if !name.starts_with("/_lib/") && (src.contains("transition") || src.contains("animation") || src.contains(".animate(")) { TIMED.store(true, std::sync::atomic::Ordering::Relaxed); } if module { run_module(scope, &src, &name); } else { run(scope, &src, &name); } }
+    run(scope, "__fontsIn()", "fonts");
     run(scope, "__fireLoad()", "load");
     let ops = run(scope, "__flush()", "flush");
     st().apply(&ops);
@@ -1112,7 +1130,7 @@ fn main() {
         // one when done, each no longer than the encoder's key frame interval. A page with canvases, or with CSS
         // animations or transitions, keeps one share per worker: what comes before a piece is run again up to it,
         // which would cost every worker the whole video.
-        let timed = TIMED.load(std::sync::atomic::Ordering::Relaxed) || blitz_dom::util::has_animations();
+        let timed = TIMED.load(std::sync::atomic::Ordering::Relaxed) || HISTORY.load(std::sync::atomic::Ordering::Relaxed) || blitz_dom::util::has_animations();
         let pieces = fork && !timed && st().canvases.is_empty() && st().canvas_nodes.is_empty();
         let ranges: Vec<(u32, u32)> = if pieces {
             let len = (2 * fps).min(frames.div_ceil(workers)).max(1);
@@ -1302,7 +1320,8 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
     let mut t_skip = 0.0;
     while let Some((lo, hi, out)) = ranges() {
     let t = Instant::now();
-    if lo > done && (TIMED.load(std::sync::atomic::Ordering::Relaxed) || blitz_dom::util::has_animations()) {
+    let history = HISTORY.load(std::sync::atomic::Ordering::Relaxed);
+    if lo > done && (history || TIMED.load(std::sync::atomic::Ordering::Relaxed) || blitz_dom::util::has_animations()) {
         for f in done..lo {
             let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
             let st = st();
@@ -1310,6 +1329,7 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
             st.step(f as f64 / fps as f64);
             st.animate(f, fps);
             st.fresh();
+            if history { st.check.layers(&mut st.doc); }
         }
     }
     t_skip += t.elapsed().as_secs_f64() * 1e3;
