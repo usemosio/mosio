@@ -365,6 +365,9 @@ w_svg/clipmask	0.9991
 w_svg/dynsvg	0.9990
 w_svg/filters	0.9963
 w_svg/fobj	none
+w_svg/goo_edge	0.9980
+w_svg/goo_goo	0.9981
+w_svg/goo_goo2	0.9980
 w_svg/gradients	0.9978
 w_svg/gsapattr	0.9993
 w_svg/icons	0.9996
