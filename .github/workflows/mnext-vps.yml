@@ -1,0 +1,51 @@
+# Builds the mnext experiment (experiments/mnext) and runs its test suite on the project's own machine.
+# Only a push to the experiment's branch by someone with write access starts it: this runner must never run
+# code from a pull request (the repository is public).
+name: mnext-vps
+
+on:
+  push:
+    branches: [claude/mnext-engine-prototype]
+    paths: ['experiments/mnext/**', '.github/workflows/mnext-vps.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mnext-vps
+  cancel-in-progress: true
+
+jobs:
+  suite:
+    if: github.event_name == 'push' && github.repository == 'usemosio/mosio'
+    runs-on: [self-hosted, Linux, X64, mnext-vps]
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: experiments/mnext
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: build
+        run: |
+          scripts/vendor.sh
+          ln -sfn /home/runner/cache/refpng tests/.refpng
+          cargo build --release --locked -j 5
+      - name: suite
+        run: |
+          # the machine is shared: at most 5 jobs. A case that got worse fails the run.
+          JOBS=5 tests/run.sh | tee suite.txt
+      - name: results
+        if: always()
+        run: |
+          { echo '```'; tail -40 suite.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cp tests/.work/got.tsv got.tsv 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mnext-suite
+          path: |
+            experiments/mnext/got.tsv
+            experiments/mnext/suite.txt
+          retention-days: 14
