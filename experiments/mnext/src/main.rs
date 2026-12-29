@@ -7,6 +7,7 @@ mod guard;
 mod media;
 mod gl;
 mod gpu;
+mod fold;
 mod project;
 mod sound;
 mod still;
@@ -1414,6 +1415,7 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
                 blitz_paint::paint_scene(&mut rec, &mut st.doc, scale, rw, rh, 0, 0);
                 let mut cmds = std::mem::take(&mut rec.commands);
                 same_patterns(&mut cmds, &mut patterns);
+                fold::layers(&mut cmds, kurbo::Rect::new(0.0, 0.0, rw as f64, rh as f64));
                 // the same drawing as the last one: `buf` holds its pixels already
                 if drawn > 0 && cmds == prev {
                     held += 1;
