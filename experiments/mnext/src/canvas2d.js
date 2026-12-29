@@ -11,36 +11,127 @@
   class CanvasPattern { constructor(cx, id) { this.__cx = cx; this.__id = id; }
     setTransform(m) { const t = new DOMMatrix(); if (m) for (const k of 'abcdef') if (m[k] !== undefined) t[k] = m[k]; this.__cx.__p(65, this.__id, t.a, t.b, t.c, t.d, t.e, t.f); } }
 
-  // DOMMatrix and DOMPoint, the flat (2D) ones: what a canvas takes and gives. A 3D matrix is refused.
+  // DOMMatrix and DOMPoint (Geometry Interfaces). `__m` is the sixteen numbers m11, m12, ... m44: column by column.
   class DOMPoint { constructor(x = 0, y = 0, z = 0, w = 1) { this.x = x; this.y = y; this.z = z; this.w = w; }
-    static fromPoint(p = {}) { return new DOMPoint(p.x, p.y, p.z, p.w); } matrixTransform(m) { return DOMMatrix.fromMatrix(m).transformPoint(this); } }
+    static fromPoint(p = {}) { return new DOMPoint(p.x, p.y, p.z, p.w); } matrixTransform(m) { return DOMMatrix.fromMatrix(m).transformPoint(this); }
+    toJSON() { return { x: this.x, y: this.y, z: this.z, w: this.w }; } }
   const RAD = Math.PI / 180;
+  const ONE = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const NAMES = [1, 2, 3, 4].flatMap((c) => [1, 2, 3, 4].map((r) => `m${c}${r}`));
+  const FLAT = { a: 0, b: 1, c: 4, d: 5, e: 12, f: 13 };
+  const mul = (x, y) => ONE.map((_, i) => { const c = i >> 2, r = i & 3; return x[r] * y[c * 4] + x[4 + r] * y[c * 4 + 1] + x[8 + r] * y[c * 4 + 2] + x[12 + r] * y[c * 4 + 3]; });
+  const six = ([a, b, c, d, e, f]) => [a, b, 0, 0, c, d, 0, 0, 0, 0, 1, 0, e, f, 0, 1];
+  const move = (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+  const grow = (x, y, z) => [x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1];
+  const turn = (x, y, z, deg) => {
+    const n = Math.hypot(x, y, z); if (!n) return ONE.slice(); x /= n; y /= n; z /= n;
+    // exact at the right angles, as Chromium is
+    const t = ((deg % 360) + 360) % 360, q = [[0, 1], [1, 0], [0, -1], [-1, 0]][t / 90];
+    const [s, c] = q || [Math.sin(deg * RAD), Math.cos(deg * RAD)], k = 1 - c;
+    return [c + x * x * k, y * x * k + z * s, z * x * k - y * s, 0, x * y * k - z * s, c + y * y * k, z * y * k + x * s, 0, x * z * k + y * s, y * z * k - x * s, c + z * z * k, 0, 0, 0, 0, 1];
+  };
+  const skew = (x, y) => six([1, Math.tan(y * RAD), Math.tan(x * RAD), 1, 0, 0]);
+  const persp = (d) => { const m = ONE.slice(); if (d > 0 && Number.isFinite(d)) m[11] = -1 / Math.max(d, 1); return m; };
+  // a CSS transform list with absolute units, as `new DOMMatrix(string)` takes it
+  const parse = (text) => {
+    const bad = () => { throw new DOMException(`Failed to construct 'DOMMatrix': Failed to parse '${text}'.`, 'SyntaxError'); };
+    const src = String(text).trim().toLowerCase(); if (src === '' || src === 'none') return { m: ONE.slice(), flat: true };
+    let m = ONE.slice(), flat = true;
+    const rest = src.replace(/([a-z0-9]+)\(([^()]*)\)/g, (_, name, args) => {
+      const v = args.split(',').map((a) => {
+        const u = /^\s*([-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?)(px|cm|mm|q|in|pt|pc|deg|rad|grad|turn)?\s*$/.exec(a); if (!u) return /^\s*none\s*$/.test(a) ? Infinity : bad();
+        return +u[1] * ({ cm: 96 / 2.54, mm: 96 / 25.4, q: 96 / 101.6, in: 96, pt: 4 / 3, pc: 16, rad: 1 / RAD, grad: 0.9, turn: 360 }[u[2]] || 1);
+      });
+      let f;
+      switch (name) {
+        case 'matrix': if (v.length !== 6) bad(); f = six(v); break;
+        case 'matrix3d': if (v.length !== 16) bad(); f = v; flat = false; break;
+        case 'translate': f = move(v[0], v[1] || 0, 0); break; case 'translatex': f = move(v[0], 0, 0); break; case 'translatey': f = move(0, v[0], 0); break;
+        case 'translatez': f = move(0, 0, v[0]); flat = false; break; case 'translate3d': f = move(v[0], v[1], v[2]); flat = false; break;
+        case 'scale': f = grow(v[0], v.length > 1 ? v[1] : v[0], 1); break; case 'scalex': f = grow(v[0], 1, 1); break; case 'scaley': f = grow(1, v[0], 1); break;
+        case 'scalez': f = grow(1, 1, v[0]); flat = false; break; case 'scale3d': f = grow(v[0], v[1], v[2]); flat = false; break;
+        case 'rotate': case 'rotatez': f = turn(0, 0, 1, v[0]); flat = flat && name === 'rotate'; break;
+        case 'rotatex': f = turn(1, 0, 0, v[0]); flat = false; break; case 'rotatey': f = turn(0, 1, 0, v[0]); flat = false; break;
+        case 'rotate3d': f = turn(v[0], v[1], v[2], v[3]); flat = false; break;
+        case 'skew': f = skew(v[0], v[1] || 0); break; case 'skewx': f = skew(v[0], 0); break; case 'skewy': f = skew(0, v[0]); break;
+        case 'perspective': f = persp(v[0]); flat = false; break;
+        default: bad();
+      }
+      m = mul(m, f); return '';
+    });
+    if (rest.trim()) bad();
+    return { m, flat };
+  };
   class DOMMatrix {
     constructor(v) {
-      this.a = 1; this.b = 0; this.c = 0; this.d = 1; this.e = 0; this.f = 0;
-      if (v === undefined || v === 'none') return;
-      if (typeof v !== 'string' && v.length === 6) [this.a, this.b, this.c, this.d, this.e, this.f] = Array.from(v, Number);
-      else unsup('DOMMatrix from a CSS string or with 3D values');
+      let m = ONE, flat = true;
+      if (typeof v === 'string') ({ m, flat } = parse(v));
+      else if (v !== undefined) {
+        const l = Array.from(v, Number);
+        if (l.length === 6) m = six(l); else if (l.length === 16) { m = l; flat = false; }
+        else throw new TypeError("Failed to construct 'DOMMatrix': The sequence must contain 6 elements for a 2D matrix or 16 elements for a 3D matrix.");
+      }
+      Object.defineProperty(this, '__m', { value: m.slice(), writable: true });
+      Object.defineProperty(this, '__flat', { value: flat, writable: true });
     }
-    static fromMatrix(m = {}) { const r = new DOMMatrix(); for (const [k, l] of [['a', 'm11'], ['b', 'm12'], ['c', 'm21'], ['d', 'm22'], ['e', 'm41'], ['f', 'm42']]) { const v = m[k] !== undefined ? m[k] : m[l]; if (v !== undefined) r[k] = +v; } return r; }
-    get m11() { return this.a; } get m12() { return this.b; } get m21() { return this.c; } get m22() { return this.d; } get m41() { return this.e; } get m42() { return this.f; }
-    set m11(v) { this.a = v; } set m12(v) { this.b = v; } set m21(v) { this.c = v; } set m22(v) { this.d = v; } set m41(v) { this.e = v; } set m42(v) { this.f = v; }
-    get is2D() { return true; } get isIdentity() { return this.a === 1 && !this.b && !this.c && this.d === 1 && !this.e && !this.f; }
-    __mul(x, y) { const a = x.a * y.a + x.c * y.b, b = x.b * y.a + x.d * y.b, c = x.a * y.c + x.c * y.d, d = x.b * y.c + x.d * y.d, e = x.a * y.e + x.c * y.f + x.e, f = x.b * y.e + x.d * y.f + x.f;
-      this.a = a; this.b = b; this.c = c; this.d = d; this.e = e; this.f = f; return this; }
-    multiplySelf(m) { return this.__mul(this, DOMMatrix.fromMatrix(m)); } preMultiplySelf(m) { return this.__mul(DOMMatrix.fromMatrix(m), this); }
-    translateSelf(x = 0, y = 0, z = 0) { if (z) unsup('DOMMatrix in 3D'); return this.__mul(this, { a: 1, b: 0, c: 0, d: 1, e: x, f: y }); }
-    scaleSelf(x = 1, y = x, z = 1, ox = 0, oy = 0) { if (z !== 1) unsup('DOMMatrix in 3D'); this.translateSelf(ox, oy); this.__mul(this, { a: x, b: 0, c: 0, d: y, e: 0, f: 0 }); return this.translateSelf(-ox, -oy); }
-    rotateSelf(x = 0, y, z) { if (y !== undefined || z !== undefined) { if (x || y) unsup('DOMMatrix in 3D'); x = z || 0; } const c = Math.cos(x * RAD), s = Math.sin(x * RAD); return this.__mul(this, { a: c, b: s, c: -s, d: c, e: 0, f: 0 }); }
-    skewXSelf(x = 0) { return this.__mul(this, { a: 1, b: 0, c: Math.tan(x * RAD), d: 1, e: 0, f: 0 }); } skewYSelf(y = 0) { return this.__mul(this, { a: 1, b: Math.tan(y * RAD), c: 0, d: 1, e: 0, f: 0 }); }
-    invertSelf() { const k = this.a * this.d - this.b * this.c; if (!k) { this.a = this.b = this.c = this.d = this.e = this.f = NaN; return this; }
-      const { a, b, c, d, e, f } = this; this.a = d / k; this.b = -b / k; this.c = -c / k; this.d = a / k; this.e = (c * f - d * e) / k; this.f = (b * e - a * f) / k; return this; }
-    transformPoint(p = {}) { const x = p.x || 0, y = p.y || 0; return new DOMPoint(this.a * x + this.c * y + this.e, this.b * x + this.d * y + this.f, p.z || 0, p.w === undefined ? 1 : p.w); }
-    toString() { return `matrix(${this.a}, ${this.b}, ${this.c}, ${this.d}, ${this.e}, ${this.f})`; }
+    static fromMatrix(o = {}) {
+      const r = new DOMMatrix();
+      if (o instanceof DOMMatrix) { r.__m = o.__m.slice(); r.__flat = o.__flat; return r; }
+      for (const [k, i] of Object.entries(FLAT)) { const v = o[k] !== undefined ? o[k] : o[NAMES[i]]; if (v !== undefined) r.__m[i] = +v; }
+      NAMES.forEach((k, i) => { if (!Object.values(FLAT).includes(i) && o[k] !== undefined) { r.__m[i] = +o[k]; if (+o[k] !== ONE[i]) r.__flat = false; } });
+      if (o.is2D === false) r.__flat = false;
+      return r;
+    }
+    static fromFloat32Array(a) { return new DOMMatrix(a); } static fromFloat64Array(a) { return new DOMMatrix(a); }
+    get is2D() { return this.__flat; } get isIdentity() { return this.__m.every((v, i) => v === ONE[i]); }
+    __set(m, solid) { this.__m = m; if (solid) this.__flat = false; return this; }
+    multiplySelf(o) { const y = DOMMatrix.fromMatrix(o); return this.__set(mul(this.__m, y.__m), !y.__flat); }
+    preMultiplySelf(o) { const x = DOMMatrix.fromMatrix(o); return this.__set(mul(x.__m, this.__m), !x.__flat); }
+    translateSelf(x = 0, y = 0, z = 0) { return this.__set(mul(this.__m, move(x, y, z)), z !== 0); }
+    scaleSelf(x = 1, y = x, z = 1, ox = 0, oy = 0, oz = 0) { this.translateSelf(ox, oy, oz); this.__set(mul(this.__m, grow(x, y, z)), z !== 1); return this.translateSelf(-ox, -oy, -oz); }
+    scale3dSelf(s = 1, ox = 0, oy = 0, oz = 0) { return this.scaleSelf(s, s, s, ox, oy, oz); }
+    rotateSelf(x = 0, y, z) {
+      if (y === undefined && z === undefined) { z = x; x = 0; }
+      y = y || 0; z = z || 0; this.__set(mul(this.__m, turn(0, 0, 1, z)));
+      if (y) this.__set(mul(this.__m, turn(0, 1, 0, y)), true);
+      if (x) this.__set(mul(this.__m, turn(1, 0, 0, x)), true);
+      return this;
+    }
+    rotateAxisAngleSelf(x = 0, y = 0, z = 0, a = 0) { return this.__set(mul(this.__m, turn(x, y, z, a)), x !== 0 || y !== 0); }
+    rotateFromVectorSelf(x = 0, y = 0) { return this.rotateSelf(x || y ? Math.atan2(y, x) / RAD : 0); }
+    skewXSelf(x = 0) { return this.__set(mul(this.__m, skew(x, 0))); } skewYSelf(y = 0) { return this.__set(mul(this.__m, skew(0, y))); }
+    invertSelf() {
+      // Gauss-Jordan on the columns beside the identity
+      const a = [0, 1, 2, 3].map((r) => [0, 1, 2, 3].map((c) => this.__m[c * 4 + r]).concat([0, 1, 2, 3].map((c) => +(c === r))));
+      for (let c = 0; c < 4; c++) {
+        let p = c; for (let r = c + 1; r < 4; r++) if (Math.abs(a[r][c]) > Math.abs(a[p][c])) p = r;
+        if (!a[p][c]) return this.__set(ONE.map(() => NaN), true);
+        [a[c], a[p]] = [a[p], a[c]];
+        const d = a[c][c]; a[c] = a[c].map((v) => v / d);
+        for (let r = 0; r < 4; r++) if (r !== c && a[r][c]) { const k = a[r][c]; a[r] = a[r].map((v, i) => v - k * a[c][i]); }
+      }
+      return this.__set(ONE.map((_, i) => a[i & 3][4 + (i >> 2)] + 0));
+    }
+    setMatrixValue(s) { const { m, flat } = parse(s); this.__m = m; this.__flat = flat; return this; }
+    flipX() { return DOMMatrix.fromMatrix(this).__set(mul(this.__m, grow(-1, 1, 1))); } flipY() { return DOMMatrix.fromMatrix(this).__set(mul(this.__m, grow(1, -1, 1))); }
+    scaleNonUniform(x = 1, y = 1) { return this.scale(x, y); }
+    transformPoint(p = {}) {
+      const v = [p.x || 0, p.y || 0, p.z || 0, p.w === undefined ? 1 : p.w], m = this.__m;
+      return new DOMPoint(...[0, 1, 2, 3].map((r) => m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2] + m[12 + r] * v[3]));
+    }
+    toFloat32Array() { return Float32Array.from(this.__m); } toFloat64Array() { return Float64Array.from(this.__m); }
+    toJSON() { const o = {}; for (const k of [...Object.keys(FLAT), ...NAMES, 'is2D', 'isIdentity']) o[k] = this[k]; return o; }
+    toString() {
+      const l = this.__flat ? Object.values(FLAT).map((i) => this.__m[i]) : this.__m;
+      if (!l.every(Number.isFinite)) throw new DOMException('DOMMatrix cannot be serialized with NaN or Infinity values.', 'InvalidStateError');
+      return `${this.__flat ? 'matrix' : 'matrix3d'}(${l.join(', ')})`;
+    }
   }
-  for (const n of ['multiply', 'translate', 'scale', 'rotate', 'skewX', 'skewY']) DOMMatrix.prototype[n] = function (...a) { return DOMMatrix.fromMatrix(this)[n + 'Self'](...a); };
+  NAMES.forEach((k, i) => Object.defineProperty(DOMMatrix.prototype, k, { get() { return this.__m[i]; }, set(v) { this.__m[i] = v; if (!Object.values(FLAT).includes(i) && v !== ONE[i]) this.__flat = false; } }));
+  for (const [k, i] of Object.entries(FLAT)) Object.defineProperty(DOMMatrix.prototype, k, { get() { return this.__m[i]; }, set(v) { this.__m[i] = v; } });
+  for (const n of ['multiply', 'translate', 'scale', 'scale3d', 'rotate', 'rotateAxisAngle', 'rotateFromVector', 'skewX', 'skewY']) DOMMatrix.prototype[n] = function (...a) { return DOMMatrix.fromMatrix(this)[n + 'Self'](...a); };
   DOMMatrix.prototype.inverse = function () { return DOMMatrix.fromMatrix(this).invertSelf(); };
-  g.DOMMatrix = DOMMatrix; g.DOMMatrixReadOnly = DOMMatrix; g.DOMPoint = DOMPoint; g.DOMPointReadOnly = DOMPoint;
+  g.DOMMatrix = DOMMatrix; g.DOMMatrixReadOnly = DOMMatrix; g.DOMPoint = DOMPoint; g.DOMPointReadOnly = DOMPoint; g.WebKitCSSMatrix = DOMMatrix;
 
   // a Path2D is the calls that made it: they are played again where it is filled, stroked or clipped
   const PATH = ['moveTo', 'lineTo', 'closePath', 'bezierCurveTo', 'quadraticCurveTo', 'arc', 'ellipse', 'arcTo', 'rect', 'roundRect'];
@@ -174,8 +265,9 @@
     if (grad && v instanceof CanvasGradient) cx.__p(grad, v.__id); else if (pattern && v instanceof CanvasPattern) cx.__p(pattern, v.__id);
     else { if (typeof v !== 'string') return false; const c = canon(v); if (!c) return false; cx.__p(op, cx.__s(c)); cx.__v[name] = c; return false; } });
   color('fillStyle', 40, 41, 66); color('strokeStyle', 42, 43, 67); color('shadowColor', 52);
-  const num = (name, op) => prop(name, (cx, v) => { v = +v; if (!isFinite(v)) return false; cx.__p(op, v); });
-  num('lineWidth', 44); num('miterLimit', 47); num('lineDashOffset', 49); num('globalAlpha', 50); num('shadowBlur', 53);
+  // Chromium keeps the old value when the new one is out of the property's range
+  const num = (name, op, ok = () => true) => prop(name, (cx, v) => { v = +v; if (!isFinite(v) || !ok(v)) return false; cx.__p(op, v); });
+  num('lineWidth', 44, (v) => v > 0); num('miterLimit', 47, (v) => v > 0); num('lineDashOffset', 49); num('globalAlpha', 50, (v) => v >= 0 && v <= 1); num('shadowBlur', 53, (v) => v >= 0);
   prop('lineCap', (cx, v) => (v in CAP ? cx.__p(45, CAP[v]) : false)); prop('lineJoin', (cx, v) => (v in JOIN ? cx.__p(46, JOIN[v]) : false));
   const OPS = ['source-over', 'source-in', 'source-out', 'source-atop', 'destination-over', 'destination-in', 'destination-out', 'destination-atop', 'lighter', 'copy', 'xor', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
   prop('globalCompositeOperation', (cx, v) => (OPS.includes(v) ? cx.__p(51, cx.__s(v)) : false));

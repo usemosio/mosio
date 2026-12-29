@@ -9,6 +9,7 @@
     dirty.clear(); if (!ops.length) return ''; const s = JSON.stringify(ops); ops = []; return s;
   };
   const H = (cmd, a, b) => host(cmd, a == null ? '' : String(a), b == null ? '' : String(b), pend());
+  g.__imgsrc = (el) => (el.__id >= 0 ? H('imgsrc', el.__id) : '');
   const kebab = (s) => (s[0] === '-' ? s : s.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase()).replace(/^(webkit|moz|ms)-/, '-$1-'));
   const propOk = new Map();
   const isProp = (k) => { let v = propOk.get(k); if (v === undefined) { v = host('isprop', k, '', '') === '1'; propOk.set(k, v); } return v; };

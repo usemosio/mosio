@@ -12,7 +12,6 @@ fn longhand(name: &str) -> Option<LonghandId> {
 /// A computed value that is fine, and what to call the feature when it is anything else.
 const RULES: &[(&str, &[&str], &str)] = &[
     // Chromium moves the element along the path, also when only a script writes it
-    ("offset-path", &["none"], "css: offset-path"),
     ("column-count", &["auto"], "css: columns"),
     ("column-width", &["auto"], "css: columns"),
     ("writing-mode", &["horizontal-tb"], "css: writing-mode"),
@@ -84,99 +83,25 @@ impl PageFonts {
     }
 }
 
-type Quad = [[f64; 3]; 4];
-
-/// The stretch of the line where two planes meet that lies inside `a`: where `a`'s edges cross `b`'s plane, as
-/// distances along `line`. Nothing unless `a` has corners more than a pixel to each side of that plane.
-fn cut(a: &Quad, b: &Quad, line: [f64; 3]) -> Option<(f64, f64)> {
-    let sub = |p: [f64; 3], q: [f64; 3]| [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
-    let dot = |p: [f64; 3], q: [f64; 3]| p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
-    let n = cross(sub(b[1], b[0]), sub(b[2], b[0]));
-    let len = dot(n, n).sqrt();
-    if len == 0.0 { return None; }
-    let d = a.map(|p| dot(sub(p, b[0]), n) / len);
-    if !(d.iter().any(|v| *v > 1.0) && d.iter().any(|v| *v < -1.0)) { return None; }
-    let mut at = vec![];
-    for i in 0..4 {
-        let j = (i + 1) % 4;
-        if (d[i] > 0.0) != (d[j] > 0.0) { let t = d[i] / (d[i] - d[j]); at.push(dot([0, 1, 2].map(|k| a[i][k] + t * (a[j][k] - a[i][k])), line)); }
-    }
-    Some((at.iter().copied().fold(f64::MAX, f64::min), at.iter().copied().fold(f64::MIN, f64::max)))
-}
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] { [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]] }
-
-/// Chromium cuts planes of a `preserve-3d` scene where they go through each other; here each is drawn whole, the
-/// nearer middle last. True where two boxes that paint something do go through each other.
-fn planes_cross(doc: &BaseDocument) -> bool {
-    use style::computed_values::transform_style::T as TransformStyle;
-    let preserves = |n: &blitz_dom::Node| n.primary_styles().is_some_and(|s| s.get_box().transform_style == TransformStyle::Preserve3d && s.get_effects().opacity == 1.0);
-    // a box with nothing of its own to show cannot be seen to cut or be cut
-    let paints = |n: &blitz_dom::Node| n.primary_styles().is_some_and(|s| {
-        let (bg, b) = (s.get_background(), s.get_border());
-        s.get_effects().opacity > 0.0
-            && (bg.background_color != style::values::computed::Color::TRANSPARENT_BLACK
-                || bg.background_image.0.iter().any(|i| !matches!(i, style::values::computed::Image::None))
-                || (!b.border_top_style.none_or_hidden() && b.border_top_width.0.to_f32_px() > 0.0)
-                || n.element_data().is_some_and(|e| matches!(&*e.name.local, "img" | "video" | "canvas" | "svg"))
-                || n.children.iter().any(|c| doc.get_node(*c).is_some_and(|c| matches!(&c.data, NodeData::Text(t) if !t.content.trim().is_empty()))))
-    });
-    let mut roots = vec![doc.root_node().id];
-    while let Some(id) = roots.pop() {
-        let Some(n) = doc.get_node(id) else { continue };
-        roots.extend(n.children.iter().copied());
-        if !preserves(n) || n.parent.and_then(|p| doc.get_node(p)).is_some_and(preserves) { continue; }
-        // every plane of the scene, its corners taken up through the matrices to the root of the scene
-        let mut quads: Vec<Quad> = vec![];
-        let mut under: Vec<(blitz_dom::NodeId, Vec<[f64; 16]>)> = vec![(id, vec![])];
-        while let Some((id, up)) = under.pop() {
-            let Some(n) = doc.get_node(id) else { continue };
-            if paints(n) {
-                let size = n.final_layout().size;
-                let (w, h) = (size.width as f64, size.height as f64);
-                if w > 0.0 && h > 0.0 {
-                    quads.push([(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)].map(|(x, y)| {
-                        let p = up.iter().rev().fold([x, y, 0.0, 1.0], |p, m| [0, 1, 2, 3].map(|k| p[0] * m[k] + p[1] * m[4 + k] + p[2] * m[8 + k] + p[3] * m[12 + k]));
-                        [p[0] / p[3], p[1] / p[3], p[2] / p[3]]
-                    }));
-                }
-            }
-            if !preserves(n) { continue; }
-            for c in n.children.iter().filter_map(|c| doc.get_node(*c)) {
-                let Some(s) = c.primary_styles() else { continue };
-                let Some((m, _, _)) = blitz_dom::resolve_transform_4x4(s.get_box(), c.final_layout(), None) else { continue };
-                let mut up = up.clone();
-                up.push(m);
-                under.push((c.id, up));
-            }
-        }
-        for (i, a) in quads.iter().enumerate().take(200) {
-            for b in quads.iter().take(200).skip(i + 1) {
-                let edge = |q: &Quad, k: usize| [0, 1, 2].map(|j| q[k][j] - q[0][j]);
-                let line = cross(cross(edge(a, 1), edge(a, 3)), cross(edge(b, 1), edge(b, 3)));
-                let len = (line[0] * line[0] + line[1] * line[1] + line[2] * line[2]).sqrt();
-                if len == 0.0 { continue; }
-                let line = line.map(|v| v / len);
-                if cut(a, b, line).zip(cut(b, a, line)).is_some_and(|(x, y)| x.1.min(y.1) - x.0.max(y.0) > 2.0) { return true; }
-            }
-        }
-    }
-    false
-}
-
-/// Whether something in the flow comes after the block that `id`'s line is in, and so moves when that line grows.
-fn followed(doc: &BaseDocument, id: blitz_dom::NodeId) -> bool {
-    use style::values::computed::PositionProperty as Position;
-    let mut at = id;
-    while let Some(parent) = doc.get_node(at).and_then(|n| n.parent).and_then(|p| doc.get_node(p)) {
-        let Some(style) = doc.get_node(at).and_then(|n| n.primary_styles()) else { return false };
-        if matches!(style.get_box().position, Position::Absolute | Position::Fixed) { return false; }
-        if !style.get_box().display.is_inline_flow()
-            && parent.children.iter().skip_while(|c| **c != at).skip(1).filter_map(|c| doc.get_node(*c)).any(|n| n.element_data().is_some()
-                && n.primary_styles().is_some_and(|s| !s.get_box().display.is_none() && !matches!(s.get_box().position, Position::Absolute | Position::Fixed))
-                && n.final_layout().size.height > 0.0) { return true; }
-        at = parent.id;
-    }
-    false
+/// What of `subgrid` is not done: one inside another, line names in or around it, items aligned by their baselines,
+/// subgridded rows next to more than one column of its own, and another `direction` than the parent's.
+fn subgrid_beyond(doc: &BaseDocument, id: blitz_dom::NodeId) -> bool {
+    let value = |id: blitz_dom::NodeId, p: &str| doc.get_node(id).and_then(|n| n.primary_styles()).zip(longhand(p))
+        .map(|(c, l)| c.computed_value_to_string(PropertyDeclarationId::Longhand(l))).unwrap_or_default();
+    let subgrid = |id, p| value(id, p).starts_with("subgrid");
+    let Some(n) = doc.get_node(id) else { return false };
+    let Some(parent) = n.parent.filter(|p| doc.get_node(*p).is_some_and(|p| p.primary_styles().is_some()) && value(*p, "display").contains("grid")) else { return false };
+    let (columns, rows) = (subgrid(id, "grid-template-columns"), subgrid(id, "grid-template-rows"));
+    if !(columns || rows) { return false; }
+    let several = |p: &str| { let v = value(id, p); v != "none" && (v.contains(' ') || v.starts_with("repeat(")) };
+    let named = |id, p: &str| value(id, p).split(' ').any(|w| !matches!(w, "auto" | "span") && w.starts_with(|c: char| c.is_alphabetic()));
+    let lines = ["grid-row-start", "grid-row-end", "grid-column-start", "grid-column-end"];
+    let baseline = |id| ["align-items", "align-self"].iter().any(|p| value(id, p).contains("baseline"));
+    subgrid(parent, "grid-template-columns") || subgrid(parent, "grid-template-rows")
+        || ["grid-template-columns", "grid-template-rows"].iter().any(|p| { let v = value(id, p); v.starts_with("subgrid") && v != "subgrid" })
+        || rows && !columns && (several("grid-template-columns") || value(id, "grid-auto-flow").contains("column"))
+        || baseline(id) || baseline(parent) || value(id, "direction") != value(parent, "direction")
+        || n.children.iter().any(|c| lines.iter().any(|p| named(*c, p)) || baseline(*c))
 }
 
 #[derive(Default)]
@@ -191,9 +116,6 @@ impl Checker {
     pub fn scan(&mut self, doc: &BaseDocument, fonts: &PageFonts) {
         let t = std::time::Instant::now();
         let mut stack = vec![doc.root_node().id];
-        // per table with collapsed borders: the border of its cells, the borders of its other parts, and whether
-        // a box has sides that differ or a cell differs from the others
-        let mut tables: HashMap<blitz_dom::NodeId, (Option<String>, Vec<String>, bool)> = HashMap::new();
         while let Some(id) = stack.pop() {
             let Some(n) = doc.get_node(id) else { continue };
             match &n.data {
@@ -210,6 +132,15 @@ impl Checker {
                     if display == "inline" && longhand("position").map(get).is_some_and(|v| v == "relative")
                         && longhand("z-index").map(get).is_some_and(|v| v != "auto") {
                         self.found.insert(format!("css: z-index on a positioned inline element ({})", whose()));
+                    }
+                    // `offset-path` moves a box in the plane along a path, a basic shape or a ray; not the other kinds of it
+                    if longhand("offset-path").map(get).is_some_and(|v| v != "none"
+                        && (v.contains("contain") || v.contains("shape(")
+                            || ["content-box", "padding-box", "fill-box", "stroke-box", "view-box"].iter().any(|b| v.contains(b))
+                            || v == "border-box" && n.layout_parent.get().and_then(|p| doc.get_node(p)).is_some_and(|p| p.primary_styles().is_some_and(|s| {
+                                let b = s.get_border(); b.border_top_left_radius.0.width.0.to_length().is_none_or(|l| l.px() != 0.0) }))
+                            || longhand("transform").map(get).is_some_and(|t| t.contains("3d(") || t.contains("rotateX") || t.contains("rotateY") || t.contains("perspective")))) {
+                        self.found.insert(format!("css: offset-path with another box than border-box, round corners of it, `contain`, shape() or a 3D transform on {}", whose()));
                     }
                     // Inside an <svg> the drawing is the SVG renderer's. It is handed the painting properties, a 2D
                     // transform, and `clip-path` and `mask` that name an element; nothing else of CSS. It reads a `filter`
@@ -292,34 +223,11 @@ impl Checker {
                         }
                     }
                     if display == "table-caption" { self.found.insert("css: a table caption".into()); }
-                    // Collapsed borders are drawn as one grid in the border of the first cell: every cell has to have
-                    // that border on its four sides, and the table, its rows and groups none or the same.
-                    if display.contains("table") && longhand("border-collapse").map(get).is_some_and(|v| v == "collapse") {
-                        let side = |s: &str| { let st = longhand(&format!("border-{s}-style")).map(get).unwrap_or_default(); if st == "none" || st == "hidden" { "none".to_string() } else { format!("{} {st} {}", longhand(&format!("border-{s}-width")).map(get).unwrap_or_default(), longhand(&format!("border-{s}-color")).map(get).unwrap_or_default()) } };
-                        let sides = ["top", "right", "bottom", "left"].map(side);
-                        let same = sides.iter().all(|x| *x == sides[0]);
-                        let mut table = Some(id);
-                        if !(display == "table" || display == "inline-table") {
-                            table = n.parent;
-                            while let Some(t) = table.and_then(|t| doc.get_node(t)) {
-                                let d = t.primary_styles().map(|c| self.display.map(|l| c.computed_value_to_string(PropertyDeclarationId::Longhand(l))).unwrap_or_default()).unwrap_or_default();
-                                if d == "table" || d == "inline-table" { break; }
-                                table = t.parent;
-                            }
-                        }
-                        let entry = tables.entry(table.unwrap_or(id)).or_insert((None, vec![], false));
-                        if !same { entry.2 = true; }
-                        if display == "table-cell" { if entry.0.as_ref().is_some_and(|c| *c != sides[0]) { entry.2 = true; } entry.0 = Some(sides[0].clone()); } else if sides[0] != "none" { entry.1.push(sides[0].clone()); }
+                    // The lines of a table with collapsed borders are drawn solid or not at all.
+                    if display.contains("table") && longhand("border-collapse").map(get).is_some_and(|v| v == "collapse")
+                        && ["top", "right", "bottom", "left"].iter().any(|s| longhand(&format!("border-{s}-style")).map(get).is_some_and(|v| !["solid", "none", "hidden"].contains(&v.as_str()))) {
+                        self.found.insert(format!("css: a collapsed border that is not solid, on {}", whose()));
                     }
-                    // ::before / ::after with `open-quote` and the like get no marks here, and do not count the
-                    // nesting that picks the marks of a <q> further in
-                    for p in [n.before(), n.after()].into_iter().flatten().filter_map(|p| doc.get_node(p)) {
-                        if let (Some(c), Some(l)) = (p.primary_styles(), longhand("content")) {
-                            if c.computed_value_to_string(PropertyDeclarationId::Longhand(l)).split(' ').any(|w| w.ends_with("-quote")) { self.found.insert("css: content: open-quote / close-quote".into()); }
-                        }
-                    }
-                    // a <q>'s marks are the UA sheet's: the page's own `quotes` is not looked at
-                    if tag == "q" && longhand("quotes").map(get).is_some_and(|v| v != "auto") { self.found.insert("css: quotes on <q>".into()); }
                     if let Some((_, m)) = ELEMENTS.iter().find(|e| e.0 == tag) { self.found.insert(m.to_string()); }
                     // `::marker` is drawn with its own color, and outside the item with its own font
                     if let Some(item) = el.list_item_data.as_deref() {
@@ -331,9 +239,13 @@ impl Checker {
                             }
                         }
                     }
-                    // Taffy has no `subgrid`: such a grid makes tracks of its own, which do not line up with its parent's
-                    if display.contains("grid") && ["grid-template-rows", "grid-template-columns"].iter().any(|p| longhand(p).map(get).is_some_and(|v| v.starts_with("subgrid"))) {
-                        self.found.insert(format!("css: subgrid on {}", whose()));
+                    // Chromium sets a `<legend>` into its fieldset's top border and stacks `<rt>` over its ruby base
+                    if el.name.ns == blitz_dom::ns!(html) && matches!(&*el.name.local, "legend" | "rt") {
+                        self.found.insert(format!("css: a fieldset's <legend> or ruby annotations ({})", whose()));
+                    }
+                    // `subgrid` is laid out in the plain cases (see `taffy::compute::grid::subgrid`)
+                    if display.contains("grid") && subgrid_beyond(doc, id) {
+                        self.found.insert(format!("css: a subgrid inside a subgrid, with line names, baseline alignment or columns of its own ({})", whose()));
                     }
                     // Rows and row groups are not boxes here: their `opacity` and translation are put on the cells, and
                     // nothing else that would change how one looks
@@ -350,16 +262,12 @@ impl Checker {
                         let of = |c: &style::properties::ComputedValues, p: &str| longhand(p).map(|l| c.computed_value_to_string(PropertyDeclarationId::Longhand(l))).unwrap_or_default();
                         let text = ["color", "font-size", "font-weight", "font-style", "font-family", "text-transform", "letter-spacing", "line-height"];
                         let boxed = [("float", "none"), ("padding-left", "0px"), ("padding-right", "0px"), ("margin-left", "0px"), ("margin-right", "0px"), ("background-color", "rgba(0, 0, 0, 0)"), ("background-image", "none")];
-                        if n.text_content().chars().any(|c| !c.is_whitespace()) && (text.iter().any(|p| of(&letter, p) != of(&cv, p)) || boxed.iter().any(|(p, initial)| of(&letter, p) != *initial && !of(&letter, p).is_empty())) {
+                        // drawn (see `first_letter` in blitz-dom) where the letter is in the block's own text and no `::before` is in the way
+                        let made = pseudo == style::selector_parser::PseudoElement::FirstLetter && el.first_letter.is_some();
+                        if !made && n.text_content().chars().any(|c| !c.is_whitespace()) && (text.iter().any(|p| of(&letter, p) != of(&cv, p)) || boxed.iter().any(|(p, initial)| of(&letter, p) != *initial && !of(&letter, p).is_empty())) {
                             self.found.insert(format!("css: {name} on {}", whose()));
                         }
                     }
-                    }
-                    // Chromium makes a line with a `sub` or `super` box and `line-height: normal` a px or two taller
-                    // than it is made here, which shows where something comes after that line in the flow
-                    if longhand("baseline-shift").map(get).is_some_and(|v| v == "sub" || v == "super")
-                        && longhand("line-height").map(get).is_some_and(|v| v == "normal") && followed(doc, id) {
-                        self.found.insert(format!("css: vertical-align: sub or super with line-height: normal before other content, on {}", whose()));
                     }
                     // every corner is drawn as the quarter of an ellipse
                     for c in ["top-left", "top-right", "bottom-right", "bottom-left"] {
@@ -382,20 +290,6 @@ impl Checker {
                             }
                         }
                     }
-                    // Chromium picks a picture's file from `srcset`, <picture> and `image-set()` (and a `w` candidate
-                    // also sets its natural size); only `src` is loaded here
-                    if tag == "img" {
-                        let src = el.attr(blitz_dom::local_name!("src")).unwrap_or("");
-                        let other = |set: &str| set.split(',').map(|c| c.split_whitespace().collect::<Vec<_>>())
-                            .any(|c| c.first().is_some_and(|url| *url != src) || c.get(1).is_some_and(|d| d.ends_with('w')));
-                        let picture = n.parent.and_then(|p| doc.get_node(p)).filter(|p| p.data.downcast_element().is_some_and(|e| &*e.name.local == "picture"));
-                        let sources = picture.iter().flat_map(|p| p.children.iter()).filter_map(|c| doc.get_node(*c)?.data.downcast_element())
-                            .filter(|e| &*e.name.local == "source").filter_map(|e| e.attrs().iter().find(|a| &*a.name.local == "srcset"));
-                        if el.attrs().iter().find(|a| &*a.name.local == "srcset").is_some_and(|a| other(&a.value)) || { let mut s = sources; s.any(|a| other(&a.value)) } {
-                            self.found.insert(format!("image: a file chosen by srcset or <picture> on {}", whose()));
-                        }
-                    }
-                    if longhand("background-image").map(get).is_some_and(|v| v.contains("image-set(")) { self.found.insert(format!("css: image-set() on {}", whose())); }
                     for (l, ok, m) in &self.rules {
                         let v = get(*l);
                         // a block's own direction is drawn; an inline element's is not
@@ -434,15 +328,13 @@ impl Checker {
         // the <style> sheets, which are in the <head> the walk above does not go into
         for id in doc.query_selector_all("style").unwrap_or_default() {
             let Some(css) = doc.get_node(id).map(|n| n.text_content()) else { continue };
+            // a `@container style(..)` query is never true here, without a word from the parser
+            if css.split("@container").skip(1).any(|r| r.split('{').next().is_some_and(|q| q.contains("style("))) { self.found.insert("css: @container style(..)".into()); }
             for rule in css.split('}') {
                 if !rule.split_whitespace().collect::<String>().contains("content-visibility:hidden") { continue; }
                 let selector = rule.split('{').rev().nth(1).unwrap_or("").trim();
                 if !matches!(doc.query_selector_all(selector), Ok(v) if v.is_empty()) { self.found.insert(format!("css: content-visibility: hidden ({selector})")); }
             }
-        }
-        if planes_cross(doc) { self.found.insert("css: planes in a preserve-3d scene that cut through each other".into()); }
-        if tables.values().any(|(cell, others, mixed)| *mixed || others.iter().any(|o| Some(o) != cell.as_ref())) {
-            self.found.insert("css: a table with collapsed borders that are not the same on every cell".into());
         }
         self.ms += t.elapsed().as_secs_f64() * 1e3;
     }

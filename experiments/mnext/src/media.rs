@@ -21,18 +21,12 @@ impl Pic {
 }
 
 fn decode(path: &Path) -> Option<Pic> {
-    use image::ImageDecoder;
-    // (a `data:` picture is not noted: a library asks what can be read by loading a tiny AVIF)
-    if !path.file_name().is_some_and(|n| n.to_string_lossy().starts_with("mnext-data-")) { blitz_dom::util::note_image(&std::fs::read(path).ok()?); }
-    let reader = image::ImageReader::open(path).ok()?.with_guessed_format().ok()?;
-    let webp = reader.format() == Some(image::ImageFormat::WebP);
-    let mut dec = reader.into_decoder().ok()?;
-    // a photo is shown the way its EXIF orientation says, as a browser shows it (not a WebP file's)
-    let turn = if webp { image::metadata::Orientation::NoTransforms } else { dec.orientation().unwrap_or(image::metadata::Orientation::NoTransforms) };
-    let mut img = image::DynamicImage::from_decoder(dec).ok()?;
-    img.apply_orientation(turn);
-    let img = img.into_rgba8();
-    Some(Pic::new(img.width(), img.height(), img.into_raw()))
+    // (a `data:` picture that cannot be read is not noted: a library asks what can be read by loading a tiny one)
+    let asked = path.file_name().is_some_and(|n| n.to_string_lossy().starts_with("mnext-data-"));
+    let noted = blitz_dom::util::IMAGE_ERRORS.lock().unwrap().len();
+    let got = blitz_dom::util::decode_picture(&std::fs::read(path).ok()?);
+    if asked { blitz_dom::util::IMAGE_ERRORS.lock().unwrap().truncate(noted); }
+    got.map(|(w, h, rgba)| Pic { w, h, rgba, sk: None })
 }
 
 fn tool(name: &str) -> String {

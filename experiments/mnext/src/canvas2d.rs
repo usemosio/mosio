@@ -528,11 +528,14 @@ impl Canvas2D {
     }
     /// drawImage: the part `s` of a picture into the box `d`.
     fn picture(&mut self, img: &sk::Image, s: Rect, d: Rect, mips: bool) {
+        // a negative width or height names the same rectangle from its other side: nothing is mirrored
+        let (s, d) = (s.sorted(), d.sorted());
         let m = self.surface.canvas().local_to_device_as_3x3();
         let up = d.width().abs() * m.scale_x().hypot(m.skew_y()) > s.width().abs();
         let sampling = self.sampling(mips, up);
         let mut p = Paint::default();
-        p.set_anti_alias(true);
+        // Chromium does not smooth the edges of a picture put down upright: the pixels whose centre it covers
+        p.set_anti_alias(!m.rect_stays_rect());
         p.set_blend_mode(self.st.blend);
         p.set_alpha_f(self.st.alpha);
         self.put(p, true, |c, p| { c.draw_image_rect_with_sampling_options(img, Some((&s, sk::canvas::SrcRectConstraint::Strict)), d, sampling, p); });
@@ -567,6 +570,13 @@ impl Canvas2D {
             let op = buf[i] as u32;
             let a = i + 1;
             let old = self.surface.canvas().local_to_device_as_3x3();
+            // Chromium does nothing with a path call one of whose numbers is not finite
+            if let Some(&k) = [(11u32, 2usize), (12, 2), (13, 6), (14, 4), (15, 5), (16, 4), (18, 7), (19, 5), (20, 5)].iter().find(|x| x.0 == op).map(|x| &x.1) {
+                if !buf[a..a + k].iter().all(|v| v.is_finite()) {
+                    i = a + match op { 15 => 6, 18 => 8, _ => k };
+                    continue;
+                }
+            }
             let n = match op {
                 1 => { self.surface.canvas().save(); self.stack.push(self.st.clone()); 0 }
                 2 => { if let Some(s) = self.stack.pop() { self.st = s; self.surface.canvas().restore(); self.retransform(old); } 0 }
@@ -593,7 +603,9 @@ impl Canvas2D {
                 30 | 31 => {
                     let mut path = self.path.snapshot();
                     if op == 30 { path.set_fill_type(if buf[a] != 0.0 { PathFillType::EvenOdd } else { PathFillType::Winding }); }
-                    self.draw(op == 31, |c, p| { c.draw_path(&path, p); });
+                    // Chromium strokes nothing for a path that is one point (`moveTo` and `lineTo` the same place)
+                    let b = path.bounds();
+                    if op == 30 || b.width() > 0.0 || b.height() > 0.0 { self.draw(op == 31, |c, p| { c.draw_path(&path, p); }); }
                     if op == 30 { 1 } else { 0 }
                 }
                 32 => {

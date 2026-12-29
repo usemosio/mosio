@@ -12,7 +12,12 @@
   E.removeEventListener = function (t, fn) { const l = this.__ev && this.__ev[t]; if (l) { const i = l.findIndex((x) => x.fn === fn); if (i >= 0) l.splice(i, 1); } };
   E.dispatchEvent = function (e) { emit(this, e.type); return true; };
   // [width, height, image index] of an image, [width, height, duration] of a video; null when it cannot be read
-  const info = (el) => { const src = el.__attrs.src; if (!src) return null;
+  // the file of an <img> with `srcset` or in a <picture> is chosen in the engine: [URL, density]
+  const source = (el) => { if (el.__tag === 'img' && ('srcset' in el.__attrs || (el.parentNode && el.parentNode.__tag === 'picture'))) {
+      const r = g.__imgsrc(el); if (r) { const i = r.indexOf('\n'); return [r.slice(i + 1), +r.slice(0, i)]; }
+      if (el.__id < 0) host('unsup', 'the file a srcset picks, asked of an image that is not in the page'); }
+    return [el.__attrs.src, 1]; };
+  const info = (el) => { const [src, density] = source(el); if (!src) return null;
     if (el.__msrc !== src) { el.__msrc = src; const r = host(el.__tag, src); el.__m = r ? r.split(',').map(Number) : null; // A library asks whether AVIF can be read by loading a tiny one into an image that is not in the page (Pixi's
       // Assets). The answer here is no, where Chromium's is yes: said in the result. An AVIF file the page then
       // uses is still a missing file.
@@ -21,7 +26,7 @@
       // The sound of a video is not in the output, here or in Mosio's Chromium renderer: sound is the project's list of
       // files (--audio). Said in the result, so that nobody waits for it.
       if (r && el.__tag === 'video' && el.__m[3] && !el.hasAttribute('muted')) host('note', 'the sound of video ' + src + ' is not in the output: pass it with --audio'); }
-    return el.__m; };
+    el.__d = density; return el.__m && density !== 1 ? [el.__m[0] / density, el.__m[1] / density, el.__m[2]] : el.__m; };
   const videos = new Set(); let nextVid = 1;
   const loaded = (el) => { const m = info(el); if (el.__tag === 'video') { videos.add(el); if (m) later(el, 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough'); else later(el, 'error'); } else later(el, m ? 'load' : 'error'); };
   // What Mosio's Chromium answers (it has H.264 and AAC; no HEVC, no Theora).
@@ -34,11 +39,12 @@
     return codecs.split(',').every((c) => known.test(c.trim())) ? 'probably' : '';
   };
   const setAttribute = E.setAttribute;
-  E.setAttribute = function (k, v) { setAttribute.call(this, k, v); if (k === 'src' && isMedia(this)) loaded(this); };
+  E.setAttribute = function (k, v) { setAttribute.call(this, k, v); if ((k === 'src' || (k === 'srcset' && this.__tag === 'img')) && isMedia(this)) loaded(this); };
   const def = (k, get, set) => { const old = Object.getOwnPropertyDescriptor(E, k);
     Object.defineProperty(E, k, { configurable: true, get() { return isMedia(this) ? get(this) : old && old.get ? old.get.call(this) : undefined; },
       set(v) { if (isMedia(this)) { if (set) set(this, v); } else if (old && old.set) old.set.call(this, v); } }); };
-  def('src', (e) => e.__attrs.src || '', (e, v) => e.setAttribute('src', v)); def('currentSrc', (e) => e.__attrs.src || '');
+  def('src', (e) => e.__attrs.src || '', (e, v) => e.setAttribute('src', v)); def('currentSrc', (e) => source(e)[0] || '');
+  for (const k of ['srcset', 'sizes', 'poster']) def(k, (e) => e.__attrs[k] || '', (e, v) => e.setAttribute(k, v));
   def('naturalWidth', (e) => (info(e) || [0])[0]); def('naturalHeight', (e) => (info(e) || [0, 0])[1]);
   def('videoWidth', (e) => (info(e) || [0])[0]); def('videoHeight', (e) => (info(e) || [0, 0])[1]);
   def('width', (e) => ('width' in e.__attrs ? parseInt(e.__attrs.width) || 0 : e.__tag === 'img' ? (info(e) || [0])[0] : 0), (e, v) => e.setAttribute('width', String(v | 0)));
@@ -93,14 +99,20 @@
   const heard = (v) => ['onseeked', 'ontimeupdate', 'onloadeddata', 'onloadedmetadata', 'oncanplay', 'oncanplaythrough'].some((k) => typeof v[k] === 'function') || (v.__ev && Object.keys(v.__ev).some((k) => v.__ev[k].length));
   const seek = (v) => { const m = info(v); if (!m) return false; const [t, fps] = last, clip = clipOf(v, t);
     if (!clip.on) {
-      // Before its clip starts a video is not sought. Chromium shows its first picture, if it is not hidden (only
-      // a clip with a duration is); a video with a `poster` shows nothing there, which is not reproduced.
+      // Before its clip starts a video is not sought. Chromium shows its first picture, or its `poster`, if it is
+      // not hidden (only a clip with a duration is).
       if (v.__vid || +v.getAttribute('data-start') <= t) return !!v.__vid;
-      if (v.hasAttribute('poster')) { host('unsup', 'a video with a poster before its clip starts'); return false; }
       if (v.hasAttribute('data-duration')) return false;
+      if (v.hasAttribute('poster')) { if (v.__poster !== v.__id) { v.__poster = v.__id; host('poster', v.__id, v.getAttribute('poster')); } return false; }
     }
     const at = !clip.on ? 0 : Math.min(clip.at + 0.5 / fps, Math.max(0, m[2] - 0.5 / fps)), moved = v.__t !== undefined && Math.abs(at - v.__t) > 1e-6;
-    v.__t = at; v.__vid = v.__vid || nextVid++; host('seek', v.__vid, v.__id, v.__attrs.src, at);
+    const st = +v.getAttribute('data-start') || 0;
+    // A video with a `poster` still shows that (nothing, if the clip kept it hidden) at the first frame of its clip.
+    if (v.hasAttribute('poster') && st > 0 && t >= st && t - 1 / fps < st - 1e-9) return false;
+    // A clip that was hidden until it began (only one with a duration is) still shows its first picture at its second
+    // frame in Chromium: the picture of that seek is not there yet when the frame is drawn.
+    const late = v.__vid && st > 0 && v.hasAttribute('data-duration') && t - 1.5 / fps < st && t - 0.5 / fps >= st;
+    v.__t = at; v.__vid = v.__vid || nextVid++; if (!late) host('seek', v.__vid, v.__id, v.__attrs.src, at);
     if (moved) later(v, 'seeking', 'timeupdate', 'seeked');
     return true; };
   // before the page's own code runs for the frame: clips outside their window are hidden
@@ -118,7 +130,7 @@
   g.__hooks.push(() => { for (const v of videos) if (v.__vid && v.__id !== v.__node) { v.__node = v.__id; host('show', v.__vid, v.__id); } });
   // what drawImage and texImage2D take from an image or a video: [source id, width, height]
   g.__mediaSource = (el, upload) => { if (!el || !isMedia(el)) return null; const m = info(el); if (!m) return null;
-    if (el.__tag === 'img') return [1e6 + m[2], m[0], m[1]];
+    if (el.__tag === 'img') { if (el.__d !== 1) host('unsup', 'drawing a srcset picture of another density into a canvas or a texture'); return [1e6 + m[2], m[0], m[1]]; }
     if (!el.__vid) {
       // A video that was not sought yet. Chromium has no picture of it for a page that did not wait for one; a
       // texture does get the picture it loaded with.

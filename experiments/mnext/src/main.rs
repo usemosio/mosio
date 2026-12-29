@@ -99,7 +99,7 @@ impl State {
             let Some(n) = self.doc.get_node(id) else { continue };
             if !n.is_element() { continue; }
             if n.primary_styles().is_some_and(|cv| !cv.get_box().container_type.is_normal()) {
-                let l = n.final_layout();
+                let l = n.unrounded_layout();
                 out.push((id.as_u64(), l.size.width.to_bits(), l.size.height.to_bits()));
             }
             stack.extend(n.children.iter().copied());
@@ -173,12 +173,12 @@ impl State {
             let name = c[1].as_str().unwrap();
             match (name, c[2].as_str()) {
                 ("#node", Some(v)) => m.set_node_text(id, v),
-                (_, Some(v)) => { m.set_attribute(id, attr_name(name), v); if name == "src" { srcs.push((id, v.to_string())); } }
+                (_, Some(v)) => { m.set_attribute(id, attr_name(name), v); if name == "src" || name == "srcset" { srcs.push(id); } }
                 (_, None) => m.clear_attribute(id, attr_name(name)),
             }
         }
         drop(m);
-        for (id, src) in srcs { self.show_img(id, &src); }
+        for id in srcs { self.show_img(id); }
         self.dirty = true;
     }
     /// The file a page's URL names.
@@ -200,26 +200,44 @@ impl State {
             None => self.file(src),
         }
     }
-    /// An <img> whose `src` the script set: Blitz loads the images of the document it parsed, not these.
-    fn show_img(&mut self, id: NodeId, src: &str) {
+    /// An <img> whose `src` or `srcset` the script set: Blitz loads the images of the document it parsed, not these.
+    fn show_img(&mut self, id: NodeId) {
         if !self.doc.get_node(id).and_then(|n| n.element_data()).is_some_and(|e| &*e.name.local == "img") { return; }
+        let Some((src, density)) = self.doc.image_source(id) else { return };
+        self.show_picture(id, &src, density);
+    }
+    fn show_picture(&mut self, id: NodeId, src: &str, density: f32) {
         let path = self.image_file(src);
         let Some(i) = self.media.pic(&path) else { return };
         let p = &self.media.pics[i];
         let data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData::new(p.w, p.h, p.rgba.clone()))));
-        if let Some(el) = self.doc.get_node_mut(id).and_then(|n| n.element_data_mut()) { el.special_data = data; }
+        if let Some(el) = self.doc.get_node_mut(id).and_then(|n| n.element_data_mut()) { el.special_data = data; el.image_density = density; }
         self.dirty = true;
+    }
+    /// Animated pictures at frame `f`. Chromium under Mosio paints the loaded page at one frame's time and frame n at
+    /// 10 s and n + 1 frames: so a picture that was there from the start is 10 s into its animation at the first frame,
+    /// and one first painted later starts then. What is seen at frame 0 is taken to have been there from the start
+    /// (GSAP's `from` has hidden its targets by then, as it has when Chromium paints the loaded page).
+    fn animate(&mut self, f: u32, fps: u32) {
+        if !blitz_dom::util::has_animations() { return; }
+        // (settling the style must not hide from the frame loop that the page changed)
+        let changed = self.dirty;
+        self.fresh();
+        self.dirty |= changed;
+        let now = 10_000_000 + (f as i64 + 1) * 1_000_000 / fps as i64;
+        if self.doc.animate_images(now, if f == 0 { 1_000_000 / fps as i64 } else { now }) { self.dirty = true; }
     }
     /// The frame a video is at, put on the node that shows it.
     fn show_video(&mut self, vid: u32, node: i64) {
         let Some(v) = self.media.videos.get_mut(&vid) else { return };
         if node < 0 || v.cur < 0 || v.shown == (node, v.cur) { return; }
         v.shown = (node, v.cur);
-        let data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData::new(v.pic.w, v.pic.h, v.pic.rgba.clone()))));
+        let (w, h) = (v.pic.w, v.pic.h);
+        let data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData::new(w, h, v.pic.rgba.clone()))));
         if let Some(n) = self.doc.get_node_mut(NodeId::from_u64(node as u64)) {
-            // the first frame gives a <video> its own size, which the layout before it did not have
+            // the first frame gives a <video> its own size, which the layout before it did not have (or had from its poster)
             let mut sized = true;
-            if let Some(el) = n.element_data_mut() { sized = matches!(el.special_data, SpecialElementData::Image(_)); el.special_data = data; }
+            if let Some(el) = n.element_data_mut() { sized = el.raster_image_data().is_some_and(|r| (r.width, r.height) == (w, h)); el.special_data = data; }
             if !sized { n.relayout(); }
         }
         self.dirty = true;
@@ -323,6 +341,10 @@ impl State {
         }
         // a percentage in a transform is of the element's own box: getComputedStyle gives it in px (GSAP reads the
         // matrix, and `translate(-50%, -50%)` came out as a shift of 50px)
+        // a grid's track lists are read as the sizes the tracks came out, as in Chromium (a tween starts from them)
+        if matches!(prop, "grid-template-columns" | "grid-template-rows") {
+            return self.doc.resolved_style_value(id, prop);
+        }
         if matches!(prop, "transform" | "transform-origin" | "perspective-origin" | "translate") {
             let l = n.final_layout();
             let (w, h) = (l.size.width, l.size.height);
@@ -449,15 +471,16 @@ impl State {
                 let mut m = self.doc.mutate();
                 let n = m.create_element(qual(j["tag"].as_str().unwrap(), j["svg"].as_bool().unwrap_or(false)), attrs);
                 drop(m);
-                if let Some(src) = j["attrs"]["src"].as_str() { self.show_img(n, src); }
+                if j["attrs"]["src"].is_string() || j["attrs"]["srcset"].is_string() { self.show_img(n); }
                 self.place(n, a);
                 n.as_u64().to_string()
             }
             "newtext" => { let mut m = self.doc.mutate(); let n = m.create_text_node(b); drop(m); self.place(n, a); n.as_u64().to_string() }
             "move" => { let mut m = self.doc.mutate(); m.remove_node(id()); drop(m); self.place(id(), b); String::new() }
-            "scroll" => { self.fresh(); let (x, y) = b.split_once(',').map(|(x, y)| (x.parse().unwrap_or(0.0), y.parse().unwrap_or(0.0))).unwrap_or((0.0, 0.0)); self.doc.scroll_to(id(), x, y, blitz_dom::ScrollBehavior::Instant); self.dirty = true; String::new() }
+            "scroll" => { self.fresh(); let (x, y) = b.split_once(',').map(|(x, y)| (x.parse().unwrap_or(0.0), y.parse().unwrap_or(0.0))).unwrap_or((0.0, 0.0)); /* Chromium keeps a scroll offset in whole pixels at this scale */ self.doc.scroll_to(id(), f64::round(x), f64::round(y), blitz_dom::ScrollBehavior::Instant); self.dirty = true; String::new() }
             "scrolled" => { self.doc.get_node(id()).map(|n| { let o = n.scroll_offset(); format!("{},{}", o.x, o.y) }).unwrap_or("0,0".into()) }
             "remove" => { let mut m = self.doc.mutate(); m.remove_node(id()); drop(m); self.dirty = true; String::new() }
+            "imgsrc" => self.doc.image_source(id()).map(|(src, d)| format!("{d}\n{src}")).unwrap_or_default(),
             "unsup" => { self.unsup.push(a.to_string()); String::new() }
             "log" => { if a != "log" || std::env::var("MNEXT_LOG").is_ok() { eprintln!("[page {a}] {b}"); } String::new() }
             _ => panic!("host: {cmd}"),
@@ -502,6 +525,12 @@ fn mediacall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, m
             String::new()
         }
         "show" => { st.show_video(n(1, scope) as u32, n(2, scope) as i64); String::new() }
+        "poster" => {
+            let (node, src) = (NodeId::from_u64(n(1, scope) as u64), s(2, scope));
+            st.show_picture(node, &src, 1.0);
+            if let Some(node) = st.doc.get_node_mut(node) { node.relayout(); }
+            String::new()
+        }
         "unsup" => { st.unsup.push(s(1, scope)); String::new() }
         "note" => { note(s(1, scope)); String::new() }
         c => panic!("media: {c}"),
@@ -754,7 +783,11 @@ fn system_fonts(ctx: &mut FontContext, html: &str) -> Vec<(String, Vec<u8>)> {
     // font than the one found here, and such a page stays refused
     let written = if html.contains("monospace") { vec![] } else { [spelled("\\u", 16), spelled("&#x", 16), spelled("&#", 10)].concat() };
     for c in html.chars().chain(written).filter(|c| matches!(*c as u32, 0x2070..=0x2bff | 0x3000..=0x303f | 0x1f000..=0x1faff)) {
-        if asked.contains(&c) || asked.len() > 200 { continue; }
+        // Chromium asks for each sign's font by itself. These are drawn by the emoji font (Unicode's
+        // Emoji_Presentation and the keycap mark): the file fontconfig has for one must not take other signs.
+        if asked.contains(&c) || asked.len() > 200 || matches!(c as u32, 0x20e3 | 0x231a..=0x231b | 0x23e9..=0x23ec | 0x23f0 | 0x23f3 | 0x25fd..=0x25fe | 0x2614..=0x2615 | 0x2648..=0x2653
+            | 0x267f | 0x2693 | 0x26a1 | 0x26aa..=0x26ab | 0x26bd..=0x26be | 0x26c4..=0x26c5 | 0x26ce | 0x26d4 | 0x26ea | 0x26f2..=0x26f3 | 0x26f5 | 0x26fa | 0x26fd | 0x2705 | 0x270a..=0x270b
+            | 0x2728 | 0x274c | 0x274e | 0x2753..=0x2755 | 0x2757 | 0x2795..=0x2797 | 0x27b0 | 0x27bf | 0x2b1b..=0x2b1c | 0x2b50 | 0x2b55 | 0x1f1e6..=0x1f1ff | 0x1f300..=0x1faff) { continue; }
         asked.push(c);
         for id in fallback(ctx, &mut out, c) { if !signs.contains(&id) { signs.push(id); } }
     }
@@ -1038,6 +1071,7 @@ fn main() {
             let st = st();
             st.apply(&ops);
             st.step(f as f64 / fps as f64);
+            st.animate(f, fps);
             st.show_canvases();
             st.inspect();
         }
@@ -1202,12 +1236,13 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
     let (mut prev, mut prev_same): (Vec<anyrender::recording::RenderCommand>, usize) = (vec![], 0);
     let (mut still_len, mut still_frames, mut still_cmds, mut all_cmds, mut still_built) = (0usize, 0u32, 0usize, 0usize, 0u32);
     let (mut t_script, mut t_paint, mut t_enc, mut drawn) = (0.0, 0.0, 0.0, 0u32);
-    if lo > 0 && TIMED.load(std::sync::atomic::Ordering::Relaxed) {
+    if lo > 0 && (TIMED.load(std::sync::atomic::Ordering::Relaxed) || blitz_dom::util::has_animations()) {
         for f in 0..lo {
             let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
             let st = st();
             st.apply(&ops);
             st.step(f as f64 / fps as f64);
+            st.animate(f, fps);
             st.fresh();
         }
     }
@@ -1222,6 +1257,7 @@ fn frames_range(scope: &mut v8::HandleScope, lo: u32, hi: u32, w: u32, h: u32, f
         let st = st();
         st.apply(&ops);
         st.step(f as f64 / fps as f64);
+            st.animate(f, fps);
         st.show_canvases();
         t_script += t0.elapsed().as_secs_f64() * 1e3;
         if st.dirty || f == lo {
