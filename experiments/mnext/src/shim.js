@@ -50,6 +50,7 @@
   }
   const els = new Map();
   const node = (id) => { let e = els.get(id); if (!e) { const i = JSON.parse(host('info', String(id), '', '')); e = i.t === 1 ? new Element(id, i) : new Text(id, i); els.set(id, e); } return e; };
+  const wake = (c) => { if (c.__inert) { c.__inert = false; if (c.nodeType === 1) c.childNodes.forEach(wake); } };
   const el_point = () => ({ x: 0, y: 0, matrixTransform(m) { const p = el_point(); p.x = m.a * this.x + m.c * this.y + m.e; p.y = m.b * this.x + m.d * this.y + m.f; return p; } });
   class Node { addEventListener(t) { g.__unfired(t); } removeEventListener() {} dispatchEvent() { return true; } get ownerDocument() { return document; }
     // where `o` is from here, as the DOM's bit mask: 1 apart, 2 before, 4 after, 8 around this, 16 inside this
@@ -72,7 +73,7 @@
     replaceWith(...n) { const p = this.parentNode; if (!p) return; for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, this); p.removeChild(this); }
   }
   class Element extends Node {
-    constructor(id, i) { super(); this.__id = id; this.nodeType = 1; this.__tag = i.tag; this.__svg = !!i.svg; this.__attrs = i.attrs || {}; this.__kids = i.kids || []; this.__p = i.p; this.__style = null; }
+    constructor(id, i) { super(); this.__id = id; this.nodeType = 1; this.__tag = i.tag; this.__svg = !!i.svg; this.__attrs = i.attrs || {}; this.__kids = i.kids || []; this.__p = i.p; this.__style = null; this.__content = i.content; }
     get tagName() { return this.__svg ? this.__tag : this.__tag.toUpperCase(); } get nodeName() { return this.tagName; } get localName() { return this.__tag; }
     get namespaceURI() { return this.__svg ? 'http://www.w3.org/2000/svg' : 'http://www.w3.org/1999/xhtml'; }
     get style() { return this.__style || (this.__style = mkStyle(this)); } set style(v) { this.style.cssText = v; }
@@ -93,7 +94,7 @@
       return proxy; }
     get dataset() { const e = this; return new Proxy({}, { get: (t, k) => e.__attrs['data-' + kebab(String(k))], set: (t, k, v) => (e.setAttribute('data-' + kebab(String(k)), v), true) }); }
     get parentNode() { return this.__pobj || (this.__p != null ? node(this.__p) : this.__id === 0 ? null : null); } get parentElement() { const p = this.parentNode; return p && p.nodeType === 1 ? p : null; }
-    get childNodes() { return this.__kids.map((k) => (typeof k === 'number' ? node(k) : k)); } get children() { return this.childNodes.filter((n) => n.nodeType === 1); }
+    get childNodes() { return this.__kids.map((k) => { const n = typeof k === 'number' ? node(k) : k; if (this.__inert) n.__inert = true; return n; }); } get children() { return this.childNodes.filter((n) => n.nodeType === 1); }
     get firstChild() { return this.childNodes[0] || null; } get lastChild() { const c = this.childNodes; return c[c.length - 1] || null; }
     get firstElementChild() { return this.children[0] || null; } get lastElementChild() { const c = this.children; return c[c.length - 1] || null; }
     get nextElementSibling() { let n = this.nextSibling; while (n && n.nodeType !== 1) n = n.nextSibling; return n || null; } get previousElementSibling() { let n = this.previousSibling; while (n && n.nodeType !== 1) n = n.previousSibling; return n || null; }
@@ -106,7 +107,7 @@
       if (this.__id >= 0) H('scroll', this.__id, (o.left ?? at[0]) + ',' + (o.top ?? at[1])); }
     scroll(x, y) { this.scrollTo(x, y); } scrollBy(x, y) { const o = typeof x === 'object' && x ? x : { left: x, top: y }, at = this.__scrolled(); this.scrollTo({ left: at[0] + (o.left || 0), top: at[1] + (o.top || 0), behavior: o.behavior }); }
     scrollIntoView() { unsup('scroll: scrollIntoView'); }
-    get isConnected() { return this.__id >= 0; } hasChildNodes() { return this.__kids.length > 0; } getAttributeNames() { return Object.keys(this.__attrs); }
+    get isConnected() { return this.__id >= 0 && !this.__inert; } hasChildNodes() { return this.__kids.length > 0; } getAttributeNames() { return Object.keys(this.__attrs); }
     toggleAttribute(k, on) { const has = k in this.__attrs; if (on ?? !has) { if (!has) this.setAttribute(k, ''); return true; } this.removeAttribute(k); return false; }
     replaceChild(n, old) { this.insertBefore(n, old); this.removeChild(old); return old; } replaceWith(...n) { const p = this.parentNode; if (!p) return; for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, this); p.removeChild(this); }
     before(...n) { const p = this.parentNode; if (p) for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, this); } after(...n) { const p = this.parentNode, ref = this.nextSibling; if (p) for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, ref); }
@@ -117,12 +118,16 @@
     get textContent() { return this.__id >= 0 ? H('text', this.__id) : this.childNodes.map((n) => n.textContent).join(''); }
     set textContent(v) { v = String(v); if (this.__id >= 0) { const r = H('settext', this.__id, v); this.__kids = r ? [Number(r)] : []; for (const k of this.__kids) els.delete(k); } else { const t = new Text(-1, { text: v }); t.__pobj = this; this.__kids = [t]; } }
     get innerText() { return this.textContent; } set innerText(v) { this.textContent = v; }
-    get innerHTML() { return this.childNodes.map(serialize).join(''); }
-    set innerHTML(v) { v = String(v); if (!/[<&]/.test(v)) { this.textContent = v; return; } while (this.firstChild) this.removeChild(this.firstChild); for (const n of parseHTML(v, this.__svg && this.__tag !== 'foreignObject')) this.appendChild(n); }
+    // a <template>'s own children are in its `content`, which is never drawn; one made by the script holds them itself.
+    // Other elements: the attribute of that name (<meta>)
+    get content() { if (this.__tag !== 'template') return this.__attrs.content ?? ''; if (this.__content == null) return this; const f = node(this.__content); f.__inert = true; return f; }
+    set content(v) { this.setAttribute('content', v); }
+    get innerHTML() { return this.__content != null ? this.content.innerHTML : this.childNodes.map(serialize).join(''); }
+    set innerHTML(v) { if (this.__content != null) { this.content.innerHTML = v; return; } v = String(v); if (!/[<&]/.test(v)) { this.textContent = v; return; } while (this.firstChild) this.removeChild(this.firstChild); for (const n of parseHTML(v, this.__svg && this.__tag !== 'foreignObject')) this.appendChild(n); }
     get outerHTML() { return serialize(this); }
     insertAdjacentHTML(where, v) { const p = this.parentNode, nodes = parseHTML(String(v), where[0] === 'a' && where[5] === 'b' || where[0] === 'b' && where[6] === 'e' ? this.__svg : p && p.__svg);
       for (const n of nodes) { if (where === 'beforebegin') p.insertBefore(n, this); else if (where === 'afterend') p.insertBefore(n, this.nextSibling); else if (where === 'afterbegin') this.insertBefore(n, nodes.__at || (nodes.__at = this.firstChild)); else this.appendChild(n); } }
-    querySelectorAll(s) { if (this.__id < 0) return []; const r = H('qsa', this.__id, s); return r ? r.split(',').map((x) => node(Number(x))) : []; }
+    querySelectorAll(s) { if (this.__id < 0) return []; const r = H('qsa', this.__id, s); return r ? r.split(',').map((x) => { const n = node(Number(x)); if (this.__inert) n.__inert = true; return n; }) : []; }
     querySelector(s) { return this.querySelectorAll(s)[0] || null; }
     getElementsByTagName(t) { return this.querySelectorAll(t); } getElementsByClassName(c) { return this.querySelectorAll('.' + c.trim().split(/\s+/).join('.')); }
     matches(s) { return this.__id >= 0 && H('matches', this.__id, s) === '1'; } closest(s) { let e = this; while (e && e.nodeType === 1) { if (e.matches(s)) return e; e = e.parentNode; } return null; }
@@ -211,6 +216,9 @@
     __box() { return (this.__id >= 0 ? H('box', this.__id) : '0,0,0,0').split(',').map(Number); }
     appendChild(c) { return this.insertBefore(c, null); }
     insertBefore(c, ref) {
+      // a fragment gives its children and stays behind, empty
+      if (c.__tag === '#fragment' || c.__tag === '#document-fragment') { for (const n of c.childNodes) this.insertBefore(n, ref); return c; }
+      if (!this.__inert) wake(c);
       if (c.parentNode) c.parentNode.removeChild(c);
       const at = ref ? this.__kids.findIndex((k) => (typeof k === 'number' ? node(k) : k) === ref) : -1;
       if (this.__id >= 0) { attach(c, this.__id, ref && ref.__id >= 0 ? ref.__id : -1); c.__p = this.__id; c.__pobj = null; if (at < 0) this.__kids.push(c.__id); else this.__kids.splice(at, 0, c.__id); }
@@ -220,7 +228,8 @@
     append(...n) { for (const c of n) this.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); } prepend(...n) { for (const c of n.reverse()) this.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, this.firstChild); }
     removeChild(c) { const i = this.__kids.findIndex((k) => (typeof k === 'number' ? node(k) : k) === c); if (i >= 0) this.__kids.splice(i, 1); if (c.__id >= 0 && this.__id >= 0) { H('remove', c.__id); els.delete(c.__id); detach(c); } c.__p = null; c.__pobj = null; return c; }
     remove() { const p = this.parentNode; if (p) p.removeChild(this); }
-    cloneNode(deep) { const c = new Element(-1, { tag: this.__tag, svg: this.__svg, attrs: {}, kids: [] }); for (const k in this.__attrs) c.setAttribute(k, this.__attrs[k]);
+    cloneNode(deep) { if (this.__inert && deep && this.__id >= 0) { const c = node(Number(H('clone', this.__id))); c.__inert = true; return c; }
+      const c = new Element(-1, { tag: this.__tag, svg: this.__svg, attrs: {}, kids: [] }); for (const k in this.__attrs) c.setAttribute(k, this.__attrs[k]);
       if (deep) for (const n of this.childNodes) c.appendChild(n.nodeType === 1 ? n.cloneNode(true) : new Text(-1, { text: n.textContent })); return c; }
     focus() {} blur() {} animate(frames, o) { const a = new Animation(new KeyframeEffect(this, frames, o)); if (o && o.id) a.id = o.id; a.play(); return a; }
     getAnimations() { return running.filter((a) => a.effect.target === this); }
@@ -344,7 +353,7 @@
     get images() { return root().querySelectorAll('img'); },
     createElement(t) { return new Element(-1, { tag: String(t).toLowerCase(), attrs: {}, kids: [] }); },
     createElementNS(ns, t) { return new Element(-1, { tag: String(t), svg: /svg/.test(ns), attrs: {}, kids: [] }); },
-    createTextNode(t) { return new Text(-1, { text: String(t) }); }, createDocumentFragment() { return new Element(-1, { tag: '#fragment', attrs: {}, kids: [] }); },
+    createTextNode(t) { return new Text(-1, { text: String(t) }); }, importNode(n, deep) { return n.cloneNode(deep); }, adoptNode(n) { return n; }, createDocumentFragment() { return new Element(-1, { tag: '#fragment', attrs: {}, kids: [] }); },
     getElementById(id) { return root().querySelector('[id="' + String(id).replace(/"/g, '\\"') + '"]'); },
     querySelector(s) { return root().querySelector(s); }, querySelectorAll(s) { const r = root(); return (r.matches(s) ? [r] : []).concat(r.querySelectorAll(s)); },
     getElementsByTagName(t) { return root().querySelectorAll(t); }, getElementsByClassName(c) { return root().getElementsByClassName(c); },

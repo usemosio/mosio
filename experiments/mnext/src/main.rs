@@ -318,7 +318,8 @@ impl State {
             NodeData::Element(e) => {
                 let attrs: serde_json::Map<String, Value> = e.attrs().iter().map(|a| (a.name.local.to_string(), Value::String(a.value.clone()))).collect();
                 let kids: Vec<u64> = n.children.iter().copied().filter(|k| matches!(self.doc.get_node(*k).map(|x| &x.data), Some(NodeData::Element(_) | NodeData::Text(_)))).map(|k| k.as_u64()).collect();
-                json!({ "t": 1, "tag": e.name.local.to_string(), "svg": e.name.ns == ns!(svg), "attrs": attrs, "kids": kids, "p": n.parent.filter(|p| self.doc.get_node(*p).is_some_and(|x| x.is_element())).map(|p| p.as_u64()) }).to_string()
+                // mnext: what a <template> holds is a fragment of its own, `content`
+                json!({ "t": 1, "content": e.template_contents.map(|k| k.as_u64()), "tag": e.name.local.to_string(), "svg": e.name.ns == ns!(svg), "attrs": attrs, "kids": kids, "p": n.parent.filter(|p| self.doc.get_node(*p).is_some_and(|x| x.is_element())).map(|p| p.as_u64()) }).to_string()
             }
             NodeData::Text(t) => json!({ "t": 3, "text": t.content, "p": n.parent.map(|p| p.as_u64()) }).to_string(),
             _ => json!({ "t": 8 }).to_string(),
@@ -467,6 +468,8 @@ impl State {
             "rect" => { self.fresh(); self.screen_rect(id()).map(|r| format!("{},{},{},{}", r.0, r.1, r.2, r.3)).unwrap_or("0,0,0,0".into()) }
             "box" => { self.fresh(); let l = self.doc.get_node(id()).unwrap().final_layout(); format!("{},{},{},{}", l.location.x, l.location.y, l.size.width, l.size.height) }
             "text" => self.doc.get_node(id()).map(|n| n.text_content()).unwrap_or_default(),
+            // a copy of a node of a <template>, with nodes of its own, so that it can be searched before it is put in
+            "clone" => { let mut m = self.doc.mutate(); m.deep_clone_node(id()).as_u64().to_string() }
             "settext" => {
                 let mut m = self.doc.mutate();
                 m.remove_and_drop_all_children(id());
