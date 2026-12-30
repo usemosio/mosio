@@ -19,7 +19,6 @@ const RULES: &[(&str, &[&str], &str)] = &[
     ("column-width", &["auto"], "css: columns"),
     ("writing-mode", &["horizontal-tb"], "css: writing-mode"),
     ("paint-order", &["normal"], "css: paint-order"),
-    ("box-decoration-break", &["slice"], "css: box-decoration-break"),
     ("hyphens", &["manual"], "css: hyphens"),
     // drawn as if they were not there, found by a page per row of Blitz's own status list
     ("contain", &["none", "layout", "paint", "layout paint", "content"], "css: contain: size or style"),
@@ -410,6 +409,13 @@ impl Checker {
                             && longhand("z-index").map(get).is_some_and(|v| v != "auto") {
                             style_found.push(format!("css: z-index on a positioned inline element ({})", whose()));
                         }
+                        // `box-decoration-break: clone` is laid out for lines that run one way and are broken once
+                        if longhand("box-decoration-break").map(get).is_some_and(|v| v == "clone") && display == "inline" {
+                            let is = |p: &str, vs: &[&str]| longhand(p).map(get).is_some_and(|v| vs.contains(&v.as_str()));
+                            if is("direction", &["rtl"]) || is("text-align", &["justify"]) || is("text-wrap-style", &["balance", "pretty"]) {
+                                style_found.push(format!("css: box-decoration-break: clone in justified, balanced or right-to-left text ({})", whose()));
+                            }
+                        }
                         if display == "table-caption" { style_found.push("css: a table caption".into()); }
                         // The lines of a table with collapsed borders are drawn solid or not at all.
                         if display.contains("table") && longhand("border-collapse").map(get).is_some_and(|v| v == "collapse")
@@ -496,6 +502,7 @@ impl Checker {
                 _ => stack.extend(n.children.iter().copied()),
             }
         }
+        if blitz_dom::util::CLONE_BESIDE_FLOAT.load(std::sync::atomic::Ordering::Relaxed) { self.found.insert("css: box-decoration-break: clone in lines beside a float".into()); }
         // the <style> sheets, which are in the <head> the walk above does not go into
         for id in doc.query_selector_all("style").unwrap_or_default() {
             let Some(css) = doc.get_node(id).map(|n| n.text_content()) else { continue };
