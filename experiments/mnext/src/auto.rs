@@ -3,7 +3,10 @@
 //! That costs what opening the page cost, and a short video is drawn sooner than that pays. So this process starts
 //! alone and measures: what opening took, what a frame takes, what going through a frame without drawing it takes, and
 //! how many cores it keeps busy by itself. Others are started when the frames that are left would be done sooner with
-//! them, by more than one opening of the page. This process goes on to the next place where the video can be cut.
+//! them, by more than one opening of the page. What is left is not taken to need more than half the time the drawing
+//! has taken so far, whatever the frames say: the entrance of a page is often its only heavy part. So a render that
+//! others turn out not to help has been long already, and loses little. This process goes on to the next place where
+//! the video can be cut.
 use crate::frames::Step;
 use crate::join::{self, Part};
 use crate::machine::{cores, cpu_ms};
@@ -19,6 +22,8 @@ pub(crate) struct Kind { /* pieces from a table, else one share each */ pub piec
 /// Of a machine's cores, the part that several workers and their encoders turn into speed: 900 frames of moving cards
 /// were done 2.4 times as fast by three workers on three cores, 1.5 to 1.6 times on two cores with four threads.
 const USED: f64 = 0.8;
+/// How long the drawing is expected to go on, of the time it has taken.
+const AHEAD: f64 = 0.5;
 /// Frames that are looked at to tell what the next ones take.
 const RECENT: usize = 15;
 
@@ -61,9 +66,7 @@ impl Auto {
         self.recent.push_back((s.frame_ms, s.skip_ms));
         // (MNEXT_AUTO=always: share every video, to test that)
         let always = std::env::var("MNEXT_AUTO").is_ok_and(|v| v == "always");
-        // Not before the drawing has taken as long as opening did: a page can begin with its only heavy frames, and
-        // then starting others for nothing costs at most about as much again.
-        if self.recent.len() < RECENT || self.drawn_ms < self.open_ms && !always { return None; }
+        if self.recent.len() < RECENT { return None; }
         let mean = |f: fn(&(f64, f64)) -> f64| self.recent.iter().map(f).sum::<f64>() / RECENT as f64;
         // the lower of what frames took lately and what they took so far
         let frame = mean(|r| r.0).min(self.drawn_ms / s.at as f64).max(1e-3);
@@ -76,9 +79,11 @@ impl Auto {
         // as many as may be, where fewer are not clearly sooner done
         let (mut n, (with, mut cuts)) = plans.into_iter().rev().find(|p| p.1.0 <= best * 1.05)?;
         if always { n = self.max; cuts = (1..n).map(|k| s.at + (self.frames - s.at) * k / n).collect(); }
-        let alone = (self.frames - s.at) as f64 * frame;
-        self.seen = json!({ "at": s.at, "open_ms": self.open_ms, "frame_ms": frame, "skip_ms": skip, "busy_cores": busy, "cores": self.cores, "alone_ms": alone, "shared_ms": with, "workers": n });
-        if alone - with <= self.open_ms && !always { return None; }
+        let sure = ((AHEAD * self.drawn_ms / frame) as u32).clamp(1, self.frames - s.at);
+        let saved = |frames: u32, with: f64| (frames - s.at) as f64 * frame - with;
+        let gain = saved(self.frames, with).min(saved(s.at + sure, plan(s.at, s.at + sure, frame, skip, self.open_ms, n, speed).0));
+        self.seen = json!({ "at": s.at, "open_ms": self.open_ms, "frame_ms": frame, "skip_ms": skip, "busy_cores": busy, "cores": self.cores, "drawn_ms": self.drawn_ms, "alone_ms": (self.frames - s.at) as f64 * frame, "shared_ms": with, "gain_ms": gain, "workers": n });
+        if gain <= self.open_ms && !always { return None; }
         let kind = (self.kind)();
         if !kind.pieces {
             let ends = cuts.iter().skip(1).copied().chain([self.frames]);

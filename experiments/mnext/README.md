@@ -69,8 +69,8 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
 - **`--workers auto`** (with `--max-workers N`, no more than N): where the process forks, one worker per core. Where a
   worker opens the page itself (`src/auto.rs`) the video begins with one process, which measures what opening the page
   took, what a frame takes, what a frame takes that is only gone through, and how many cores it keeps busy. Others start
-  once it has drawn for as long as opening took, if they would end the rest sooner by more than that again. They take
-  the pieces that are left or, on a page with CSS animations or a canvas, one share each, shorter the more frames there
+  when they would end the rest sooner by more than opening the page once took, where the rest is taken to need no more
+  than half the time drawn so far (an entrance is often a page's only heavy part). They take the pieces that are left or, on a page with CSS animations or a canvas, one share each, shorter the more frames there
   are to go through before it. WebGL on a graphics card stays with one.
 - **The still layer**: the drawing of a frame is recorded first and compared with the last frame's. What the page
   draws first and draws the same way again (a background, cards that do not move) is kept as pixels, and only the rest
