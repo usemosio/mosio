@@ -177,6 +177,17 @@ jobs:
           cd experiments/mnext
           cargo build --release --locked --target ${{ matrix.target }}
           cp target/${{ matrix.target }}/release/mnext${{ matrix.os == 'windows' && '.exe' || '' }} "$GITHUB_WORKSPACE/out/mnext/"
+      # A Windows without the Visual C++ redistributable does not have these three. They go beside mnext.exe instead of into
+      # it: Skia's prebuilt library is only published for the DLL runtime. Those of the Visual Studio that linked mnext.
+      - name: Visual C++ runtime DLLs (Windows)
+        if: matrix.os == 'windows'
+        run: |
+          vs=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -property installationPath | tr -d '\r')
+          vs=$(cygpath -u "$vs")
+          ver=$(tr -d '\r\n ' < "$vs/VC/Auxiliary/Build/Microsoft.VCRedistVersion.default.txt")
+          ls -d "$vs/VC/Redist/MSVC/$ver/x64/"*
+          cp "$vs/VC/Redist/MSVC/$ver/x64/"Microsoft.VC*.CRT/{msvcp140,vcruntime140,vcruntime140_1}.dll out/mnext/
+          ls -l out/mnext
       # nothing of Homebrew's, which a user's Mac does not have
       - name: Needs only the system's libraries (macOS)
         if: matrix.os == 'macos'

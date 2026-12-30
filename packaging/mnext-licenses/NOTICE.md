@@ -55,5 +55,8 @@ Run `experiments/mnext/scripts/vendor.sh`, point the `v8` dependency at your mod
 ## System libraries
 
 On Linux `mnext` also uses the system's FreeType, Fontconfig, libstdc++, libgcc and C library, on macOS its frameworks and
-C++ library, on Windows its own libraries and the Visual C++ runtime. They are loaded from the machine
-it runs on and are not part of this package.
+C++ library, on Windows its own libraries. They are loaded from the machine it runs on and are not part of this package.
+
+The Windows package has the Visual C++ runtime beside `mnext.exe`: `msvcp140.dll`, `vcruntime140.dll` and
+`vcruntime140_1.dll`, Copyright Microsoft Corporation, unmodified. They are Distributable Code under the Microsoft Software
+License Terms for Visual Studio (https://visualstudio.microsoft.com/license-terms/).
