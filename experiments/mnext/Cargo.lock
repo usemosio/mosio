@@ -1719,6 +1719,7 @@ dependencies = [
  "kurbo",
  "libc",
  "libloading",
+ "memmap2",
  "pollster",
  "serde",
  "serde_json",

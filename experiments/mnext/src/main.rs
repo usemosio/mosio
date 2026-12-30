@@ -41,9 +41,8 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
-use std::sync::atomic::Ordering::SeqCst;
 use std::time::Instant;
-use workers::{HISTORY, PIECES, Pieces, TIMED, note_history, note_timed, straight};
+use workers::{HISTORY, PIECES, Pieces, TIMED, Table, note_history, note_timed, remove, straight};
 
 /// The default speed, made lighter: a fifth less encoding time for files about a fifth larger and
 /// the same picture (measured on 187 pages). Other speeds are the caller's choice and stay as given.
@@ -190,14 +189,6 @@ fn main() {
         Some(v) => v.parse().unwrap(),
         None => 1,
     }.min(frames).max(1);
-    // Windows cannot copy a process that has the page open (there is no fork), which is how several workers start
-    // below. Several workers there need a model that spawns processes, each opening the page itself and sharing its
-    // progress through a named file mapping. That is not there yet: one worker, in this process, draws every frame.
-    #[cfg(windows)]
-    let workers = {
-        if workers > 1 && opt("--workers").as_deref() != Some("auto") { eprintln!("mnext: several workers are not available on Windows yet; rendering with one"); }
-        1u32
-    };
     // --encoder x264 (default) | nvenc | auto: the card's H.264 encoder where FFmpeg has it and it starts. It takes
     // about a second to start and was no quicker than x264 at 720p, so nothing turns it on by itself.
     // Asked once; the workers are told through the environment.
@@ -210,8 +201,8 @@ fn main() {
     }
     // Before any frame is drawn or encoded: the page at a few moments, and whether it can be rendered at all.
     // --check stops there and only reports.
-    // (macOS: a worker does it too, so that its page has been through the same frames as with one worker)
-    if opt("--range").is_none() || cfg!(target_os = "macos") {
+    // (macOS and Windows: a worker does it too, so that its page has been through the same frames as with one worker)
+    if opt("--range").is_none() || cfg!(any(target_os = "macos", windows)) {
         let at: Vec<u32> = if flag("--check") { let mut v: Vec<u32> = (0..=8).map(|i| (frames - 1) * i / 8).collect(); v.dedup(); v } else { vec![0] };
         for f in at {
             let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
@@ -235,9 +226,9 @@ fn main() {
         let (len, file) = p.split_once(':').unwrap();
         let (len, out) = (len.parse().unwrap(), out.clone().unwrap());
         let all = PIECES.get_or_init(|| {
-            let all = Pieces::shared(frames, Some(file.as_ref()));
+            let all = Pieces::of(frames, file.as_ref());
             // (as below: a page without WebGL takes pieces with no look at where they meet)
-            if cfg!(target_os = "macos") && st().driver.is_none() && st().gpu.is_none() { Pieces { seams: &[], ..all } } else { all }
+            if cfg!(any(target_os = "macos", windows)) && st().driver.is_none() && st().gpu.is_none() { Pieces { seams: &[], ..all } } else { all }
         });
         stats = frames_range(scope, &mut || all.take(len, frames).map(|(i, lo, hi)| (lo, hi, Some(format!("{out}.seg{i}.mp4")))), w, h, fps, &enc_args);
     } else if workers == 1 {
@@ -261,8 +252,8 @@ fn main() {
         let mut children = vec![];
         // ANGLE has threads of its own, which a copy of the process would not have: with WebGL every worker opens the page itself.
         let no_gl = st().driver.is_none() && st().gpu.is_none();
-        // macOS: its frameworks do not work in a copy of a process (CoreText's list of fonts crashes there), so every
-        // worker opens the page itself there too.
+        // macOS: its frameworks do not work in a copy of a process (CoreText's list of fonts crashes there), and Windows
+        // has no fork, so every worker opens the page itself there too.
         let fork = no_gl && !cfg!(any(target_os = "macos", windows));
         // The frames a page really draws often sit together (a still page after its entrance draws none), so a
         // worker with an equal share of the frames had nearly all the drawing. Workers take pieces instead, the next
@@ -284,11 +275,10 @@ fn main() {
             (0..workers).map(|k| (frames * k / workers, frames * (k + 1) / workers)).collect()
         };
         let table = format!("{out}.pieces");
-        if !fork && pieces { std::fs::write(&table, []).unwrap(); }
-        let shared = Pieces::shared(frames, (!fork && pieces).then(|| table.as_ref()));
+        let shared = (!fork && pieces).then(|| Table::create(frames, table.as_ref()).unwrap_or_else(|e| panic!("{table}: {e}")));
         // (a page without WebGL takes pieces with no look at where they meet)
-        let plain = Pieces { next: shared.next, bad: shared.bad, seams: &[] };
-        let all = PIECES.get_or_init(|| if fork { plain } else { shared });
+        #[cfg(unix)]
+        let all = fork.then(|| PIECES.get_or_init(|| Pieces { seams: &[], ..Pieces::forked(frames) }));
         for k in 0..workers {
             let (lo, hi) = (frames * k / workers, frames * (k + 1) / workers);
             if !fork {
@@ -303,7 +293,7 @@ fn main() {
             #[cfg(unix)]
             if pid == 0 {
                 let mut own = Some((k, lo, hi));
-                let mut next = || (if pieces { all.take(len, frames) } else { own.take() }).map(|(i, lo, hi)| (lo, hi, Some(seg(i))));
+                let mut next = || (if pieces { all.unwrap().take(len, frames) } else { own.take() }).map(|(i, lo, hi)| (lo, hi, Some(seg(i))));
                 let r = frames_range(scope, &mut next, w, h, fps, &enc_args);
                 std::fs::write(format!("{}.json", seg(k)), r.to_string()).unwrap();
                 unsafe { libc::_exit(0) };
@@ -315,9 +305,12 @@ fn main() {
         for (k, c) in children { let o = c.wait_with_output().unwrap(); if !o.status.success() { failed += 1; } std::fs::write(format!("{}.json", seg(k)), o.stdout).unwrap(); }
         #[cfg(unix)]
         for pid in pids { let mut st = 0; unsafe { libc::waitpid(pid, &mut st, 0) }; if st != 0 { failed += 1; } }
-        let _ = std::fs::remove_file(&table);
-        if all.bad.load(SeqCst) != 0 {
-            for k in 0..ranges.len().max(workers as usize) as u32 { let _ = std::fs::remove_file(seg(k)); let _ = std::fs::remove_file(format!("{}.json", seg(k))); }
+        let bad = shared.as_ref().is_some_and(Table::bad);
+        // (Windows does not take away a file that is still mapped)
+        drop(shared);
+        if !fork && pieces { remove(&table); }
+        if bad {
+            for k in 0..ranges.len().max(workers as usize) as u32 { remove(seg(k)); remove(format!("{}.json", seg(k))); }
             eprintln!("mnext: a frame of this page depends on the ones before it: rendering again without jumps");
             let again = Command::new(std::env::current_exe().unwrap()).args(&args[1..]).env("MNEXT_STRAIGHT", "1").status().unwrap();
             std::process::exit(again.code().unwrap_or(4));
@@ -329,8 +322,8 @@ fn main() {
         std::fs::write(&list, segs.iter().map(|&k| format!("file '{}'\n", std::path::Path::new(&seg(k)).file_name().unwrap().to_string_lossy())).collect::<String>()).unwrap();
         let ok = Command::new(std::env::var("FFMPEG").unwrap_or("ffmpeg".into())).args(["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", &list, "-c", "copy", &out]).status().unwrap().success();
         let parts: Vec<Value> = (0..workers).filter_map(|k| serde_json::from_slice(&std::fs::read(format!("{}.json", seg(k))).ok()?).ok()).collect();
-        for k in 0..ranges.len().max(workers as usize) as u32 { let _ = std::fs::remove_file(seg(k)); let _ = std::fs::remove_file(format!("{}.json", seg(k))); }
-        let _ = std::fs::remove_file(&list);
+        for k in 0..ranges.len().max(workers as usize) as u32 { remove(seg(k)); remove(format!("{}.json", seg(k))); }
+        remove(&list);
         let sum = |key: &str| parts.iter().map(|p| p[key].as_f64().unwrap_or(0.0)).sum::<f64>();
         let seen: Vec<Value> = parts.iter().flat_map(|p| p["guard"].as_array().cloned().unwrap_or_default()).collect();
         for p in &parts { for u in p["notes"].as_array().into_iter().flatten() { if let Some(u) = u.as_str() { note(u.to_string()); } } }

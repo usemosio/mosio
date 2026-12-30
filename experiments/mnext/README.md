@@ -63,7 +63,8 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
 - **ICU's data** is in the binary (10 MB), so `Intl` formats and segments text as Chromium does.
 - **One opened page, one copy of the process per core** (`--workers N`): the page is opened and its scripts run once,
   then the process forks and each copy seeks to its own range of frames. A page with WebGL or WebGPU cannot be forked
-  (the driver has threads of its own): there every worker opens the page itself.
+  (the driver has threads of its own): there every worker opens the page itself. On macOS and Windows every worker does,
+  for any page: it is a process of its own, and the table of which piece of the video is next is in a file they all map.
 - **The still layer**: the drawing of a frame is recorded first and compared with the last frame's. What the page
   draws first and draws the same way again (a background, cards that do not move) is kept as pixels, and only the rest
   is drawn. Nothing has to be marked in the page; `--no-layers` turns it off.
@@ -93,7 +94,7 @@ Chromium stays the judge: a scene counts as rendered when every frame matches a 
 
 ## Build and run
 
-Linux only (it forks). Needs `curl`, `patch`, FFmpeg on `PATH`, and the Rust toolchain.
+Linux, macOS and Windows (x64). Needs `curl`, GNU `patch`, FFmpeg on `PATH`, and the Rust toolchain.
 
 ```sh
 scripts/vendor.sh                      # fetch the eight engine crates into vendor/ and patch them

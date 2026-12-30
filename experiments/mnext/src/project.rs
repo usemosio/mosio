@@ -118,12 +118,6 @@ pub fn run(args: &[String]) -> ! {
         .filter(|a| [".otf", ".ttf", ".woff", ".woff2"].iter().any(|e| a.to_ascii_lowercase().ends_with(e)))
         .map(|a| format!("{dir}/{a}")).filter(|f| Path::new(f).exists()).collect();
     let workers = opt("--workers").unwrap_or("1".into());
-    // said once here, not by every scene (why there is one: see `workers` in main.rs)
-    #[cfg(windows)]
-    let workers = {
-        if workers.parse::<u32>().is_ok_and(|n| n > 1) && !check_only { eprintln!("mnext: several workers are not available on Windows yet; rendering with one"); }
-        "1".to_string()
-    };
     let scene_cmd = |s: &Scene| {
         let mut c = Command::new(&exe);
         c.arg(format!("{dir}/{}", s.src)).args(["--project", &dir, "--size", &format!("{w}x{h}"), "--fps", &fps.to_string(), "--frames", &s.frames.to_string()]);
