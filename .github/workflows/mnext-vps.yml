@@ -98,7 +98,8 @@ jobs:
         run: |
           # the machine is shared: at most 5 jobs. A case that got worse fails the run.
           set -o pipefail
-          JOBS=5 tests/run.sh | tee suite.txt
+          # the references come from this checkout's mosio: one it cannot make is a failure, not a skipped case
+          NOREF_FAILS=1 JOBS=5 tests/run.sh | tee suite.txt
       - name: results
         if: always()
         run: |
