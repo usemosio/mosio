@@ -1,7 +1,7 @@
 //! Canvas 2D on Skia. The page's context (canvas2d.js) writes its calls into a buffer of numbers; `Canvas2D::run`
 //! plays that buffer on a raster surface.
 use skia_safe::{
-    self as sk, gradient_shader, surfaces, BlendMode, Color4f, Data, Font, FontMgr, ImageInfo, Matrix, Paint, PaintStyle, PathBuilder,
+    self as sk, gradient_shader, surfaces, BlendMode, Color4f, Data, Font, ImageInfo, Matrix, Paint, PaintStyle, PathBuilder,
     PathFillType, RRect, Rect, Shader, Surface, TileMode, Typeface,
 };
 use std::collections::HashMap;
@@ -40,7 +40,7 @@ struct Lines { ascent: f32, descent: f32, em_ascent: f32, em_descent: f32 }
 impl Fonts {
     /// `files` are the page's fonts; `system` the machine's, under the names they stand in for.
     pub fn new(files: &[Vec<u8>], system: &[(String, Vec<u8>)]) -> Self {
-        let mgr = FontMgr::new();
+        let mgr = crate::fonts::manager();
         let face = |name: Option<&str>, f: &Vec<u8>| {
             let tf = mgr.new_from_data(Data::new_copy(f), None)?;
             let style = tf.font_style();
@@ -53,10 +53,10 @@ impl Fonts {
     /// family, weight and style of the rule, as Chromium does, whatever the file calls itself.
     pub fn take_page_fonts(&mut self) {
         let fetched: Vec<blitz_dom::util::PageFont> = { let f = blitz_dom::util::PAGE_FONTS.lock().unwrap(); f[self.seen.min(f.len())..].to_vec() };
-        // a new FontMgr reads the machine's whole font list, and this is asked on every canvas call
+        // (asked on every canvas call)
         if fetched.is_empty() { return; }
         self.seen += fetched.len();
-        let mgr = FontMgr::new();
+        let mgr = crate::fonts::manager();
         for p in fetched {
             let Some(tf) = mgr.new_from_data(Data::new_copy(&p.bytes), None) else { continue };
             self.faces.push(Face { family: p.family.to_lowercase(), weight: (p.weight.0 as i32, p.weight.1 as i32), italic: p.italic, system: false, declared: true, shaper: harfrust::font::Font::new(p.bytes, 0), tf });
@@ -89,7 +89,7 @@ impl Fonts {
         let (tf, face_weight, face_italic) = match i {
             // Chromium does not thicken or slant a file that is bold or italic itself, whatever its rule says
             Some(i) => { let f = &self.faces[i]; let own = f.tf.font_style(); (f.tf.clone(), if f.declared { f.weight.1.max(*own.weight()) } else { f.weight.1 }, f.italic || own.slant() != sk::font_style::Slant::Upright) }
-            None => (FontMgr::new().legacy_make_typeface(None, Default::default())?, 400, false),
+            None => (crate::fonts::manager().legacy_make_typeface(None, Default::default())?, 400, false),
         };
         // Chromium makes the bold and the slant a family has no file for; of the machine's fonts it has those files
         let (bold, slant) = (weight >= 600 && face_weight < 600, italic && !face_italic);

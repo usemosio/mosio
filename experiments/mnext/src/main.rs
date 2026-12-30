@@ -3,6 +3,7 @@
 //!   mnext <scene.html> --project <dir> --lib <dir> --size WxH --fps N --frames N [--font f]... [--out f.mp4] [--crf N]
 mod canvas2d;
 mod check;
+mod fonts;
 mod guard;
 mod media;
 mod gl;
@@ -796,7 +797,7 @@ fn straight() -> bool { std::env::var_os("MNEXT_STRAIGHT").is_some() }
 /// The machine's fonts, where Chromium would use them: for the generic families, for emoji, and for the letters of
 /// other scripts that the page's text has. fontconfig is asked, as Chromium asks it, so the answer is the machine's
 /// and a page that leans on it is drawn the same only next to a Chromium on the same machine. Returns the files
-/// under the names the checker knows them by ("sans-serif", ..., and "*" for a fallback). Without `fc-match`, or
+/// under the names the checker knows them by ("sans-serif", ..., and "*" for a fallback). Without fontconfig, or
 /// with `MNEXT_SYSTEM_FONTS=0`, nothing is added and such text stays a finding.
 fn system_fonts(ctx: &mut FontContext, html: &str) -> Vec<(String, Vec<u8>)> {
     use blitz_dom::fontique::{FontInfoOverride, FontWeight, GenericFamily, Script};
@@ -804,10 +805,9 @@ fn system_fonts(ctx: &mut FontContext, html: &str) -> Vec<(String, Vec<u8>)> {
     if std::env::var("MNEXT_SYSTEM_FONTS").is_ok_and(|v| v == "0") { return out; }
     // the file fontconfig answers a pattern with, and whether that face is a bold one
     let fc = |pattern: &str| -> Option<(bool, Vec<u8>)> {
-        let o = std::process::Command::new("fc-match").args(["-f", "%{weight}\n%{file}", pattern]).output().ok()?;
-        let text = String::from_utf8(o.stdout).ok()?;
+        let text = fonts::matched("%{weight}\n%{file}", pattern)?;
         let (weight, path) = text.split_once('\n')?;
-        if !o.status.success() || path.trim().is_empty() { return None; }
+        if path.trim().is_empty() { return None; }
         Some((weight.trim().parse::<f32>().unwrap_or(80.0) >= 180.0, std::fs::read(path.trim()).ok()?))
     };
     // Every font goes in under a name of its own, so a page's @font-face of the same family cannot stand in for it.
@@ -825,10 +825,9 @@ fn system_fonts(ctx: &mut FontContext, html: &str) -> Vec<(String, Vec<u8>)> {
             ctx.collection.register_fonts(bytes.into(), Some(FontInfoOverride { family_name: Some(&name), ..Default::default() }));
         }
         // and the family's other weights, which Chromium has too (a 600 takes the semibold file when there is one)
-        let run = |args: &[&str]| std::process::Command::new(args[0]).args(&args[1..]).output().ok().and_then(|o| String::from_utf8(o.stdout).ok()).unwrap_or_default();
-        let family = run(&["fc-match", "-f", "%{family[0]}", asked]);
+        let family = fonts::matched("%{family[0]}", asked).unwrap_or_default();
         if !family.trim().is_empty() {
-            for path in run(&["fc-list", "-f", "%{file}\n", &format!(":family={}", family.trim())]).lines().take(40) {
+            for path in fonts::listed("%{file}\n", &format!(":family={}", family.trim())).unwrap_or_default().lines().take(40) {
                 let Ok(bytes) = std::fs::read(path.trim()) else { continue };
                 if seen.contains(&bytes) { continue; }
                 seen.push(bytes.clone());

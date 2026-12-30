@@ -73,7 +73,7 @@ pub struct PageFonts { faces: Vec<(String, skia_safe::Typeface)>, seen: usize }
 impl PageFonts {
     /// A font file, under the name in its @font-face rule or, with none, its own.
     pub fn add(&mut self, name: Option<&str>, bytes: &[u8]) {
-        if let Some(t) = skia_safe::FontMgr::new().new_from_data(skia_safe::Data::new_copy(bytes), None) { self.faces.push((name.map(str::to_lowercase).unwrap_or_else(|| t.family_name().to_lowercase()), t)); }
+        if let Some(t) = crate::fonts::manager().new_from_data(skia_safe::Data::new_copy(bytes), None) { self.faces.push((name.map(str::to_lowercase).unwrap_or_else(|| t.family_name().to_lowercase()), t)); }
     }
     /// Takes the font files the page's @font-face rules have brought since the last call.
     pub fn take(&mut self) {
