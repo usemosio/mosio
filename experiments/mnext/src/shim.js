@@ -52,6 +52,53 @@
   const node = (id) => { let e = els.get(id); if (!e) { const i = JSON.parse(host('info', String(id), '', '')); e = i.t === 1 ? new Element(id, i) : new Text(id, i); els.set(id, e); } return e; };
   const wake = (c) => { if (c.__inert) { c.__inert = false; if (c.nodeType === 1) c.childNodes.forEach(wake); } };
   const el_point = () => ({ x: 0, y: 0, matrixTransform(m) { const p = el_point(); p.x = m.a * this.x + m.c * this.y + m.e; p.y = m.b * this.x + m.d * this.y + m.f; return p; } });
+  // Selectors over nodes that are not in the page (made by the script and not put in yet, or of a parsed document): the
+  // engine only knows the page's. A selector it does not read is named in the result, as one the engine does not take is.
+  const SEL_NAME = /(?:\\[0-9a-f]{1,6}\s?|\\[^]|[\w\u0080-\uffff-])+/iy, unescape = (t) => t.replace(/\\([0-9a-f]{1,6})\s?|\\([^])/gi, (m, h, c) => (h ? String.fromCodePoint(parseInt(h, 16)) : c));
+  const isEl = (n) => !!n && n.nodeType === 1 && n.__tag[0] !== '#', above = (e) => (isEl(e.parentNode) ? e.parentNode : null), beside = (e) => (e.parentNode ? e.parentNode.children : [e]);
+  const isHtml = (e) => !e.__svg && e.__ns === undefined && !e.ownerDocument.__xml;
+  const under = (top) => { const out = [], go = (n) => { for (const c of n.childNodes) if (c.nodeType === 1) { out.push(c); go(c); } }; go(top); return out; };
+  const selectors = new Map();
+  const selector = (text) => {
+    let at = 0; const bad = () => { throw new SyntaxError(text); };
+    const eat = (re) => { re.lastIndex = at; const m = re.exec(text); if (m) at = re.lastIndex; return m; }, name = () => unescape((eat(SEL_NAME) || bad())[0]);
+    const nth = (list, back) => { const m = eat(/\s*(?:(even|odd)|([+-]?\d*)n(?:\s*([+-])\s*(\d+))?|([+-]?\d+))\s*\)/iy) || bad();
+      const a = m[1] ? 2 : m[2] !== undefined ? (/\d/.test(m[2]) ? +m[2] : m[2] === '-' ? -1 : 1) : 0, b = m[1] ? +(m[1].toLowerCase() === 'odd') : m[2] !== undefined ? +((m[3] || '') + (m[4] || 0)) : +m[5];
+      return (e) => { const l = list(e), i = back ? l.length - l.indexOf(e) : l.indexOf(e) + 1; return a ? (i - b) / a >= 0 && (i - b) % a === 0 : i === b; }; };
+    const same = (e) => beside(e).filter((x) => x.__tag === e.__tag && x.namespaceURI === e.namespaceURI);
+    const pseudo = (k) => { switch (k) {
+      case 'not(': { const l = list(true); return (e, s) => !l.some((c) => hit(e, c, c.length - 1, s)); }
+      case 'is(': case 'where(': { const l = list(true); return (e, s) => l.some((c) => hit(e, c, c.length - 1, s)); }
+      case 'nth-child(': return nth(beside); case 'nth-last-child(': return nth(beside, true); case 'nth-of-type(': return nth(same); case 'nth-last-of-type(': return nth(same, true);
+      case 'first-child': return (e) => beside(e)[0] === e; case 'last-child': return (e) => beside(e).at(-1) === e; case 'only-child': return (e) => beside(e).length === 1;
+      case 'first-of-type': return (e) => same(e)[0] === e; case 'last-of-type': return (e) => same(e).at(-1) === e; case 'only-of-type': return (e) => same(e).length === 1;
+      case 'empty': return (e) => !e.childNodes.some((n) => n.nodeType === 1 || ((n.nodeType === 3 || n.nodeType === 4) && n.data)); case 'root': return (e) => !!e.parentNode && e.parentNode.nodeType === 9; case 'scope': return (e, s) => e === s || (s.nodeType === 9 && e.parentNode === s);
+      default: return bad(); } };
+    const attribute = () => { const any = eat(/\s*\*\|/y); eat(/\s*/y); const k = name(); if (k.includes(':')) bad();
+      const m = eat(/\s*(?:([~|^$*]?=)\s*(?:"((?:\\[^]|[^"\\])*)"|'((?:\\[^]|[^'\\])*)'|((?:\\[^]|[\w\u0080-\uffff-])+))\s*([is])?\s*)?\]/iy) || bad(), low = /i/i.test(m[5] || ''), fold = (t) => (low ? t.toLowerCase() : t), v = fold(unescape(m[2] ?? m[3] ?? m[4] ?? ''));
+      const test = { '=': (x) => x === v, '~=': (x) => !!v && !/\s/.test(v) && x.split(/\s+/).includes(v), '|=': (x) => x === v || x.startsWith(v + '-'), '^=': (x) => !!v && x.startsWith(v), '$=': (x) => !!v && x.endsWith(v), '*=': (x) => !!v && x.includes(v) }[m[1]] || (() => true);
+      return (e) => Object.keys(e.__attrs).some((q) => (q === (isHtml(e) ? k.toLowerCase() : k) || (any && q.endsWith(':' + k))) && test(fold(e.__attrs[q]))); };
+    const compound = () => { const tests = []; let m;
+      if (!eat(/\*(?!\|)/y) && !/[#.[:]/.test(text[at] || '')) { const t = name(), low = t.toLowerCase(); tests.push((e) => e.__tag === (isHtml(e) ? low : t)); } else if (/[*]/.test(text[at - 1] || '')) tests.push(() => true);
+      while ((m = eat(/[#.[]|:(?!:)/y))) {
+        if (m[0] === '#') { const v = name(); tests.push((e) => e.__attrs.id === v); }
+        else if (m[0] === '.') { const v = name(); tests.push((e) => (e.__attrs.class || '').split(/\s+/).includes(v)); }
+        else tests.push(m[0] === '[' ? attribute() : pseudo((eat(/[a-z-]+\(?/iy) || bad())[0].toLowerCase())); }
+      return tests.length ? tests : bad(); };
+    const complex = () => { eat(/\s*/y); const parts = [['', compound()]]; let m; while ((m = eat(/\s*([>+~])\s*|\s+(?=[^\s,)])/y))) parts.push([m[1] || ' ', compound()]); return parts; };
+    const list = (inner) => { const out = []; do out.push(complex()); while (eat(/\s*,/y)); eat(/\s*/y); if (inner ? !eat(/\)/y) : at < text.length) bad(); return out; };
+    return list(false);
+  };
+  // whether an element is what the first `n + 1` parts of a selector name
+  const hit = (e, parts, n, scope) => {
+    if (!parts[n][1].every((t) => t(e, scope))) return false; if (!n) return true;
+    switch (parts[n][0]) {
+      case '>': { const p = above(e); return !!p && hit(p, parts, n - 1, scope); } case '+': { const p = e.previousElementSibling; return !!p && hit(p, parts, n - 1, scope); }
+      case '~': for (let p = e.previousElementSibling; p; p = p.previousElementSibling) if (hit(p, parts, n - 1, scope)) return true; return false;
+      default: for (let p = above(e); p; p = above(p)) if (hit(p, parts, n - 1, scope)) return true; return false; } };
+  const picks = (e, text, scope) => { text = String(text); let l = selectors.get(text);
+    if (!l) { try { l = selector(text); } catch (x) { if (!(x instanceof SyntaxError)) throw x; unsup('selector ' + text + ', on nodes that are not in the page'); l = []; } selectors.set(text, l); }
+    return l.some((c) => hit(e, c, c.length - 1, scope)); };
   class Node { addEventListener(t) { g.__unfired(t); } removeEventListener() {} dispatchEvent() { return true; } get ownerDocument() { return document; }
     get nextSibling() { const p = this.parentNode; if (!p) return null; const c = p.childNodes; return c[c.indexOf(this) + 1] || null; }
     get previousSibling() { const p = this.parentNode; if (!p) return null; const c = p.childNodes; return c[c.indexOf(this) - 1] || null; }
@@ -131,10 +178,11 @@
       // (the node the new ones go before is the one that is there now: asked again for each, they would end up reversed)
       const at = where === 'beforebegin' ? this : where === 'afterend' ? this.nextSibling : where === 'afterbegin' ? this.firstChild : null, to = where === 'beforebegin' || where === 'afterend' ? p : this;
       for (const n of nodes) to.insertBefore(n, at); }
-    querySelectorAll(s) { if (this.__id < 0) return []; const r = H('qsa', this.__id, s); return r ? r.split(',').map((x) => { const n = node(Number(x)); if (this.__inert) n.__inert = true; return n; }) : []; }
+    querySelectorAll(s) { if (this.__id < 0) return under(this).filter((e) => picks(e, s, this)); const r = H('qsa', this.__id, s); return r ? r.split(',').map((x) => { const n = node(Number(x)); if (this.__inert) n.__inert = true; return n; }) : []; }
     querySelector(s) { return this.querySelectorAll(s)[0] || null; }
-    getElementsByTagName(t) { return this.querySelectorAll(t); } getElementsByClassName(c) { return this.querySelectorAll('.' + c.trim().split(/\s+/).join('.')); }
-    matches(s) { return this.__id >= 0 && H('matches', this.__id, s) === '1'; } closest(s) { let e = this; while (e && e.nodeType === 1) { if (e.matches(s)) return e; e = e.parentNode; } return null; }
+    getElementsByTagName(t) { if (this.__id >= 0) return this.querySelectorAll(t); t = String(t); return under(this).filter((e) => t === '*' || (isHtml(e) ? e.__tag === t.toLowerCase() : e.tagName === t)); }
+    getElementsByClassName(c) { return this.querySelectorAll('.' + c.trim().split(/\s+/).join('.')); }
+    matches(s) { return this.__id >= 0 ? H('matches', this.__id, s) === '1' : isEl(this) && picks(this, s, this); } closest(s) { let e = this; while (e && e.nodeType === 1) { if (e.matches(s)) return e; e = e.parentNode; } return null; }
     contains(o) { while (o) { if (o === this) return true; o = o.parentNode; } return false; }
     getBoundingClientRect() {
       // a part of an SVG has no box of its own in the layout: its geometry, taken to the screen
