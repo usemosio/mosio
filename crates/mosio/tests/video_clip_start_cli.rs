@@ -43,11 +43,15 @@ const UNCLIPPED: &str = r#"<!doctype html><html><head><style>html{background:#00
 div{width:0;height:0;overflow:hidden}video{position:absolute;left:0;top:0;width:320px;height:180px}</style></head>
 <body><div><video src="/assets/steps.mp4" muted data-start="0.2" data-duration="5"></video></div></body></html>"#;
 
-/// Drawn while the page loads, hidden by the scene's own code from frame 0 on, shown from frame `START` on.
+/// Drawn while the page loads, hidden by the scene's own code from frame 0 on, shown from frame `START` on. `onSeek`
+/// calls its function once when it is registered, which is during the load: that call leaves the video alone.
 const HIDDEN_BY_CODE: &str = r#"<!doctype html><html><head><style>html,body{margin:0;background:#000}
 video{position:absolute;left:0;top:0;width:320px;height:180px}</style></head>
 <body><video src="/assets/steps.mp4" muted data-duration="5"></video>
-<script>__mosio.onSeek((t, f) => { document.querySelector("video").style.opacity = f < 6 ? 0 : 1; });</script></body></html>"#;
+<script>
+let calls = 0;
+__mosio.onSeek((t, f) => { if (calls++) document.querySelector("video").style.opacity = f < 6 ? 0 : 1; });
+</script></body></html>"#;
 
 /// Videos that show nothing next to one that does, and that no frame may wait for: a file with sound only, an element
 /// that is not displayed, one without a size, and one that leaves the page once it was seeked.
