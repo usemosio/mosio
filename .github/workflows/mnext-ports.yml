@@ -168,18 +168,30 @@ jobs:
           ls -l ports/out
           [ -z "$failed" ]
 
-      - name: ANGLE
-        continue-on-error: true
+      - name: The newest ANGLE of mnext-angle
+        id: angle
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=mnext-angle-${{ matrix.name }}&per_page=50" --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last | .id')
-          mkdir -p ports/angle
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > ports/angle.zip
-          unzip -q ports/angle.zip -d ports/angle
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=mnext-angle-${{ matrix.name }}&per_page=50" --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last | .workflow_run.id // empty')
+          echo "run $run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.angle.outputs.run != ''
+        with:
+          name: mnext-angle-${{ matrix.name }}
+          run-id: ${{ steps.angle.outputs.run }}
+          github-token: ${{ github.token }}
+          path: experiments/mnext/ports/angle
+
+      - name: ANGLE beside the program
+        if: steps.angle.outputs.run != ''
+        run: |
           cd ports/angle
           { sha256sum -c SHA256SUMS 2>/dev/null || shasum -a 256 -c SHA256SUMS; }
           cat REVISIONS
+          rm -rf ../../target/release/gl
           cp -R gl ../../target/release/gl
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -196,7 +208,7 @@ jobs:
           mkdir -p ports/shell
           if [ "$RUNNER_OS" = macOS ]; then p=mac-arm64; else p=win64; fi
           curl -fsSL -o ports/shell.zip "$(node -p "JSON.parse(fs.readFileSync('../../toolchain.lock.json')).chrome_headless_shell.platforms['$p'].url")"
-          unzip -q ports/shell.zip -d ports/shell
+          python3 -m zipfile -e ports/shell.zip ports/shell
           find ports/shell /Applications "/c/Program Files" "/c/Program Files (x86)" \( -iname 'libGLESv2*' -o -iname 'libEGL*' \) 2>/dev/null > ports/found.txt || true
           while read -r f; do ls -l "$f"; done < ports/found.txt
           while read -r f; do dirname "$f"; done < ports/found.txt | sort -u | while read -r d; do
@@ -212,6 +224,11 @@ jobs:
           ls -l target/release/gl
           mkdir -p ports/out
           failed=
+          one="target/release/mnext ports/webgl/s13_gl2/scenes/s.html --project ports/webgl/s13_gl2 --lib ports/webgl/lib --size 1080x1920 --fps 30 --frames 90 --out ports/one.mp4"
+          if [ "$RUNNER_OS" = macOS ]; then
+            lldb -b -o run -k 'thread backtrace all' -k 'register read' -k 'disassemble -p -c 8' -k quit -- $one < /dev/null 2>&1 | tail -150 | cut -c1-400 || true
+          fi
+          MNEXT_GL_TRACE=1 $one 2>&1 | tail -25 | cut -c1-600 || true
           render() { # <page> <name of the output> [options]
             local dir=ports/webgl/$1 name=$2 mp4=ports/out/$2.mp4; shift 2
             local log=ports/$name.txt want got moving low high
