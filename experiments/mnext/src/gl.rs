@@ -197,7 +197,12 @@ impl Driver {
             (self.egl.MakeCurrent)(self.dpy, surf, surf, egl);
             self.current = u32::MAX;
             let get = self.egl.GetProcAddress;
-            let iface = skia_safe::gpu::gl::Interface::new_load_with(|name| { let c = CString::new(name).unwrap(); get(c.as_ptr()) }).ok_or("Skia: no GL interface")?;
+            #[cfg_attr(windows, allow(unused_mut))]
+            let mut iface = skia_safe::gpu::gl::Interface::new_load_with(|name| { let c = CString::new(name).unwrap(); get(c.as_ptr()) }).ok_or("Skia: no GL interface")?;
+            // Blend modes of a card's own (mix-blend-mode): with Mesa's lavapipe what is drawn with one is not there at
+            // all, though the driver says it has them. Without this Skia blends in its shaders, the same on every driver.
+            #[cfg(target_os = "linux")]
+            for e in ["GL_KHR_blend_equation_advanced", "GL_KHR_blend_equation_advanced_coherent"] { iface.extensions_mut().remove(e); }
             let ctx = skia_safe::gpu::direct_contexts::make_gl(iface, None).ok_or("Skia: no GL context")?;
             if std::env::var("MNEXT_GL_INFO").is_ok() { let p = (self.f.GetString)(0x1F01); if !p.is_null() { eprintln!("skia renderer: {}", CStr::from_ptr(p).to_string_lossy()); } }
             Ok(SkiaGl { ctx, egl, surf })
