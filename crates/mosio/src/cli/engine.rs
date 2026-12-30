@@ -43,7 +43,12 @@ fn requested(flag: Option<Engine>, env: Option<&str>) -> Result<Option<Engine>> 
 fn find_binary() -> Option<PathBuf> {
     let path = match std::env::var_os("MOSIO_MNEXT").filter(|v| !v.is_empty()) {
         Some(p) => PathBuf::from(p),
-        None => beside(&std::env::current_exe().ok()?),
+        None => {
+            // beside the real executable first, then beside the path it was started with (someone's own link)
+            let exe = std::env::current_exe().ok()?;
+            let real = beside(&exe);
+            if real.is_file() { real } else { exe.with_file_name(format!("mnext{}", std::env::consts::EXE_SUFFIX)) }
+        }
     };
     std::path::absolute(path).ok().filter(|p| p.is_file())
 }
