@@ -182,7 +182,7 @@ jobs:
         if: matrix.os == 'macos'
         run: |
           cd out/mnext
-          lipo -archs mnext gl/*.dylib
+          file mnext gl/*.dylib
           otool -l mnext | grep -A4 -E 'LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX'
           otool -L mnext
           if otool -L mnext gl/*.dylib | grep '^[[:space:]]' | grep -vE '^[[:space:]]+(/usr/lib/|/System/Library/|\./lib(EGL|GLESv2)\.dylib)'; then echo "::error::a library outside macOS"; exit 1; fi
