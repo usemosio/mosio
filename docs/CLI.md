@@ -81,8 +81,7 @@ Used by `frames`, `plan`, `render`, `preview`, `inspect`, `inspect3d`, and `medi
 
 `mosio render` draws the video with mnext, the renderer without a browser (`experiments/mnext`), wherever its program
 is installed: `$MOSIO_MNEXT`, else `mnext` next to the `mosio` executable. That is `--engine auto`, the default.
-The packages for Linux x64, macOS and Windows x64 carry it, with the libraries it draws WebGL with. On Windows it draws
-with one worker, whatever `--workers` says.
+The packages for Linux x64, macOS and Windows x64 carry it, with the libraries it draws WebGL with.
 `--engine chromium` renders with Chromium whatever is installed. mnext runs the page's scripts in its own process,
 without the browser's sandbox: where a sandbox is required (`--sandbox`), Chromium renders. A project can not choose
 the engine.

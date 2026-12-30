@@ -219,8 +219,6 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
         Some(n) => (n.max(1), String::new()),
         None => export::scene_workers(None, units, cpus, export::available_mb().map(|m| m as u64), per_worker),
     };
-    // mnext on Windows draws with one, whatever it is asked for: the result says so
-    let workers = if cfg!(windows) { 1 } else { workers };
     // what each scene's page may read: the list Chromium's pages are held to
     let mut reads = serde_json::Map::new();
     for s in &j.p.scenes {

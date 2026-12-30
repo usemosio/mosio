@@ -4,6 +4,10 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+
+- **mnext renders with several workers on Windows too**, chosen as on macOS and Linux; before, it always used one there.
+
 ## [0.2.1] - 2026-12-30
 
 ### Added
