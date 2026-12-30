@@ -11,6 +11,8 @@
 # Files a case shares with others are in tests/blobs under their hash (assets.tsv says where they go); a
 # video over 1 MB or a system font is not in the repository and its cases are skipped.
 cd "$(dirname "$0")"; HERE=$PWD
+# (Linux: not on a graphics card, whose pictures and times are its own; tests/gpu.sh is for that)
+[ "$(uname)" != Linux ] || export MNEXT_GL_DEVICE=${MNEXT_GL_DEVICE:-cpu}
 UPDATE=; [ "$1" = --update ] && { UPDATE=1; shift; }
 export FILTER=${1:-} HERE MOSIO=${MOSIO:-mosio} MNEXT=${MNEXT:-$HERE/../target/release/mnext}
 mkdir -p .refpng .work

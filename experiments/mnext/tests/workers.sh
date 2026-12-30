@@ -9,6 +9,8 @@
 #   MNEXT=<mnext binary>  WORK=<directory for the videos>
 # FFmpeg on PATH; node reads the reports.
 cd "$(dirname "$0")/.." || exit 1
+# (Linux: not on a graphics card, whose pictures and times are its own; tests/gpu.sh is for that)
+[ "$(uname)" != Linux ] || export MNEXT_GL_DEVICE=${MNEXT_GL_DEVICE:-cpu}
 LIB=$1; shift
 MNEXT=${MNEXT:-target/release/mnext}
 # (a space in every path, on purpose)
