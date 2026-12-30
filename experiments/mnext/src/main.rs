@@ -1201,11 +1201,9 @@ fn main() {
     run(scope, include_str!("browser.js"), "browser");
     let t_js = Instant::now();
     run(scope, "__idGlobals()", "ids");
-    // mnext: web fonts come in for a script that Chromium waits for (a file asked for after the body began, a module),
-    // for `document.fonts.ready` and before `load`; an inline script sees the fallback fonts (see `hold_fonts`)
-    let head = &html[..html.find("<body").unwrap_or(0)];
-    for (name, src, module) in scripts(&html, &files) { if !name.starts_with("/_lib/") { note_history(&src); } if module || !(name == "inline" || head.contains(&name)) { run(scope, "__fontsIn()", "fonts"); } if !name.starts_with("/_lib/") && (names(&src, "transition") || names(&src, "animation") || src.contains(".animate(")) { TIMED.store(true, std::sync::atomic::Ordering::Relaxed); } if module { run_module(scope, &src, &name); } else { run(scope, &src, &name); } }
-    run(scope, "__fontsIn()", "fonts");
+    // mnext: the page's scripts see the fallback fonts; the web fonts come in after `DOMContentLoaded` (see `__faces`)
+    for (name, src, module) in scripts(&html, &files) { if !name.starts_with("/_lib/") { note_history(&src); } if !name.starts_with("/_lib/") && (names(&src, "transition") || names(&src, "animation") || src.contains(".animate(")) { TIMED.store(true, std::sync::atomic::Ordering::Relaxed); } if module { run_module(scope, &src, &name); } else { run(scope, &src, &name); } }
+    // (which brings the web fonts in, after `DOMContentLoaded`)
     run(scope, "__fireLoad()", "load");
     let ops = run(scope, "__flush()", "flush");
     st().apply(&ops);

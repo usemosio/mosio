@@ -147,11 +147,52 @@
     if (c.some((v) => v[0] < 0 || v[1] < 0) || l.length < 1 || l.length > 4) throw new RangeError("Failed to execute 'roundRect': radius is negative or there are not 1 to 4 radii");
     const [a, b = a, d = a, e = b] = c; return [a, b, d, e];
   };
-  const early = new Set(), first = new Set();
-  g.__hooks.push(() => { if (g.__loading) return; for (const cx of early) if (cx.__earlyText && cx.canvas.__id >= 0) unsup('canvas: text drawn while the page loads, before it waited for its fonts (document.fonts.ready), and not drawn again: Chromium shows it in a font of the machine'); early.clear(); });
-  // and what that first frame's text is not wiped by stays under what is drawn later
-  g.__hooks.push(() => { if (g.__loading) return; for (const cx of first) if (!cx.__wiped && cx.canvas.__id >= 0 && webFont(cx.__font0)) unsup('canvas: text on a canvas the first frame does not wipe, in a page with web fonts: Chromium draws it once before the fonts come in and it stays'); first.clear(); });
-  const webFont = (font) => { const f = font.toLowerCase(); return [...document.querySelectorAll('style')].some((s) => [...s.textContent.matchAll(/@font-face\s*\{[^}]*?font-family\s*:\s*["']?([^"';}]+)/g)].some((m) => f.includes(m[1].trim().toLowerCase()))); };
+  // Chromium asks for the file of an @font-face rule when text first uses it, and never waits for it: until the file is
+  // there the text is drawn and measured in the next family of the list. What comes in when, in the pinned Chromium
+  // under Mosio's runtime: nothing while the scripts of the page run (nor in the microtasks after them); a data: URL
+  // before DOMContentLoaded, a file after it; both before `load`, if they were asked for by then; every face the page
+  // has once `load` is over. `document.fonts.load()` resolves when the faces it names are in, `document.fonts.ready`
+  // when those asked for are (at once when none was).
+  let faces = null, over = false; const waits = [], late = [];
+  const known = () => { if (faces) return faces; faces = [];
+    for (const s of document.querySelectorAll('style')) for (const [, rule] of s.textContent.matchAll(/@font-face\s*\{([^}]*)\}/g)) {
+      const get = (n) => { const m = rule.match(new RegExp('(?:^|[;\\s])' + n + '\\s*:\\s*((?:"[^"]*"|\'[^\']*\'|\\([^)]*\\)|[^;"\'(])+)', 'i')); return m ? m[1].trim() : ''; };
+      const w = (get('font-weight') || '400').replace(/normal/g, '400').replace(/bold/g, '700').split(/\s+/).map(Number);
+      faces.push({ family: bare(get('font-family')), low: w[0], high: w[1] ?? w[0], italic: /italic|oblique/i.test(get('font-style')), data: /^[^,]*url\(\s*["']?data:/i.test(get('src')), asked: false, there: false }); }
+    return faces; };
+  const bare = (f) => f.trim().replace(/^["']|["']$/g, '').toLowerCase();
+  const FONT = /^(.*?)(\d*\.?\d+(?:px|pt|em|rem|%|vw|vh)\S*)\s+(.+)$/i;
+  // the face of a family that text of this weight and style takes
+  const faceOf = (family, weight, italic) => {
+    const far = (f) => (weight >= f.low && weight <= f.high ? 0 : weight < 400 ? (f.high < weight ? weight - f.high : 1e4 + f.low) : weight > 500 ? (f.low > weight ? f.low - weight : 1e4 - f.high)
+      : f.low > weight && f.low <= 500 ? f.low - weight : f.high < weight ? 1e3 + weight - f.high : 1e4 + f.low);
+    return known().filter((f) => f.family === family).sort((a, b) => (a.italic !== italic) - (b.italic !== italic) || far(a) - far(b))[0]; };
+  const shorthand = (font) => { const m = FONT.exec(font.trim()); if (!m) return null;
+    const w = /(?:^|\s)(\d+|bold)(?=\s|$)/i.exec(m[1]); return { head: m[1] + m[2], weight: w ? (/bold/i.test(w[1]) ? 700 : +w[1]) : 400, italic: /italic|oblique/i.test(m[1]), list: m[3].match(/"[^"]*"|'[^']*'|[^,]+/g) || [] }; };
+  // the font this text is drawn in now: `font` without the families that are not there yet, which are asked for
+  const nowFont = (font) => { if (over || !known().length) return font;
+    const p = shorthand(font); if (!p) return font;
+    const left = p.list.filter((f) => { const face = f.trim() && faceOf(bare(f), p.weight, p.italic); if (!face) return !!f.trim(); face.asked = true; return face.there; });
+    return left.length === p.list.filter((f) => f.trim()).length ? font : p.head + ' ' + [...left, 'serif'].join(', '); };
+  // the faces the text of the document is in, which its layout asks for
+  const laidOut = () => { const seen = new Set(), all = known(); if (!all.length) return;
+    for (const e of document.querySelectorAll('body, body *')) { if (![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue;
+      const c = getComputedStyle(e), key = c.fontFamily + '|' + c.fontWeight + '|' + c.fontStyle; if (seen.has(key)) continue; seen.add(key);
+      for (const f of c.fontFamily.split(',')) { const face = faceOf(bare(f), +c.fontWeight || 400, c.fontStyle !== 'normal'); if (face) { face.asked = true; break; } } } };
+  g.__faces = {
+    // `fonts.load(font)`, or `fonts.ready` without one: the promise is kept once those faces are in, which is after
+    // DOMContentLoaded, and `ready` after `load` (see `come`)
+    wait(font) { if (over) return Promise.resolve(); let mine;
+      if (font === undefined) { laidOut(); mine = known().filter((f) => f.asked && !f.there); }
+      else { const p = shorthand(String(font)); mine = p ? p.list.map((f) => faceOf(bare(f), p.weight, p.italic)).filter((f) => f && !f.there) : []; for (const f of mine) f.asked = true; }
+      return mine.length ? new Promise((done) => (font === undefined ? late : waits).push(() => { for (const f of mine) f.there = true; done(); })) : Promise.resolve(); },
+    // `fonts.check(font)`: whether every @font-face it names is in (it asks for none)
+    check(font) { if (over) return true; const p = shorthand(String(font)); return !p || p.list.every((f) => { const face = faceOf(bare(f), p.weight, p.italic); return !face || face.there; }); },
+    status() { if (over) return 'loaded'; laidOut(); return known().some((f) => f.asked && !f.there) ? 'loading' : 'loaded'; },
+    come() { for (const f of [...waits.splice(0), ...(over ? late.splice(0) : [])]) f(); },
+    data() { for (const f of known()) if (f.asked && f.data) f.there = true; },
+    asked() { laidOut(); for (const f of known()) if (f.asked) f.there = true; },
+    all() { over = true; } };
   class CanvasRenderingContext2D {
     constructor(canvas) {
       this.canvas = canvas; this.__cid = nextId++; this.__buf = new Float64Array(16384); this.__n = 0; this.__strs = []; this.__smap = new Map(); this.__stack = [];
@@ -161,7 +202,7 @@
       this.__first = { ...this.__v };
       contexts.push(this);
       // not to be seen by `for in`: a library (p5) copies what it finds on a context and writes it back after a resize
-      this.__node = undefined; this.__earlyText = false; this.__opaque = false; this.__wiped = false; this.__text0 = false; this.__font0 = '';
+      this.__node = undefined; this.__opaque = false;
       for (const k of Object.keys(this)) if (k.startsWith('__')) Object.defineProperty(this, k, { enumerable: false });
     }
     // ctx.reset(), and what setting the canvas's width or height does
@@ -170,9 +211,7 @@
       const i = this.getTransform().inverse(), W = this.canvas.width, H = this.canvas.height;
       return [[0, 0], [W, 0], [0, H], [W, H]].every(([px, py]) => { const p = i.transformPoint({ x: px, y: py }); return p.x >= Math.min(x, x + w) - 0.5 && p.x <= Math.max(x, x + w) + 0.5 && p.y >= Math.min(y, y + h) - 0.5 && p.y <= Math.max(y, y + h) + 0.5; });
     }
-    // text drawn early is gone only when something later is drawn over the whole canvas: Chromium keeps the rest
-    __over(x, y, w, h) { if (!g.__loading && (this.__earlyText || (g.__f === 0 && !this.__wiped)) && this.__covers(x, y, w, h)) { this.__earlyText = false; this.__wiped = true; } }
-    reset() { this.__earlyText = false; this.__wiped = true; this.__v = { ...this.__first, dash: [] }; this.__stack = []; this.__p(8); if (this.__opaque) this.__p(9); }
+    reset() { this.__v = { ...this.__first, dash: [] }; this.__stack = []; this.__p(8); if (this.__opaque) this.__p(9); }
     isContextLost() { return false; }
     __p(...a) { if (this.__n + a.length > this.__buf.length) this.__flush(); for (let i = 0; i < a.length; i++) this.__buf[this.__n++] = a[i]; }
     // (a string's number is good until the next flush: flush first where the call it goes into would not fit)
@@ -208,20 +247,15 @@
     isPointInPath(...a) { return this.__hit(a, false); } isPointInStroke(...a) { return this.__hit(a, true); }
     __hit(a, stroke) { const path = a[0] instanceof Path2D ? a.shift() : null; return this.__with(path, () => { this.__flush(); return host('inpath', this.__cid, +a[0], +a[1], a[2] === 'evenodd', stroke) === '1'; }); }
     getTransform() { this.__flush(); return new DOMMatrix(host('matrix', this.__cid).split(',').map(Number)); }
-    fillRect(x, y, w, h) { this.__over(x, y, w, h); this.__p(33, x, y, w, h); } strokeRect(x, y, w, h) { this.__p(34, x, y, w, h); } clearRect(x, y, w, h) { this.__over(x, y, w, h); this.__p(35, x, y, w, h); }
-    // Chromium fetches a web font when it is first used: text drawn while the page loads, by a page that has not waited
-    // for its fonts, is in a fallback font there and in the page's font here. It matters when that drawing is what a
-    // frame shows: the canvas is in the page and nothing was drawn on it again by the end of the first frame.
-    __early() {
-      if (g.__loading && !g.__fontsAsked) { this.__earlyText = true; early.add(this); }
-      // Chromium also plays the timeline's first frame before the page's fonts have come in
-      else if (!g.__loading && g.__f === 0 && !this.__text0 && webFont(this.__v.font)) { this.__text0 = true; this.__font0 = this.__v.font; first.add(this); }
-    }
+    fillRect(x, y, w, h) { this.__p(33, x, y, w, h); } strokeRect(x, y, w, h) { this.__p(34, x, y, w, h); } clearRect(x, y, w, h) { this.__p(35, x, y, w, h); }
+    // the font is settled when text is first drawn after it was set, and stays that until it is set again
+    __early() { const v = this.__v; if (v.__in === undefined) { v.__in = nowFont(v.font); if (v.__in !== v.font) this.__p(55, this.__s(v.__in)); } }
     fillText(t, x, y, m) { this.__early(); this.__p(70, this.__s(String(t)), x, y, m === undefined ? -1 : m); } strokeText(t, x, y, m) { this.__early(); this.__p(71, this.__s(String(t)), x, y, m === undefined ? -1 : m); }
     measureText(t) {
-      // before the page has waited for its fonts, Chromium measures in a font of the machine, not in the web font
-      if (g.__loading && !g.__fontsAsked && webFont(this.__v.font)) unsup('canvas measureText of a web font while the page loads, before it waited for its fonts (document.fonts.ready): Chromium measures a font of the machine');
+      const v = this.__v, was = v.__in ?? v.font, now = nowFont(v.font);
+      if (now !== was) this.__p(55, this.__s(now));
       this.__flush(); const m = host('measure', this.__cid, String(t)).split(',').map(Number);
+      if (now !== was) this.__p(55, this.__s(was));
       return { width: m[0], actualBoundingBoxLeft: m[1], actualBoundingBoxRight: m[2], actualBoundingBoxAscent: m[3], actualBoundingBoxDescent: m[4], fontBoundingBoxAscent: m[5], fontBoundingBoxDescent: m[6], hangingBaseline: m[7], alphabeticBaseline: m[8], ideographicBaseline: m[9] }; }
     createLinearGradient(a, b, c, d) { const id = nextGrad++; this.__p(60, id, a, b, c, d); return new CanvasGradient(this, id); }
     createRadialGradient(a, b, c, d, e, f) { const id = nextGrad++; this.__p(61, id, a, b, c, d, e, f); return new CanvasGradient(this, id); }
@@ -248,7 +282,6 @@
     drawImage(img, ...a) {
       const src = this.__source(img);
       if (!src) return g.__mediaSource && g.__mediaSource.empty(img) ? undefined : unsup('drawImage of something other than a canvas, an image or a video');
-      if (this.__earlyText || (g.__f === 0 && !this.__wiped)) { const d = a.length === 8 ? a.slice(4) : a.length === 4 ? a : [a[0], a[1], src.w, src.h]; this.__over(...d); }
       // 80: another 2D canvas (or this one); 81: an image or the frame a video is at
       const op = src.canvas ? 80 : 81, { id, w, h } = src;
       if (a.length === 2) this.__p(op, id, 0, 0, w, h, a[0], a[1], w, h); else if (a.length === 4) this.__p(op, id, 0, 0, w, h, ...a); else this.__p(op, id, ...a);
@@ -271,7 +304,7 @@
         for (let r = 0; r < dh; r++) part.set(data.subarray(((dy + r) * w + dx) * 4, ((dy + r) * w + dx + dw) * 4), r * dw * 4);
         x = Math.trunc(x) + dx; y = Math.trunc(y) + dy; w = dw; h = dh; data = part;
       }
-      if (!g.__loading && x <= 0 && y <= 0 && x + w >= this.canvas.width && y + h >= this.canvas.height) { this.__earlyText = false; if (g.__f === 0) this.__wiped = true; }
+      
       host('put', this.__cid, x, y, w, h, data);
     }
     createImageData(w, h) { return typeof w === 'object' ? new ImageData(w.width, w.height) : new ImageData(w, h); }
@@ -292,7 +325,7 @@
   const OPS = ['source-over', 'source-in', 'source-out', 'source-atop', 'destination-over', 'destination-in', 'destination-out', 'destination-atop', 'lighter', 'copy', 'xor', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
   prop('globalCompositeOperation', (cx, v) => (OPS.includes(v) ? cx.__p(51, cx.__s(v)) : false));
   prop('shadowOffsetX', (cx, v) => cx.__p(54, +v, cx.__v.shadowOffsetY)); prop('shadowOffsetY', (cx, v) => cx.__p(54, cx.__v.shadowOffsetX, +v));
-  prop('font', (cx, v) => cx.__p(55, cx.__s(String(v)))); prop('textAlign', (cx, v) => (v in ALIGN ? cx.__p(56, ALIGN[v]) : false)); prop('textBaseline', (cx, v) => (v in BASE ? cx.__p(57, BASE[v]) : false));
+  prop('font', (cx, v) => { cx.__v.__in = undefined; return cx.__p(55, cx.__s(String(v))); }); prop('textAlign', (cx, v) => (v in ALIGN ? cx.__p(56, ALIGN[v]) : false)); prop('textBaseline', (cx, v) => (v in BASE ? cx.__p(57, BASE[v]) : false));
   const QUALITY = { low: 0, medium: 1, high: 2 };
   prop('imageSmoothingEnabled', (cx, v) => { cx.__p(68, v ? 1 : 0, QUALITY[cx.__v.imageSmoothingQuality]); cx.__v.imageSmoothingEnabled = !!v; return false; });
   prop('imageSmoothingQuality', (cx, v) => (v in QUALITY ? cx.__p(68, cx.__v.imageSmoothingEnabled ? 1 : 0, QUALITY[v]) : false));

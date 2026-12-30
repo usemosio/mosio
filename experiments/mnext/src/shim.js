@@ -103,7 +103,7 @@
     scrollTo(x, y) { const o = typeof x === 'object' && x ? x : { left: x, top: y }, at = this.__scrolled(); if (o.behavior === 'smooth') unsup('scroll: smooth scrolling (it jumps to the place here)');
       // Chromium keeps what is in view in place when a web font comes in and moves the text (scroll anchoring): a place
       // scrolled to while the page loads, by a page that has not waited for its fonts, ends up somewhere else there.
-      if (g.__loading && !g.__fontsAsked && ((o.left ?? at[0]) || (o.top ?? at[1]))) earlyScroll.add(this); else earlyScroll.delete(this);
+      if (g.__loading && !g.__fontsAsked && (Math.round(o.left ?? at[0]) || Math.round(o.top ?? at[1]))) earlyScroll.add(this); else earlyScroll.delete(this);
       if (this.__id >= 0) H('scroll', this.__id, (o.left ?? at[0]) + ',' + (o.top ?? at[1])); }
     scroll(x, y) { this.scrollTo(x, y); } scrollBy(x, y) { const o = typeof x === 'object' && x ? x : { left: x, top: y }, at = this.__scrolled(); this.scrollTo({ left: at[0] + (o.left || 0), top: at[1] + (o.top || 0), behavior: o.behavior }); }
     scrollIntoView() { unsup('scroll: scrollIntoView'); }
@@ -359,7 +359,7 @@
     getElementById(id) { return root().querySelector('[id="' + String(id).replace(/"/g, '\\"') + '"]'); },
     querySelector(s) { return root().querySelector(s); }, querySelectorAll(s) { const r = root(); return (r.matches(s) ? [r] : []).concat(r.querySelectorAll(s)); },
     getElementsByTagName(t) { return root().querySelectorAll(t); }, getElementsByClassName(c) { return root().getElementsByClassName(c); },
-    addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; }, getAnimations() { return [...running]; }, timeline: { get currentTime() { return now; } }, fonts: { get ready() { g.__fontsAsked = true; return Promise.resolve().then(() => (g.__fontsIn(), this)); }, load: () => { g.__fontsAsked = true; return Promise.resolve().then(() => (g.__fontsIn(), [])); }, check: () => true, addEventListener() {}, forEach() {}, [Symbol.iterator]: function* () {} },
+    addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; }, getAnimations() { return [...running]; }, timeline: { get currentTime() { return now; } }, fonts: { get ready() { g.__fontsAsked = true; return g.__faces.wait().then(() => this); }, load: (font) => { g.__fontsAsked = true; return g.__faces.wait(font).then(() => []); }, check: (font) => g.__faces.check(font), get status() { return g.__faces.status(); }, addEventListener() {}, forEach() {}, [Symbol.iterator]: function* () {} },
   };
   // a computed transform is a list of functions in Stylo and a matrix in a browser
   const toMatrix = (s) => {
@@ -450,15 +450,18 @@
   // what Mosio and HyperFrames pages register their timelines with
   const tls = [], seekFns = []; g.__hooks = []; g.__before = [];
   g.__hooks.push(() => { if (g.__loading) return; if (earlyScroll.size) unsup('scroll: a place scrolled to while the page loads, before it waited for its fonts (document.fonts.ready), and not scrolled again: Chromium moves it when the fonts come in'); earlyScroll.clear(); });
-  g.__mosio = { timeline(tl) { if (tl && typeof tl.totalTime === 'function' && !tls.includes(tl)) { tl.pause(); tls.push(tl); } return tl; }, onSeek(fn) { if (typeof fn === 'function') { seekFns.push(fn); fn(now / 1000, 0); } },
+  // a timeline is played at 0 where it is registered, as Mosio's runtime does
+  const first = (tl) => { tl.totalTime(1e-7); if (!(tl.totalDuration() > 0) && typeof tl.render === 'function') tl.render(0, true, true); };
+  g.__mosio = { timeline(tl) { if (tl && typeof tl.totalTime === 'function' && !tls.includes(tl)) { tl.pause(); tls.push(tl); if (g.__loading) first(tl); } return tl; }, onSeek(fn) { if (typeof fn === 'function') { seekFns.push(fn); fn(now / 1000, 0); } },
     delayFrame() { return { done() {} }; }, get frame() { return g.__f || 0; }, seed: g.__seed };
   // Math.random as Mosio's runtime seeds it (mulberry32 from the project's seed), so a page draws the same
   // particles here as there, and the same in every run and every worker
   { let s = g.__seed >>> 0;
     Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let x = s; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
-  g.__timelines = g.__timelines || {};
+  { const held = {}, one = (tl) => { g.__mosio.timeline(tl); };
+    Object.defineProperty(g, '__timelines', { configurable: true, get() { return new Proxy(held, { set(o, k, v) { o[k] = v; one(v); return true; } }); }, set(v) { if (v && typeof v === 'object') for (const k of Object.keys(v)) { held[k] = v[k]; one(v[k]); } } }); }
   g.__loading = true;
-  g.__frame = (f, fps) => { g.__loading = false;
+  g.__frame = (f, fps) => { g.__loading = false; g.__faces.all();
     const t = f / fps; now = t * 1000; g.__f = f;
     for (const h of g.__before) h(t, fps);
     for (const k in g.__timelines) g.__mosio.timeline(g.__timelines[k]);
@@ -478,7 +481,8 @@
   }
   // asked about with instanceof; nothing here makes one
   for (const n of ['VideoFrame', 'ImageData']) if (!g[n]) g[n] = class {};
-  g.__flush = () => { for (const h of g.__hooks) h(); return pend(); };
+  // (the first thing done once `load` is over)
+  g.__flush = () => { if (g.__loading) { g.__faces.all(); g.__faces.come(); } for (const h of g.__hooks) h(); return pend(); };
 })(globalThis);
 
 // What a page gets from a browser when it has loaded: the DOMContentLoaded and load events (fired once, after the
@@ -491,7 +495,9 @@
   g.__fireLoad = () => {
     const ev = (t, on) => ({ type: t, target: on, currentTarget: on, bubbles: false, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {} });
     const call = (f, on, e) => typeof f === 'function' ? f.call(on, e) : f.handleEvent(e);
+    g.__faces.data();
     for (const f of L.dcl.splice(0)) call(f, document, ev('DOMContentLoaded', document));
+    g.__fontsIn(); g.__faces.asked(); g.__faces.come();
     for (const f of L.load.splice(0)) call(f, g, ev('load', g));
     if (typeof g.onload === 'function') { const f = g.onload; g.onload = null; f.call(g, ev('load', g)); }
   };
