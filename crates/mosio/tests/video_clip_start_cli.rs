@@ -37,6 +37,18 @@ video{position:absolute;left:240px;top:0;width:240px;height:180px;animation:in 0
 @keyframes in{to{left:0}}</style></head>
 <body><div><video src="/assets/steps.mp4" muted data-duration="5"></video></div></body></html>"#;
 
+/// The wrapper is no containing block of the video, so its `overflow: hidden` (and the body's, which goes to the
+/// viewport) clips nothing: the video shows in full although both boxes are empty.
+const UNCLIPPED: &str = r#"<!doctype html><html><head><style>html{background:#000}body{margin:0;overflow:hidden}
+div{width:0;height:0;overflow:hidden}video{position:absolute;left:0;top:0;width:320px;height:180px}</style></head>
+<body><div><video src="/assets/steps.mp4" muted data-start="0.2" data-duration="5"></video></div></body></html>"#;
+
+/// Drawn while the page loads, hidden by the scene's own code from frame 0 on, shown from frame `START` on.
+const HIDDEN_BY_CODE: &str = r#"<!doctype html><html><head><style>html,body{margin:0;background:#000}
+video{position:absolute;left:0;top:0;width:320px;height:180px}</style></head>
+<body><video src="/assets/steps.mp4" muted data-duration="5"></video>
+<script>__mosio.onSeek((t, f) => { document.querySelector("video").style.opacity = f < 6 ? 0 : 1; });</script></body></html>"#;
+
 #[test]
 fn a_clip_that_starts_mid_scene_shows_every_picture_on_its_frame() {
     shows_every_picture("start", STARTS, START);
@@ -45,6 +57,16 @@ fn a_clip_that_starts_mid_scene_shows_every_picture_on_its_frame() {
 #[test]
 fn a_video_that_enters_the_box_that_clips_it_shows_every_picture_on_its_frame() {
     shows_every_picture("clip", SLIDES_IN, 0);
+}
+
+#[test]
+fn a_clip_inside_a_box_that_does_not_clip_it_shows_every_picture_on_its_frame() {
+    shows_every_picture("unclipped", UNCLIPPED, START);
+}
+
+#[test]
+fn a_video_hidden_by_code_from_the_first_frame_shows_only_when_the_code_shows_it() {
+    shows_every_picture("code", HIDDEN_BY_CODE, 0);
 }
 
 /// Renders `page` and checks every frame: black before `START`, then footage picture `frame - first`.
