@@ -2,13 +2,13 @@
 use crate::page::st;
 use crate::report::NOTES;
 use crate::scripts::run;
-use crate::workers::{HISTORY, PIECES, TIMED, straight};
+use crate::machine::cpu_ms;
+use crate::workers::{HISTORY, TIMED, pieces, straight};
 use crate::{fold, guard, light_x264, still, yuv};
 use anyrender::ImageRenderer;
 use serde_json::{Value, json};
 use std::io::Write;
 use std::process::{Command, Stdio};
-use std::sync::atomic::Ordering::SeqCst;
 use std::time::Instant;
 
 /// Where a frame is drawn: in memory by the processor, or on a texture of the graphics card and read back.
@@ -75,9 +75,15 @@ fn same_patterns(cmds: &mut [anyrender::recording::RenderCommand], seen: &mut Ve
     }
 }
 
+/// How far a range is, for who may want to cut it short: the next frame, what the last one took from its scripts to the
+/// encoder, and what of that a worker that only goes through it spends too.
+pub(crate) struct Step { pub at: u32, pub frame_ms: f64, pub skip_ms: f64 }
+
 /// Renders the frames lo..hi of every range `ranges` hands out, later ones after earlier ones, and encodes each range
-/// with a file into that file. Seeks straight to `lo`: a page's state is a function of its frame.
-pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<(u32, u32, Option<String>)>, w: u32, h: u32, fps: u32, enc_args: &(String, String)) -> Value {
+/// with a file into that file. Seeks straight to `lo`: a page's state is a function of its frame. `cut` is asked after
+/// every frame whether the range is to end earlier than was said. `Null` when this process shares the video with workers
+/// it started and the pieces do not fit together: then all of it is drawn again.
+pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<(u32, u32, Option<String>)>, cut: &mut dyn FnMut(Step) -> Option<u32>, w: u32, h: u32, fps: u32, enc_args: &(String, String)) -> Value {
     let scale = st().scale;
     // the size drawn at: even, as the encoder wants
     let (rw, rh) = if scale == 1.0 { (w, h) } else { ((((w as f64 * scale) as u32 + 1) & !1).max(2), (((h as f64 * scale) as u32 + 1) & !1).max(2)) };
@@ -118,13 +124,15 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
     let mut guard = arg("--guard").map(|d| guard::Guard::open(std::path::Path::new(&d), arg("--guard-min").and_then(|v| v.parse().ok()).unwrap_or(0.97), arg("--guard-min-part").and_then(|v| v.parse().ok()).unwrap_or(0.8)))
         .and_then(|g| g.map_err(|e| st().unsup.push(format!("guard: {e}"))).ok());
     let resolve0 = st().resolve_ms;
-    let busy = Instant::now();
+    let (busy, cpu0) = (Instant::now(), cpu_ms());
     // how many frames the page has been through, and the encoders that may still be writing
     let (mut done, mut encoders): (u32, std::collections::VecDeque<std::process::Child>) = (0, Default::default());
     let mut t_skip = 0.0;
-    let seams = PIECES.get().filter(|p| !p.seams.is_empty());
+    let frames: u32 = arg("--frames").map(|v| v.parse().unwrap()).unwrap_or(60);
+    // (there may be no table yet: a range that is cut short starts one)
+    let seams = || pieces().filter(|p| p.look);
     let mut next = ranges();
-    while let Some((lo, hi, out)) = next.take() {
+    while let Some((lo, mut hi, out)) = next.take() {
     let t = Instant::now();
     let history = HISTORY.load(std::sync::atomic::Ordering::Relaxed);
     let jumped = lo != done;
@@ -147,26 +155,30 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
     t_skip += t.elapsed().as_secs_f64() * 1e3;
     done = hi;
     let mut enc: Option<std::process::Child> = None;
-    for f in lo..=hi {
+    let mut f = lo;
+    while f <= hi {
+        let seams = seams();
         if f == hi {
             next = ranges();
             // the frame after the piece, to compare; not where this worker goes on with it
-            if seams.is_none_or(|p| f as usize * 2 >= p.seams.len()) || next.as_ref().is_some_and(|n| n.0 == hi) { break; }
+            if seams.is_none() || f >= frames || next.as_ref().is_some_and(|n| n.0 == hi) { break; }
             done = hi + 1;
         }
-        if seams.is_some_and(|p| p.bad.load(SeqCst) != 0) {
+        if seams.as_ref().is_some_and(|p| p.bad()) {
             // what the workers make is thrown away (see where they are started)
             for mut e in enc.take().into_iter().chain(encoders.drain(..)) { let _ = e.kill(); let _ = e.wait(); }
+            if arg("--range").is_none() { return Value::Null; }
             unsafe { libc::_exit(7) }
         }
-        let t0 = Instant::now();
+        let (t0, resolved) = (Instant::now(), st().resolve_ms);
         let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
         let st = st();
         st.apply(&ops);
         st.step(f as f64 / fps as f64);
             st.animate(f, fps);
         st.show_canvases();
-        t_script += t0.elapsed().as_secs_f64() * 1e3;
+        let script_ms = t0.elapsed().as_secs_f64() * 1e3;
+        t_script += script_ms;
         if st.dirty || st.redraw || f == lo {
             st.inspect();
             st.redraw = false;
@@ -254,12 +266,12 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
             t_paint += t2.elapsed().as_secs_f64() * 1e3;
             drawn += 1;
         }
-        if let Some(p) = seams.filter(|_| f == hi || f == lo && jumped) { p.seam(f, f == lo && jumped, &buf); }
-        if f == hi { continue; }
+        if let Some(p) = seams.as_ref().filter(|_| f == hi || f == lo && jumped) { p.seam(f, f == lo && jumped, &buf); }
+        if f == hi { break; }
         if let Some(g) = guard.as_mut() { if let Err(e) = g.frame(f, &buf, w, h) { st.unsup.push(e); } }
         let t3 = Instant::now();
-        if let Some((_, _, dir)) = edges.as_ref().filter(|e| f < e.0 || f >= e.1) { std::fs::write(format!("{dir}/{f}.bgra"), &buf).unwrap(); continue; }
-        if let Some(out) = out.as_deref() {
+        if let Some((_, _, dir)) = edges.as_ref().filter(|e| f < e.0 || f >= e.1) { std::fs::write(format!("{dir}/{f}.bgra"), &buf).unwrap(); }
+        else if let Some(out) = out.as_deref() {
             if direct {
                 match &stale { Some(rects) => yuv::update(&buf, rw as usize, rh as usize, rects, &mut planes), None => yuv::from_bgra(&buf, rw as usize, rh as usize, &mut planes) }
                 if how == "check" {
@@ -271,6 +283,10 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
             enc.get_or_insert_with(|| encoder(out)).stdin.as_mut().unwrap().write_all(if direct { &planes } else { &buf }).unwrap();
         }
         t_enc += t3.elapsed().as_secs_f64() * 1e3;
+        f += 1;
+        // a page with WebGL or WebGPU jumps over the frames before a range (see above)
+        let skip_ms = if settle { script_ms + st.resolve_ms - resolved } else if st.driver.is_none() && st.gpu.is_none() { script_ms } else { 0.0 };
+        if f < hi { if let Some(end) = cut(Step { at: f, frame_ms: t0.elapsed().as_secs_f64() * 1e3, skip_ms }) { hi = end.clamp(f, hi); done = hi; } }
     }
     // this range's encoder finishes while the next range is drawn
     let t3 = Instant::now();
@@ -282,6 +298,6 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
     for mut e in encoders { e.wait().unwrap(); }
     t_enc += t3.elapsed().as_secs_f64() * 1e3;
     let _ = st().blocking();
-    json!({ "preroll_ms": t_skip, "busy_ms": busy.elapsed().as_secs_f64() * 1e3, "guard": guard.map(|g| g.seen).unwrap_or_default(), "notes": *NOTES.lock().unwrap(), "webgpu_ms": st().gpu.as_ref().map(|g| g.ms).unwrap_or(0.0), "unsupported": st().unsup, "check_ms": st().check.ms, "drawn": drawn, "script_ms": t_script, "resolve_ms": st().resolve_ms - resolve0, "paint_ms": t_paint, "encode_ms": t_enc, "canvas_ms": st().canvas_ms, "media_ms": st().media_ms,
+    json!({ "preroll_ms": t_skip, "busy_ms": busy.elapsed().as_secs_f64() * 1e3, "cpu_ms": cpu_ms() - cpu0, "guard": guard.map(|g| g.seen).unwrap_or_default(), "notes": *NOTES.lock().unwrap(), "webgpu_ms": st().gpu.as_ref().map(|g| g.ms).unwrap_or(0.0), "unsupported": st().unsup, "check_ms": st().check.ms, "drawn": drawn, "script_ms": t_script, "resolve_ms": st().resolve_ms - resolve0, "paint_ms": t_paint, "encode_ms": t_enc, "canvas_ms": st().canvas_ms, "media_ms": st().media_ms,
         "held_frames": held, "part_frames": part_frames, "part_share": if part_frames > 0 { part_pixels / part_frames as f64 } else { 0.0 }, "part_bad": part_bad, "still_frames": still_frames, "still_built": still_built, "still_share": if all_cmds > 0 { still_cmds as f64 / all_cmds as f64 } else { 0.0 } })
 }

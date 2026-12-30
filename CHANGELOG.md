@@ -9,6 +9,12 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 - **mnext runs pages that use `DOMParser`** (SVG loaders, icon sets, d3), `XMLSerializer`, `createHTMLDocument` and
   `createContextualFragment` instead of leaving them to Chromium.
 
+### Changed
+
+- **mnext renders with several workers on Windows too**; before, it always used one there. On Windows and macOS, and for
+  WebGL on Linux, `mosio render` without `--workers` starts others only when the first frames show that it pays: a short
+  video is drawn by one. `--workers N` is N, as before.
+
 ### Fixed
 
 - **The Windows programs start on a Windows without the Visual C++ redistributable.** Nothing has to be installed first.

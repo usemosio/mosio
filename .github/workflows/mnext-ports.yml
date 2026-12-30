@@ -1,7 +1,8 @@
 # Builds the mnext experiment (experiments/mnext) on macOS (Apple silicon) and Windows (x64) and renders five small
 # pages of its test suite there: three with no WebGL and no font of their own, and two that draw with WebGL. The videos
 # and one frame of each are kept as an artifact to look at. Checked by itself: the number of frames, and for the WebGL
-# pages that the picture is not blank and moves; how close they come to Chromium's is only printed.
+# pages that the picture is not blank and moves; how close they come to Chromium's is only printed. Then
+# tests/workers.sh: pages rendered with several workers have to have the frames they have with one.
 # WebGL is drawn with the newest ANGLE that the workflow mnext-angle built for the system (kept for 30 days: when there
 # is none any more, run that workflow first).
 # GitHub's own runners, and never for a pull request.
@@ -235,6 +236,48 @@ jobs:
             [ "$RUNNER_OS" = macOS ] || MNEXT_GL_DEVICE=cpu render "${page##*/}" "${page##*/}-warp"
           done
           [ -z "$failed" ]
+
+      # tests/workers.sh: identical frames with 1, 3, 4 and an automatic number of workers, and what each page takes
+      - name: The same frames with several workers
+        run: |
+          pages=
+          for page in $WEBGL_PAGES; do pages="$pages ports/webgl/${page##*/}"; done
+          WORK=ports tests/workers.sh ports/webgl/lib $pages
+
+      # Only the mnext that was started is stopped, as Mosio does on a cancel: the ones it started and their FFmpeg have
+      # to go with it. The page of moving cards, made four times as long, keeps four workers busy for over a minute.
+      - name: No worker outlives a render that is stopped
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          function Running { @(Get-Process mnext, ffmpeg -ErrorAction Ignore) }
+          if (Running) { throw 'one is running already' }
+          $page = 'ports/with workers/pages/stopped'
+          Copy-Item -Recurse 'ports/with workers/pages/cards' $page
+          (Get-Content -Raw "$page/mosio.json").Replace('"frames": 900', '"frames": 3600') | Set-Content "$page/mosio.json"
+          if (-not (Select-String -Quiet '"frames": 3600' "$page/mosio.json")) { throw 'the page was not made longer' }
+          $top = Start-Process target/release/mnext.exe -PassThru -NoNewWindow -RedirectStandardOutput ports/stopped.txt -RedirectStandardError ports/stopped.err `
+            -ArgumentList 'project', "`"$page`"", '--out', 'ports/out/stopped.mp4', '--workers', '4', '--lib', 'ports/webgl/lib'
+          $began = Get-Date
+          # the project, its scene and four workers, each with an encoder
+          do {
+            Start-Sleep -Milliseconds 250
+            $all = Running
+            $ready = @($all | Where-Object Name -eq mnext).Count -eq 6 -and @($all | Where-Object Name -eq ffmpeg).Count -ge 4
+          } until ($ready -or $top.HasExited -or ((Get-Date) - $began).TotalSeconds -gt 30)
+          tasklist | findstr /i "mnext ffmpeg"
+          # how many threads each has, and how many of them have done any work to speak of
+          Get-Process mnext, ffmpeg | Format-Table Id, Name, CPU, @{n='Threads'; e={$_.Threads.Count}}, @{n='Busy'; e={@($_.Threads | Where-Object { $_.TotalProcessorTime.TotalSeconds -gt 0.2 }).Count}}
+          Get-CimInstance Win32_Processor | Format-Table Name, NumberOfCores, NumberOfLogicalProcessors
+          if (-not $ready) { Get-Content ports/stopped.err; throw 'not the processes of a render with four workers' }
+          Stop-Process -Id $top.Id -Force
+          "stopped $($top.Id) after $([int]((Get-Date) - $began).TotalSeconds) s"
+          Start-Sleep 3
+          $left = Running
+          "3 s later: $($left.Count) of them left"
+          $left | Format-Table Id, Name
+          Remove-Item ports/out/stopped* -ErrorAction Ignore
+          if ($left.Count) { throw 'processes outlived the render' }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

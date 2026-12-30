@@ -138,6 +138,11 @@ fn auto_falls_back_with_a_warning_and_mnext_stops_with_the_reasons() {
 /// A stand-in for mnext that runs `body` with `$out` set to the `--out` file.
 #[cfg(unix)]
 fn render_with(dir: &Path, body: &str) -> std::result::Result<Value, Miss> {
+    render_by(dir, body, Some(1))
+}
+
+#[cfg(unix)]
+fn render_by(dir: &Path, body: &str, workers: Option<usize>) -> std::result::Result<Value, Miss> {
     use std::os::unix::fs::PermissionsExt;
     let bin = dir.join("mnext");
     std::fs::write(&bin, format!("#!/bin/sh\nout=$4\n{body}\n")).unwrap();
@@ -148,7 +153,7 @@ fn render_with(dir: &Path, body: &str) -> std::result::Result<Value, Miss> {
     let preset = encode::OutputPreset::from_project(&p.output, "default", 30).unwrap();
     let out = dir.join("out/v.mp4");
     let lock = dir.join("toolchain.lock.json");
-    render(&Job { bin: &bin, lock: Some(&lock), p: &p, dir, out: &out, preset: &preset, workers: Some(1), base: None }).unwrap()
+    render(&Job { bin: &bin, lock: Some(&lock), p: &p, dir, out: &out, preset: &preset, workers, base: None }).unwrap()
 }
 
 #[cfg(unix)]
@@ -174,6 +179,22 @@ fn only_a_whole_video_is_published_and_nothing_else_is_left() {
     let v = render_with(d.path(), r#"echo video > "$out"; echo '{"rendered": true, "frames": 3, "unsupported": []}'"#).unwrap();
     assert_eq!((v["ok"].as_bool(), v["total_frames"].as_u64()), (Some(true), Some(3)));
     assert_eq!(files(), ["v.mp4"], "the frame hashes of an earlier render go");
+}
+
+#[cfg(unix)]
+#[test]
+fn mnext_is_told_the_workers_asked_for_and_otherwise_decides_itself() {
+    let d = tempfile::tempdir().unwrap();
+    let body = r#"echo "$*" > "$(dirname "$0")/args"; echo video > "$out"; echo '{"rendered": true, "frames": 3, "unsupported": [], "scene_stats": [{"workers": 2}, {}]}'"#;
+    let asked = |n| {
+        let v = render_by(d.path(), body, n).unwrap();
+        (std::fs::read_to_string(d.path().join("args")).unwrap(), v["workers"].as_u64())
+    };
+    let (args, workers) = asked(Some(3));
+    assert!(args.contains("--workers 3") && !args.contains("--max-workers"), "{args}");
+    assert_eq!(workers, Some(2), "what mnext says it used");
+    let (args, _) = asked(None);
+    assert!(args.contains("--workers auto --max-workers 1"), "three frames are too few for two: {args}");
 }
 
 #[cfg(unix)]

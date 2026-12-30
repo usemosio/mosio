@@ -161,7 +161,11 @@ impl State {
                 use std::hash::{Hash, Hasher};
                 let mut h = std::collections::hash_map::DefaultHasher::new(); bytes.hash(&mut h);
                 let p = std::env::temp_dir().join(format!("mnext-data-{:016x}", h.finish()));
-                if !p.exists() { let _ = std::fs::write(&p, &bytes); }
+                // whole or not there: another worker can be about to read it
+                if !p.exists() {
+                    let own = p.with_extension(std::process::id().to_string());
+                    if std::fs::write(&own, &bytes).is_err() || std::fs::rename(&own, &p).is_err() { let _ = std::fs::remove_file(&own); }
+                }
                 p
             }
             None => self.file(src),

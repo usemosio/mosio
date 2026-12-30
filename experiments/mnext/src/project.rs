@@ -1,4 +1,4 @@
-//! `mnext project <dir> --out f.mp4 [--lib dir] [--workers N] [--output name] [--fallback cmd args...]`
+//! `mnext project <dir> --out f.mp4 [--lib dir] [--workers N|auto [--max-workers N]] [--output name] [--fallback cmd args...]`
 //!
 //! A whole Mosio project instead of one page: every scene of `mosio.json` is checked first, and only when mnext
 //! would draw all of them as Chromium does are they rendered, joined with the project's transitions (the same three
@@ -51,7 +51,7 @@ pub fn run(args: &[String]) -> ! {
     let opt = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned());
     let flag = |k: &str| args.iter().any(|a| a == k);
     let Some(dir) = args.first().filter(|a| !a.starts_with("--")).cloned() else {
-        eprintln!("usage: mnext project <dir> --out f.mp4 [--lib dir] [--workers N] [--output name] [--check] [--allow ...] [--draft] [--fallback cmd args...]");
+        eprintln!("usage: mnext project <dir> --out f.mp4 [--lib dir] [--workers N|auto [--max-workers N]] [--output name] [--check] [--allow ...] [--draft] [--fallback cmd args...]");
         std::process::exit(2)
     };
     let out = opt("--out");
@@ -117,13 +117,9 @@ pub fn run(args: &[String]) -> ! {
     let fonts: Vec<String> = p["assets"].as_array().into_iter().flatten().filter_map(|a| a.as_str())
         .filter(|a| [".otf", ".ttf", ".woff", ".woff2"].iter().any(|e| a.to_ascii_lowercase().ends_with(e)))
         .map(|a| format!("{dir}/{a}")).filter(|f| Path::new(f).exists()).collect();
+    // (`--workers auto --max-workers N`: every scene finds out by itself how many of N are worth it)
     let workers = opt("--workers").unwrap_or("1".into());
-    // said once here, not by every scene (why there is one: see `workers` in main.rs)
-    #[cfg(windows)]
-    let workers = {
-        if workers.parse::<u32>().is_ok_and(|n| n > 1) && !check_only { eprintln!("mnext: several workers are not available on Windows yet; rendering with one"); }
-        "1".to_string()
-    };
+    let most = opt("--max-workers").filter(|_| workers == "auto");
     let scene_cmd = |s: &Scene| {
         let mut c = Command::new(&exe);
         c.arg(format!("{dir}/{}", s.src)).args(["--project", &dir, "--size", &format!("{w}x{h}"), "--fps", &fps.to_string(), "--frames", &s.frames.to_string()]);
@@ -173,6 +169,7 @@ pub fn run(args: &[String]) -> ! {
         let s = &scenes[0];
         let mut c = scene_cmd(s);
         c.args(["--out", &out, "--workers", &workers, "--crf", &crf, "--preset", &speed]);
+        if let Some(n) = &most { c.args(["--max-workers", n]); }
         if flag("--draft") { c.arg("--draft"); }
         let o = c.stderr(Stdio::inherit()).output().unwrap();
         if !o.status.success() { scene_failed(s, &o); }
@@ -184,7 +181,7 @@ pub fn run(args: &[String]) -> ! {
         let _ = std::fs::remove_dir_all(&parts);
         let t = Instant::now();
         let mut scene_stats = vec![];
-        let asked: u64 = workers.parse().unwrap_or(1).max(1);
+        let asked: u64 = most.as_ref().unwrap_or(&workers).parse().unwrap_or(1).max(1);
         // One scene after the other, each split over the workers (scenes side by side, one process each, measured
         // slower: 10.8 s against 9.3 s for six scenes on four cores).
         for (i, s) in scenes.iter().enumerate() {
@@ -193,7 +190,8 @@ pub fn run(args: &[String]) -> ! {
             // every worker needs a frame of its own to encode
             let n = asked.min(s.frames / (s.head.0.max(s.tail.0) + 1)).max(1);
             let mut c = scene_cmd(s);
-            c.args(["--out", &format!("{parts}/{i}.mp4"), "--workers", &n.to_string(), "--crf", &crf, "--preset", &speed]);
+            c.args(["--out", &format!("{parts}/{i}.mp4"), "--crf", &crf, "--preset", &speed]);
+            if most.is_some() { c.args(["--workers", "auto", "--max-workers", &n.to_string()]); } else { c.args(["--workers", &n.to_string()]); }
             c.env("MNEXT_EDGES", format!("{}:{}:{edge_dir}", s.head.0, s.frames - s.tail.0));
             if flag("--draft") { c.arg("--draft"); }
             let o = c.stderr(Stdio::inherit()).output().unwrap();
