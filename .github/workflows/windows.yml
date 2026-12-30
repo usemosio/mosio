@@ -42,6 +42,8 @@ env:
   CARGO_INCREMENTAL: "0"
   # the SSIM comparisons are against software-raster Linux references: keep these jobs on CPU raster
   MOSIO_RASTER: cpu
+  # the C runtime inside the programs, as in the released ones (npm-package.yml)
+  CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static"
   # kache: a pull request job of this repository reads the main cache (prefix "artifacts") and writes only under its own
   # prefix, so its next push reuses what it built and it never writes what main reads. Ignored by every other event.
   KACHE_PULL_REQUEST_PREFIX: pr-artifacts

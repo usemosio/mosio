@@ -9,6 +9,10 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 - **mnext runs pages that use `DOMParser`** (SVG loaders, icon sets, d3), `XMLSerializer`, `createHTMLDocument` and
   `createContextualFragment` instead of leaving them to Chromium.
 
+### Fixed
+
+- **The Windows programs start on a Windows without the Visual C++ redistributable.** Nothing has to be installed first.
+
 ## [0.2.1] - 2026-12-30
 
 ### Added

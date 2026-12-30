@@ -6,7 +6,8 @@
 //
 // --platform: the platform package to build (default: this machine's `${process.platform}-${process.arch}`).
 // --optional-platforms: the platform packages @usemosio/cli lists as optionalDependencies (default: only --platform).
-// --mnext-dir: a folder with the mnext program and gl/ (ANGLE's libraries), put beside mosio in bin/.
+// --mnext-dir: a folder with the mnext program, gl/ (ANGLE's libraries) and on Windows the Visual C++ runtime DLLs, put
+// beside mosio in bin/.
 // A release builds every platform on its own runner and packs the launcher once with the full list.
 //
 // Needs (all produced by the normal build): target/release/{mosio,mosio-agent} and apps/studio/dist (`npm run build:studio`).
@@ -93,8 +94,10 @@ if (mnextDir) {
   const dir = resolve(repo, mnextDir);
   const mnext = `mnext${EXE}`;
   const libs = ["libEGL", "libGLESv2"].map((l) => `${l}.${{ linux: "so", darwin: "dylib", win32: "dll" }[OS]}`);
-  for (const f of [mnext, ...libs.map((l) => `gl/${l}`)]) need(join(dir, f), "the mnext jobs of .github/workflows/npm-package.yml");
-  cpSync(join(dir, mnext), join(plat, "bin", mnext));
+  // what mnext.exe needs and Windows does not have by itself (it has it with the Visual C++ redistributable)
+  const runtime = OS === "win32" ? ["msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"] : [];
+  for (const f of [mnext, ...runtime, ...libs.map((l) => `gl/${l}`)]) need(join(dir, f), "the mnext jobs of .github/workflows/npm-package.yml");
+  for (const f of [mnext, ...runtime]) cpSync(join(dir, f), join(plat, "bin", f));
   cpSync(join(dir, "gl"), join(plat, "bin", "gl"), { recursive: true });
   // the licence texts of what is linked into mnext (THIRD_PARTY_NOTICES.md)
   cpSync(join(repo, "packaging", "mnext-licenses"), join(plat, "bin", "mnext-licenses"), { recursive: true });
