@@ -121,7 +121,7 @@ pub struct Checker { tline: Option<LonghandId>, owidth: Option<LonghandId>, rule
 /// What an element's computed values alone say: which of the other checks it needs, and whether the checks that
 /// read nothing else found nothing (`clean`), so they need not be made again.
 #[derive(Clone)]
-struct Styled { cv: Arc<ComputedValues>, at: u32, clean: bool, display: Rc<str>, will_change: bool, hyphens_auto: bool, offset: Option<Rc<str>>, svg_css: bool, non_scaling: bool, clip_url: Option<Rc<str>>, line_clamp: bool, abs_inset: bool }
+struct Styled { cv: Arc<ComputedValues>, at: u32, clean: bool, display: Rc<str>, will_change: bool, hyphens_auto: bool, offset: Option<Rc<str>>, svg_css: bool, non_scaling: bool, clip_url: Option<Rc<str>>, line_clamp: bool, abs_inset: bool, url_filter: bool }
 /// A text that had all its glyphs, in this style, with this many font files in the page.
 struct Text { cv: Arc<ComputedValues>, at: u32, faces: usize, text: String }
 /// What a <style> sheet's text holds: `line-clamp`, a container style query, and the selectors that hide content.
@@ -218,6 +218,7 @@ impl Checker {
                             non_scaling: el.name.ns == blitz_dom::ns!(svg) && value("vector-effect") == "non-scaling-stroke",
                             clip_url: if el.name.ns == blitz_dom::ns!(svg) { None } else { value("clip-path").split_once("url(").and_then(|c| c.1.split_once('#')).map(|c| c.1.split(['"', ')']).next().unwrap_or("").into()) },
                             line_clamp: longhand("line-clamp").map(get).is_some_and(|v| v != "none"),
+                            url_filter: (el.name.ns != blitz_dom::ns!(svg) || tag == "svg") && ["filter", "backdrop-filter"].iter().any(|p| value(p).contains("url(")),
                             abs_inset: value("position") == "absolute" && ["top", "right", "bottom", "left"].iter().any(|s| longhand(s).map(get).is_some_and(|v| v != "auto")),
                         }
                     });
@@ -321,6 +322,15 @@ impl Checker {
                     }
                     if let Some(id) = now.clip_url.as_deref() {
                         if let Err(why) = blitz_paint::url_clip_path(doc, id, 1.0, 1.0) { self.found.insert(format!("css: clip-path: url(#{id}) with {why}, on {}", whose())); }
+                    }
+                    // `filter: url(#id)` on a CSS box: its `<filter>` may change without the element's style (asked every time)
+                    if now.url_filter {
+                        let l = n.final_layout().size;
+                        let inline = display == "inline" && !matches!(tag, "img" | "svg" | "video" | "canvas");
+                        let backdrop = cv.get_effects().backdrop_filter.0.iter().any(|f| matches!(f, style::values::generics::effects::Filter::Url(_)));
+                        let why = if backdrop { Some("as a backdrop-filter") } else if inline { Some("on inline text") } else {
+                            blitz_paint::convert_element_filters(doc, &cv.get_effects().filter.0, kurbo::Rect::new(0.0, 0.0, l.width as f64, l.height as f64), &blitz_dom::CopyStyleGetters::clone_color(&**cv)).err() };
+                        if let Some(why) = why { self.found.insert(format!("css: filter: url() {why} ({})", whose())); }
                     }
                     if let Some((_, m)) = ELEMENTS.iter().find(|e| e.0 == tag) { self.found.insert(m.to_string()); }
                     // `::marker` is drawn with its own color, and outside the item with its own font
