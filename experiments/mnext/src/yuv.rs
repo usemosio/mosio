@@ -27,8 +27,25 @@ const C0: [i32; 2] = [(128 << 18) + (1 << 17) - 26214, (128 << 18) + (1 << 17)];
 
 /// The three planes of a w by h frame (both even), one after the other, into `out`.
 pub fn from_rgba(rgba: &[u8], w: usize, h: usize, out: &mut Vec<u8>) {
-    assert!(rgba.len() == w * h * 4 && w % 2 == 0 && h % 2 == 0);
     out.resize(w * h * 3 / 2, 0);
+    part(rgba, w, h, (0, w), (0, h), out);
+}
+
+/// Brings `out`, the planes of an earlier frame, up to `rgba`, which differs from that frame inside `rects` only. The
+/// samples are those of a whole conversion: the columns are cut where its blocks of 32 pixels are, and the chroma
+/// rows that reach into a rectangle from above and below it are made again too.
+pub fn update(rgba: &[u8], w: usize, h: usize, rects: &[kurbo::Rect], out: &mut Vec<u8>) {
+    if out.len() != w * h * 3 / 2 || rects.iter().map(|r| r.area()).sum::<f64>() > 0.8 * (w * h) as f64 { return from_rgba(rgba, w, h, out); }
+    for r in rects {
+        let (x0, x1) = (r.x0.max(0.0) as usize / 32 * 32, (r.x1.ceil() as usize).next_multiple_of(32).min(w));
+        let (y0, y1) = (r.y0.max(0.0) as usize, (r.y1.ceil() as usize).min(h));
+        if x0 < x1 && y0 < y1 { part(rgba, w, h, (x0, x1), (y0, y1), out); }
+    }
+}
+
+/// The samples that the pixels of columns x0..x1 (x0 a multiple of 32, x1 too or the width) and rows y0..y1 go into.
+fn part(rgba: &[u8], w: usize, h: usize, (x0, x1): (usize, usize), (y0, y1): (usize, usize), out: &mut [u8]) {
+    assert!(rgba.len() == w * h * 4 && out.len() == w * h * 3 / 2 && w % 2 == 0 && h % 2 == 0 && x0 % 32 == 0 && x1 % 2 == 0);
     let (luma, chroma) = out.split_at_mut(w * h);
     let (u, v) = chroma.split_at_mut(w * h / 4);
     #[cfg(target_arch = "x86_64")]
@@ -36,16 +53,18 @@ pub fn from_rgba(rgba: &[u8], w: usize, h: usize, out: &mut Vec<u8>) {
     #[cfg(not(target_arch = "x86_64"))]
     let wide = false;
     // Chroma across first, six fraction bits kept, the last eight rows in a ring; then down.
-    let cw = w / 2;
+    let cw = (x1 - x0) / 2;
     let mut ring = vec![0i16; cw * 8 * 2];
     let (ur, vr) = ring.split_at_mut(cw * 8);
-    let mut made = 0; // rows of the frame that are done, or in the ring
-    for j in 0..h / 2 {
+    // the chroma rows that take from y0..y1: row j takes from 2j-3 ..= 2j+4
+    let (j0, j1) = (y0.saturating_sub(3) / 2, ((y1 + 2) / 2 + 1).min(h / 2));
+    let mut made = (2 * j0).saturating_sub(3); // rows of the frame that are done, or in the ring
+    for j in j0..j1 {
         // rows 2j-3 ..= 2j+4, the first and last row of the frame standing for those outside it
         while made < h.min(2 * j + 5) {
             let at = (made % 8) * cw;
-            let row = &rgba[made * w * 4..(made + 1) * w * 4];
-            let (y, u, v) = (&mut luma[made * w..(made + 1) * w], &mut ur[at..at + cw], &mut vr[at..at + cw]);
+            let row = &rgba[(made * w + x0) * 4..(made * w + x1) * 4];
+            let (y, u, v) = (&mut luma[made * w + x0..made * w + x1], &mut ur[at..at + cw], &mut vr[at..at + cw]);
             #[cfg(target_arch = "x86_64")]
             let done = if wide { unsafe { avx2::row(row, y, u, v) } } else { 0 };
             #[cfg(not(target_arch = "x86_64"))]
@@ -54,7 +73,7 @@ pub fn from_rgba(rgba: &[u8], w: usize, h: usize, out: &mut Vec<u8>) {
             made += 1;
         }
         let taps: [usize; 8] = std::array::from_fn(|i| (2 * j + i).saturating_sub(3).min(h - 1) % 8 * cw);
-        for (ring, out, c0) in [(&*ur, &mut u[j * cw..(j + 1) * cw], C0[0]), (&*vr, &mut v[j * cw..(j + 1) * cw], C0[1])] {
+        for (ring, out, c0) in [(&*ur, &mut u[(j * w + x0) / 2..(j * w + x1) / 2], C0[0]), (&*vr, &mut v[(j * w + x0) / 2..(j * w + x1) / 2], C0[1])] {
             let rows: [&[i16]; 8] = std::array::from_fn(|i| &ring[taps[i]..][..cw]);
             #[cfg(target_arch = "x86_64")]
             let done = if wide { unsafe { avx2::down(&rows, out, c0) } } else { 0 };

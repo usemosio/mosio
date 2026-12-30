@@ -1444,9 +1444,9 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
     let (rw, rh) = if scale == 1.0 { (w, h) } else { ((((w as f64 * scale) as u32 + 1) & !1).max(2), (((h as f64 * scale) as u32 + 1) & !1).max(2)) };
     let mut target = Target::new(rw, rh);
     let mut buf = vec![0u8; (rw * rh * 4) as usize];
-    // the frame as the encoder takes it (src/yuv.rs), and whether `buf` has changed since it was made
+    // the frame as the encoder takes it (src/yuv.rs), and where `buf` has changed since it was made (`None`: anywhere)
     let direct = (rw, rh) == (w, h);
-    let (mut planes, mut stale) = (vec![], true);
+    let (mut planes, mut stale): (Vec<u8>, Option<Vec<kurbo::Rect>>) = (vec![], None);
     // MNEXT_EDGES=H:T:dir (set by `mnext project`): frames before H and from T on are not encoded but kept as they
     // were drawn, one file each in dir, for the transition they are blended in.
     let edges: Option<(u32, u32, String)> = std::env::var("MNEXT_EDGES").ok().and_then(|e| { let mut p = e.splitn(3, ':'); Some((p.next()?.parse().ok()?, p.next()?.parse().ok()?, p.next()?.to_string())) });
@@ -1532,8 +1532,8 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
             st.inspect();
             st.redraw = false;
             let t2 = Instant::now();
-            let held_before = held;
             if !st.layers {
+                stale = None;
                 target.frame(false, &mut buf, |scene| blitz_paint::paint_scene(scene, &mut st.doc, scale, rw, rh, 0, 0));
             } else {
                 use anyrender::recording::RenderCommand as C;
@@ -1582,7 +1582,8 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
                 all_cmds += cmds.len();
                 // only the rectangles that can have changed, on the last frame's pixels (src/still.rs)
                 let plan = match &mut target { Target::Cpu(r, _) if drawn > 0 && how != "0" => still::plan(r, &prev, &cmds, rw, rh, still_len), _ => None };
-                if let (Some(plan), Target::Cpu(r, kept)) = (plan, &mut target) {
+                stale = stale.zip(plan.as_ref()).map(|(mut s, p)| { s.extend_from_slice(&p.rects); s });
+                if let (Some(plan), Target::Cpu(r, kept)) = (plan.filter(|p| p.less), &mut target) {
                     still::draw(r, &plan, &cmds, tol, rw, (still_len > 0).then_some(&kept[..]), &mut side, &mut buf);
                     part_frames += 1;
                     part_pixels += plan.rects.iter().map(|r| r.area()).sum::<f64>() / (rw * rh) as f64;
@@ -1613,7 +1614,6 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
             }
             t_paint += t2.elapsed().as_secs_f64() * 1e3;
             drawn += 1;
-            stale |= held == held_before;
         }
         if let Some(p) = seams.filter(|_| f == hi || f == lo && jumped) { p.seam(f, f == lo && jumped, &buf); }
         if f == hi { continue; }
@@ -1621,7 +1621,14 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
         let t3 = Instant::now();
         if let Some((_, _, dir)) = edges.as_ref().filter(|e| f < e.0 || f >= e.1) { std::fs::write(format!("{dir}/{f}.rgba"), &buf).unwrap(); continue; }
         if let Some(out) = out.as_deref() {
-            if direct && stale { yuv::from_rgba(&buf, rw as usize, rh as usize, &mut planes); stale = false; }
+            if direct {
+                match &stale { Some(rects) => yuv::update(&buf, rw as usize, rh as usize, rects, &mut planes), None => yuv::from_rgba(&buf, rw as usize, rh as usize, &mut planes) }
+                if how == "check" {
+                    yuv::from_rgba(&buf, rw as usize, rh as usize, &mut check);
+                    if check != planes { part_bad += 1; eprintln!("mnext: still check: frame {f}: the converted frame differs; changed {stale:?}"); planes.copy_from_slice(&check); }
+                }
+                stale = Some(vec![]);
+            }
             enc.get_or_insert_with(|| encoder(out)).stdin.as_mut().unwrap().write_all(if direct { &planes } else { &buf }).unwrap();
         }
         t_enc += t3.elapsed().as_secs_f64() * 1e3;

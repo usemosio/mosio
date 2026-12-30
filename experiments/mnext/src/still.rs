@@ -226,11 +226,11 @@ fn add(rects: &mut Vec<Rect>, mut r: Rect) {
     }
 }
 
-/// The rectangles to draw and what each item of the new drawing covers.
-pub struct Plan { items: Vec<Item>, bounds: Vec<Option<Rect>>, pub rects: Vec<Rect> }
+/// The rectangles outside which no pixel changes, what each item of the new drawing covers, and whether drawing only
+/// those rectangles is less work than the whole frame.
+pub struct Plan { items: Vec<Item>, bounds: Vec<Option<Rect>>, pub rects: Vec<Rect>, pub less: bool }
 
-/// What is to be drawn to turn the pixels of `old` into those of `new`, or `None` where drawing the whole frame is no
-/// more work. The first `kept` commands of `new` are pixels already (the still layer), here as for a whole frame.
+/// What is to be drawn to turn the pixels of `old` into those of `new`, or `None` where that is not known. The first `kept` commands of `new` are pixels already (the still layer), here as for a whole frame.
 pub fn plan(renderer: &mut SkiaImageRenderer, old: &[C], new: &[C], w: u32, h: u32, kept: usize) -> Option<Plan> {
     let frame = Rect::new(0.0, 0.0, w as f64, h as f64);
     let (was, is) = (items(old)?, items(new)?);
@@ -280,11 +280,11 @@ pub fn plan(renderer: &mut SkiaImageRenderer, old: &[C], new: &[C], w: u32, h: u
             let c = cost(&one);
             if c < least && behind.is_empty() { least = c; rects = one; }
         }
-        if least < whole * 0.8 { plan = Some((now, rects)); }
+        plan = Some((now, rects, least < whole * 0.8));
     });
-    let (bounds, rects) = plan?;
+    let (bounds, rects, less) = plan?;
     let (items, bounds) = is.into_iter().zip(bounds).filter(|(it, _)| it.at.start >= kept).unzip();
-    Some(Plan { items, bounds, rects })
+    Some(Plan { items, bounds, rects, less })
 }
 
 /// Draws the plan's rectangles of `new` into `buf`, which holds the last frame; `side` is the second buffer and `kept`
