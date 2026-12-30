@@ -496,8 +496,8 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             target
-          key: windows-x64-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-          restore-keys: windows-x64-
+          key: windows-x64-static-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: windows-x64-static-
       - name: Launcher unit tests
         run: node --test packaging/npm/test/*.test.mjs
       - name: Build binaries and the Studio
@@ -506,6 +506,9 @@ jobs:
           # error reporting on by default in released binaries (docs/TELEMETRY.md): the Sentry DSN of project
           # the Sentry project mosio-core, from the repo secret, baked in at compile time; never in pull-request builds
           MOSIO_SENTRY_DSN_BUILD: ${{ github.event_name != 'pull_request' && secrets.MOSIO_CLI_SENTRY_DSN || '' }}
+          # the C runtime inside the programs: a Windows without the Visual C++ redistributable has no VCRUNTIME140.dll. Not
+          # in .cargo/config.toml, which experiments/mnext would inherit (its Skia needs the runtime as DLLs, see mnext-ports)
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static"
         run: |
           cargo build --release --locked -p mosio -p mosio-agent
           npm ci --no-audit --no-fund
