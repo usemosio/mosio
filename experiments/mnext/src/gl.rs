@@ -84,31 +84,35 @@ egl_fns! {
 }
 
 /// ANGLE on SwiftShader, loaded once.
-pub struct Driver { egl: Egl, f: Fns, dpy: H, current: u32, /* on the machine's own Vulkan driver, not SwiftShader */ pub gpu: bool, _libs: (Library, Library) }
+pub struct Driver { egl: Egl, f: Fns, dpy: H, current: u32, /* on the machine's own Vulkan driver, not SwiftShader */ pub gpu: bool, /* what ANGLE says it draws with, once there is a WebGL context */ pub renderer: String, _libs: (Library, Library) }
 impl Driver {
     pub fn load(dir: &std::path::Path) -> Result<Self, String> {
         // SAFETY: setting the environment before any other thread exists; the Vulkan loader reads it to find SwiftShader
         // MNEXT_GL_DEVICE=gpu: the machine's own Vulkan driver in place of SwiftShader, which is what is used when there is none
         let mut gpu = std::env::var("MNEXT_GL_DEVICE").is_ok_and(|v| v == "gpu");
         let icds = std::env::var_os("VK_ICD_FILENAMES");
+        // MNEXT_ICD: the description of another Vulkan driver that draws on the processor (Mesa's lavapipe), used in
+        // place of SwiftShader when it is there and starts
+        let mut icd = std::env::var_os("MNEXT_ICD").filter(|f| std::path::Path::new(f).is_file());
         // SAFETY: ANGLE's libraries from an ANGLE build; loading them runs their initializers
         let (le, lg) = unsafe { (Library::new(dir.join("libEGL.so")).map_err(|e| e.to_string())?, Library::new(dir.join("libGLESv2.so")).map_err(|e| e.to_string())?) };
         // SAFETY: see the load functions
         let (egl, f) = unsafe { (Egl::load(&le)?, Fns::load(&lg)?) };
         let dpy = loop {
             // SAFETY: setting the environment before the Vulkan loader reads it to find its driver
-            unsafe { if gpu { match &icds { Some(v) => std::env::set_var("VK_ICD_FILENAMES", v), None => std::env::remove_var("VK_ICD_FILENAMES") } } else { std::env::set_var("VK_ICD_FILENAMES", dir.join("vk_swiftshader_icd.json")) } };
+            unsafe { if gpu { match &icds { Some(v) => std::env::set_var("VK_ICD_FILENAMES", v), None => std::env::remove_var("VK_ICD_FILENAMES") } } else { std::env::set_var("VK_ICD_FILENAMES", icd.clone().unwrap_or_else(|| dir.join("vk_swiftshader_icd.json").into())) } };
             // EGL_PLATFORM_ANGLE_ANGLE; type: Vulkan; device type: SwiftShader, as Chromium's software WebGL
-            let how: [isize; 5] = if gpu { [0x3203, 0x3450, 0x3038, 0, 0] } else { [0x3203, 0x3450, 0x3209, 0x3487, 0x3038] };
+            let how: [isize; 5] = if gpu || icd.is_some() { [0x3203, 0x3450, 0x3038, 0, 0] } else { [0x3203, 0x3450, 0x3209, 0x3487, 0x3038] };
             // SAFETY: valid attribute list ending in EGL_NONE
             let dpy = unsafe { (egl.GetPlatformDisplay)(0x3202, std::ptr::null_mut(), how.as_ptr()) };
             // SAFETY: dpy came from EGL
             if !dpy.is_null() && unsafe { (egl.Initialize)(dpy, std::ptr::null_mut(), std::ptr::null_mut()) } != 0 { break dpy; }
+            if !gpu && icd.take().is_some() { eprintln!("mnext: the driver of MNEXT_ICD does not start; drawing with SwiftShader"); continue; }
             if !gpu { return Err("ANGLE: no display".into()); }
             eprintln!("mnext: no graphics card to draw with; drawing on the processor");
             gpu = false;
         };
-        Ok(Driver { egl, f, dpy, current: 0, gpu, _libs: (le, lg) })
+        Ok(Driver { egl, f, dpy, current: 0, gpu, renderer: String::new(), _libs: (le, lg) })
     }
 }
 
@@ -169,10 +173,11 @@ impl Gl {
             if ctx.is_null() { return Err(format!("ANGLE: no context (EGL error {:#x})", (d.egl.GetError)())); }
             let mut g = Gl { ctx, surf: std::ptr::null_mut(), cfg, w: 0, h: 0, alpha, premul, flip_y: false, premul_upload: false, dirty: true, id };
             g.resize(d, w, h);
-            if std::env::var("MNEXT_GL_INFO").is_ok() {
+            if d.renderer.is_empty() {
                 (d.egl.MakeCurrent)(d.dpy, g.surf, g.surf, g.ctx); d.current = id;
                 let p = (d.f.GetString)(0x1F01);
-                if !p.is_null() { eprintln!("gl renderer: {}", CStr::from_ptr(p).to_string_lossy()); }
+                if !p.is_null() { d.renderer = CStr::from_ptr(p).to_string_lossy().into_owned(); }
+                if std::env::var("MNEXT_GL_INFO").is_ok() { eprintln!("gl renderer: {}", d.renderer); }
             }
             Ok(g)
         }
