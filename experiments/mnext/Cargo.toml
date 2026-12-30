@@ -26,6 +26,8 @@ harfrust = "0.16.2"
 unicode-bidi = "0.3"
 libloading = "0.8"
 data-url = "0.3.2"
+html5ever = "0.40"
+roxmltree = "0.21"
 wgpu = { version = "31", default-features = false, features = ["vulkan", "wgsl", "serde"] }
 pollster = "0.4"
 serde = "1"

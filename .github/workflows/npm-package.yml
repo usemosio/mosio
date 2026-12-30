@@ -20,6 +20,8 @@ on:
       - "scripts/npm-clean-install-proof.sh"
       - "scripts/kit-offline-proof.sh"
       - "scripts/npm-clean-install-proof-win.sh"
+      - "scripts/win-runtime-check.mjs"
+      - "scripts/win-no-runtime-proof.ps1"
       - "toolchain.lock.json"
       - "scripts/npm-engine-proof.mjs"
       - "packaging/mnext-gl*.sha256"
@@ -177,6 +179,17 @@ jobs:
           cd experiments/mnext
           cargo build --release --locked --target ${{ matrix.target }}
           cp target/${{ matrix.target }}/release/mnext${{ matrix.os == 'windows' && '.exe' || '' }} "$GITHUB_WORKSPACE/out/mnext/"
+      # A Windows without the Visual C++ redistributable does not have these three. They go beside mnext.exe instead of into
+      # it: Skia's prebuilt library is only published for the DLL runtime. Those of the Visual Studio that linked mnext.
+      - name: Visual C++ runtime DLLs (Windows)
+        if: matrix.os == 'windows'
+        run: |
+          vs=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -property installationPath | tr -d '\r')
+          vs=$(cygpath -u "$vs")
+          ver=$(tr -d '\r\n ' < "$vs/VC/Auxiliary/Build/Microsoft.VCRedistVersion.default.txt")
+          ls -d "$vs/VC/Redist/MSVC/$ver/x64/"*
+          cp "$vs/VC/Redist/MSVC/$ver/x64/"Microsoft.VC*.CRT/{msvcp140,vcruntime140,vcruntime140_1}.dll out/mnext/
+          ls -l out/mnext
       # nothing of Homebrew's, which a user's Mac does not have
       - name: Needs only the system's libraries (macOS)
         if: matrix.os == 'macos'
@@ -496,8 +509,8 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             target
-          key: windows-x64-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-          restore-keys: windows-x64-
+          key: windows-x64-static-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: windows-x64-static-
       - name: Launcher unit tests
         run: node --test packaging/npm/test/*.test.mjs
       - name: Build binaries and the Studio
@@ -506,6 +519,9 @@ jobs:
           # error reporting on by default in released binaries (docs/TELEMETRY.md): the Sentry DSN of project
           # the Sentry project mosio-core, from the repo secret, baked in at compile time; never in pull-request builds
           MOSIO_SENTRY_DSN_BUILD: ${{ github.event_name != 'pull_request' && secrets.MOSIO_CLI_SENTRY_DSN || '' }}
+          # the C runtime inside the programs: a Windows without the Visual C++ redistributable has no VCRUNTIME140.dll. Not
+          # in .cargo/config.toml, which experiments/mnext would inherit (its Skia needs the runtime as DLLs, see mnext-ports)
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static"
         run: |
           cargo build --release --locked -p mosio -p mosio-agent
           npm ci --no-audit --no-fund
@@ -520,6 +536,12 @@ jobs:
         run: |
           node packaging/npm/build.mjs --platform win32-x64 --mnext-dir out/mnext --out out/npm --optional-platforms linux-x64,darwin-arm64,darwin-x64,win32-x64 ${VERSION:+--version "$VERSION"}
           ls -l out/npm
+      # the runners have the Visual C++ redistributable, so the proofs below would not notice that a program needs it
+      - name: Needs no Visual C++ runtime that is not in the package
+        run: |
+          mkdir out/unpacked
+          tar -xzf out/npm/usemosio-cli-win32-x64-*.tgz -C out/unpacked
+          node scripts/win-runtime-check.mjs out/unpacked/package
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           key: npm-tarballs-win32-${{ github.run_id }}-${{ hashFiles('out/npm/*.tgz') }}
@@ -570,6 +592,26 @@ jobs:
           path: ${{ runner.temp }}/npm-proof-win
           if-no-files-found: ignore
           retention-days: 3
+
+  # The same package on a Windows without the Visual C++ runtime, which the runners have: Microsoft's Windows Server image.
+  # The image takes over ten minutes to download, so a release does not wait for this job.
+  no-runtime-win:
+    name: runs without the Visual C++ runtime (Windows container)
+    needs: pack-win32
+    if: github.repository == 'usemosio/mosio' && github.event_name != 'pull_request'
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # no token left in .git/config for build scripts to find
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-tarballs-win32-x64
+      - name: Proof
+        run: |
+          tar -xzf usemosio-cli-win32-x64-*.tgz
+          docker run --rm -v "$(cygpath -w "$PWD"):C:\w" mcr.microsoft.com/windows/server:ltsc2025 powershell -NoProfile -ExecutionPolicy Bypass -File 'C:\w\scripts\win-no-runtime-proof.ps1' 'C:\w\package'
 
   publish:
     name: publish (manual only)

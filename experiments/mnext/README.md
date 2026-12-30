@@ -4,6 +4,8 @@ This is a prototype, not part of the Mosio workspace, its CI or its releases. It
 Chromium, and how fast, can a scene be rendered when the browser is replaced by parts put together in Rust?
 
 - **V8** runs the page's own scripts (GSAP as shipped) against a small DOM (`src/shim.js`) that lives in the document.
+  What `DOMParser` reads is a document of its own that is never drawn (`src/markup.rs`: html5ever for HTML, roxmltree for
+  XML), made of the same nodes; they enter the page when a script puts them there.
 - **Blitz** (Stylo for CSS, Taffy for layout, Parley for text) holds the document; the patches in `engine-fixes/` are what it
   took to make it agree with Chromium on the test scenes.
 - **Skia** draws each frame; raw frames go to FFmpeg with the encoder settings Mosio uses.
