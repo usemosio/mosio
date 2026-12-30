@@ -4,6 +4,16 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+
+- **The macOS and Windows packages carry mnext too**, with the libraries it draws WebGL with (ANGLE, on Metal and on
+  Direct3D 11), as the Linux package does: `mosio render` draws with it on a plain install, and Chromium renders what it
+  refuses. On Windows mnext draws with one worker for now.
+
+### Fixed
+
+- **mnext is found when `mosio` is started through a link on macOS** (install.sh and Homebrew put one on the PATH).
+
 ## [0.2.0] - 2026-12-30
 
 ### Changed

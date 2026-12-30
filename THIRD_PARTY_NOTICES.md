@@ -50,8 +50,8 @@ BiRefNet, "Bilateral Reference for High-Resolution Dichotomous Image Segmentatio
 
 ## Renderer without a browser (`mosio render --engine`, `mnext`)
 
-The Linux x64 package carries the `mnext` program (`experiments/mnext`) and, in `bin/gl`, the libraries it draws WebGL
-with. Everything below except the libraries in `bin/gl` is compiled into the program. The full licence and notice texts
+The packages for Linux x64, macOS (Apple silicon and Intel) and Windows x64 carry the `mnext` program (`experiments/mnext`,
+`mnext.exe` on Windows) and, in `bin/gl`, the libraries it draws WebGL with. Everything below except the libraries in `bin/gl` is compiled into the program. The full licence and notice texts
 are in `packaging/mnext-licenses/` in this repository and in `bin/mnext-licenses/` in the package.
 
 ### V8
@@ -77,7 +77,8 @@ The 2D graphics library, milestone 157, in the prebuilt library of the `skia-bin
 (MIT, rust-skia). Skia: BSD-3-Clause, Copyright Google Inc. Compiled into that library: libpng (PNG Reference Library
 licence), libjpeg-turbo (IJG, BSD-3-Clause and zlib licences; this software is based in part on the work of the
 Independent JPEG Group), zlib (zlib licence), Expat (MIT), Wuffs (Apache-2.0) and skcms (BSD-3-Clause, with its own notice). FreeType and
-Fontconfig are the system's shared libraries and are not bundled.
+Fontconfig are the system's shared libraries on Linux and are not bundled; on macOS and Windows Skia uses the system's
+own font libraries instead.
 
 ### Blitz and the other modified engine crates
 
@@ -105,14 +106,22 @@ Their copyright holders and texts are in `engine-data/hyb/LICENSE.txt`, copied i
 
 ### ANGLE and SwiftShader
 
-`bin/gl` holds ANGLE (BSD-3-Clause, the ANGLE project authors), SwiftShader (Apache-2.0, the SwiftShader authors) and the
-Khronos Vulkan-Loader (Apache-2.0). `bin/gl/LICENSE.angle` and `bin/gl/LICENSE.swiftshader` carry the first two licences.
+On Linux `bin/gl` holds ANGLE (BSD-3-Clause, the ANGLE project authors), SwiftShader (Apache-2.0, the SwiftShader authors)
+and the Khronos Vulkan-Loader (Apache-2.0). `bin/gl/LICENSE.angle` and `bin/gl/LICENSE.swiftshader` carry the first two
+licences.
+
+On macOS and Windows it holds ANGLE alone, which draws through the system's Metal and Direct3D 11. Compiled into those
+libraries: zlib (zlib licence), Abseil (Apache-2.0), libc++ and libc++abi (Apache-2.0 with LLVM exceptions). The licences
+are the `bin/gl/LICENSE.*` files. Microsoft's `d3dcompiler_47.dll` is not in the package: Windows has it.
 
 ### Other Rust crates
 
 The Rust standard library (MIT OR Apache-2.0, the Rust project contributors) and these crates are linked into the
 program, grouped by the licence each declares (the crates above are included). Copyright holders are in their licence
-files, gathered in `packaging/mnext-licenses/RUST-CRATES.txt`.
+files, gathered in `packaging/mnext-licenses/RUST-CRATES.txt`. The list is that of the Linux program; the crates that only
+the macOS and Windows programs have (`objc2` and its framework crates; `windows`, `windows-sys` and the crates they are
+made of, `glutin_wgl_sys` and `wgpu-core-deps-windows`; all MIT, Apache-2.0 or a choice with one of them) are in
+`packaging/mnext-licenses/RUST-CRATES-MACOS-WINDOWS.txt`.
 
 - MIT OR Apache-2.0 (138): `accesskit`, `allocator-api2`, `anyrender`, `anyrender_skia`, `anyrender_svg`, `arrayvec`,
   `ash`, `ash-window`, `atomic_refcell`, `base64`, `bit-set`, `bit-vec`, `bitflags`, `blitz-dom`, `blitz-html`,
