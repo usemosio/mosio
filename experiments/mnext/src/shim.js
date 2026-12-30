@@ -164,7 +164,7 @@
       }
     }
     // the advance of the text, which is how wide its box is
-    getComputedTextLength() { if (this.__tag !== 'text') { unsup('svg: getComputedTextLength of <' + this.__tag + '>'); return 0; } return this.getBBox().width; }
+    getComputedTextLength() { if (this.__tag !== 'text') { unsup('svg: getComputedTextLength of <' + this.__tag + '>'); return 0; } return this.__id < 0 ? 0 : +H('svglength', this.__id); }
     // an SVG shape as path data, as a browser turns it into a path: where it starts and which way it goes is what a
     // line drawn in with stroke-dashoffset shows
     __svgPath() {

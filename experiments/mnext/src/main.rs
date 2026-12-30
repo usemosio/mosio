@@ -528,6 +528,7 @@ impl State {
             }).unwrap_or("0,0".into()),
             // the box of an SVG path's geometry: left, top, right, bottom
             "pathbox" => skia_safe::Path::from_svg(a).map(|p| { let b = p.compute_tight_bounds(); format!("{},{},{},{}", b.left, b.top, b.right, b.bottom) }).unwrap_or("0,0,0,0".into()),
+            "svglength" => { self.fresh(); self.doc.svg_text_length(id()).unwrap_or(0.0).to_string() }
             "svgbbox" => { self.fresh(); self.doc.svg_bbox(id()).map(|b| format!("{},{},{},{}", b[0], b[1], b[2], b[3])).unwrap_or("0,0,0,0".into()) }
             "isprop" => (PropertyId::parse_enabled_for_all_content(a).is_ok() as u8).to_string(),
             // whether a value a script gives a property is one the engine takes. A browser leaves the style as it
