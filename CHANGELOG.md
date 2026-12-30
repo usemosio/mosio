@@ -4,6 +4,12 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+
+- **A `<video>` that comes on screen in the middle of a scene shows its picture from its first frame (Chromium).** On a
+  busy machine the first frame of a clip could be captured empty, and on any machine its second frame could still show
+  the first picture. The page is now composited before such a frame is captured.
+
 ## [0.2.0] - 2026-12-30
 
 ### Changed

@@ -324,6 +324,24 @@
     }));
   }
 
+  // Videos whose picture was on screen at the last captured frame. Chromium hands a <video>'s pictures to the display
+  // compositor only while the element is drawn, and learns that it is drawn from a composited frame: a video that just
+  // came on screen (its clip starts, it fades in, it enters the canvas) has its picture seeked and decoded but not
+  // handed over, and the next frame can show it empty (and the one after it a picture late). `_seek` reports such a
+  // frame as `settle`, and the driver composites the reveal before it captures (render/settle.rs).
+  let onScreen = new WeakSet();
+  function videoCameOnScreen() {
+    let came = false;
+    for (const v of document.querySelectorAll("video")) {
+      const r = v.getBoundingClientRect();
+      const drawn = r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight &&
+        v.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true });
+      if (!drawn) onScreen.delete(v);
+      else if (!onScreen.has(v)) { onScreen.add(v); came = true; }
+    }
+    return came;
+  }
+
   // Every image the page shows is verified once by a FULL decode of its bytes. Chromium renders a truncated
   // PNG partially and still reports it complete (fault fixture f3), so <img>.complete/decode() is not enough.
   // CSS images (background/mask) are decoded too so raster never sees a placeholder.
@@ -416,7 +434,9 @@
       for (let i = 0; i < 3; i++) await new Promise((r) => realSetTimeout(r, 0));
       // a <video> frame reaches the compositor on its own schedule after `seeked`: the driver never trusts a
       // no-damage probe for such a frame (it could keep the previous picture), it always captures
-      return { ok: true, video };
+      // after the load frame and replayed frames (no video is seeked there) the next captured frame starts over
+      if (before || replay) onScreen = new WeakSet();
+      return { ok: true, video, settle: video && !live && !before && videoCameOnScreen() };
     })();
     let res;
     try { res = await Promise.race([work, timeout]); }
@@ -1345,6 +1365,8 @@
       const r = await barrier(t, undefined, replay, live);
       return result(r);
     },
+    // Make the next BeginFrame run a full frame of the page (style to compositor) even when nothing changed.
+    _pump() { realRAF(() => {}); },
     // Frames before `start` at which a GSAP tween starts (each start's floor and ceil frame). A page that skips the
     // replay seeks these in order before `start`: GSAP records per-tween state when a tween first renders (SVG
     // transform-origin offsets, from-values), and that state depends on the frame it first rendered at. Every frame
