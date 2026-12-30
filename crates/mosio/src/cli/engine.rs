@@ -6,8 +6,8 @@
 //! encode the same way, are reasons against it like the ones it gives itself. `auto` then renders with Chromium and says
 //! why (`W_ENGINE_FALLBACK`); `mnext` stops with the reasons.
 //!
-//! mnext runs the page's scripts in its own process, without the browser's sandbox: it is for the user's own
-//! compositions. It is chosen on the command line or in the environment only, never by a project.
+//! mnext runs the page's scripts in its own process, without the browser's sandbox, and reads only the files Chromium's
+//! pages may read (`--reads`): where a sandbox is required, Chromium renders. It is chosen on the command line or in the environment only, never by a project.
 
 use super::render_quality::Quality;
 use super::render_warn::warn_stderr;
@@ -212,9 +212,18 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
         Some(n) => (n.max(1), String::new()),
         None => export::scene_workers(None, units, cpus, export::available_mb().map(|m| m as u64), per_worker),
     };
+    // what each scene's page may read: the list Chromium's pages are held to
+    let mut reads = serde_json::Map::new();
+    for s in &j.p.scenes {
+        let deps = compile::scene_deps(j.p, j.dir, s)?;
+        let list = crate::render::allowed_reads(j.p, s, &deps).map(|a| a.into_iter().collect::<std::collections::BTreeSet<_>>());
+        reads.insert(s.id.clone(), json!(list));
+    }
+    let reads_file = std::path::absolute(work.path())?.join("reads.json");
+    std::fs::write(&reads_file, serde_json::to_vec(&reads)?).with_context(|| format!("E_OUTPUT: cannot write {}", reads_file.display()))?;
     // only the allowlisted environment: the page's scripts run in this program
     let mut cmd = childenv::command(j.bin);
-    cmd.arg("project").arg(std::path::absolute(j.dir)?).arg("--out").arg(&video);
+    cmd.arg("project").arg(std::path::absolute(j.dir)?).arg("--out").arg(&video).arg("--reads").arg(&reads_file);
     cmd.arg("--lib").arg(lib_dir(j.lock)?).arg("--workers").arg(workers.to_string());
     if j.preset.name != "default" {
         cmd.arg("--output").arg(&j.preset.name);

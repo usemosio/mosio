@@ -5,9 +5,24 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 #[derive(Clone)]
-pub(crate) struct Files { pub(crate) project: PathBuf, pub(crate) lib: PathBuf, /* what it asked for and did not get */ pub(crate) missing: Arc<std::sync::Mutex<Vec<String>>>, /* how many files were asked for */ pub(crate) asked: Arc<std::sync::atomic::AtomicUsize> }
+pub(crate) struct Files { /* the paths the page may read (one ending in a slash is a folder); None: every file of the project */ pub(crate) reads: Option<Vec<String>>, pub(crate) project: PathBuf, pub(crate) lib: PathBuf, /* what it asked for and did not get */ pub(crate) missing: Arc<std::sync::Mutex<Vec<String>>>, /* how many files were asked for */ pub(crate) asked: Arc<std::sync::atomic::AtomicUsize> }
 impl Files {
+    /// Whether the page may read `p`: never Mosio's own folder or a path that climbs, and with a list of reads
+    /// (`--reads`, the one Mosio holds Chromium's pages to) only what is on it.
+    pub(crate) fn may_read(&self, p: &str) -> bool {
+        let p = format!("/{}", p.trim_start_matches('/'));
+        if p.split(['/', '\\']).any(|x| x == ".." || x.eq_ignore_ascii_case(".mosio")) { return false; }
+        match &self.reads {
+            None => true,
+            Some(a) => p == "/_lib/mosio/mosio.min.js" || a.iter().any(|x| *x == p || (x.ends_with('/') && p.starts_with(x.as_str()))),
+        }
+    }
+    /// The file `p` names. One the page may not read is recorded, and named as a file that is not there.
     pub(crate) fn path(&self, p: &str) -> PathBuf {
+        if !self.may_read(p) {
+            self.missing.lock().unwrap().push(format!("undeclared read: {p}"));
+            return PathBuf::from("/nonexistent/mnext/not-readable");
+        }
         match p.strip_prefix("/_lib/") { Some(r) => self.lib.join(r), None => self.project.join(p.trim_start_matches('/')) }
     }
     /// The engine's own scene primitives are built into Mosio, not installed: a scene loads them without listing

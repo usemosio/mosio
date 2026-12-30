@@ -119,6 +119,8 @@ fn render_with(dir: &Path, body: &str) -> std::result::Result<Value, Miss> {
     std::fs::write(&bin, format!("#!/bin/sh\nout=$4\n{body}\n")).unwrap();
     std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
     let p = manifest("");
+    // the scene's page: its reads are listed for mnext before it runs
+    std::fs::write(dir.join("a.html"), "<!doctype html><html><body></body></html>").unwrap();
     let preset = encode::OutputPreset::from_project(&p.output, "default", 30).unwrap();
     let out = dir.join("out/v.mp4");
     let lock = dir.join("toolchain.lock.json");
