@@ -1,7 +1,8 @@
 # Third-party notices
 
 Mosio's own code is covered by the licence in the repository. The components below are downloaded by the user, never
-stored in Git. Exact versions and hashes are in `toolchain.lock.json`. Dependency and distribution status is tracked in
+stored in Git, unless a section says that they are part of a released package. Exact versions and hashes are in
+`toolchain.lock.json`. Dependency and distribution status is tracked in
 [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md).
 
 ## Revision merge (`mosio merge`)
@@ -46,6 +47,120 @@ notice to be kept with any redistribution. Training-data caveat: see `docs/media
 BiRefNet, "Bilateral Reference for High-Resolution Dichotomous Image Segmentation" (Zheng et al.). Code and weights: MIT
 (https://github.com/ZhengPeng7/BiRefNet). The pinned file is the ONNX export published by `onnx-community`
 (`BiRefNet_lite-ONNX`, MIT), revision de15b22. Trained on DIS5K; see `docs/media/CUTOUT.md`.
+
+## Renderer without a browser (`mosio render --engine`, `mnext`)
+
+The Linux x64 package carries the `mnext` program (`experiments/mnext`) and, in `bin/gl`, the libraries it draws WebGL
+with. Everything below except the libraries in `bin/gl` is compiled into the program. The full licence and notice texts
+are in `packaging/mnext-licenses/` in this repository and in `bin/mnext-licenses/` in the package.
+
+### V8
+
+The JavaScript engine, version 12.9.202.13, in the prebuilt library of the `v8` crate 0.106.0 (the bindings are MIT,
+Copyright the Deno authors). V8: BSD-3-Clause, Copyright the V8 project authors. It contains code under other terms:
+fdlibm (Sun Microsystems, permissive), the Strongtalk assembler (Sun Microsystems, BSD-3-Clause), a UTF-8 decoder
+(MIT, Bjoern Hoehrmann), HalfSipHash (CC0 1.0), the Valgrind client header (BSD-style), FP16 (MIT), Abseil (Apache-2.0),
+libc++ and libc++abi (Apache-2.0 with LLVM exceptions), zlib (zlib licence) and ICU (Unicode licence).
+
+**LGPL code.** V8's sine and cosine routines come from the GNU C Library (`v8/third_party/glibc`), Copyright Free
+Software Foundation, Inc., LGPL-2.1-or-later, and are statically linked into `mnext`. The licence text, and where the
+source is and how to rebuild with a modified version, are in `packaging/mnext-licenses/`.
+
+### ICU data
+
+`icudtl.dat` from the `deno_core_icudata` crate 0.73.0 (MIT, the Deno authors), compiled into the program. The data is
+ICU's, under the Unicode licence, Copyright Unicode, Inc.
+
+### Skia
+
+The 2D graphics library, milestone 157, in the prebuilt library of the `skia-bindings` and `skia-safe` crates 0.157.0
+(MIT, rust-skia). Skia: BSD-3-Clause, Copyright Google Inc. Compiled into that library: libpng (PNG Reference Library
+licence), libjpeg-turbo (IJG, BSD-3-Clause and zlib licences; this software is based in part on the work of the
+Independent JPEG Group), zlib (zlib licence), Expat (MIT), Wuffs (Apache-2.0) and skcms (BSD-3-Clause, with its own notice). FreeType and
+Fontconfig are the system's shared libraries and are not bundled.
+
+### Blitz and the other modified engine crates
+
+Eight crates from crates.io are distributed in modified form: `blitz-dom`, `blitz-paint` and `stylo_taffy`
+0.3.0-beta.8 (Blitz, DioxusLabs), `anyrender_skia` 0.14.0 and `anyrender_svg` 0.17.0 (AnyRender, DioxusLabs), `taffy`
+0.17.0 (block, flex and grid layout), `parley` 0.14.0 (text layout, the Linebender authors) and `stylo` 0.26.0 (CSS, the
+Servo project). The modifications are the patch files in `experiments/mnext/engine-fixes/`, applied by
+`experiments/mnext/scripts/vendor.sh`; `engine-fixes/README.md` says what each does. `taffy` is MIT; `stylo` is MPL-2.0;
+the others offer MIT OR Apache-2.0 (`stylo_taffy` also MPL-2.0) and are taken under MIT.
+
+### Stylo, selectors and other MPL-2.0 code
+
+`stylo`, `stylo_atoms`, `stylo_dom`, `stylo_static_prefs`, `stylo_traits`, `selectors`, `cssparser`, `to_shmem`,
+`app_units`, `dtoa-short` and `uluru`, Copyright the Servo project and the other authors of each crate, and the default
+style sheet and bullet font of `blitz-dom` (from Mozilla's Gecko), are under the Mozilla Public License 2.0. Their source
+is published on crates.io at the versions in `Cargo.lock`. The modified files are in `stylo` and in `blitz-dom`'s
+`assets/default.css`; the modifications are `experiments/mnext/engine-fixes/stylo.patch` and `blitz-dom.patch`, and stay
+under the MPL 2.0.
+
+### Hyphenation dictionaries
+
+The files in `experiments/mnext/engine-data/hyb/` are the ones Chromium ships, unchanged, compiled into the program.
+They come from the TeX hyph-utf8 patterns; each has its own permissive licence (Unicode, MIT, BSD-3-Clause and similar).
+Their copyright holders and texts are in `engine-data/hyb/LICENSE.txt`, copied into the package as `HYPHENATION.txt`.
+
+### ANGLE and SwiftShader
+
+`bin/gl` holds ANGLE (BSD-3-Clause, the ANGLE project authors), SwiftShader (Apache-2.0, the SwiftShader authors) and the
+Khronos Vulkan-Loader (Apache-2.0). `bin/gl/LICENSE.angle` and `bin/gl/LICENSE.swiftshader` carry the first two licences.
+
+### Other Rust crates
+
+The Rust standard library (MIT OR Apache-2.0, the Rust project contributors) and these crates are linked into the
+program, grouped by the licence each declares (the crates above are included). Copyright holders are in their licence
+files, gathered in `packaging/mnext-licenses/RUST-CRATES.txt`.
+
+- MIT OR Apache-2.0 (138): `accesskit`, `allocator-api2`, `anyrender`, `anyrender_skia`, `anyrender_svg`, `arrayvec`,
+  `ash`, `ash-window`, `atomic_refcell`, `base64`, `bit-set`, `bit-vec`, `bitflags`, `blitz-dom`, `blitz-html`,
+  `blitz-paint`, `blitz-traits`, `cfg-if`, `color`, `concurrent-queue`, `core_detect`, `cpufeatures`, `crc32fast`,
+  `crossbeam-deque`, `crossbeam-epoch`, `crossbeam-utils`, `data-url`, `debug_timer`, `dtoa`, `either`, `equivalent`,
+  `euclid`, `fdeflate`, `fearless_simd`, `filtra`, `filtra_core`, `filtra_kernels`, `filtra_types`, `flate2`,
+  `font-types`, `fontique`, `form_urlencoded`, `gif`, `gpu-allocator`, `half`, `hashbrown`, `html5ever`, `http`,
+  `idna`, `idna_adapter`, `image`, `image-webp`, `image_filters_types`, `indexmap`, `itertools`, `itoa`,
+  `keyboard-types`, `kurbo`, `libc`, `linebender_resource_handle`, `lock_api`, `log`, `markup5ever`, `memmap2`,
+  `mime`, `naga`, `naga-types`, `num-integer`, `num-traits`, `num_cpus`, `oaty`, `once_cell`, `parking_lot`,
+  `parking_lot_core`, `parlance`, `parley`, `parley_data`, `parley_engine`, `parley_web`, `peniko`,
+  `percent-encoding`, `pin-project-lite`, `png`, `pollster`, `polycool`, `presser`, `profiling`, `quick-error`,
+  `rand`, `rand_core`, `rayon`, `rayon-core`, `read-fonts`, `renderdoc-sys`, `resvg`, `roxmltree`, `rustc-hash`,
+  `scopeguard`, `serde`, `serde_core`, `serde_json`, `servo_arc`, `simdutf8`, `simplecss`, `siphasher`, `skrifa`,
+  `smallbitvec`, `smallvec`, `smol_str`, `stable_deref_trait`, `static_assertions`, `string_cache`,
+  `stylo_malloc_size_of`, `svgtypes`, `tendril`, `thin-vec`, `thiserror`, `unicode-bidi`, `unicode-script`,
+  `unicode-vo`, `unicode-width`, `url`, `usvg`, `utf8_iter`, `utf_types`, `uuid`, `web_atoms`, `weezl`, `wgpu`,
+  `wgpu-core`, `wgpu-core-deps-linux-android-bsd`, `wgpu-hal`, `wgpu-naga-bridge`, `wgpu-sync`, `wgpu-types`,
+  `xml5ever`
+- MIT (35): `bytes`, `color_quant`, `core_maths`, `deno_core_icudata`, `derive_more`, `dlib`, `float-cmp`, `harfrust`,
+  `html-escape`, `imagesize`, `libm`, `new_debug_unreachable`, `ordered-float`, `parley_emoji`, `phf`, `phf_shared`,
+  `pico-args`, `precomputed-hash`, `rgb`, `simd-adler32`, `skia-bindings`, `skia-safe`, `strict-num`, `strum`,
+  `taffy`, `tracing`, `tracing-core`, `v8`, `void`, `wayland-sys`, `wuff`, `x11-dl`, `xmlwriter`,
+  `yeslogic-fontconfig-sys`, `zmij`
+- Unicode-3.0 (21): `icu_casemap`, `icu_casemap_data`, `icu_collections`, `icu_locale_core`, `icu_locale_fallback`,
+  `icu_locale_fallback_data`, `icu_normalizer`, `icu_normalizer_data`, `icu_properties`, `icu_properties_data`,
+  `icu_provider`, `icu_segmenter`, `icu_segmenter_data`, `litemap`, `potential_utf`, `tinystr`, `writeable`, `yoke`,
+  `zerofrom`, `zerotrie`, `zerovec`
+- MPL-2.0 (11): `app_units`, `cssparser`, `dtoa-short`, `selectors`, `stylo`, `stylo_atoms`, `stylo_dom`,
+  `stylo_static_prefs`, `stylo_traits`, `to_shmem`, `uluru`
+- Apache-2.0 (6): `codespan-reporting`, `gl`, `glutin`, `glutin_egl_sys`, `glutin_glx_sys`, `spirv`
+- MIT OR Apache-2.0 OR Zlib (5): `cursor-icon`, `macro_rules_attribute`, `raw-window-handle`, `zune-core`, `zune-jpeg`
+- BSD-3-Clause (3): `alloc-no-stdlib`, `tiny-skia`, `tiny-skia-path`
+- Unlicense OR MIT (3): `byteorder`, `byteorder-lite`, `memchr`
+- Zlib (2): `foldhash`, `slotmap`
+- MIT OR Zlib OR Apache-2.0 (2): `miniz_oxide`
+- BSD-3-Clause OR Apache-2.0 (2): `moxcms`, `pxfm`
+- 0BSD OR MIT OR Apache-2.0 (1): `adler2`
+- BSD-2-Clause (1): `arrayref`
+- CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception (1): `blake3`
+- BSD-3-Clause OR MIT (1): `brotli-decompressor`
+- Zlib OR MIT OR Apache-2.0 (1): `bytemuck`
+- CC0-1.0 OR MIT-0 OR Apache-2.0 (1): `constant_time_eq`
+- (MIT OR Apache-2.0) AND BSD-3-Clause (1): `encoding_rs`
+- ISC (1): `libloading`
+- MIT OR Apache-2.0 OR MPL-2.0 (1): `stylo_taffy`
+- (MIT OR Apache-2.0) AND Unicode-3.0 (1): `unicode-ident`
+- BSD-2-Clause OR MIT OR Apache-2.0 (1): `zerocopy`
 
 ## Motion registry (`mosio registry`, optional download)
 
