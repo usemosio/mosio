@@ -6,9 +6,10 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ### Fixed
 
-- **A `<video>` that comes on screen in the middle of a scene shows its picture from its first frame (Chromium).** On a
-  busy machine the first frame of a clip could be captured empty, and on any machine its second frame could still show
-  the first picture. The page is now composited before such a frame is captured.
+- **Every frame with a `<video>` shows the video's picture of that frame, on a busy machine too (Chromium).** The first
+  frame of a clip could be captured empty, a later one could repeat the picture before it, and the first frame of a
+  scene could show a clip that starts later. A frame is now captured only after its pictures reached the compositor,
+  and a capture that Chromium gave up is taken again instead of repeating the last image.
 - **The mnext engine does the same.** The second frame of a clip showed its first picture there, and a clip with a
   `poster` showed the poster on its first frame, as Chromium used to.
 
