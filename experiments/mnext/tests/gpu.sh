@@ -77,7 +77,8 @@ page() { # <case> <1 with WebGL> [<1 where the picture is not judged>]
   a=$(median "${cpu[@]}") b=$(median "${auto[@]}")
   echo "  time: processor $a ms (${cpu[*]}), auto $b ms (${auto[*]})"
   times+=("$(printf '%-20s %-12s %8s %8s %+6d%%  %s' "$1" "$on" "$a" "$b" $(((b - a) * 100 / a)) "$worst${3:+ (noise, not judged)}")")
-  [ -z "$2" ] || [ $((b * 100)) -le $((a * 110)) ] || fail "$1: auto takes $b ms, the processor $a ms"
+  # (without a card both are the same render, and differ by what else the machine does)
+  [ -z "$2" ] || [ -z "$card" ] || [ $((b * 100)) -le $((a * 110)) ] || fail "$1: auto takes $b ms, the processor $a ms"
 }
 for c in $WEBGL; do page "$c" 1; done
 for c in $NOISE; do page "$c" 1 1; done
