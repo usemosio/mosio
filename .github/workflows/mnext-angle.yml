@@ -1,5 +1,5 @@
 # Builds ANGLE for the mnext experiment (experiments/mnext): the libraries mnext draws WebGL with. On Linux it draws on
-# SwiftShader, on macOS (Apple silicon) through Metal, on Windows (x64) through Direct3D 11.
+# SwiftShader, on macOS (Apple silicon, and Intel built on Apple silicon) through Metal, on Windows (x64) through Direct3D 11.
 # A Chrome download cannot give them: Chrome links ANGLE into its own binary. Runs only when this file changes.
 name: mnext-angle
 
@@ -90,6 +90,7 @@ jobs:
       matrix:
         include:
           - { name: macos-arm64, runner: macos-latest, cpu: arm64, on: angle_enable_metal, off: angle_enable_d3d11, ext: dylib }
+          - { name: macos-x64, runner: macos-latest, cpu: x64, on: angle_enable_metal, off: angle_enable_d3d11, ext: dylib }
           - { name: windows-x64, runner: windows-latest, cpu: x64, on: angle_enable_d3d11, off: angle_enable_metal, ext: dll }
     env:
       # the Visual Studio of the machine, not Google's own copy
@@ -204,4 +205,4 @@ jobs:
           name: mnext-angle-${{ matrix.name }}
           path: pkg
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90   # as above
