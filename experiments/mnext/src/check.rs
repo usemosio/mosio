@@ -17,7 +17,6 @@ const RULES: &[(&str, &[&str], &str)] = &[
     // Chromium moves the element along the path, also when only a script writes it
     ("column-count", &["auto"], "css: columns"),
     ("column-width", &["auto"], "css: columns"),
-    ("writing-mode", &["horizontal-tb"], "css: writing-mode"),
     ("paint-order", &["normal"], "css: paint-order"),
     ("hyphens", &["manual"], "css: hyphens"),
     // drawn as if they were not there, found by a page per row of Blitz's own status list
@@ -103,6 +102,25 @@ fn subgrid_beyond(doc: &BaseDocument, id: blitz_dom::NodeId) -> bool {
         || n.children.iter().any(|c| lines.iter().any(|p| named(*c, p)) || baseline(*c))
 }
 
+/// Whether a vertical box is what is drawn of them: letters one under another (`text-orientation: upright`) in one
+/// column that the box fits, of one font without measures for vertical text, with nothing else in the box.
+fn upright_text(doc: &BaseDocument, n: &blitz_dom::Node, cv: &ComputedValues) -> bool {
+    let words = n.text_content();
+    if words.trim().is_empty() && n.children.is_empty() { return true; }
+    let Some((width, _)) = n.element_data().and_then(|e| e.inline_layout_data.as_ref()).and_then(|l| l.upright) else { return false };
+    let l = n.final_layout();
+    let value = |p: &str| longhand(p).map(|l| cv.computed_value_to_string(PropertyDeclarationId::Longhand(l))).unwrap_or_default();
+    n.children.iter().all(|c| doc.get_node(*c).is_some_and(|c| matches!(c.data, blitz_dom::NodeData::Text(_) | blitz_dom::NodeData::Comment { .. })))
+        && n.before().is_none() && n.after().is_none()
+        && !value("display").starts_with("inline")
+        && (l.size.width - l.padding.left - l.padding.right - l.border.left - l.border.right - width).abs() <= 1.0
+        // what turns with the text, joins its letters or stands beside them
+        && words.chars().all(|c| c == ' ' || c.is_alphanumeric() && (c as u32) < 0x250 || c.is_ascii_punctuation() || c == '\u{b7}')
+        && (!words.trim().contains(' ') || value("text-wrap-mode") == "nowrap") && value("white-space-collapse") == "collapse"
+        && value("text-decoration-line") == "none" && value("text-overflow") == "clip" && value("text-indent") == "0px" && value("direction") == "ltr"
+        && matches!(value("text-align").as_str(), "start" | "left") && value("text-emphasis-style") != "filled" && matches!(value("word-spacing").as_str(), "0px" | "normal")
+}
+
 /// Whether `will-change` names something that moves the box (`translate`, `rotate` and `scale` count as `transform`).
 fn moves(cv: &ComputedValues) -> bool { cv.get_box().will_change.bits.contains(style::values::specified::box_::WillChangeBits::TRANSFORM) }
 
@@ -120,7 +138,7 @@ pub struct Checker { tline: Option<LonghandId>, owidth: Option<LonghandId>, rule
 /// What an element's computed values alone say: which of the other checks it needs, and whether the checks that
 /// read nothing else found nothing (`clean`), so they need not be made again.
 #[derive(Clone)]
-struct Styled { cv: Arc<ComputedValues>, at: u32, clean: bool, display: Rc<str>, will_change: bool, hyphens_auto: bool, offset: Option<Rc<str>>, svg_css: bool, non_scaling: bool, clip_url: Option<Rc<str>>, line_clamp: bool, abs_inset: bool, url_filter: bool }
+struct Styled { cv: Arc<ComputedValues>, at: u32, clean: bool, display: Rc<str>, will_change: bool, hyphens_auto: bool, offset: Option<Rc<str>>, svg_css: bool, non_scaling: bool, clip_url: Option<Rc<str>>, line_clamp: bool, abs_inset: bool, url_filter: bool, vertical: bool }
 /// A text that had all its glyphs, in this style, with this many font files in the page.
 struct Text { cv: Arc<ComputedValues>, at: u32, faces: usize, text: String }
 /// What a <style> sheet's text holds: `line-clamp`, a container style query, and the selectors that hide content.
@@ -210,6 +228,7 @@ impl Checker {
                         Styled { cv: cv.clone(), at: scans, clean: false,
                             display: self.display.map(get).unwrap_or_default().into(),
                             will_change: moves(cv),
+                            vertical: cv.writing_mode.is_vertical(),
                             hyphens_auto: value("hyphens") == "auto",
                             offset: longhand("offset-path").map(get).filter(|v| v != "none").map(Rc::from),
                             svg_css: el.name.ns == blitz_dom::ns!(svg) && tag != "svg" && ["transform", "translate", "rotate", "scale", "filter", "mix-blend-mode", "clip-path", "mask-image"].iter()
@@ -399,6 +418,7 @@ impl Checker {
                             at = a.parent;
                         }
                     }
+                    if now.vertical && !upright_text(doc, n, cv) { self.found.insert(format!("css: writing-mode with more than one column of upright text, on {}", whose())); }
                     // The pinned Chromium breaks words by itself only where it has a dictionary for the language: none
                     // for Indonesian or Malay, where `hyphens: auto` breaks no word
                     if now.hyphens_auto && !*unhyphenated { self.found.insert(format!("css: hyphens on {}", whose())); }
