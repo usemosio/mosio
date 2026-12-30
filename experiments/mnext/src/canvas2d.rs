@@ -783,10 +783,10 @@ impl Canvas2D {
                     let ink = t.ink.with_outset((more, more));
                     let held = Rect::from_ltrb(x + ink.left * squeeze, y + ink.top, x + ink.right * squeeze, y + ink.bottom);
                     self.draw(op == 71, held, |c, p| {
+                        // the glyphs are moved, not the canvas: a gradient or a pattern stays where the canvas has it
                         c.save();
-                        c.translate((x, y));
                         c.scale((squeeze, 1.0));
-                        for (font, glyphs, at) in &t.runs { c.draw_glyphs_at(glyphs, at.as_slice(), (0.0, 0.0), font, p); }
+                        for (font, glyphs, at) in &t.runs { c.draw_glyphs_at(glyphs, at.as_slice(), (x / squeeze, y), font, p); }
                         c.restore();
                     });
                     4
