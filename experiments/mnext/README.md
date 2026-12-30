@@ -65,6 +65,7 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   then the process forks and each copy seeks to its own range of frames. A page with WebGL or WebGPU cannot be forked
   (the driver has threads of its own): there every worker opens the page itself. On macOS and Windows every worker does,
   for any page: it is a process of its own, and the table of which piece of the video is next is in a file they all map.
+  On Windows they are in a job (`src/job.rs`) and end when the mnext that started them does.
 - **The still layer**: the drawing of a frame is recorded first and compared with the last frame's. What the page
   draws first and draws the same way again (a background, cards that do not move) is kept as pixels, and only the rest
   is drawn. Nothing has to be marked in the page; `--no-layers` turns it off.

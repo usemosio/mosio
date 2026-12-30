@@ -14,6 +14,8 @@ mod frames;
 mod gl;
 mod gpu;
 mod guard;
+#[cfg(windows)]
+mod job;
 mod machine_fonts;
 mod media;
 mod ops;
@@ -57,6 +59,7 @@ fn main() {
     // deeply nested pages need more, so all of it runs on a thread that has it.
     #[cfg(windows)]
     if std::thread::current().name() != Some("mnext") {
+        job::end_together();
         // ffprobe is looked for beside the ffmpeg that FFMPEG names, by a name without `.exe`
         if let (Ok(f), Err(_)) = (std::env::var("FFMPEG"), std::env::var("FFPROBE")) {
             // SAFETY: no other thread is there yet
