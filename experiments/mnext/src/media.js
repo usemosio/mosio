@@ -115,9 +115,6 @@
       if (v.hasAttribute('poster')) { if (v.__poster !== v.__id) { v.__poster = v.__id; host('poster', v.__id, v.getAttribute('poster')); } return false; }
     }
     const at = !clip.on ? 0 : Math.min(clip.at + 0.5 / fps, Math.max(0, m[2] - 0.5 / fps)), moved = v.__t !== undefined && Math.abs(at - v.__t) > 1e-6;
-    const st = +v.getAttribute('data-start') || 0;
-    // A video with a `poster` still shows that (nothing, if the clip kept it hidden) at the first frame of its clip.
-    if (v.hasAttribute('poster') && st > 0 && t >= st && t - 1 / fps < st - 1e-9) return false;
     v.__t = at; v.__vid = v.__vid || nextVid++; host('seek', v.__vid, v.__id, v.__attrs.src, at);
     if (moved) later(v, 'seeking', 'timeupdate', 'seeked');
     return true; };
