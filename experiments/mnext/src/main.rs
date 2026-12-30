@@ -1437,11 +1437,16 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
     let t = Instant::now();
     let history = HISTORY.load(std::sync::atomic::Ordering::Relaxed);
     let jumped = lo != done;
-    if lo > done && (straight() || history || TIMED.load(std::sync::atomic::Ordering::Relaxed) || blitz_dom::util::has_animations()) {
+    // The scripts of the frames between always run, in order: what a page keeps from one frame to the next (GSAP's
+    // `svgOrigin`, a tween's first values) is then as with one worker. Style and layout are settled for them only where the
+    // look depends on it, or when a script asks. WebGL and WebGPU pages still jump: their scripts are their drawing.
+    let settle = straight() || history || TIMED.load(std::sync::atomic::Ordering::Relaxed) || blitz_dom::util::has_animations();
+    if lo > done && (settle || (st().driver.is_none() && st().gpu.is_none())) {
         for f in done..lo {
             let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
             let st = st();
             st.apply(&ops);
+            if !settle { continue; }
             st.step(f as f64 / fps as f64);
             st.animate(f, fps);
             st.fresh();
