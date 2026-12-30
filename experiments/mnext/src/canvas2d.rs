@@ -238,6 +238,10 @@ pub fn color(s: &str) -> Option<Color4f> {
 pub fn canonical(s: &str) -> String {
     let Some(c) = color(s) else { return String::new() };
     let low = s.trim().to_ascii_lowercase();
+    if low.starts_with("color-mix(in srgb,") {
+        let n = |v: f32| { let t = format!("{:.6}", v); t.trim_end_matches('0').trim_end_matches('.').to_string() };
+        return format!("color(srgb {} {} {}{})", n(c.r), n(c.g), n(c.b), if c.a < 1.0 { format!(" / {}", n(c.a)) } else { String::new() });
+    }
     if ["lab(", "lch(", "oklab(", "oklch(", "color(", "color-mix("].iter().any(|p| low.starts_with(p)) { return s.trim().to_string(); }
     let b = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
     if b(c.a) == 255 { format!("#{:02x}{:02x}{:02x}", b(c.r), b(c.g), b(c.b)) } else {

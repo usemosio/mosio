@@ -337,6 +337,8 @@
   const CAPS = { normal: 0, 'small-caps': 1, 'all-small-caps': 2 };
   prop('fontVariantCaps', (cx, v) => { if (v in CAPS) return cx.__p(73, CAPS[v]); if (['petite-caps', 'all-petite-caps', 'unicase', 'titling-caps'].includes(v)) unsup('canvas fontVariantCaps ' + v); return false; });
   prop('fontKerning', (cx, v) => (['auto', 'normal', 'none'].includes(v) ? cx.__p(75, v === 'none' ? 1 : 0) : false));
+  prop('textRendering', (cx, v) => { if (!['auto', 'optimizeSpeed', 'optimizeLegibility', 'geometricPrecision'].includes(v)) return false; if (v !== 'auto') unsup('canvas textRendering ' + v); });
+  CanvasRenderingContext2D.prototype.drawFocusIfNeeded = function () {}; // (nothing has the focus in a page no one uses)
   prop('fontStretch', (cx, v) => { if (v !== 'normal') unsup('canvas fontStretch'); });
   const unsup = (w) => host('unsup', w);
   // A large picture read back and not written again, then thousands of paths: they are placed by its pixels. Those are
@@ -359,6 +361,7 @@
     get() { if (this.localName !== 'canvas') return undefined; const v = parseInt(this.getAttribute(k)); return v >= 0 ? v : d; },
     // setting either one, to the same value too, clears the canvas and its state
     set(v) { if (this.localName === 'canvas') { const cx = this.__ctx2d; if (cx) cx.__flush(); this.setAttribute(k, String(v | 0)); if (cx) cx.reset(); if (this.__onresize) this.__onresize(); } } });
+  E.captureStream = function () { unsup('canvas.captureStream'); throw new DOMException('captureStream', 'NotSupportedError'); };
   E.toDataURL = function (type, quality) {
     if (this.__ctxKind && this.__ctxKind !== '2d') { unsup('canvas.toDataURL of a ' + this.__ctxKind + ' canvas'); return 'data:,'; }
     if (!this.width || !this.height) return 'data:,';
