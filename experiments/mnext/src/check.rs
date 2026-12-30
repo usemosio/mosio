@@ -39,6 +39,24 @@ const RULES: &[(&str, &[&str], &str)] = &[
 const ELEMENTS: &[(&str, &str)] = &[("iframe", "element: iframe"), ("object", "element: object"), ("embed", "element: embed"), ("input", "element: form control (input)"), ("select", "element: form control (select)"),
     ("textarea", "element: form control (textarea)"), ("marquee", "element: marquee")];
 
+/// A `background` with a layer that gives a size (`/ cover`) with no position before it: not CSS, no browser takes it.
+fn size_without_position(decl: &str) -> bool {
+    let (mut depth, mut before, mut word) = (0, String::new(), String::new());
+    for c in decl.split_once(':').map_or("", |d| d.1).chars() {
+        match c {
+            '(' => depth += 1,
+            ')' => { depth -= 1; if depth == 0 && !["calc(", "min(", "max(", "clamp(", "var("].iter().any(|f| word.starts_with(f)) { word.clear(); word.push_str("url"); continue; } }
+            '/' if depth == 0 => {
+                let last = if word.is_empty() { &before } else { &word };
+                return !(matches!(last.as_str(), "left" | "right" | "top" | "bottom" | "center") || last.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '-' | '+' | '.')) || last.contains('('));
+            }
+            ' ' | ',' if depth == 0 => { if !word.is_empty() { before = std::mem::take(&mut word); } if c == ',' { before.clear(); } continue; }
+            _ => {}
+        }
+        word.push(c);
+    }
+    false
+}
 /// CSS the parser rejected that changes nothing in a rendered frame, or that Chromium rejects as well.
 fn harmless(decl: &str) -> bool {
     let name = decl.trim().split(':').next().unwrap_or("").trim().to_ascii_lowercase();
@@ -46,7 +64,7 @@ fn harmless(decl: &str) -> bool {
         "text-rendering", "hanging-punctuation", "-webkit-tap-highlight-color", "appearance", "-webkit-appearance", "-webkit-overflow-scrolling", "-webkit-text-size-adjust", "text-size-adjust", "resize", "caret-color", "accent-color",
         "print-color-adjust", "-webkit-print-color-adjust", "color-adjust", "overflow-anchor", "-webkit-touch-callout", "-webkit-user-drag", "-webkit-user-modify", "-webkit-margin-end", "-webkit-margin-start", "-webkit-padding-end", "-webkit-padding-start", "zoom", "scrollbar-width", "scrollbar-color", "scrollbar-gutter", "overscroll-behavior", "contain", "content-visibility", "color-scheme", "font-display", "font-smooth", "speak", "orphans", "widows", "page-break-inside", "break-inside",
         "-webkit-backface-visibility", "backface-visibility", "-webkit-transform", "-webkit-transition", "-webkit-animation", "-webkit-box-sizing", "-webkit-border-radius", "-webkit-box-shadow", "-webkit-mask", "-webkit-mask-image", "-webkit-backdrop-filter", "-webkit-filter", "-webkit-clip-path"];
-    name.starts_with("-moz-") || name.starts_with("-ms-") || name.starts_with("-o-") || name.starts_with("-khtml-") || name.starts_with("scroll-") || name.starts_with("overscroll-") || NO_EFFECT.contains(&name.as_str())
+    (name == "background" && size_without_position(decl)) || name.starts_with("-moz-") || name.starts_with("-ms-") || name.starts_with("-o-") || name.starts_with("-khtml-") || name.starts_with("scroll-") || name.starts_with("overscroll-") || NO_EFFECT.contains(&name.as_str())
 }
 /// One line of Stylo's parse errors as something to tell the user, or None where it does not matter.
 pub fn css_error(e: &str) -> Option<String> {
