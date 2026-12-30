@@ -47,6 +47,30 @@ fn the_flag_wins_over_the_environment_and_neither_means_nothing_is_said() {
 }
 
 #[test]
+fn mnext_is_looked_for_beside_the_executable_by_the_name_the_system_gives_programs() {
+    let d = tempfile::tempdir().unwrap();
+    let dir = crate::platform::canonicalize(d.path()).unwrap();
+    let exe = dir.join(format!("mosio{}", std::env::consts::EXE_SUFFIX));
+    let want = dir.join(if cfg!(windows) { "mnext.exe" } else { "mnext" });
+    assert_eq!(beside(&exe), want, "an executable that cannot be resolved");
+    std::fs::write(&exe, "").unwrap();
+    assert_eq!(beside(&exe), want);
+}
+
+#[cfg(unix)]
+#[test]
+fn mnext_is_looked_for_beside_the_executable_a_link_leads_to() {
+    let d = tempfile::tempdir().unwrap();
+    let dir = crate::platform::canonicalize(d.path()).unwrap();
+    let (kit, path) = (dir.join("kit/bin"), dir.join("path"));
+    std::fs::create_dir_all(&kit).unwrap();
+    std::fs::create_dir_all(&path).unwrap();
+    std::fs::write(kit.join("mosio"), "").unwrap();
+    std::os::unix::fs::symlink(kit.join("mosio"), path.join("mosio")).unwrap();
+    assert_eq!(beside(&path.join("mosio")), kit.join("mnext"));
+}
+
+#[test]
 fn an_option_mnext_cannot_honour_is_a_reason_against_it() {
     let (r, s) = (args(), SplitArgs::default());
     assert!(why(&r, &s).is_empty());

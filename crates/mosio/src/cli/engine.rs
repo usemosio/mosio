@@ -39,13 +39,20 @@ fn requested(flag: Option<Engine>, env: Option<&str>) -> Result<Option<Engine>> 
     }
 }
 
-/// The mnext program: `$MOSIO_MNEXT`, else `mnext` next to the mosio executable.
+/// The mnext program: `$MOSIO_MNEXT`, else `mnext` (`mnext.exe` on Windows) next to the mosio executable.
 fn find_binary() -> Option<PathBuf> {
     let path = match std::env::var_os("MOSIO_MNEXT").filter(|v| !v.is_empty()) {
         Some(p) => PathBuf::from(p),
-        None => std::env::current_exe().ok()?.with_file_name(format!("mnext{}", std::env::consts::EXE_SUFFIX)),
+        None => beside(&std::env::current_exe().ok()?),
     };
     std::path::absolute(path).ok().filter(|p| p.is_file())
+}
+
+/// Where a package has mnext: next to the executable itself. macOS names a program by the path it was started with,
+/// which is a link where install.sh or Homebrew put `mosio` on the PATH.
+fn beside(exe: &Path) -> PathBuf {
+    let exe = crate::platform::canonicalize(exe).unwrap_or_else(|_| exe.to_path_buf());
+    exe.with_file_name(format!("mnext{}", std::env::consts::EXE_SUFFIX))
 }
 
 /// Why mnext did not render: the error code of `--engine mnext`, and the reasons.
@@ -212,6 +219,8 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
         Some(n) => (n.max(1), String::new()),
         None => export::scene_workers(None, units, cpus, export::available_mb().map(|m| m as u64), per_worker),
     };
+    // mnext on Windows draws with one, whatever it is asked for: the result says so
+    let workers = if cfg!(windows) { 1 } else { workers };
     // what each scene's page may read: the list Chromium's pages are held to
     let mut reads = serde_json::Map::new();
     for s in &j.p.scenes {

@@ -1,18 +1,19 @@
 # mnext: third-party notices
 
-These files travel with the `mnext` program in the Linux x64 package of Mosio.
+These files travel with the `mnext` program in the Linux x64, macOS and Windows x64 packages of Mosio.
 
 | File | Contents |
 |---|---|
 | `RUST-CRATES.txt` | the Rust crates linked into `mnext`, with their licence and notice files |
+| `RUST-CRATES-MACOS-WINDOWS.txt` | the crates that only the macOS and Windows programs have on top |
 | `NATIVE.txt` | V8, Skia and the libraries inside them, ICU, and the glibc-derived code (LGPL) |
 | `STANDARD-LICENSES.txt` | the Apache License 2.0 and the Mozilla Public License 2.0 |
 | `HYPHENATION.txt` | the hyphenation dictionaries compiled into `mnext` |
-| `../gl/LICENSE.angle`, `../gl/LICENSE.swiftshader` | the ANGLE and SwiftShader libraries in `bin/gl` |
+| `../gl/LICENSE.*` | the libraries in `bin/gl`: ANGLE and SwiftShader on Linux; ANGLE, and the zlib, Abseil, libc++ and libc++abi inside it, on macOS and Windows |
 
 The sections for `mnext` in `THIRD_PARTY_NOTICES.md`, at the root of this package, say how each component is used.
 
-`bin/gl/libvulkan.so.1` is the Khronos Vulkan-Loader as built with ANGLE, under the Apache License 2.0
+`bin/gl/libvulkan.so.1` (Linux) is the Khronos Vulkan-Loader as built with ANGLE, under the Apache License 2.0
 (`STANDARD-LICENSES.txt`).
 
 This software is based in part on the work of the Independent JPEG Group.
@@ -53,5 +54,6 @@ Run `experiments/mnext/scripts/vendor.sh`, point the `v8` dependency at your mod
 
 ## System libraries
 
-`mnext` also uses the system's FreeType, Fontconfig, libstdc++, libgcc and C library. They are loaded from the machine
+On Linux `mnext` also uses the system's FreeType, Fontconfig, libstdc++, libgcc and C library, on macOS its frameworks and
+C++ library, on Windows its own libraries and the Visual C++ runtime. They are loaded from the machine
 it runs on and are not part of this package.
