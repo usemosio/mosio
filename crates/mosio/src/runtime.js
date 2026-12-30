@@ -333,8 +333,18 @@
   function videoCameOnScreen() {
     let came = false;
     for (const v of document.querySelectorAll("video")) {
+      // what is left of the video's box inside the canvas and inside every ancestor that clips its overflow (a
+      // `clip-path` is not followed: such a video counts as drawn while its box is)
       const r = v.getBoundingClientRect();
-      const drawn = r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight &&
+      let l = Math.max(r.left, 0), t = Math.max(r.top, 0), rt = Math.min(r.right, innerWidth), bt = Math.min(r.bottom, innerHeight);
+      for (let p = v.parentElement; p && rt > l && bt > t; p = p.parentElement) {
+        const cs = getComputedStyle(p);
+        if (cs.overflowX === "visible" && cs.overflowY === "visible") continue;
+        const q = p.getBoundingClientRect();
+        if (cs.overflowX !== "visible") { l = Math.max(l, q.left); rt = Math.min(rt, q.right); }
+        if (cs.overflowY !== "visible") { t = Math.max(t, q.top); bt = Math.min(bt, q.bottom); }
+      }
+      const drawn = rt > l && bt > t &&
         v.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true });
       if (!drawn) onScreen.delete(v);
       else if (!onScreen.has(v)) { onScreen.add(v); came = true; }

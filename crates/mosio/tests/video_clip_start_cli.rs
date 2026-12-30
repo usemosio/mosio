@@ -8,7 +8,7 @@ use std::path::Path;
 use std::process::Command;
 
 const START: usize = 6;
-const FRAMES: usize = 14;
+const FRAMES: usize = 12;
 
 /// The luma of footage frame `n`: every picture has its own, 14 steps from the next.
 fn luma(n: usize) -> usize {
@@ -26,12 +26,33 @@ fn brightness(mp4: &Path) -> Vec<u8> {
     run("ffmpeg", &["-v", "error", "-i", mp4.to_str().unwrap(), "-vf", "crop=2:2,scale=1:1,format=gray", "-f", "rawvideo", "-"])
 }
 
+const STARTS: &str = r#"<!doctype html><html><head><style>html,body{margin:0;background:#000}video{position:absolute;left:0;top:0;width:320px;height:180px}</style></head>
+<body><video src="/assets/steps.mp4" muted data-start="0.2" data-duration="5"></video></body></html>"#;
+
+/// The video plays from the first frame, outside the box that clips it (and inside the canvas), and jumps into it at
+/// frame `START`.
+const SLIDES_IN: &str = r#"<!doctype html><html><head><style>html,body{margin:0;background:#000}
+div{position:absolute;left:0;top:0;width:240px;height:180px;overflow:hidden}
+video{position:absolute;left:240px;top:0;width:240px;height:180px;animation:in 0.2s steps(1,end) forwards}
+@keyframes in{to{left:0}}</style></head>
+<body><div><video src="/assets/steps.mp4" muted data-duration="5"></video></div></body></html>"#;
+
 #[test]
 fn a_clip_that_starts_mid_scene_shows_every_picture_on_its_frame() {
+    shows_every_picture("start", STARTS, START);
+}
+
+#[test]
+fn a_video_that_enters_the_box_that_clips_it_shows_every_picture_on_its_frame() {
+    shows_every_picture("clip", SLIDES_IN, 0);
+}
+
+/// Renders `page` and checks every frame: black before `START`, then footage picture `frame - first`.
+fn shows_every_picture(name: &str, page: &str, first: usize) {
     if !common::require_lock() || !common::require_tool("ffmpeg") {
         return;
     }
-    let dir = std::env::temp_dir().join(format!("mosio-clip-start-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("mosio-clip-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("scenes")).unwrap();
     std::fs::create_dir_all(dir.join("assets")).unwrap();
@@ -39,12 +60,7 @@ fn a_clip_that_starts_mid_scene_shows_every_picture_on_its_frame() {
     let source = format!("color=black:s=160x90:r=30:d=0.4,format=yuv420p,geq=lum='{}+14*N':cb=128:cr=128", luma(0));
     let encode = ["-c:v", "libx264", "-crf", "8", "-pix_fmt", "yuv420p"];
     run("ffmpeg", &[&["-v", "error", "-y", "-f", "lavfi", "-i", &source][..], &encode, &[footage.to_str().unwrap()]].concat());
-    std::fs::write(
-        dir.join("scenes/s.html"),
-        r#"<!doctype html><html><head><style>html,body{margin:0;background:#000}video{position:absolute;left:0;top:0;width:320px;height:180px}</style></head>
-<body><video src="/assets/steps.mp4" muted data-start="0.2" data-duration="5"></video></body></html>"#,
-    )
-    .unwrap();
+    std::fs::write(dir.join("scenes/s.html"), page).unwrap();
     let project = json!({ "mosio": 1, "name": "p", "width": 320, "height": 180, "fps": 30, "seed": 1, "background": "#000000",
         "assets": ["assets/steps.mp4"], "scenes": [{ "id": "s", "src": "scenes/s.html", "frames": FRAMES }] });
     std::fs::write(dir.join("mosio.json"), project.to_string()).unwrap();
@@ -56,7 +72,7 @@ fn a_clip_that_starts_mid_scene_shows_every_picture_on_its_frame() {
     let shown = brightness(&out);
     assert_eq!(shown.len(), FRAMES);
     for (f, &got) in shown.iter().enumerate() {
-        let want = if f < START { 0 } else { pictures[f - START] };
+        let want = if f < START { 0 } else { pictures[f - first] };
         assert!(got.abs_diff(want) <= 6, "frame {f} is {got}, expected {want}: {shown:?} of {pictures:?}");
     }
     let _ = std::fs::remove_dir_all(&dir);
