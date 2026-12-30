@@ -4,7 +4,7 @@
 mod common;
 
 use serde_json::json;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const START: usize = 6;
@@ -111,11 +111,54 @@ fn what_a_scene_draws_late_after_a_seek_is_waited_for() {
     shows_every_picture("late", DRAWN_LATE, START);
 }
 
+/// After its first `STALL` seeks the video takes no more: the next one never ends.
+const STALLS: &str = r#"<!doctype html><html><body><video src="/assets/steps.mp4" muted data-duration="5"></video>
+<script>
+const video = document.querySelector("video"), time = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "currentTime");
+let seeks = 0;
+Object.defineProperty(video, "currentTime", { get: () => time.get.call(video), set: (t) => { if (seeks++ < STALL) time.set.call(video, t); } });
+</script></body></html>"#;
+
+/// The first frame's own seek is followed by one to a neighbouring time and one back. Each has the time limit of the frame.
+#[test]
+fn a_seek_that_stalls_while_the_frame_settles_ends_with_the_time_limit_of_the_frame() {
+    // without BeginFrame control (macOS) no frame settles
+    if cfg!(target_os = "macos") || !common::require_lock() || !common::require_tool("ffmpeg") {
+        return;
+    }
+    for stall in ["1", "2"] {
+        let dir = project(&format!("stall{stall}"), &STALLS.replace("STALL", stall));
+        let args = ["render", dir.to_str().unwrap(), "--no-cache", "--timeout-ms", "2000", "-o", dir.join("out.mp4").to_str().unwrap()]
+            .map(String::from);
+        let o = Command::new(env!("CARGO_BIN_EXE_mosio")).args(args).env("MOSIO_ENGINE", "chromium").output().unwrap();
+        let said = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+        assert!(!o.status.success() && said.contains("E_BARRIER_TIMEOUT"), "after {stall} seeks: {said}");
+        assert!(said.contains("frame 0: pending after 2000 ms"), "after {stall} seeks: {said}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
 /// Renders `page` and checks every frame: black before `START`, then footage picture `frame - first`.
 fn shows_every_picture(name: &str, page: &str, first: usize) {
     if !common::require_lock() || !common::require_tool("ffmpeg") {
         return;
     }
+    let dir = project(name, page);
+    // what each footage picture looks like, by the same decoder and conversion as the render's own frames
+    let pictures = brightness(&dir.join("assets/steps.mp4"));
+    let out = dir.join("out.mp4");
+    run(env!("CARGO_BIN_EXE_mosio"), &["render", dir.to_str().unwrap(), "--no-cache", "-o", out.to_str().unwrap()]);
+    let shown = brightness(&out);
+    assert_eq!(shown.len(), FRAMES);
+    for (f, &got) in shown.iter().enumerate() {
+        let want = if f < START { 0 } else { pictures[f - first] };
+        assert!(got.abs_diff(want) <= 6, "frame {f} is {got}, expected {want}: {shown:?} of {pictures:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A project of one scene, `page`, with footage of [`FRAMES`] pictures and a file with sound only.
+fn project(name: &str, page: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("mosio-clip-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("scenes")).unwrap();
@@ -130,16 +173,5 @@ fn shows_every_picture(name: &str, page: &str, first: usize) {
     let project = json!({ "mosio": 1, "name": "p", "width": 320, "height": 180, "fps": 30, "seed": 1, "background": "#000000",
         "assets": ["assets/steps.mp4", "assets/sound.mp4"], "scenes": [{ "id": "s", "src": "scenes/s.html", "frames": FRAMES }] });
     std::fs::write(dir.join("mosio.json"), project.to_string()).unwrap();
-
-    // what each footage picture looks like, by the same decoder and conversion as the render's own frames
-    let pictures = brightness(&footage);
-    let out = dir.join("out.mp4");
-    run(env!("CARGO_BIN_EXE_mosio"), &["render", dir.to_str().unwrap(), "--no-cache", "-o", out.to_str().unwrap()]);
-    let shown = brightness(&out);
-    assert_eq!(shown.len(), FRAMES);
-    for (f, &got) in shown.iter().enumerate() {
-        let want = if f < START { 0 } else { pictures[f - first] };
-        assert!(got.abs_diff(want) <= 6, "frame {f} is {got}, expected {want}: {shown:?} of {pictures:?}");
-    }
-    let _ = std::fs::remove_dir_all(&dir);
+    dir
 }
