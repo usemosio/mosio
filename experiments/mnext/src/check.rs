@@ -308,10 +308,6 @@ impl Checker {
                             self.found.insert("svg: markers on a path with an arc or several pieces".into());
                         }
                     }
-                    // a `<use>` hands its custom properties to what it draws, the SVG renderer does not
-                    if el.name.ns == blitz_dom::ns!(svg) && tag == "use" && el.attr(blitz_dom::local_name!("style")).is_some_and(|s| s.split(';').any(|d| d.trim_start().starts_with("--"))) {
-                        self.found.insert("svg: custom properties on a <use>".into());
-                    }
                     // A stroke that keeps its width is made thinner by how much the drawing is scaled, which is not
                     // worked out where a group is stretched one way, skewed or has a viewport of its own (the groups
                     // around it are not in its own style, so this is asked every time)
@@ -321,17 +317,12 @@ impl Checker {
                     // the SVG renderer has no custom properties: `var()` in an attribute, or anywhere in what a `<use>`
                     // copies from a hidden sprite, is read by Chromium and not by it
                     if el.name.ns == blitz_dom::ns!(svg) {
-                        let var = |e: &blitz_dom::ElementData, style: bool| e.attrs().iter().any(|a| (style || &*a.name.local != "style") && !a.name.local.starts_with("data-") && a.value.contains("var("));
                         // (on an element of the drawing itself the computed value is written for a paint or a font)
                         let mut found = el.attrs().iter().any(|a| &*a.name.local != "style" && !a.name.local.starts_with("data-") && a.value.contains("var(")
                             && !blitz_dom::node::SVG_VAR_ATTRS.contains(&&*a.name.local));
                         if tag == "use" {
-                            let target = el.attrs().iter().find(|a| &*a.name.local == "href").and_then(|a| a.value.strip_prefix('#')).and_then(|i| doc.query_selector_all(&format!("[id=\"{i}\"]")).ok()).and_then(|v| v.first().copied());
-                            let mut under: Vec<_> = target.into_iter().collect();
-                            while let Some(c) = under.pop().and_then(|c| doc.get_node(c)) {
-                                if c.element_data().is_some_and(|e| var(e, c.primary_styles().is_none())) { found = true; }
-                                under.extend(c.children.iter().copied());
-                            }
+                            // (it gets a copy of its own where it hands over other values than those where that is defined)
+                            found |= matches!(doc.svg_use(n.id), blitz_dom::node::SvgUse::Unread);
                         }
                         if found { self.found.insert(format!("svg: var() where the SVG renderer reads it, on {}", whose())); }
                     }
