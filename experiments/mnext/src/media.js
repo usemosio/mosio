@@ -81,9 +81,18 @@
     if (o && o.method && String(o.method).toUpperCase() !== 'GET') { host('unsup', 'network: fetch with ' + o.method); return Promise.reject(new TypeError('Failed to fetch')); }
     if (/^data:/.test(url)) { host('unsup', 'fetch of a data: URL'); return Promise.reject(new TypeError('Failed to fetch')); }
     const buf = host('bytes', url); return Promise.resolve(new Response(buf || null, url, !!buf)); };
-  // The image is the file's, decoded when it is first drawn: no cropping, flipping or resizing at this step.
-  g.createImageBitmap = (src, a, b, c, d, e) => { const o = typeof a === 'object' ? a : e;
-    if (typeof a === 'number' || (o && ((o.imageOrientation && o.imageOrientation !== 'from-image' && o.imageOrientation !== 'none') || o.resizeWidth || o.resizeHeight))) host('unsup', 'createImageBitmap with a crop, a flip or a new size');
+  // Without a crop, a flip or a new size the image is the file's, decoded when it is first drawn. With one it is a
+  // canvas of the size it comes to, with the picture drawn into it that way.
+  g.createImageBitmap = (src, a, b, c, d, e) => { const cut = typeof a === 'number', o = (cut ? e : a) || {}, turn = o.imageOrientation === 'flipY', sized = o.resizeWidth != null || o.resizeHeight != null;
+    if (cut || turn || sized) return g.createImageBitmap(src).then((from) => {
+      if (cut && (!c || !d)) throw new RangeError(`Failed to execute 'createImageBitmap': The crop rect ${c ? 'height' : 'width'} is 0.`);
+      const m = isMedia(from) ? info(from) : [from.width, from.height];
+      const x = cut ? Math.min(a | 0, (a | 0) + (c | 0)) : 0, y = cut ? Math.min(b | 0, (b | 0) + (d | 0)) : 0, w = cut ? Math.abs(c | 0) : m[0], h = cut ? Math.abs(d | 0) : m[1];
+      const W = o.resizeWidth ?? (o.resizeHeight != null ? Math.ceil(w * o.resizeHeight / h) : w), H = o.resizeHeight ?? (o.resizeWidth != null ? Math.ceil(h * o.resizeWidth / w) : h);
+      if (!(W > 0 && H > 0)) throw new DOMException('The resize dimension is 0.', 'InvalidStateError');
+      const q = o.resizeQuality || 'low'; if ((W !== w || H !== h) && q !== 'pixelated') host('unsup', 'createImageBitmap with a new size');
+      const to = document.createElement('canvas'); to.width = W; to.height = H; const g2 = to.getContext('2d'); g2.imageSmoothingEnabled = q !== 'pixelated';
+      if (turn) { g2.translate(0, H); g2.scale(1, -1); } g2.scale(W / w, H / h); g2.drawImage(from, -x, -y); return g.__bitmapOf(to, W, H); });
     if (src && (src.__ctx2d || src.__offscreen || src.__bitmap)) return Promise.resolve(g.__bitmapOf(src, src.width, src.height));
     if (src && src instanceof g.ImageData) { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').putImageData(src, 0, 0); return Promise.resolve(g.__bitmapOf(c, c.width, c.height)); }
     if (src && src.__url) { const img = document.createElement('img'); img.setAttribute('src', src.__url); return info(img) ? Promise.resolve(img) : Promise.reject(new DOMException('The source image could not be decoded.', 'InvalidStateError')); }
