@@ -53,6 +53,9 @@
   const wake = (c) => { if (c.__inert) { c.__inert = false; if (c.nodeType === 1) c.childNodes.forEach(wake); } };
   const el_point = () => ({ x: 0, y: 0, matrixTransform(m) { const p = el_point(); p.x = m.a * this.x + m.c * this.y + m.e; p.y = m.b * this.x + m.d * this.y + m.f; return p; } });
   class Node { addEventListener(t) { g.__unfired(t); } removeEventListener() {} dispatchEvent() { return true; } get ownerDocument() { return document; }
+    get nextSibling() { const p = this.parentNode; if (!p) return null; const c = p.childNodes; return c[c.indexOf(this) + 1] || null; }
+    get previousSibling() { const p = this.parentNode; if (!p) return null; const c = p.childNodes; return c[c.indexOf(this) - 1] || null; }
+    get parentElement() { const p = this.parentNode; return p && p.nodeType === 1 ? p : null; }
     // where `o` is from here, as the DOM's bit mask: 1 apart, 2 before, 4 after, 8 around this, 16 inside this
     compareDocumentPosition(o) {
       if (o === this) return 0;
@@ -67,6 +70,7 @@
     get nodeValue() { return this.__text; } set nodeValue(v) { this.__text = String(v); if (this.__id >= 0) ops.push([this.__id, '#node', this.__text]); }
     get textContent() { return this.__text; } set textContent(v) { this.nodeValue = v; } get data() { return this.__text; } set data(v) { this.nodeValue = v; }
     get parentNode() { return this.__pobj || (this.__p != null ? node(this.__p) : null); }
+    get childNodes() { return []; } get firstChild() { return null; } get lastChild() { return null; } hasChildNodes() { return false; } cloneNode() { return new Text(-1, { text: this.__text }); }
     remove() { const p = this.parentNode; if (p) p.removeChild(this); }
     before(...n) { const p = this.parentNode; if (p) for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, this); }
     after(...n) { const p = this.parentNode; if (!p) return; const next = this.nextSibling; for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, next); }
@@ -93,7 +97,7 @@
       const proxy = new Proxy(list, { get: (t, k) => (typeof k === 'string' && /^\d+$/.test(k) ? get()[k] : t[k]) });
       return proxy; }
     get dataset() { const e = this; return new Proxy({}, { get: (t, k) => e.__attrs['data-' + kebab(String(k))], set: (t, k, v) => (e.setAttribute('data-' + kebab(String(k)), v), true) }); }
-    get parentNode() { return this.__pobj || (this.__p != null ? node(this.__p) : this.__id === 0 ? null : null); } get parentElement() { const p = this.parentNode; return p && p.nodeType === 1 ? p : null; }
+    get parentNode() { return this.__pobj || (this.__p != null ? node(this.__p) : this.__id === 0 ? null : null); }
     get childNodes() { return this.__kids.map((k) => { const n = typeof k === 'number' ? node(k) : k; if (this.__inert) n.__inert = true; return n; }); } get children() { return this.childNodes.filter((n) => n.nodeType === 1); }
     get firstChild() { return this.childNodes[0] || null; } get lastChild() { const c = this.childNodes; return c[c.length - 1] || null; }
     get firstElementChild() { return this.children[0] || null; } get lastElementChild() { const c = this.children; return c[c.length - 1] || null; }
@@ -112,8 +116,6 @@
     replaceChild(n, old) { this.insertBefore(n, old); this.removeChild(old); return old; } replaceWith(...n) { const p = this.parentNode; if (!p) return; for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, this); p.removeChild(this); }
     before(...n) { const p = this.parentNode; if (p) for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, this); } after(...n) { const p = this.parentNode, ref = this.nextSibling; if (p) for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, ref); }
     replaceChildren(...n) { while (this.firstChild) this.removeChild(this.firstChild); this.append(...n); } get childElementCount() { return this.children.length; }
-    get nextSibling() { const p = this.parentNode; if (!p) return null; const c = p.childNodes; return c[c.indexOf(this) + 1] || null; }
-    get previousSibling() { const p = this.parentNode; if (!p) return null; const c = p.childNodes; return c[c.indexOf(this) - 1] || null; }
     get ownerSVGElement() { if (!this.__svg || this.__tag === 'svg') return null; let p = this.parentNode; while (p && p.__tag !== 'svg') p = p.parentNode; return p || null; }
     get textContent() { return this.__id >= 0 ? H('text', this.__id) : this.childNodes.map((n) => n.textContent).join(''); }
     set textContent(v) { v = String(v); if (this.__id >= 0) { const r = H('settext', this.__id, v); this.__kids = r ? [Number(r)] : []; for (const k of this.__kids) els.delete(k); } else { const t = new Text(-1, { text: v }); t.__pobj = this; this.__kids = [t]; } }
