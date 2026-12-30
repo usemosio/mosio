@@ -66,7 +66,44 @@ impl NetProvider for Files {
     }
 }
 
-struct State { css_waiting: Vec<(String, String)>, gpu: Option<gpu::Gpu>, real_gpu: bool, baselined: bool, check: check::Checker, page_fonts: check::PageFonts, allow: Vec<String>, media: media::Media, files: Files, media_ms: f64, skia_with_webgl: bool, gr: Option<gl::SkiaGl>, canvas_scale: f32, scale: f64, layers: bool, gl_dir: PathBuf, driver: Option<gl::Driver>, gls: HashMap<u32, gl::Gl>, gl_nodes: HashMap<u32, u64>, canvases: HashMap<u32, canvas2d::Canvas2D>, canvas_nodes: HashMap<u32, u64>, fonts: canvas2d::Fonts, canvas_ms: f64, doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, redraw: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
+/// What `querySelectorAll` gave, by selector and by the node asked, until something in the document changes that can
+/// change it. The page's own scripts ask the same few selectors in every frame, and so does media.js.
+#[derive(Default)]
+struct Queries(HashMap<String, HashMap<u64, String>>);
+
+impl Queries {
+    /// Whether a selector's result hangs on the elements, their order and their attributes alone. What text, the state
+    /// of a control or a language can change is not kept, nor a selector with escapes (an attribute's name may hide in it).
+    fn keeps(selector: &str) -> bool {
+        const PURE: [&str; 14] = ["not(", "is(", "where(", "has(", "root", "first-child", "last-child", "only-child", "nth-child(", "nth-last-child(", "first-of-type", "last-of-type", "only-of-type", "nth-of-type("];
+        !selector.contains('\\') && selector.split(':').skip(1).all(|r| PURE.iter().any(|p| r.strip_prefix(p).is_some_and(|r| p.ends_with('(') || !r.starts_with(|c: char| c == '-' || c == '_' || c.is_alphanumeric()))))
+    }
+    /// The numbers of the elements under `scope` that match, as the shim takes them.
+    fn all(&mut self, doc: &BaseDocument, scope: NodeId, selector: &str) -> Option<&String> {
+        let known = self.0.get(selector).is_some_and(|m| m.contains_key(&scope.as_u64()));
+        if !known {
+            let found = doc.query_selector_all_in(scope, selector).ok()?;
+            let text = found.iter().map(|x| x.as_u64().to_string()).collect::<Vec<_>>().join(",");
+            if self.0.len() > 2000 { self.0.clear(); }
+            // (one that is not kept is asked again the next time)
+            self.0.entry(selector.to_string()).or_default().insert(scope.as_u64(), text);
+        }
+        self.0.get(selector)?.get(&scope.as_u64())
+    }
+    /// Forgets the results that are not to be kept.
+    fn tidy(&mut self, selector: &str) { if !Self::keeps(selector) { self.0.remove(selector); } }
+    /// An element came, went or moved.
+    fn moved(&mut self) { self.0.clear(); }
+    /// An attribute was set or taken away: it can only change the selectors that name it, and `.a` and `#a`.
+    fn attribute(&mut self, name: &str) {
+        if name.eq_ignore_ascii_case("class") || name.eq_ignore_ascii_case("id") { return self.0.clear(); }
+        if self.0.is_empty() { return; }
+        let name = name.to_ascii_lowercase();
+        self.0.retain(|s, _| !s.to_ascii_lowercase().contains(&name));
+    }
+}
+
+struct State { queries: Queries, css_waiting: Vec<(String, String)>, gpu: Option<gpu::Gpu>, real_gpu: bool, baselined: bool, check: check::Checker, page_fonts: check::PageFonts, allow: Vec<String>, media: media::Media, files: Files, media_ms: f64, skia_with_webgl: bool, gr: Option<gl::SkiaGl>, canvas_scale: f32, scale: f64, layers: bool, gl_dir: PathBuf, driver: Option<gl::Driver>, gls: HashMap<u32, gl::Gl>, gl_nodes: HashMap<u32, u64>, canvases: HashMap<u32, canvas2d::Canvas2D>, canvas_nodes: HashMap<u32, u64>, fonts: canvas2d::Fonts, canvas_ms: f64, doc: BaseDocument, containers: Vec<(u64, u32, u32)>, w: u32, h: u32, dirty: bool, redraw: bool, resolves: u32, resolve_ms: f64, unsup: Vec<String>, calls: u64 }
 static mut ST: *mut State = std::ptr::null_mut();
 fn st() -> &'static mut State { unsafe { &mut *ST } }
 
@@ -185,6 +222,7 @@ impl State {
         for c in ops.as_array().unwrap() {
             let id = NodeId::from_u64(c[0].as_u64().unwrap());
             let name = c[1].as_str().unwrap();
+            if name != "#node" { self.queries.attribute(name); }
             match (name, c[2].as_str()) {
                 ("#node", Some(v)) => m.set_node_text(id, v),
                 (_, Some(v)) => { m.set_attribute(id, attr_name(name), v); if name == "src" || name == "srcset" { srcs.push(id); } }
@@ -309,9 +347,14 @@ impl State {
         if self.allow.iter().any(|a| a == "all") { return vec![]; }
         self.unsup.iter().filter(|u| !self.allow.iter().any(|a| u.starts_with(a.as_str()))).cloned().collect()
     }
+    /// `id` comes, goes or moves: a text node changes no selector's result that is kept.
+    fn queries_moved(&mut self, id: NodeId) {
+        if !self.doc.get_node(id).is_some_and(|n| matches!(n.data, NodeData::Text(_))) { self.queries.moved(); }
+    }
     fn place(&mut self, id: NodeId, at: &str) {
         let (p, before) = at.split_once(',').unwrap();
         let (p, before): (NodeId, i64) = (nid(p), before.parse().unwrap());
+        self.queries_moved(id);
         let mut m = self.doc.mutate();
         if before >= 0 { m.insert_nodes_before(NodeId::from_u64(before as u64), &[id]) } else { m.append_children(p, &[id]) }
         drop(m);
@@ -504,8 +547,9 @@ impl State {
             "box" => { self.fresh(); let l = self.doc.get_node(id()).unwrap().final_layout(); format!("{},{},{},{}", l.location.x, l.location.y, l.size.width, l.size.height) }
             "text" => self.doc.get_node(id()).map(|n| n.text_content()).unwrap_or_default(),
             // a copy of a node of a <template>, with nodes of its own, so that it can be searched before it is put in
-            "clone" => { let mut m = self.doc.mutate(); m.deep_clone_node(id()).as_u64().to_string() }
+            "clone" => { self.queries.moved(); let mut m = self.doc.mutate(); m.deep_clone_node(id()).as_u64().to_string() }
             "settext" => {
+                if !self.doc.get_node(id()).is_some_and(|n| n.children.iter().all(|k| self.doc.get_node(*k).is_some_and(|k| matches!(k.data, NodeData::Text(_))))) { self.queries.moved(); }
                 let mut m = self.doc.mutate();
                 m.remove_and_drop_all_children(id());
                 // an element emptied of its text keeps an empty text node (the page does not see it): without one the
@@ -515,8 +559,17 @@ impl State {
                 self.dirty = true;
                 t.map(|t| t.as_u64().to_string()).unwrap_or_default()
             }
-            "qsa" => match self.doc.query_selector_all_in(id(), b) { Ok(v) => v.iter().map(|x| x.as_u64().to_string()).collect::<Vec<_>>().join(","), Err(_) => { self.unsup.push(format!("selector {b}")); String::new() } },
-            "matches" => (self.doc.query_selector_all(b).map(|v| v.contains(&id())).unwrap_or(false) as u8).to_string(),
+            "qsa" => {
+                let out = match self.queries.all(&self.doc, id(), b) { Some(v) => v.clone(), None => { self.unsup.push(format!("selector {b}")); String::new() } };
+                self.queries.tidy(b);
+                out
+            }
+            // the element itself is tested; one that is not in the document matches nothing
+            "matches" => {
+                let (mut top, root) = (id(), self.doc.root_node().id);
+                while let Some(p) = self.doc.get_node(top).and_then(|n| n.parent) { top = p; }
+                ((top == root && self.doc.matches_selector(id(), b).unwrap_or(false)) as u8).to_string()
+            }
             "new" => {
                 let j: Value = serde_json::from_str(b).unwrap();
                 let attrs = j["attrs"].as_object().unwrap().iter().map(|(k, v)| Attribute { name: attr_name(k), value: v.as_str().unwrap().to_string() }).collect();
@@ -528,10 +581,10 @@ impl State {
                 n.as_u64().to_string()
             }
             "newtext" => { let mut m = self.doc.mutate(); let n = m.create_text_node(b); drop(m); self.place(n, a); n.as_u64().to_string() }
-            "move" => { let mut m = self.doc.mutate(); m.remove_node(id()); drop(m); self.place(id(), b); String::new() }
+            "move" => { self.queries_moved(id()); let mut m = self.doc.mutate(); m.remove_node(id()); drop(m); self.place(id(), b); String::new() }
             "scroll" => { self.fresh(); let (x, y) = b.split_once(',').map(|(x, y)| (x.parse().unwrap_or(0.0), y.parse().unwrap_or(0.0))).unwrap_or((0.0, 0.0)); /* Chromium keeps a scroll offset in whole pixels at this scale */ self.doc.scroll_to(id(), f64::round(x), f64::round(y), blitz_dom::ScrollBehavior::Instant); self.dirty = true; String::new() }
             "scrolled" => { self.doc.get_node(id()).map(|n| { let o = n.scroll_offset(); format!("{},{}", o.x, o.y) }).unwrap_or("0,0".into()) }
-            "remove" => { let mut m = self.doc.mutate(); m.remove_node(id()); drop(m); self.dirty = true; String::new() }
+            "remove" => { self.queries_moved(id()); let mut m = self.doc.mutate(); m.remove_node(id()); drop(m); self.dirty = true; String::new() }
             "imgsrc" => self.doc.image_source(id()).map(|(src, d)| format!("{d}\n{src}")).unwrap_or_default(),
             "unsup" => { self.unsup.push(a.to_string()); String::new() }
             "log" => { if a != "log" || std::env::var("MNEXT_LOG").is_ok() { eprintln!("[page {a}] {b}"); } String::new() }
@@ -1091,7 +1144,7 @@ fn main() {
     // ANGLE's libraries (libEGL.so, libGLESv2.so, libvk_swiftshader.so, vk_swiftshader_icd.json), as in a Chromium install
     let gl_dir: PathBuf = opt("--gl").or(std::env::var("MNEXT_GL").ok()).map(Into::into).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().join("gl"));
     MOD_FILES.with(|f| *f.borrow_mut() = Some(files.clone()));
-    let state = Box::leak(Box::new(State { css_waiting: Vec::new(), gpu: None, real_gpu: gpu, baselined: false, check: check::Checker::new(), page_fonts: Default::default(), allow: opt("--allow").map(|a| a.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(), media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl: gpu, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files, &system), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, redraw: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
+    let state = Box::leak(Box::new(State { queries: Default::default(), css_waiting: Vec::new(), gpu: None, real_gpu: gpu, baselined: false, check: check::Checker::new(), page_fonts: Default::default(), allow: opt("--allow").map(|a| a.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(), media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl: gpu, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files, &system), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, redraw: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
     for f in &font_files { state.page_fonts.add(None, f); }
     for (name, bytes) in &system { state.page_fonts.add(Some(name), bytes); }
     unsafe { ST = state };
