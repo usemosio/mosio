@@ -128,7 +128,7 @@ fn open_display(egl: &Egl, dir: &std::path::Path) -> Result<(H, bool), String> {
 egl_fns! {
     fn GetPlatformDisplay(u32, H, *const isize) -> H; fn Initialize(H, *mut i32, *mut i32) -> u32; fn ChooseConfig(H, *const i32, *mut H, i32, *mut i32) -> u32;
     fn CreatePbufferSurface(H, H, *const i32) -> H; fn DestroySurface(H, H) -> u32; fn BindAPI(u32) -> u32; fn CreateContext(H, H, H, *const i32) -> H;
-    fn MakeCurrent(H, H, H, H) -> u32; fn GetError() -> i32; fn GetProcAddress(*const c_char) -> *const c_void;
+    fn MakeCurrent(H, H, H, H) -> u32; fn SwapBuffers(H, H) -> u32; fn GetError() -> i32; fn GetProcAddress(*const c_char) -> *const c_void;
 }
 
 /// ANGLE on SwiftShader (Linux), Metal (macOS) or Direct3D 11 (Windows), loaded once.
@@ -261,6 +261,9 @@ impl Gl {
             let mut surf = (d.egl.CreatePbufferSurface)(d.dpy, self.cfg, [0x3057, w, 0x3056, h, 0x3453, 1, 0x3038].as_ptr());
             if surf.is_null() { surf = (d.egl.CreatePbufferSurface)(d.dpy, self.cfg, [0x3057, w, 0x3056, h, 0x3038].as_ptr()); }
             (d.egl.MakeCurrent)(d.dpy, surf, surf, self.ctx);
+            // On Metal ANGLE makes the buffer's textures late, and crashes (SurfaceMtl::initializeContents) when the first
+            // thing done with a buffer that starts as zeros is a clear. A swap, which does nothing else here, makes them.
+            if cfg!(target_os = "macos") { (d.egl.SwapBuffers)(d.dpy, surf); }
             if !self.surf.is_null() { (d.egl.DestroySurface)(d.dpy, self.surf); }
             self.surf = surf;
         }
