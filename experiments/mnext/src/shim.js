@@ -112,6 +112,10 @@
       if (i === a.length) return 16 | 4; if (i === b.length) return 8 | 2;
       const kids = a[i - 1].childNodes; return kids.indexOf(b[i]) < kids.indexOf(a[i]) ? 2 : 4;
     } }
+  // The name the engine takes an attribute by: `xlink:href`, where the script gave it with its namespace or markup did, is
+  // the link of a <use> or a gradient, unless there is a plain `href`. (Set by its bare name it is not, as in a browser.)
+  const wire = (el, k) => (k === 'xlink:href' && el.__xl && !('href' in el.__attrs) ? 'href' : k);
+  const XLINK = 'http://www.w3.org/1999/xlink', XMLNS = 'http://www.w3.org/2000/xmlns/';
   class Text extends Node {
     constructor(id, i) { super(); this.__id = id; this.nodeType = 3; this.nodeName = '#text'; this.__text = i.text || ''; this.__p = i.p; }
     get nodeValue() { return this.__text; } set nodeValue(v) { this.__text = String(v); if (this.__id >= 0) ops.push([this.__id, '#node', this.__text]); }
@@ -129,9 +133,14 @@
     get namespaceURI() { return this.__svg ? 'http://www.w3.org/2000/svg' : 'http://www.w3.org/1999/xhtml'; }
     get style() { return this.__style || (this.__style = mkStyle(this)); } set style(v) { this.style.cssText = v; }
     getAttribute(k) { return k in this.__attrs ? this.__attrs[k] : null; } hasAttribute(k) { return k in this.__attrs; }
-    setAttribute(k, v) { v = String(v); this.__attrs[k] = v; if (k === 'style') { this.__style = null; dirty.delete(this); } if (this.__id >= 0) ops.push([this.__id, k, v]); }
-    removeAttribute(k) { delete this.__attrs[k]; if (k === 'style') this.__style = null; if (this.__id >= 0) ops.push([this.__id, k, null]); }
-    getAttributeNS(n, k) { return this.getAttribute(k); } setAttributeNS(n, k, v) { this.setAttribute(k, v); }
+    setAttribute(k, v) { v = String(v); this.__attrs[k] = v; if (k === 'style') { this.__style = null; dirty.delete(this); } if (this.__id >= 0) ops.push([this.__id, wire(this, k), v]); }
+    removeAttribute(k) { const at = wire(this, k); delete this.__attrs[k]; if (k === 'style') this.__style = null; if (this.__id >= 0) ops.push([this.__id, at, null]); }
+    // the name an attribute of a namespace is kept under: with the prefix it was written with
+    __attrNS(n, k) { if (!n) return k; if (n === XMLNS) return k === 'xmlns' ? k : 'xmlns:' + k; if (n === XLINK) return 'xlink:' + k in this.__attrs ? 'xlink:' + k : k;
+      const end = ':' + k; for (const q in this.__attrs) if (q.endsWith(end) && this.lookupNamespaceURI(q.slice(0, -end.length)) === n) return q; return null; }
+    lookupNamespaceURI(p) { if (p === 'xml') return 'http://www.w3.org/XML/1998/namespace'; const k = p ? 'xmlns:' + p : 'xmlns'; for (let e = this; e && e.nodeType === 1; e = e.parentNode) if (k in e.__attrs) return e.__attrs[k] || null; return null; }
+    getAttributeNS(n, k) { const q = this.__attrNS(n, k); return q == null ? null : this.getAttribute(q); } hasAttributeNS(n, k) { return this.getAttributeNS(n, k) != null; } removeAttributeNS(n, k) { const q = this.__attrNS(n, k); if (q != null) this.removeAttribute(q); }
+    setAttributeNS(n, k, v) { if (n === XLINK) this.__xl = true; this.setAttribute(k, v); }
     get id() { return this.__attrs.id || ''; } set id(v) { this.setAttribute('id', v); }
     get className() { return this.__attrs.class || ''; } set className(v) { this.setAttribute('class', v); }
     get classList() { const e = this, get = () => [...new Set((e.__attrs.class || '').split(/\s+/).filter(Boolean))], put = (a) => e.setAttribute('class', a.join(' '));
@@ -281,7 +290,7 @@
     removeChild(c) { const i = this.__kids.findIndex((k) => (typeof k === 'number' ? node(k) : k) === c); if (i >= 0) this.__kids.splice(i, 1); if (c.__id >= 0 && this.__id >= 0) { H('remove', c.__id); els.delete(c.__id); detach(c); } c.__p = null; c.__pobj = null; return c; }
     remove() { const p = this.parentNode; if (p) p.removeChild(this); }
     cloneNode(deep) { if (this.__inert && deep && this.__id >= 0) { const c = node(Number(H('clone', this.__id))); c.__inert = true; return c; }
-      const c = new Element(-1, { tag: this.__tag, svg: this.__svg, attrs: {}, kids: [] }); for (const k in this.__attrs) c.setAttribute(k, this.__attrs[k]);
+      const c = new Element(-1, { tag: this.__tag, svg: this.__svg, attrs: {}, kids: [] }); for (const k in this.__attrs) c.setAttribute(k, this.__attrs[k]); c.__xl = this.__xl;
       if (deep) for (const n of this.childNodes) c.appendChild(n.nodeType === 1 ? n.cloneNode(true) : new Text(-1, { text: n.textContent })); return c; }
     focus() {} blur() {} animate(frames, o) { const a = new Animation(new KeyframeEffect(this, frames, o)); if (o && o.id) a.id = o.id; a.play(); return a; }
     getAnimations() { return running.filter((a) => a.effect.target === this); }
@@ -379,7 +388,7 @@
         const inSvg = open.length ? (open[open.length - 1].__svg && open[open.length - 1].__tag !== 'foreignObject') : svg;
         const isSvg = inSvg || m[2].toLowerCase() === 'svg', el = isSvg ? document.createElementNS('http://www.w3.org/2000/svg', m[2]) : document.createElement(m[2]);
         for (const a of m[3].matchAll(/([^\s=>\/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) el.setAttribute(isSvg ? a[1] : a[1].toLowerCase(), decode(a[2] ?? a[3] ?? a[4] ?? ''));
-        put(el);
+        el.__xl = isSvg; put(el);
         const tag = m[2].toLowerCase();
         if (tag === 'style' || tag === 'script') { const end = html.toLowerCase().indexOf('</' + tag, re.lastIndex), stop = end < 0 ? html.length : end; el.appendChild(document.createTextNode(html.slice(re.lastIndex, stop))); re.lastIndex = stop; open.push(el); }
         else if (!(m[4] && isSvg) && !VOID.has(tag)) open.push(el);
@@ -392,7 +401,7 @@
   const attach = (c, parent, before) => {
     if (c.__id >= 0) { H('move', c.__id, parent + ',' + before); return; }
     if (c.nodeType === 3) { c.__id = Number(H('newtext', parent + ',' + before, c.__text)); els.set(c.__id, c); return; }
-    c.__id = Number(H('new', parent + ',' + before, JSON.stringify({ tag: c.__tag, svg: c.__svg, attrs: c.__attrs }))); els.set(c.__id, c); dirty.delete(c);
+    c.__id = Number(H('new', parent + ',' + before, JSON.stringify({ tag: c.__tag, svg: c.__svg, attrs: c.__xl ? Object.fromEntries(Object.entries(c.__attrs).map(([k, v]) => [wire(c, k), v])) : c.__attrs }))); els.set(c.__id, c); dirty.delete(c);
     const kids = c.__kids; c.__kids = [];
     for (const k of kids) { attach(k, c.__id, -1); k.__p = c.__id; k.__pobj = null; c.__kids.push(k.__id); }
   };
