@@ -21,6 +21,7 @@ on:
       - "scripts/kit-offline-proof.sh"
       - "scripts/npm-clean-install-proof-win.sh"
       - "scripts/win-runtime-check.mjs"
+      - "scripts/win-no-runtime-proof.ps1"
       - "toolchain.lock.json"
       - "scripts/npm-engine-proof.mjs"
       - "packaging/mnext-gl*.sha256"
@@ -591,6 +592,26 @@ jobs:
           path: ${{ runner.temp }}/npm-proof-win
           if-no-files-found: ignore
           retention-days: 3
+
+  # The same package on a Windows without the Visual C++ runtime, which the runners have: Microsoft's Windows Server image.
+  # The image takes over ten minutes to download, so a release does not wait for this job.
+  no-runtime-win:
+    name: runs without the Visual C++ runtime (Windows container)
+    needs: pack-win32
+    if: github.repository == 'usemosio/mosio' && github.event_name != 'pull_request'
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # no token left in .git/config for build scripts to find
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-tarballs-win32-x64
+      - name: Proof
+        run: |
+          tar -xzf usemosio-cli-win32-x64-*.tgz
+          docker run --rm -v "$(cygpath -w "$PWD"):C:\w" mcr.microsoft.com/windows/server:ltsc2025 powershell -NoProfile -ExecutionPolicy Bypass -File 'C:\w\scripts\win-no-runtime-proof.ps1' 'C:\w\package'
 
   publish:
     name: publish (manual only)
