@@ -246,7 +246,9 @@
       if (frames && !Array.isArray(frames)) { const keys = Object.keys(frames).filter((k) => !['offset', 'easing', 'composite'].includes(k)), n = Math.max(0, ...keys.map((k) => [].concat(frames[k]).length)), at = [].concat(frames.offset ?? []), ease = [].concat(frames.easing ?? []);
         frames = Array.from({ length: n }, (_, i) => { const f = {}; for (const k of keys) { const v = [].concat(frames[k]); const j = v.length === 1 ? (i === n - 1 ? 0 : -1) : i; if (j >= 0 && j < v.length) f[k] = v[j]; } if (at[i] != null) f.offset = at[i]; if (ease.length) f.easing = ease[i % ease.length]; return f; }); }
       this.__frames = frames || [];
-      if (o.composite && o.composite !== 'replace' || this.__frames.some((f) => f.composite && f.composite !== 'replace') || o.iterationStart || o.timeline) unsup('element.animate with composite, iterationStart or a timeline');
+      if (o.timeline && o.timeline !== document.timeline) unsup('element.animate with a timeline of its own');
+      // an animation that begins inside an iteration is one that began that much earlier, but for the time before it
+      if (o.iterationStart && o.delay > 0) unsup('element.animate with iterationStart after a delay');
       if (o.pseudoElement) unsup('element.animate on a pseudo-element');
       // the effect's easing is over the whole run, and a CSS animation's is from one keyframe to the next
       if (o.easing && o.easing !== 'linear' && (this.__frames.length > 2 || this.__frames.some((f) => f.easing && f.easing !== 'linear'))) unsup('element.animate with an easing over more than two keyframes');
@@ -260,14 +262,15 @@
     play() {
       if (this.__name || !this.effect || !this.effect.target) return;
       const { target: el, __frames: frames, __o: o } = this.effect, name = this.__name = '__wa' + (++waapi), last = frames.length - 1;
+      const own = (f) => (f.composite && f.composite !== 'auto' ? f.composite : o.composite), before = (o.iterationStart || 0) * (+o.duration || 0);
       const css = frames.map((f, i) => { const at = f.offset != null ? f.offset : last ? i / last : 1;
-        return (at * 100) + '%{' + Object.keys(f).filter((k) => !['offset', 'composite'].includes(k)).map((k) => (k === 'easing' ? 'animation-timing-function' : k === 'cssFloat' ? 'float' : k === 'cssOffset' ? 'offset' : kebab(k)) + ':' + f[k]).join(';') + '}'; }).join('');
+        return (at * 100) + '%{' + Object.keys(f).filter((k) => !['offset', 'composite'].includes(k)).map((k) => (k === 'easing' ? 'animation-timing-function' : k === 'cssFloat' ? 'float' : k === 'cssOffset' ? 'offset' : kebab(k)) + ':' + f[k]).join(';') + (own(f) ? ';animation-composition:' + own(f) : '') + '}'; }).join('');
       if (!waSheet) { waSheet = document.createElement('style'); (document.head || document.body).appendChild(waSheet); }
       waSheet.textContent += '@keyframes ' + name + '{' + css + '}';
       // one that is played again after cancel() keeps the time it was first seen at, as Mosio keeps it
       if (this.__born == null) this.__born = now;
-      const dur = o.duration == null || o.duration === 'auto' ? 0 : o.duration, it = o.iterations === Infinity ? 'infinite' : o.iterations ?? 1;
-      const decl = name + ' ' + dur + 'ms ' + (o.easing || 'linear') + ' ' + ((o.delay || 0) - (now - this.__born)) + 'ms ' + it + ' ' + (o.direction || 'normal') + ' ' + (o.fill && o.fill !== 'auto' ? o.fill : 'none');
+      const dur = o.duration == null || o.duration === 'auto' ? 0 : o.duration, it = o.iterations === Infinity ? 'infinite' : (o.iterations ?? 1) + (o.iterationStart || 0);
+      const decl = name + ' ' + dur + 'ms ' + (o.easing || 'linear') + ' ' + ((o.delay || 0) - before - (now - this.__born)) + 'ms ' + it + ' ' + (o.direction || 'normal') + ' ' + (o.fill && o.fill !== 'auto' ? o.fill : 'none');
       el.style.animation = [...animationList(el), decl].join(', '); running.push(this);
     }
     cancel() {
