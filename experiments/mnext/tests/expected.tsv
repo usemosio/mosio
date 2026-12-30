@@ -267,6 +267,7 @@ w_layout/r_clamp	0.9937
 w_layout/r_clamp2	0.9944
 w_layout/r_clipinline	0.9997
 w_layout/r_colbg	0.9962
+w_layout/r_domparser_html	0.9997
 w_layout/r_flexasp	0.9999
 w_layout/r_float	0.9998
 w_layout/r_gridli	0.9998
@@ -388,6 +389,8 @@ w_svg/r_clipattr	0.9997
 w_svg/r_cliponly	0.9997
 w_svg/r_csstransform	1.0000
 w_svg/r_ctm	1.0000
+w_svg/r_domparser	0.9994
+w_svg/r_domparser_paths	0.9999
 w_svg/r_fallback	0.9998
 w_svg/r_filterattr	0.9996
 w_svg/r_filtercss	1.0000

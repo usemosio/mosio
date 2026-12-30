@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8"><script type="importmap">{"imports":{"three":"/_lib/three@0.187.0/build/three.module.js","three/addons/":"/_lib/three@0.187.0/examples/jsm/"}}</script><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#101018}#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}canvas{position:absolute;left:0;top:0}</style></head><body><div id="root"><canvas id="c" width="640" height="360"></canvas></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script type="module">
+import {SVGLoader} from "three/addons/loaders/SVGLoader.js";
+const source=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 120 120"><style>/* an export */ .a,.b{fill:#ffd166} .b{fill:#ef476f;fill-opacity:.8} .line{fill:none;stroke:#06d6a0;stroke-width:5}</style>
+<defs><path id="drop" d="M60 74C52 86 48 92 48 98a12 12 0 0 0 24 0C72 92 68 86 60 74Z"/></defs>
+<g transform="translate(4 2)"><path class="a" d="M56 4L70 40L108 42L78 65L89 102L56 80L23 102L34 65L4 42L42 40Z"/><circle class="b" cx="56" cy="56" r="16"/></g>
+<rect class="line" x="8" y="8" width="104" height="104" rx="14"/><use xlink:href="#drop" x="0" y="4" style="fill:#118ab2"/></svg>`;
+const g=document.getElementById("c").getContext("2d");
+// as an SVG loader has them: shapes with their styles, cut into points
+const {paths}=new SVGLoader().parse(source);
+// and by hand: the path data
+const own=[...new DOMParser().parseFromString(source,"image/svg+xml").querySelectorAll("path")].map(p=>new Path2D(p.getAttribute("d")));
+const draw=t=>{g.setTransform(1,0,0,1,0,0);g.fillStyle="#101018";g.fillRect(0,0,640,360);
+  g.setTransform(2.2,0,0,2.2,30,50);
+  paths.forEach((path,i)=>{const s=path.userData.style,k=Math.min(1,Math.max(0,t*2-i*.2));g.beginPath();
+    for(const sub of path.subPaths){sub.getPoints(24).forEach((p,j)=>j?g.lineTo(p.x*k,p.y*k):g.moveTo(p.x*k,p.y*k));g.closePath()}
+    if(s.fill!=="none"){g.globalAlpha=s.fillOpacity;g.fillStyle=s.fill;g.fill();g.globalAlpha=1}
+    if(s.stroke&&s.stroke!=="none"){g.strokeStyle=s.stroke;g.lineWidth=s.strokeWidth;g.stroke()}});
+  own.forEach((p,i)=>{g.setTransform(1.6,0,0,1.6,350+i*60,70);g.lineWidth=3;g.strokeStyle=["#fff","#06d6a0"][i];g.setLineDash([400*t,400]);g.stroke(p);g.setLineDash([])})};
+const tl=gsap.timeline({paused:true}),st={t:0};tl.to(st,{t:1.5,duration:1.5,ease:"none",onUpdate:()=>draw(st.t)});draw(0);window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

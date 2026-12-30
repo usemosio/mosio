@@ -1,0 +1,29 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#101018}#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}#badge{position:absolute;left:40px;top:40px;width:280px;height:280px}#badge svg{width:280px;height:280px;display:block}#parts{position:absolute;left:340px;top:40px}</style></head><body><div id="root"><div id="badge"></div><svg id="parts" width="260" height="280" viewBox="0 0 260 280"></svg></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>
+// markup as an editor writes it: a doctype, data of its own, xlink:href, a comment
+const source=`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- a badge -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ed="http://example.org/editor" viewBox="0 0 200 200" ed:version="1.0">
+  <metadata><ed:info ed:grid="5">kept by the editor</ed:info></metadata>
+  <ed:view zoom="2"/>
+  <defs><linearGradient id="base"><stop offset="0" stop-color="#ffd166"/><stop offset="1" stop-color="#ef476f"/></linearGradient>
+    <linearGradient id="fill" xlink:href="#base" x1="0" y1="0" x2="1" y2="1"/>
+    <path id="ray" d="M100 6L108 30L92 30Z" fill="#06d6a0"/></defs>
+  <g id="rays" ed:label="Rays"><use xlink:href="#ray"/><use xlink:href="#ray" transform="rotate(90 100 100)"/><use xlink:href="#ray" transform="rotate(180 100 100)"/><use xlink:href="#ray" transform="rotate(270 100 100)"/></g>
+  <circle id="disc" cx="100" cy="100" r="62" fill="url(#fill)"/><path id="tick" d="M72 102L92 122L130 80" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+const doc=new DOMParser().parseFromString(source,"image/svg+xml");
+if(doc.querySelector("parsererror"))throw new Error("not read");
+document.getElementById("badge").appendChild(document.importNode(doc.documentElement,true));
+// parts of it once more, moved by hand: a copy of the disc and the tick itself
+const parts=document.getElementById("parts"),disc=document.importNode(doc.getElementById("disc"),true),tick=document.adoptNode(doc.querySelector("g ~ path"));
+disc.setAttribute("fill","#118ab2");disc.id="disc2";tick.id="tick2";parts.append(disc,tick);
+// what is not XML says so
+const bad=new DOMParser().parseFromString("<svg><g></svg>","image/svg+xml").querySelector("parsererror");
+const more=document.createRange().createContextualFragment('<b style="position:absolute;left:350px;top:270px;font-size:28px">'+(bad?"refused":"read")+" "+doc.querySelectorAll("path").length+"</b>");
+document.getElementById("root").appendChild(more);
+const tl=gsap.timeline({paused:true});
+tl.from("#badge svg #rays",{rotation:-90,svgOrigin:"100 100",duration:1.2,ease:"power2.out"},0);
+tl.from("#badge #disc",{attr:{r:10},duration:.8,ease:"power2.out"},0);tl.from("#disc2",{attr:{cx:20},opacity:0,duration:1},.1);
+for(const id of ["#badge #tick","#tick2"]){const el=document.querySelector(id),n=el.getTotalLength();el.style.strokeDasharray=n;tl.fromTo(el,{strokeDashoffset:n},{strokeDashoffset:0,duration:.8,ease:"none"},.3)}
+tl.to({},{duration:1.5},0);window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>
