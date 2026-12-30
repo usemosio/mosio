@@ -20,6 +20,7 @@ on:
       - "scripts/npm-clean-install-proof.sh"
       - "scripts/kit-offline-proof.sh"
       - "scripts/npm-clean-install-proof-win.sh"
+      - "scripts/win-runtime-check.mjs"
       - "toolchain.lock.json"
       - "scripts/npm-engine-proof.mjs"
       - "packaging/mnext-gl*.sha256"
@@ -534,6 +535,12 @@ jobs:
         run: |
           node packaging/npm/build.mjs --platform win32-x64 --mnext-dir out/mnext --out out/npm --optional-platforms linux-x64,darwin-arm64,darwin-x64,win32-x64 ${VERSION:+--version "$VERSION"}
           ls -l out/npm
+      # the runners have the Visual C++ redistributable, so the proofs below would not notice that a program needs it
+      - name: Needs no Visual C++ runtime that is not in the package
+        run: |
+          mkdir out/unpacked
+          tar -xzf out/npm/usemosio-cli-win32-x64-*.tgz -C out/unpacked
+          node scripts/win-runtime-check.mjs out/unpacked/package
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           key: npm-tarballs-win32-${{ github.run_id }}-${{ hashFiles('out/npm/*.tgz') }}
