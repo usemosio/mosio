@@ -42,5 +42,5 @@ awk -F'\t' 'NR==FNR{e[$1]=$2; next} {
   if (x=="none") { print "now drawn", $1, g; next }
   if (g < x-0.005) { print "WORSE", $1, x, "->", g; bad++ } else if (g > x+0.005) print "better", $1, x, "->", g
 } END { printf "%d cases: %d match Chromium (0.99 or more), %d refused, %d skipped, %d worse\n", n, ok, r, sk, bad; exit bad>0 }' expected.tsv .work/got.tsv; code=$?
-[ -n "$UPDATE" ] && awk -F'\t' 'NR==FNR{if($2!="skipped"&&$2!="noref")g[$1]=$2; next} {print $1 "\t" (($1 in g)?g[$1]:$2)}' .work/got.tsv expected.tsv > .work/e && mv .work/e expected.tsv
+[ -n "$UPDATE" ] && awk -F'\t' 'FILENAME==ARGV[1]{if($2!="skipped"&&$2!="noref")g[$1]=$2; next} {print $1 "\t" (($1 in g)?g[$1]:$2)}' .work/got.tsv expected.tsv > .work/e && mv .work/e expected.tsv
 exit $code
