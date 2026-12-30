@@ -30,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macos-arm64, runner: macos-14, host: aarch64-apple-darwin }
+          - { name: macos-arm64, runner: macos-latest, host: aarch64-apple-darwin }
           - { name: windows-x64, runner: windows-latest, host: x86_64-pc-windows-msvc }
     defaults:
       run:
@@ -76,6 +76,8 @@ jobs:
 
       - name: Build
         run: |
+          # V8's library is built against the static C runtime; without this the link finds two of them
+          if [ "$RUNNER_OS" = Windows ]; then export RUSTFLAGS="-C target-feature=+crt-static"; fi
           cargo build --release --locked > build.log 2>&1 || { tail -80 build.log; exit 1; }
           tail -1 build.log
           ls -l target/release/mnext*
