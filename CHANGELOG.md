@@ -4,6 +4,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-30
+
 ### Added
 
 - **The macOS and Windows packages carry mnext too**, with the libraries it draws WebGL with (ANGLE, on Metal and on
