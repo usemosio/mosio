@@ -1,5 +1,5 @@
-//! WebGL on ANGLE, the library Chromium itself draws WebGL with (taken from a Chromium install: libEGL.so,
-//! libGLESv2.so, libvk_swiftshader.so). The page's context (webgl.js) calls `Gl::call` once per WebGL call.
+//! WebGL on ANGLE, the library Chromium itself draws WebGL with (from an ANGLE build: libEGL.so, libGLESv2.so and
+//! libvk_swiftshader.so, or on macOS and Windows libEGL and libGLESv2 alone). The page's context (webgl.js) calls `Gl::call` once per WebGL call.
 #![allow(non_snake_case)]
 use libloading::Library;
 use std::ffi::{c_char, c_void, CStr, CString};
@@ -88,33 +88,76 @@ macro_rules! egl_fns {
     };
 }
 type H = *mut c_void;
+
+/// The displays to ask ANGLE for on this system, in order: what to call it, and what follows EGL_PLATFORM_ANGLE_TYPE_ANGLE
+/// in the list (values of ANGLE's eglext_angle.h). Linux has its own way in `load`: Vulkan, on SwiftShader or a card.
+#[cfg(target_os = "macos")]
+fn displays() -> Vec<(&'static str, [isize; 4])> {
+    // EGL_PLATFORM_ANGLE_TYPE_METAL_ANGLE: the only one with no choice of device
+    vec![("Metal", [0x3489, 0x3038, 0, 0])]
+}
+#[cfg(windows)]
+fn displays() -> Vec<(&'static str, [isize; 4])> {
+    // EGL_PLATFORM_ANGLE_TYPE_D3D11_ANGLE, with EGL_PLATFORM_ANGLE_DEVICE_TYPE_ANGLE: HARDWARE, or D3D_WARP (Windows'
+    // own rasterizer on the processor)
+    let (card, warp) = (("Direct3D 11", [0x3208, 0x3209, 0x320A, 0x3038]), ("Direct3D 11 on the processor (WARP)", [0x3208, 0x3209, 0x320B, 0x3038]));
+    // MNEXT_GL_DEVICE=cpu: not on the graphics card, whatever there is
+    if std::env::var("MNEXT_GL_DEVICE").is_ok_and(|v| v == "cpu") { vec![warp] } else { vec![card, warp] }
+}
+/// The first of `displays` that starts, and whether it is one on a graphics card.
+#[cfg(any(target_os = "macos", windows))]
+fn open_display(egl: &Egl, dir: &std::path::Path) -> Result<(H, bool), String> {
+    let mut failed = vec![];
+    for (name, how) in displays() {
+        // EGL_PLATFORM_ANGLE_ANGLE; EGL_PLATFORM_ANGLE_TYPE_ANGLE and the rest
+        let how = [0x3203, how[0], how[1], how[2], how[3]];
+        let (mut major, mut minor) = (0, 0);
+        // SAFETY: valid attribute lists ending in EGL_NONE; dpy came from EGL
+        let dpy = unsafe { (egl.GetPlatformDisplay)(0x3202, std::ptr::null_mut(), how.as_ptr()) };
+        // SAFETY: as above
+        if !dpy.is_null() && unsafe { (egl.Initialize)(dpy, &mut major, &mut minor) } != 0 {
+            eprintln!("mnext: WebGL is drawn with ANGLE on {name} (EGL {major}.{minor}, {})", dir.display());
+            return Ok((dpy, !name.contains("WARP")));
+        }
+        // SAFETY: takes nothing
+        failed.push(format!("{name}: {}, EGL error {:#x}", if dpy.is_null() { "no display" } else { "does not start" }, unsafe { (egl.GetError)() }));
+    }
+    Err(format!("ANGLE: {}", failed.join("; ")))
+}
+
 egl_fns! {
     fn GetPlatformDisplay(u32, H, *const isize) -> H; fn Initialize(H, *mut i32, *mut i32) -> u32; fn ChooseConfig(H, *const i32, *mut H, i32, *mut i32) -> u32;
     fn CreatePbufferSurface(H, H, *const i32) -> H; fn DestroySurface(H, H) -> u32; fn BindAPI(u32) -> u32; fn CreateContext(H, H, H, *const i32) -> H;
-    fn MakeCurrent(H, H, H, H) -> u32; fn GetError() -> i32; fn GetProcAddress(*const c_char) -> *const c_void;
+    fn MakeCurrent(H, H, H, H) -> u32; fn SwapBuffers(H, H) -> u32; fn GetError() -> i32; fn GetProcAddress(*const c_char) -> *const c_void;
 }
 
-/// ANGLE on SwiftShader, loaded once.
-pub struct Driver { egl: Egl, f: Fns, dpy: H, current: u32, /* on the machine's own Vulkan driver, not SwiftShader */ pub gpu: bool, /* what ANGLE says it draws with, once there is a WebGL context */ pub renderer: String, _libs: (Library, Library) }
+/// ANGLE on SwiftShader (Linux), Metal (macOS) or Direct3D 11 (Windows), loaded once.
+pub struct Driver { egl: Egl, f: Fns, dpy: H, current: u32, /* on the graphics card, not on the processor */ pub gpu: bool, /* what ANGLE says it draws with, once there is a WebGL context */ pub renderer: String, _libs: (Library, Library) }
 impl Driver {
     pub fn load(dir: &std::path::Path) -> Result<Self, String> {
         // SAFETY: setting the environment before any other thread exists; the Vulkan loader reads it to find SwiftShader
-        // MNEXT_GL_DEVICE=gpu: the machine's own Vulkan driver in place of SwiftShader, which is what is used when there is none
+        // MNEXT_GL_DEVICE=gpu (Linux): the machine's own Vulkan driver in place of SwiftShader, which is what is used when there is none
+        #[cfg(not(any(target_os = "macos", windows)))]
         let mut gpu = std::env::var("MNEXT_GL_DEVICE").is_ok_and(|v| v == "gpu");
+        #[cfg(not(any(target_os = "macos", windows)))]
         let icds = std::env::var_os("VK_ICD_FILENAMES");
         // MNEXT_ICD: the description of another Vulkan driver that draws on the processor (Mesa's lavapipe), used in
         // place of SwiftShader when it is there and starts
+        #[cfg(not(any(target_os = "macos", windows)))]
         let mut icd = std::env::var_os("MNEXT_ICD").filter(|f| std::path::Path::new(f).is_file());
         // What the system says of a missing library is long and no help, so it is said here. The page is refused with
         // this line: webgl.js reports it, and the checker stops the render.
         #[cfg(any(target_os = "macos", windows))]
         for f in [concat!("libEGL", dll!()), concat!("libGLESv2", dll!())] {
-            if !dir.join(f).is_file() { return Err(format!("no {f} in {} (WebGL is drawn with ANGLE's libraries; MNEXT_GL or --gl names their folder)", dir.display())); }
+            if !dir.join(f).is_file() { return Err(format!("no {f} in {} (WebGL is drawn with ANGLE's libraries; MNEXT_GL or --gl names their folder; a Chrome or Chromium install has none, ANGLE is inside its own binary)", dir.display())); }
         }
         // SAFETY: ANGLE's libraries from an ANGLE build; loading them runs their initializers
         let (le, lg) = unsafe { (Library::new(dir.join(concat!("libEGL", dll!()))).map_err(|e| e.to_string())?, Library::new(dir.join(concat!("libGLESv2", dll!()))).map_err(|e| e.to_string())?) };
         // SAFETY: see the load functions
         let (egl, f) = unsafe { (Egl::load(&le)?, Fns::load(&lg)?) };
+        #[cfg(any(target_os = "macos", windows))]
+        let (dpy, gpu) = open_display(&egl, dir)?;
+        #[cfg(not(any(target_os = "macos", windows)))]
         let dpy = loop {
             // SAFETY: setting the environment before the Vulkan loader reads it to find its driver
             unsafe { if gpu { match &icds { Some(v) => std::env::set_var("VK_ICD_FILENAMES", v), None => std::env::remove_var("VK_ICD_FILENAMES") } } else { std::env::set_var("VK_ICD_FILENAMES", icd.clone().unwrap_or_else(|| dir.join("vk_swiftshader_icd.json").into())) } };
@@ -198,7 +241,13 @@ impl Gl {
                 (d.egl.MakeCurrent)(d.dpy, g.surf, g.surf, g.ctx); d.current = id;
                 let p = (d.f.GetString)(0x1F01);
                 if !p.is_null() { d.renderer = CStr::from_ptr(p).to_string_lossy().into_owned(); }
-                if std::env::var("MNEXT_GL_INFO").is_ok() { eprintln!("gl renderer: {}", d.renderer); }
+                // Windows without a graphics card gives its rasterizer on the processor as the "hardware"
+                if cfg!(windows) && d.renderer.contains("Microsoft Basic Render") { d.gpu = false; }
+                if std::env::var("MNEXT_GL_INFO").is_ok() {
+                    eprintln!("gl renderer: {}", d.renderer);
+                    let v = (d.f.GetString)(0x1F02);
+                    if cfg!(any(target_os = "macos", windows)) && !v.is_null() { eprintln!("gl version: {}", CStr::from_ptr(v).to_string_lossy()); }
+                }
             }
             Ok(g)
         }
@@ -212,6 +261,9 @@ impl Gl {
             let mut surf = (d.egl.CreatePbufferSurface)(d.dpy, self.cfg, [0x3057, w, 0x3056, h, 0x3453, 1, 0x3038].as_ptr());
             if surf.is_null() { surf = (d.egl.CreatePbufferSurface)(d.dpy, self.cfg, [0x3057, w, 0x3056, h, 0x3038].as_ptr()); }
             (d.egl.MakeCurrent)(d.dpy, surf, surf, self.ctx);
+            // On Metal ANGLE makes the buffer's textures late, and crashes (SurfaceMtl::initializeContents) when the first
+            // thing done with a buffer that starts as zeros is a clear. A swap, which does nothing else here, makes them.
+            if cfg!(target_os = "macos") { (d.egl.SwapBuffers)(d.dpy, surf); }
             if !self.surf.is_null() { (d.egl.DestroySurface)(d.dpy, self.surf); }
             self.surf = surf;
         }

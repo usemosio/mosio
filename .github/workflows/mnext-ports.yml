@@ -1,17 +1,21 @@
-# Builds the mnext experiment (experiments/mnext) on macOS (Apple silicon) and Windows (x64) and renders three small
-# pages of its test suite there: pages with no WebGL and no font of their own. The videos and one frame of each are
-# kept as an artifact to look at; the only thing checked by itself is the number of frames.
+# Builds the mnext experiment (experiments/mnext) on macOS (Apple silicon) and Windows (x64) and renders five small
+# pages of its test suite there: three with no WebGL and no font of their own, and two that draw with WebGL. The videos
+# and one frame of each are kept as an artifact to look at. Checked by itself: the number of frames, and for the WebGL
+# pages that the picture is not blank and moves; how close they come to Chromium's is only printed.
+# WebGL is drawn with the newest ANGLE that the workflow mnext-angle built for the system (kept for 30 days: when there
+# is none any more, run that workflow first).
 # GitHub's own runners, and never for a pull request.
 name: mnext-ports
 
 on:
   push:
-    branches: [claude/mnext-engine-prototype]
+    branches: [main]
     paths: ['experiments/mnext/**', '.github/workflows/mnext-ports.yml']
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: mnext-ports-${{ github.ref }}
@@ -20,10 +24,49 @@ concurrency:
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
+  # of tests/cases: one with three.js, one with WebGL 2 by hand
+  WEBGL_PAGES: w_3d/s02_materials w_3d/s13_gl2
 
 jobs:
+  # The two WebGL pages as projects with their files, and Chromium's render of each on Linux, by the released Mosio
+  reference:
+    name: Chromium's frames
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MOSIO_HOME: ${{ github.workspace }}/.mosio-home
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Mosio
+        run: |
+          sh install.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Projects and frames
+        run: |
+          mkdir webgl
+          cd experiments/mnext/tests
+          for page in $WEBGL_PAGES; do
+            dir=$GITHUB_WORKSPACE/webgl/${page##*/}
+            cp -r "cases/$page" "$dir"
+            while IFS=$'\t' read -r path blob; do
+              mkdir -p "$(dirname "$dir/$path")"
+              cp "blobs/$blob" "$dir/$path"
+            done < "$dir/assets.tsv"
+            mosio render "$dir" --preset ref --capture png --no-cache --workers 1 -o "$GITHUB_WORKSPACE/webgl/${page##*/}.mp4"
+          done
+          cp -r "$MOSIO_HOME/lib" "$GITHUB_WORKSPACE/webgl/lib"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mnext-webgl-reference
+          path: webgl
+          retention-days: 14
+
   build:
     name: ${{ matrix.name }}
+    needs: [reference]
+    if: ${{ !cancelled() }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     strategy:
@@ -123,6 +166,74 @@ jobs:
             ffmpeg -v error -nostdin -y -i "$mp4" -vf "select=eq(n\,$((want / 2)))" -frames:v 1 "ports/out/$name.png" || { echo "::error::no frame of $page"; failed=1; }
           done
           ls -l ports/out
+          [ -z "$failed" ]
+
+      - name: The newest ANGLE of mnext-angle
+        id: angle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # only what a run of this repository on main made: a fork's pull request can upload an artifact of the same name
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=mnext-angle-${{ matrix.name }}&per_page=50" --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_repository_id == .workflow_run.repository_id and .workflow_run.head_branch == "main")] | sort_by(.created_at) | last | .workflow_run.id // empty')
+          echo "run $run"
+          # without one, libraries a cached target folder kept from an older run would stand in for it
+          [ -n "$run" ] || { echo "::error::no mnext-angle-${{ matrix.name }} artifact from main: run mnext-angle first"; exit 1; }
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.angle.outputs.run != ''
+        with:
+          name: mnext-angle-${{ matrix.name }}
+          run-id: ${{ steps.angle.outputs.run }}
+          github-token: ${{ github.token }}
+          path: experiments/mnext/ports/angle
+
+      - name: ANGLE beside the program
+        if: steps.angle.outputs.run != ''
+        run: |
+          cd ports/angle
+          { sha256sum -c SHA256SUMS 2>/dev/null || shasum -a 256 -c SHA256SUMS; }
+          cat REVISIONS
+          rm -rf ../../target/release/gl
+          cp -R gl ../../target/release/gl
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mnext-webgl-reference
+          path: experiments/mnext/ports/webgl
+
+      - name: Render two WebGL pages
+        env:
+          MNEXT_GL_INFO: "1"
+        run: |
+          ls -l target/release/gl
+          mkdir -p ports/out
+          failed=
+          render() { # <page> <name of the output> [options]
+            local dir=ports/webgl/$1 name=$2 mp4=ports/out/$2.mp4; shift 2
+            local log=ports/$name.txt want got moving low high
+            want=$(node -p 'JSON.parse(fs.readFileSync(process.argv[1])).scenes.reduce((n, s) => n + s.frames, 0)' "$dir/mosio.json")
+            echo "== $name"
+            if ! target/release/mnext project "$dir" --out "$mp4" --output ref --workers 1 --lib ports/webgl/lib "$@" > "$log" 2>&1; then
+              echo "::error::$name was not rendered"; tail -80 "$log"; failed=1; return
+            fi
+            grep -E "^mnext: WebGL|^gl |renderer" "$log" | sort | uniq -c || true
+            tail -1 "$log" | cut -c1-1500
+            got=$(ffprobe -v error -count_packets -select_streams v:0 -show_entries stream=nb_read_packets -of csv=p=0 "$mp4" | tr -d '\r,')
+            # the darkest and the lightest of the middle frame, and how many frames are not the same as another
+            ffmpeg -v error -nostdin -i "$mp4" -vf "select=eq(n\,$((want / 2))),signalstats,metadata=print:file=-" -frames:v 1 -f null - | tr -d '\r' > "$log.stats"
+            low=$(sed -n 's/.*\.YMIN=//p' "$log.stats") high=$(sed -n 's/.*\.YMAX=//p' "$log.stats")
+            moving=$(ffmpeg -v error -nostdin -i "$mp4" -f framemd5 - | tr -d '\r' | grep -v '^#' | awk '{print $NF}' | sort -u | wc -l)
+            echo "$name: $got of $want frames, $((moving)) different ones, luma $low to $high"
+            if [ "$got" != "$want" ] || [ "$moving" -lt $((want / 4)) ] || [ $((${high%.*} - ${low%.*})) -lt 60 ]; then echo "::error::$name is blank, still or short"; failed=1; fi
+            ffmpeg -v error -nostdin -y -i "$mp4" -vf "select=eq(n\,$((want / 2)))" -frames:v 1 "ports/out/$name.png" || failed=1
+            ffmpeg -v error -nostdin -i "$mp4" -i "$dir.mp4" -lavfi "ssim=stats_file=-" -f null - | tr -d '\r' |
+              awk -v n="$name" '{split($5, a, ":"); s += a[2]; if (NR == 1 || a[2] < m) m = a[2]} END {if (NR) printf "%s: SSIM against Chromium on Linux: mean %.4f, worst frame %.4f\n", n, s / NR, m}' | tee -a "$GITHUB_STEP_SUMMARY"
+          }
+          for page in $WEBGL_PAGES; do
+            render "${page##*/}" "${page##*/}"
+            [ "$RUNNER_OS" = macOS ] || MNEXT_GL_DEVICE=cpu render "${page##*/}" "${page##*/}-warp"
+          done
           [ -z "$failed" ]
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

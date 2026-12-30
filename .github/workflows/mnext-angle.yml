@@ -1,12 +1,18 @@
-# Builds ANGLE on SwiftShader for the mnext experiment (experiments/mnext): the libraries mnext draws WebGL with.
+# Builds ANGLE for the mnext experiment (experiments/mnext): the libraries mnext draws WebGL with. On Linux it draws on
+# SwiftShader, on macOS (Apple silicon) through Metal, on Windows (x64) through Direct3D 11.
 # A Chrome download cannot give them: Chrome links ANGLE into its own binary. Runs only when this file changes.
 name: mnext-angle
 
 on:
   push:
-    branches: [claude/mnext-engine-prototype]
+    branches: [main]
     paths: [.github/workflows/mnext-angle.yml]
   workflow_dispatch:
+    inputs:
+      linux:
+        description: Build the Linux libraries too
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -15,13 +21,15 @@ concurrency:
   group: mnext-angle-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # ANGLE as Chromium 158.0.8127.88 (the Chromium Mosio pins) has it in its DEPS
+  ANGLE_REVISION: 1f6526a566c27c7c33aa73a78517450a4a2a1714
+
 jobs:
   build:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.linux }}
     runs-on: blacksmith-32vcpu-ubuntu-2204
     timeout-minutes: 150
-    env:
-      # ANGLE as Chromium 158.0.8127.88 (the Chromium Mosio pins) has it in its DEPS
-      ANGLE_REVISION: 1f6526a566c27c7c33aa73a78517450a4a2a1714
     steps:
       - name: depot_tools
         run: |
@@ -72,3 +80,128 @@ jobs:
           name: mnext-angle-linux-x64
           path: pkg
           retention-days: 90   # npm-package.yml takes the libraries of a release from here
+
+  ports:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos-arm64, runner: macos-latest, cpu: arm64, on: angle_enable_metal, off: angle_enable_d3d11, ext: dylib }
+          - { name: windows-x64, runner: windows-latest, cpu: x64, on: angle_enable_d3d11, off: angle_enable_metal, ext: dll }
+    env:
+      # the Visual Studio of the machine, not Google's own copy
+      DEPOT_TOOLS_WIN_TOOLCHAIN: "0"
+      DEPOT_TOOLS_METRICS: "0"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: depot_tools
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+          git clone -q --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools depot_tools
+          if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$PWD/depot_tools" >> "$GITHUB_PATH"; else echo "$PWD/depot_tools" >> "$GITHUB_PATH"; fi
+
+      # Xcode 26 and later bring the Metal compiler as a download of its own
+      - name: Metal compiler
+        if: runner.os == 'macOS'
+        run: |
+          xcodebuild -version
+          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+          xcrun metal --version
+
+      - name: Fetch ANGLE and what it builds with
+        run: |
+          run() { if [ "$RUNNER_OS" = Windows ]; then cmd //c "$@"; else "$@"; fi; }
+          mkdir angle && cd angle
+          git init -q
+          git remote add origin https://chromium.googlesource.com/angle/angle
+          git fetch -q --depth 1 origin "$ANGLE_REVISION"
+          git checkout -q FETCH_HEAD
+          # without the conformance suites and the parts for OpenCL and WebGPU, which are most of the download
+          cat > .gclient <<'EOF'
+          solutions = [{
+            "name": ".", "url": "https://chromium.googlesource.com/angle/angle.git", "deps_file": "DEPS", "managed": False,
+            "custom_vars": { "checkout_angle_cl_deps": False, "checkout_angle_dawn_deps": False },
+            "custom_deps": { "third_party/VK-GL-CTS/src": None, "third_party/OpenCL-CTS/src": None },
+          }]
+          EOF
+          run gclient sync --no-history --shallow -j 8 > ../sync.log 2>&1 || { tail -80 ../sync.log; exit 1; }
+          tail -3 ../sync.log
+          df -h . | tail -1
+
+      # Chromium's build files name one Windows SDK by its number; the runner has another, which is enough for ANGLE
+      - name: Windows SDK of the machine
+        if: runner.os == 'Windows'
+        run: |
+          ls "/c/Program Files (x86)/Windows Kits/10/Include"
+          sdk=$(cd "/c/Program Files (x86)/Windows Kits/10/Include" && ls -d 10.*/um | cut -d/ -f1 | sort -V | tail -1)
+          sed -i "s/^SDK_VERSION = .*/SDK_VERSION = '$sdk'/" angle/build/vs_toolchain.py angle/build/toolchain/win/setup_toolchain.py
+          grep -n "^SDK_VERSION" angle/build/vs_toolchain.py angle/build/toolchain/win/setup_toolchain.py
+          # the same number as a name the machine's headers know: an unknown one counts as 0 and hides declarations
+          name=$(grep -oE "NTDDI_WIN1[01]_[A-Z0-9]+" "/c/Program Files (x86)/Windows Kits/10/Include/$sdk/shared/sdkddkver.h" | tail -1)
+          grep -E "define NTDDI_WIN1[01]_" "/c/Program Files (x86)/Windows Kits/10/Include/$sdk/shared/sdkddkver.h" | tail -3
+          sed -i "s/NTDDI_VERSION=NTDDI_[A-Z0-9_]*/NTDDI_VERSION=$name/" angle/build/config/win/BUILD.gn
+          grep -n "NTDDI_VERSION=" angle/build/config/win/BUILD.gn
+
+      - name: Build
+        run: |
+          run() { if [ "$RUNNER_OS" = Windows ]; then cmd //c "$@"; else "$@"; fi; }
+          cd angle
+          mkdir -p out/Release
+          cat > out/Release/args.gn <<'EOF'
+          target_cpu = "${{ matrix.cpu }}"
+          is_debug = false
+          is_component_build = false
+          symbol_level = 0
+          dcheck_always_on = false
+          use_remoteexec = false
+          angle_build_tests = false
+          ${{ matrix.on }} = true
+          ${{ matrix.off }} = false
+          angle_enable_vulkan = false
+          angle_enable_swiftshader = false
+          angle_enable_gl = false
+          angle_enable_null = false
+          angle_enable_wgpu = false
+          angle_enable_cl = false
+          EOF
+          run gn gen out/Release
+          time run autoninja -C out/Release libEGL libGLESv2 > ../build.log 2>&1 || { grep -m 5 -A 25 -E "error:|fatal" ../build.log | cut -c1-1500 | head -150; exit 1; }
+          tail -3 ../build.log
+
+      - name: Package
+        run: |
+          mkdir -p pkg/gl
+          cp angle/out/Release/libEGL.${{ matrix.ext }} angle/out/Release/libGLESv2.${{ matrix.ext }} pkg/gl/
+          if [ "$RUNNER_OS" = Windows ]; then
+            # the HLSL compiler libGLESv2.dll loads (Windows has one of its own in System32)
+            ls angle/out/Release/*.dll
+            cp angle/out/Release/d3dcompiler_47.dll pkg/gl/ || echo "::warning::no d3dcompiler_47.dll"
+          else
+            strip -x pkg/gl/*.dylib
+            codesign --force --sign - pkg/gl/*.dylib
+            otool -L pkg/gl/*.dylib
+            otool -l pkg/gl/libGLESv2.dylib | grep -A3 LC_BUILD_VERSION
+          fi
+          cp angle/LICENSE pkg/LICENSE.angle
+          for d in zlib abseil-cpp libc++/src libc++abi/src; do
+            for f in LICENSE LICENSE.TXT; do
+              if [ -f "angle/third_party/$d/$f" ]; then n=${d%/src}; cp "angle/third_party/$d/$f" "pkg/LICENSE.$n"; break; fi
+            done
+          done
+          echo "angle $ANGLE_REVISION" > pkg/REVISIONS
+          cd pkg
+          { sha256sum gl/* 2>/dev/null || shasum -a 256 gl/*; } | tee SHA256SUMS
+          ls -l . gl
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mnext-angle-${{ matrix.name }}
+          path: pkg
+          if-no-files-found: error
+          retention-days: 30

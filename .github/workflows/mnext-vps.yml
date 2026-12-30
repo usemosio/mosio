@@ -1,11 +1,11 @@
 # Builds the mnext experiment (experiments/mnext) and runs its test suite on the project's own machine.
-# Only a push to the experiment's branch by someone with write access starts it: this runner must never run
+# Only a push to main (which only people with write access can make) starts it: this runner must never run
 # code from a pull request (the repository is public).
 name: mnext-vps
 
 on:
   push:
-    branches: [claude/mnext-engine-prototype]
+    branches: [main]
     paths: ['experiments/mnext/**', '.github/workflows/mnext-vps.yml']
 
 permissions:
@@ -34,7 +34,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ ! -f /home/runner/cache/gl/libGLESv2.so ]; then
-            id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/mnext-angle.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].id')
+            # the newest run of this repository on main that has the Linux libraries (a run with linux=false has none)
+            id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=mnext-angle-linux-x64&per_page=50" --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_repository_id == .workflow_run.repository_id and .workflow_run.head_branch == "main")] | sort_by(.created_at) | last | .workflow_run.id // empty')
+            [ -n "$id" ] || { echo "::error::no mnext-angle-linux-x64 artifact from main: run mnext-angle first"; exit 1; }
             rm -rf /tmp/angle && gh run download "$id" -R "$GITHUB_REPOSITORY" -n mnext-angle-linux-x64 -D /tmp/angle
             mkdir -p /home/runner/cache/gl && find /tmp/angle -type f \( -name '*.so*' -o -name '*.json' \) -exec cp {} /home/runner/cache/gl/ \;
           fi

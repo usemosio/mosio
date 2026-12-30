@@ -111,6 +111,12 @@ into its own binary. The workflow `.github/workflows/mnext-angle.yml` builds the
 32-core runner) at the ANGLE revision of the Chromium Mosio pins and keeps them as the artifact
 `mnext-angle-linux-x64`; the WebGL results below are the same with that build. Without them a page that asks for WebGL gets `null` and the reason is in `unsupported`.
 
+On macOS (Apple silicon) ANGLE draws through Metal and needs `libEGL.dylib` and `libGLESv2.dylib`; on Windows (x64)
+it draws through Direct3D 11, on Windows' own rasterizer (WARP) when there is no graphics card or with
+`MNEXT_GL_DEVICE=cpu`, and needs `libEGL.dll`, `libGLESv2.dll` and `d3dcompiler_47.dll` (Windows has one of its own).
+The same workflow builds them (`mnext-angle-macos-arm64`, `mnext-angle-windows-x64`). The files of a Chrome or
+chrome-headless-shell install are stubs there too.
+
 It prints one JSON line: time per phase, `rendered`, and `unsupported`.
 
 ### A page it cannot draw right is not rendered
