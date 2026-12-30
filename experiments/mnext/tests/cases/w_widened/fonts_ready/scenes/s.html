@@ -1,0 +1,8 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/Inter-Bold.otf") format("opentype")}@font-face{font-family:"Inter";font-weight:400;src:url("/assets/Inter-Regular.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:960px;height:360px;overflow:hidden;background:#101018}#root{position:relative;width:960px;height:360px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}
+@font-face{font-family:X;font-weight:700;src:url("/assets/Inter-Bold.otf")}#c{position:absolute;left:0;top:0}#o{position:absolute;left:420px;top:10px;width:530px;font:16px/22px Inter}span{position:absolute;left:420px;top:320px}</style></head><body><div id="root"><canvas id="c" width="400" height="360"></canvas><div id="o"></div><span style="font:700 20px X">hi</span></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>const tl=gsap.timeline({paused:true});
+const F='700 20px X, monospace',E=[];const cx=document.createElement('canvas').getContext('2d');
+function m(n){cx.font=F;E.push(n+' '+cx.measureText('iiiiiiiiii').width.toFixed(0))}
+const x=document.getElementById('c').getContext('2d');function d(y,s){x.font=F;x.fillStyle='#fc0';x.fillText('iiiiWW '+s,10,y)}
+const st={t:0};let n=0;tl.to(st,{t:1,duration:4/30,ease:'none',onUpdate(){n++;if(n<5){m('upd'+n);x.clearRect(0,300,400,40);d(330,'upd'+n)} }},0);
+document.fonts.ready.then(()=>{m('ready');d(95,'ready')});
+tl.to({},{duration:0.001},0.099);window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>
