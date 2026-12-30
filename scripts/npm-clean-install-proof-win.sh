@@ -54,7 +54,10 @@ step 09-doctor-after 0 "mosio doctor"
 step 10-setup-check-after 0 "mosio setup --check"
 step 11-studio-help 0 "mosio studio --help"
 step 11b-agent-help 0 "mosio-agent --help | Select-Object -First 3"
-step 12-render-again 0 "Measure-Command { mosio render ./v -o v2.mp4 | Out-Host } | Select-Object TotalSeconds; if (-not (Test-Path v2.mp4)) { exit 1 }"
+step 12-render-again 0 "Measure-Command { mosio render ./v --engine chromium -o v2.mp4 | Out-Host } | Select-Object TotalSeconds; if (-not (Test-Path v2.mp4)) { exit 1 }"
+# mnext, the renderer without a browser that the package carries, WebGL on the libraries beside it (bin\gl), and Chromium
+step 12a-engines 0 "node (Join-Path (npm root -g) '@usemosio/cli-win32-x64/scripts/npm-engine-proof.mjs') \"\$env:LOCALAPPDATA\mosio\home\ffmpeg\bin\""
+cat "$EV/12a-engines.out"
 # an agent (Claude Code, Cursor, ...) starts the MCP server with Node's spawn, without a shell: the command that
 # `mosio mcp install` writes must start that way
 cat > "$ROOT/work/spawn.js" <<'JS'
