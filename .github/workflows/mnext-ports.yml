@@ -1,0 +1,134 @@
+# Builds the mnext experiment (experiments/mnext) on macOS (Apple silicon) and Windows (x64) and renders three small
+# pages of its test suite there: pages with no WebGL and no font of their own. The videos and one frame of each are
+# kept as an artifact to look at; the only thing checked by itself is the number of frames.
+# GitHub's own runners, and never for a pull request.
+name: mnext-ports
+
+on:
+  push:
+    branches: [claude/mnext-engine-prototype]
+    paths: ['experiments/mnext/**', '.github/workflows/mnext-ports.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mnext-ports-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos-arm64, runner: macos-latest, host: aarch64-apple-darwin }
+          - { name: windows-x64, runner: windows-latest, host: x86_64-pc-windows-msvc }
+    defaults:
+      run:
+        shell: bash
+        working-directory: experiments/mnext
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Rust (the version of rust-toolchain.toml)
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustc -vV
+          test "$(rustc -vV | sed -n 's/^host: //p')" = "${{ matrix.host }}"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            experiments/mnext/target
+          key: mnext-ports-${{ matrix.name }}-${{ hashFiles('experiments/mnext/Cargo.lock', 'rust-toolchain.toml') }}
+
+      # vendor.sh is written for GNU patch. Git for Windows brings it; macOS has another one.
+      - name: GNU patch
+        run: |
+          if ! patch --version | grep 'GNU patch'; then
+            if [ "$RUNNER_OS" = macOS ]; then
+              brew install --quiet gpatch
+              echo "$(brew --prefix gpatch)/libexec/gnubin" >> "$GITHUB_PATH"
+            else
+              choco install patch -y --no-progress
+            fi
+          fi
+
+      - name: Patched engine crates
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          patch --version | sed -n 1p
+          bash experiments/mnext/scripts/vendor.sh > vendor.log 2>&1 || { tail -80 vendor.log; exit 1; }
+          tail -1 vendor.log
+
+      - name: Build
+        run: |
+          cargo build --release --locked > build.log 2>&1 || { tail -80 build.log; exit 1; }
+          tail -1 build.log
+          ls -l target/release/mnext*
+
+      - name: FFmpeg
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            brew install --quiet ffmpeg > ffmpeg.log 2>&1 || { tail -80 ffmpeg.log; exit 1; }
+          else
+            choco install ffmpeg -y --no-progress > ffmpeg.log 2>&1 || { tail -80 ffmpeg.log; exit 1; }
+            # the programs themselves before Chocolatey's starters for them: a starter that is stopped leaves its program running
+            bin=/c/ProgramData/chocolatey/lib/ffmpeg/tools/ffmpeg/bin
+            if [ -x "$bin/ffmpeg.exe" ]; then cygpath -w "$bin" >> "$GITHUB_PATH"; fi
+          fi
+
+      # every page of the suite loads GSAP: the file toolchain.lock.json names, checked against its hash
+      - name: GSAP
+        run: |
+          mkdir -p ports/lib/gsap@3.15.1
+          # relative paths and a file on disk: tar on Windows reads a drive letter as a host name, and a pipe there is in text mode
+          curl -fsSL --retry 3 -o ports/gsap.tgz https://registry.npmjs.org/gsap/-/gsap-3.15.1.tgz
+          tar -xzf ports/gsap.tgz -C ports package/dist/gsap.min.js
+          cp ports/package/dist/gsap.min.js ports/lib/gsap@3.15.1/gsap.min.js
+          got=$( (sha256sum ports/lib/gsap@3.15.1/gsap.min.js 2>/dev/null || shasum -a 256 ports/lib/gsap@3.15.1/gsap.min.js) | cut -c1-64)
+          echo "gsap.min.js sha256 $got"
+          [ "$got" = 3d1bea374ab1b703cc5c4105358eec63c4465efdc573931dc116e34a0a190c1b ]
+
+      - name: Render three pages
+        run: |
+          ffmpeg -hide_banner -version | sed -n 1p
+          mkdir -p ports/out
+          failed=
+          for page in w_five/us_static w_five/pattern_small w_xform/shadow3d; do
+            name=${page##*/} dir=tests/cases/$page
+            mkdir -p "ports/$name"
+            log=ports/$name/log.txt mp4=ports/$name/o.mp4
+            want=$(node -p 'JSON.parse(fs.readFileSync(process.argv[1])).scenes.reduce((n, s) => n + s.frames, 0)' "$dir/mosio.json")
+            if ! target/release/mnext project "$dir" --out "$mp4" --output ref --workers 1 --lib ports/lib > "$log" 2>&1; then
+              echo "::error::$page was not rendered"; tail -80 "$log"; failed=1; continue
+            fi
+            cp "$mp4" "ports/out/$name.mp4"
+            got=$(ffprobe -v error -count_packets -select_streams v:0 -show_entries stream=nb_read_packets -of csv=p=0 "$mp4" | tr -d '\r,')
+            echo "$page: $got of $want frames"
+            if [ "$got" != "$want" ]; then echo "::error::$page has $got frames, not $want"; tail -80 "$log"; failed=1; fi
+            ffmpeg -v error -nostdin -y -i "$mp4" -vf "select=eq(n\,$((want / 2)))" -frames:v 1 "ports/out/$name.png" || { echo "::error::no frame of $page"; failed=1; }
+          done
+          ls -l ports/out
+          [ -z "$failed" ]
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mnext-${{ matrix.name }}
+          path: experiments/mnext/ports/out
+          if-no-files-found: warn
+          retention-days: 14

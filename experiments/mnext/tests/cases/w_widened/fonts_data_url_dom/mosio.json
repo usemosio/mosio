@@ -1,0 +1,39 @@
+{
+ "mosio": 0,
+ "name": "fonts_data_url_dom",
+ "width": 960,
+ "height": 360,
+ "fps": 30,
+ "seed": 1,
+ "background": "#101018",
+ "libraries": [
+  "gsap@3.15.1"
+ ],
+ "assets": [
+  "assets/Inter-Bold.otf",
+  "assets/Inter-Regular.otf"
+ ],
+ "scenes": [
+  {
+   "id": "s",
+   "src": "scenes/s.html",
+   "frames": 3
+  }
+ ],
+ "output": {
+  "default": {
+   "codec": "h264",
+   "crf": 18,
+   "gop_frames": 60,
+   "pix_fmt": "yuv420p",
+   "preset": "faster"
+  },
+  "ref": {
+   "codec": "h264",
+   "crf": 0,
+   "gop_frames": 60,
+   "pix_fmt": "yuv420p",
+   "preset": "ultrafast"
+  }
+ }
+}

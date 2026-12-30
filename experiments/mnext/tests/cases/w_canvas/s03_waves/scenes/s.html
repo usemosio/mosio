@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:400;src:url("/assets/fonts/Inter-Regular.otf")}@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf")}@font-face{font-family:"Inter";font-weight:800;src:url("/assets/fonts/Inter-ExtraBold.otf")}@font-face{font-family:"Ser";font-weight:700;font-style:italic;src:url("/assets/fonts/Serif.ttf")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#101018}#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:Inter,sans-serif;font-weight:700;color:#fff}canvas{position:absolute;left:0;top:0}</style></head><body><div id="root"><canvas id="c" width="1080" height="1920"></canvas></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>const $=s=>document.querySelector(s);const W=1080,H=1920,D=3;
+function rng(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),ease=v=>1-Math.pow(1-clamp(v),3),TAU=Math.PI*2;
+function img(n){const i=new Image();i.src='/assets/img/'+n;return i}
+const x=$('#c').getContext('2d');
+function draw(t){const bg=x.createConicGradient(t*.6,540,700);bg.addColorStop(0,'#1b0033');bg.addColorStop(.25,'#4a0072');bg.addColorStop(.5,'#003566');bg.addColorStop(.75,'#006d77');bg.addColorStop(1,'#1b0033');x.fillStyle=bg;x.fillRect(0,0,W,H);
+for(let k=0;k<5;k++){x.beginPath();x.moveTo(0,H);for(let i=0;i<=1080;i+=12)x.lineTo(i,1200+k*110+Math.sin(i*.006+t*2+k)*90+Math.sin(i*.013-t*3)*30);x.lineTo(W,H);x.closePath();x.fillStyle=`rgba(${80+k*35},${200-k*20},255,.22)`;x.fill()}
+const g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,'#ff006e');g.addColorStop(.5,'#ffbe0b');g.addColorStop(1,'#00f5d4');x.strokeStyle=g;x.lineCap='round';
+for(let k=0;k<14;k++){x.globalAlpha=1-k/16;x.lineWidth=k?3:10;x.beginPath();x.moveTo(-50,500+k*22);x.bezierCurveTo(300,200+Math.sin(t*2+k*.2)*260,700,900+Math.cos(t*1.7+k*.3)*260,1130,500+k*22);x.stroke()}x.globalAlpha=1;
+x.setLineDash([40,24]);x.lineDashOffset=-t*200;x.lineWidth=10;x.strokeStyle='#fff';x.beginPath();x.roundRect(90,1620,900,160,80);x.stroke();x.setLineDash([2,30]);x.lineWidth=14;x.beginPath();x.moveTo(90,1560);x.lineTo(990,1560);x.stroke();x.setLineDash([]);
+x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.font='800 72px Inter';x.fillText('Geser ke atas',540,1702);x.font='800 130px Inter';x.fillText('Alirkan ide',540,260)}
+const tl=gsap.timeline({paused:true});const st={t:0};tl.to(st,{t:D,duration:D,ease:"none",onUpdate:()=>draw(st.t)});
+window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);
+Promise.all([document.fonts.load('400 40px Inter'),document.fonts.load('700 40px Inter'),document.fonts.load('800 40px Inter'),document.fonts.load('italic 700 40px Ser'),...[...document.querySelectorAll('img')].map(i=>i.decode?i.decode():new Promise(r=>i.complete?r():(i.onload=r))),...(window.WAIT||[])]).then(()=>document.fonts.ready).then(()=>{window.init&&init();draw(st.t)});
+</script></body></html>

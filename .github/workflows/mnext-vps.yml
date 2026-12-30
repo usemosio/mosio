@@ -1,0 +1,85 @@
+# Builds the mnext experiment (experiments/mnext) and runs its test suite on the project's own machine.
+# Only a push to the experiment's branch by someone with write access starts it: this runner must never run
+# code from a pull request (the repository is public).
+name: mnext-vps
+
+on:
+  push:
+    branches: [claude/mnext-engine-prototype]
+    paths: ['experiments/mnext/**', '.github/workflows/mnext-vps.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: mnext-vps
+  cancel-in-progress: true
+
+jobs:
+  suite:
+    if: github.event_name == 'push' && github.repository == 'usemosio/mosio'
+    runs-on: [self-hosted, Linux, X64, mnext-vps]
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: experiments/mnext
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # ANGLE on SwiftShader, which mnext draws WebGL with: built by mnext-angle.yml, kept in the machine's cache
+      - name: ANGLE
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f /home/runner/cache/gl/libGLESv2.so ]; then
+            id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/mnext-angle.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].id')
+            rm -rf /tmp/angle && gh run download "$id" -R "$GITHUB_REPOSITORY" -n mnext-angle-linux-x64 -D /tmp/angle
+            mkdir -p /home/runner/cache/gl && find /tmp/angle -type f \( -name '*.so*' -o -name '*.json' \) -exec cp {} /home/runner/cache/gl/ \;
+          fi
+          ls -la /home/runner/cache/gl
+          echo "MNEXT_GL=/home/runner/cache/gl" >> "$GITHUB_ENV"
+      # The references are Chromium's pictures, so text needs the fonts they were made with. No root here: the
+      # packages are unpacked into the user's own font folder, once, and the references made before are dropped.
+      - name: fonts
+        run: |
+          if [ ! -f /home/runner/cache/fonts.done ]; then
+            d=$(mktemp -d) && cd "$d"
+            apt-get download fonts-crosextra-caladea fonts-crosextra-carlito fonts-dejavu-core fonts-dejavu-mono \
+              fonts-freefont-ttf fonts-inter fonts-ipafont-gothic fonts-jetbrains-mono fonts-liberation fonts-liberation2 \
+              fonts-noto-color-emoji fonts-opensymbol fonts-tlwg-loma-otf fonts-unifont fonts-wqy-zenhei
+            for f in *.deb; do dpkg -x "$f" x; done
+            mkdir -p ~/.local/share/fonts/mnext && cp -r x/usr/share/fonts/. ~/.local/share/fonts/mnext/ && fc-cache -f
+            rm -rf /home/runner/cache/refpng/* "$d" && touch /home/runner/cache/fonts.done
+          fi
+          fc-list : family | sort -u | wc -l
+      - name: build
+        run: |
+          scripts/vendor.sh
+          ln -sfn /home/runner/cache/refpng tests/.refpng
+          cargo build --release --locked -j 5
+      - name: suite
+        run: |
+          # the machine is shared: at most 5 jobs. A case that got worse fails the run.
+          set -o pipefail
+          JOBS=5 tests/run.sh | tee suite.txt
+      - name: results
+        if: always()
+        run: |
+          { echo '```'; tail -40 suite.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cp tests/.work/got.tsv got.tsv 2>/dev/null || true
+          # for a case that got worse, keep Chromium's reference so that the two pictures can be looked at
+          mkdir -p worse
+          grep '^WORSE ' suite.txt 2>/dev/null | awk '{print ($2=="(now") ? $4 : $2}' | head -10 | while read -r c; do
+            cp "tests/.refpng/$(echo "$c" | tr / _).mp4" worse/ 2>/dev/null || true
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mnext-suite
+          path: |
+            experiments/mnext/got.tsv
+            experiments/mnext/suite.txt
+            experiments/mnext/worse/
+          retention-days: 14

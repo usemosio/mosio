@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:400;src:url("/assets/fonts/Inter-Regular.otf")}@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf")}@font-face{font-family:"Inter";font-weight:800;src:url("/assets/fonts/Inter-ExtraBold.otf")}@font-face{font-family:"Ser";font-weight:700;font-style:italic;src:url("/assets/fonts/Serif.ttf")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#101018}#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:Inter,sans-serif;font-weight:700;color:#fff}canvas{position:absolute;left:0;top:0}</style></head><body><div id="root"><canvas id="c" width="1080" height="1920"></canvas></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>const $=s=>document.querySelector(s);const W=1080,H=1920,D=2;
+function rng(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),ease=v=>1-Math.pow(1-clamp(v),3),TAU=Math.PI*2;
+function img(n){const i=new Image();i.src='/assets/img/'+n;return i}
+const x=$('#c').getContext('2d');
+function draw(t){x.fillStyle='#111';x.fillRect(0,0,W,H);x.strokeStyle='#e33';x.lineWidth=2;const line=(y)=>{x.beginPath();x.moveTo(0,y);x.lineTo(W,y);x.stroke()};
+x.fillStyle='#fff';x.font='700 56px Inter';line(120);['top','hanging','middle','alphabetic','ideographic','bottom'].forEach((b,i)=>{x.textBaseline=b;x.textAlign='left';x.fillText(b.slice(0,4)+'Ag',20+i*178,120)});x.textBaseline='alphabetic';
+x.strokeStyle='#3e3';x.beginPath();x.moveTo(540,170);x.lineTo(540,460);x.stroke();['left','right','center','start','end'].forEach((a,i)=>{x.textAlign=a;x.fillText(a+' rata',540,230+i*55)});
+x.textAlign='left';const words=['Diskon','besar','akhir','tahun!'];let px=60;x.font='800 72px Inter';const active=Math.min(3,t*2|0);words.forEach((w,i)=>{const m=x.measureText(w);if(i==active){x.fillStyle='#ffd400';x.fillRect(px-10,600-m.actualBoundingBoxAscent-10,m.width+20,m.actualBoundingBoxAscent+m.actualBoundingBoxDescent+20)}x.fillStyle=i==active?'#111':'#fff';x.fillText(w,px,600);px+=m.width+x.measureText(' ').width});
+x.strokeStyle='#e33';x.fillStyle='#fff';const m=x.measureText('Metrics gjy');line(720);const fb=m.fontBoundingBoxAscent;x.strokeRect(60,720-fb,m.width,fb+m.fontBoundingBoxDescent);x.fillText('Metrics gjy',60,720);
+x.font='400 48px Inter';x.letterSpacing='10px';x.fillText('LETTER SPACING 10',60,850);x.letterSpacing='-3px';x.fillText('rapat sekali minus tiga',60,920);x.letterSpacing='0px';x.wordSpacing='40px';x.fillText('jarak kata lebar sekali',60,990);x.wordSpacing='0px';
+x.font='800 80px Inter';x.fillText('maxWidth diperas agar muat di kotak ini',60,1100,600);x.strokeRect(60,1030,600,100);
+x.font='italic 700 100px Inter';x.fillText('Koleksi Eksklusif',60,1240);
+x.font='800 150px Inter';x.lineWidth=6;x.strokeStyle='#4cf';x.strokeText('OUTLINE',60,1400);x.lineWidth=18;x.lineJoin='round';x.strokeStyle='#f0a';x.strokeText('STIKER',60,1560);x.fillText('STIKER',60,1560);
+x.font='700 56px/1.4 Inter, Arial';x.direction='rtl';x.textAlign='start';x.fillText('مرحبا بكم! 100%',1020,1650);x.direction='ltr';x.textAlign='left';
+x.fontVariantCaps='small-caps';x.fillText('Small Caps Judul',60,1650);x.fontVariantCaps='normal';x.fontKerning='none';x.fillText('AVATAR To Wa (no kern)',60,1730);x.fontKerning='auto';x.fillText('AVATAR To Wa (kern)',60,1800);
+x.fillText('Emoji 🔥🎉✅ ★ → ₹ ½',60,1875)}
+const tl=gsap.timeline({paused:true});const st={t:0};tl.to(st,{t:D,duration:D,ease:"none",onUpdate:()=>draw(st.t)});
+window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);
+Promise.all([document.fonts.load('400 40px Inter'),document.fonts.load('700 40px Inter'),document.fonts.load('800 40px Inter'),document.fonts.load('italic 700 40px Ser'),...[...document.querySelectorAll('img[src]')].map(i=>i.decode?i.decode():new Promise(r=>i.complete?r():(i.onload=r))),...(window.WAIT||[])]).then(()=>document.fonts.ready).then(()=>{window.init&&init();draw(st.t)});
+</script></body></html>

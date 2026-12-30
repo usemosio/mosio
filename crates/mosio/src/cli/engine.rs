@@ -1,0 +1,339 @@
+//! `mosio render --engine`: Chromium (the default), or the experimental renderer without a browser, `mnext`
+//! (experiments/mnext), a separate program that refuses every page it would not draw as Chromium does.
+//!
+//! What mnext is not asked to do: an option of the render it cannot honour exactly, and an output preset it would not
+//! encode the same way, are reasons against it like the ones it gives itself. `auto` then renders with Chromium and says
+//! why (`W_ENGINE_FALLBACK`); `mnext` stops with the reasons.
+//!
+//! mnext runs the page's scripts in its own process, without the browser's sandbox: it is for the user's own
+//! compositions. It is chosen on the command line or in the environment only, never by a project.
+
+use super::render_quality::Quality;
+use super::render_warn::warn_stderr;
+use super::*;
+use std::collections::BTreeMap;
+use std::process::{ExitStatus, Stdio};
+use std::time::{Duration, Instant};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+pub(crate) enum Engine {
+    /// headless Chromium
+    Chromium,
+    /// mnext, or an error with its reasons
+    Mnext,
+    /// mnext when it is installed and takes the video, else Chromium
+    Auto,
+}
+
+/// `--engine`, else `$MOSIO_ENGINE`; `None` when neither names one (Chromium, and the result says nothing about it).
+fn requested(flag: Option<Engine>, env: Option<&str>) -> Result<Option<Engine>> {
+    match (flag, env.filter(|v| !v.is_empty())) {
+        (Some(e), _) => Ok(Some(e)),
+        (None, None) => Ok(None),
+        (None, Some(v)) => match <Engine as clap::ValueEnum>::from_str(v, false) {
+            Ok(e) => Ok(Some(e)),
+            Err(_) => bail!("E_ENGINE: $MOSIO_ENGINE must be chromium, mnext or auto, not {v:?}"),
+        },
+    }
+}
+
+/// The mnext program: `$MOSIO_MNEXT`, else `mnext` next to the mosio executable.
+fn find_binary() -> Option<PathBuf> {
+    let path = match std::env::var_os("MOSIO_MNEXT").filter(|v| !v.is_empty()) {
+        Some(p) => PathBuf::from(p),
+        None => std::env::current_exe().ok()?.with_file_name(format!("mnext{}", std::env::consts::EXE_SUFFIX)),
+    };
+    std::path::absolute(path).ok().filter(|p| p.is_file())
+}
+
+/// Why mnext did not render: the error code of `--engine mnext`, and the reasons.
+#[derive(Debug)]
+pub(super) struct Miss {
+    code: &'static str,
+    why: Vec<String>,
+}
+
+impl Miss {
+    pub(super) fn refused(why: Vec<String>) -> Miss {
+        Miss { code: "E_ENGINE_REFUSED", why }
+    }
+    fn failed(why: Vec<String>) -> Miss {
+        Miss { code: "E_ENGINE_FAILED", why }
+    }
+    /// The first `n` reasons in one line.
+    fn first(&self, n: usize) -> String {
+        let more = self.why.len().saturating_sub(n);
+        let tail = if more > 0 { format!(" (and {more} more)") } else { String::new() };
+        format!("{}{tail}", self.why.iter().take(n).cloned().collect::<Vec<_>>().join("; "))
+    }
+}
+
+/// The engine of one render: what was asked for, and mnext's program while it is still a candidate.
+pub(super) struct Choice {
+    asked: Option<Engine>,
+    mnext: Option<PathBuf>,
+    warning: Option<Value>,
+}
+
+impl Choice {
+    pub(super) fn new(flag: Option<Engine>) -> Result<Choice> {
+        let asked = requested(flag, std::env::var("MOSIO_ENGINE").ok().as_deref())?;
+        let mnext = if matches!(asked, Some(Engine::Mnext | Engine::Auto)) { find_binary() } else { None };
+        anyhow::ensure!(
+            asked != Some(Engine::Mnext) || mnext.is_some(),
+            "E_ENGINE_MISSING: --engine mnext needs the mnext program: name it in $MOSIO_MNEXT or put it next to the mosio executable (--engine auto renders with Chromium without it)"
+        );
+        Ok(Choice { asked, mnext, warning: None })
+    }
+
+    /// The program to try, while mnext is a candidate.
+    pub(super) fn mnext(&self) -> Option<PathBuf> {
+        self.mnext.clone()
+    }
+
+    /// mnext does not render this: an error when it was asked for by name, else a warning and Chromium renders.
+    pub(super) fn give_up(&mut self, miss: &Miss, emit: Option<&export::Progress>) -> Result<()> {
+        if self.asked == Some(Engine::Mnext) {
+            bail!("{}: mnext did not render this video: {}", miss.code, miss.first(8));
+        }
+        self.mnext = None;
+        let w = json!({ "code": "W_ENGINE_FALLBACK",
+            "message": format!("--engine auto: rendered with Chromium instead of mnext: {}", miss.first(3)),
+            "fix": "nothing is wrong with the video; leave out --engine to render with Chromium without this notice",
+            "reasons": miss.why });
+        warn_stderr(&w, emit);
+        self.warning = Some(w);
+        Ok(())
+    }
+
+    /// Which engine rendered, in the result; nothing when no engine was asked for.
+    pub(super) fn report(&self, v: &mut Value) {
+        if self.asked.is_none() {
+            return;
+        }
+        v["engine"] = json!(if self.mnext.is_some() { "mnext" } else { "chromium" });
+        if let Some(w) = &self.warning {
+            let mut ws = v["warnings"].as_array().cloned().unwrap_or_default();
+            ws.push(w.clone());
+            v["warnings"] = json!(ws);
+        }
+    }
+}
+
+/// The options of a render mnext cannot honour exactly. Every option `mosio render` gains must be looked at here.
+pub(super) fn unsupported_options(
+    r: &RenderArgs,
+    split: &SplitArgs,
+    (fresh, progress): (bool, bool),
+    quality: &str,
+    out: Option<&Path>,
+    sandbox_required: bool,
+) -> Vec<String> {
+    let RenderArgs { preset: _, encoder, fast, workers: _, timeout_ms, delays, quality: _, capture, render_quality } = r;
+    let SplitArgs { plan, parts, max_frames, part, cache_dir, start, end } = split;
+    let split_render = plan.is_some() || part.is_some() || parts.is_some() || max_frames.is_some();
+    [
+        (split_render, "a split render (--plan, --part)"),
+        (start.is_some() || end.is_some(), "a time range (--start, --end)"),
+        (cache_dir.is_some(), "--cache-dir (mnext has no cache)"),
+        (fresh, "--fresh (mnext does not refresh the cache)"),
+        (progress, "--progress (mnext reports no progress)"),
+        (encoder.as_deref().is_some_and(|e| e != "libx264"), "--encoder other than libx264"),
+        (*fast, "--fast"),
+        (capture.is_some(), "--capture (mnext takes no captures)"),
+        (capture.is_none() && Quality::parse(quality).ok() != Some(Quality::High), "a quality other than high"),
+        (*timeout_ms != DEFAULT_TIMEOUT_MS, "--timeout-ms"),
+        (!delays.is_empty(), "--delay"),
+        (render_quality != "final", "--render-quality"),
+        (out.is_some_and(|o| !o.extension().is_some_and(|e| e.eq_ignore_ascii_case("mp4"))), "an output file that is not .mp4"),
+        (sandbox_required, "--sandbox (mnext has none)"),
+    ]
+    .into_iter()
+    .filter(|(on, _)| *on)
+    .map(|(_, what)| format!("option: {what}"))
+    .collect()
+}
+
+/// What of the output preset mnext would encode differently (it reads the codec, pixel format, crf and x264 preset).
+fn unsupported_preset(p: &project::Project, o: &encode::OutputPreset) -> Vec<String> {
+    let l = &o.audio.loudness;
+    let normalized = l.mode == "normalize" && (l.target_lufs, l.true_peak_dbtp, l.lra_max) == (-14.0, -1.0, 11.0);
+    [
+        (o.codec != "h264" || o.pix_fmt != "yuv420p", format!("{} {}", o.codec, o.pix_fmt)),
+        (o.scale != 1.0, format!("scale {}", o.scale)),
+        (o.gop_frames != 2 * p.fps_int(), format!("gop_frames {}", o.gop_frames)),
+        (o.threads != 2, format!("threads {}", o.threads)),
+        (!p.audio.is_empty() && o.audio.bitrate_kbps.is_some_and(|b| b != 192), "its audio bitrate".into()),
+        (!p.audio.is_empty() && l.mode != "measure" && !normalized, "its audio loudness".into()),
+    ]
+    .into_iter()
+    .filter(|(on, _)| *on)
+    .map(|(_, what)| format!("output preset '{}': {what}", o.name))
+    .collect()
+}
+
+/// One render of the project at `dir`, whose resolved manifest is `p`.
+pub(super) struct Job<'a> {
+    pub(super) bin: &'a Path,
+    pub(super) lock: Option<&'a Path>,
+    pub(super) p: &'a project::Project,
+    pub(super) dir: &'a Path,
+    pub(super) out: &'a Path,
+    pub(super) preset: &'a encode::OutputPreset,
+    pub(super) workers: Option<usize>,
+    /// the files of the revision this render reports; None without one (`--no-cache`)
+    pub(super) base: Option<&'a BTreeMap<String, String>>,
+}
+
+/// Render with mnext and publish the video. The outer error stops the render (cancelled, or the output cannot be
+/// written); the inner one is a video mnext does not make, and nothing of it is left on disk.
+pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
+    let why = unsupported_preset(j.p, j.preset);
+    if !why.is_empty() {
+        return Ok(Err(Miss::refused(why)));
+    }
+    let t0 = Instant::now();
+    let parent = j.out.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    std::fs::create_dir_all(parent).with_context(|| format!("E_OUTPUT: cannot create the output directory {}", parent.display()))?;
+    // next to the output, so publishing is a rename; everything mnext writes is in it and goes with it. The name is one
+    // the revision store ignores (`revision::ignored`)
+    let work = lifecycle::TempDir::new_in(parent, ".tmp-mosio-mnext-")?;
+    let video = std::path::absolute(work.path())?.join("video.mp4");
+    let total = j.p.total_frames();
+    let cpus = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+    // mnext gives a worker 15 frames or more
+    let per_worker = export::scene_worker_mb(j.p.width, j.p.height);
+    let units = usize::try_from(total / 15).unwrap_or(usize::MAX);
+    let (workers, _) = match j.workers {
+        Some(n) => (n.max(1), String::new()),
+        None => export::scene_workers(None, units, cpus, export::available_mb().map(|m| m as u64), per_worker),
+    };
+    // only the allowlisted environment: the page's scripts run in this program
+    let mut cmd = childenv::command(j.bin);
+    cmd.arg("project").arg(std::path::absolute(j.dir)?).arg("--out").arg(&video);
+    cmd.arg("--lib").arg(lib_dir(j.lock)?).arg("--workers").arg(workers.to_string());
+    if j.preset.name != "default" {
+        cmd.arg("--output").arg(&j.preset.name);
+    }
+    if j.preset.audio.loudness.mode == "measure" {
+        cmd.args(["--loudness", "measure"]);
+    }
+    if let Some(gl) = std::env::var_os("MNEXT_GL") {
+        cmd.env("MNEXT_GL", gl);
+    }
+    // as long as Chromium's frame barrier would allow for every frame: only a page that never ends gets there
+    let limit = Duration::from_millis(DEFAULT_TIMEOUT_MS.saturating_mul(total.max(4)));
+    let done = match run(&mut cmd, limit)? {
+        Ok(d) => d,
+        Err(why) => return Ok(Err(Miss::failed(vec![why]))),
+    };
+    let mut stats = match verdict(&done, total) {
+        Ok(s) => s,
+        Err(m) => return Ok(Err(m)),
+    };
+    if std::fs::metadata(&video).map_or(0, |m| m.len()) == 0 {
+        return Ok(Err(Miss::failed(vec!["mnext reported a video and wrote none".into()])));
+    }
+    // mnext reads the working tree, the result names a revision: they must be the same files
+    if let Some(base) = j.base
+        && changed_besides(j.dir, base, &own_outputs(j.out))?
+    {
+        return Ok(Err(Miss::failed(vec!["the project changed while mnext was rendering it".into()])));
+    }
+    lifecycle::checkpoint(lifecycle::global(), "finalize")?;
+    let staged = lifecycle::Staged::next_to(j.out)?;
+    std::fs::rename(&video, staged.path()).with_context(|| format!("E_OUTPUT: cannot write {}", j.out.display()))?;
+    // the frame hashes and trace of an earlier Chromium render do not describe this video
+    let [_, frames, trace] = own_outputs(j.out);
+    for side in [frames, trace] {
+        let _ = std::fs::remove_file(side);
+    }
+    staged.publish_or_keep(j.out)?;
+    if let Some(o) = stats.as_object_mut() {
+        o.retain(|k, _| !matches!(k.as_str(), "engine" | "rendered" | "unsupported" | "scene_stats"));
+    }
+    Ok(Ok(json!({
+        "ok": true, "output": j.out, "total_frames": total, "frames_rendered": total, "frames_reused": 0, "workers": workers,
+        "encoder": "libx264", "fast": false,
+        "execution": { "renderer": { "engine": "mnext", "binary": j.bin, "sandbox": "none" }, "stats": stats },
+        "profile": { "wall_ms": t0.elapsed().as_secs_f64() * 1000.0 },
+    })))
+}
+
+/// The pinned libraries (`/_lib/`), where the Chromium render takes them from.
+fn lib_dir(lock: Option<&Path>) -> Result<PathBuf> {
+    let home = match std::env::var_os("MOSIO_HOME") {
+        Some(h) => PathBuf::from(h),
+        None => lock_path(lock)?.parent().unwrap_or(Path::new(".")).join(".mosio-home"),
+    };
+    Ok(std::path::absolute(home.join("lib"))?)
+}
+
+struct Done {
+    status: ExitStatus,
+    stdout: Vec<u8>,
+    stderr: Vec<u8>,
+}
+
+/// Run mnext to its end. It starts processes of its own (a worker per core, FFmpeg), so a cancel or the deadline ends
+/// its whole process group. The inner error is a program that did not start or did not finish.
+fn run(cmd: &mut std::process::Command, limit: Duration) -> Result<std::result::Result<Done, String>> {
+    use std::io::Read;
+    let token = lifecycle::global();
+    token.check("mnext")?;
+    let mut child = match lifecycle::harden(cmd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn() {
+        Ok(c) => c,
+        Err(e) => return Ok(Err(format!("mnext did not start: {e}"))),
+    };
+    let mut so = child.stdout.take().context("stdout")?;
+    let mut se = child.stderr.take().context("stderr")?;
+    let ho = std::thread::spawn(move || {
+        let mut b = Vec::new();
+        let _ = so.read_to_end(&mut b);
+        b
+    });
+    let he = std::thread::spawn(move || {
+        let mut b = Vec::new();
+        let _ = se.read_to_end(&mut b);
+        b
+    });
+    let t0 = Instant::now();
+    let status = loop {
+        if let Some(st) = child.try_wait()? {
+            break st;
+        }
+        let cancelled = token.is_cancelled();
+        if cancelled || t0.elapsed() > limit {
+            // not reaped yet, so the pid is still this child's
+            crate::platform::kill_group(child.id());
+            let _ = child.wait();
+            let _ = (ho.join(), he.join());
+            anyhow::ensure!(!cancelled, "E_CANCELLED: cancelled while running mnext");
+            return Ok(Err(format!("mnext did not finish within {} s", limit.as_secs())));
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    let stdout = ho.join().map_err(|_| anyhow::anyhow!("E_PANIC: mnext stdout reader"))?;
+    let stderr = he.join().map_err(|_| anyhow::anyhow!("E_PANIC: mnext stderr reader"))?;
+    Ok(Ok(Done { status, stdout, stderr }))
+}
+
+/// mnext's report when it rendered all `frames`, else why not: exit code 3 is a page it refuses, anything else a failure.
+fn verdict(d: &Done, frames: u64) -> std::result::Result<Value, Miss> {
+    let report: Value = String::from_utf8_lossy(&d.stdout).lines().rev().find_map(|l| serde_json::from_str(l).ok()).unwrap_or(Value::Null);
+    if d.status.success() && report["rendered"] == true && report["frames"] == frames {
+        return Ok(report);
+    }
+    let why: Vec<String> = report["unsupported"].as_array().into_iter().flatten().filter_map(|u| u.as_str().map(String::from)).collect();
+    if d.status.code() == Some(3) && !why.is_empty() {
+        return Err(Miss::refused(why));
+    }
+    let err = String::from_utf8_lossy(&d.stderr);
+    let last = err.lines().rev().map(str::trim).find(|l| !l.is_empty()).unwrap_or("no message");
+    let what = if d.status.success() { "mnext did not report a whole video".into() } else { format!("mnext stopped with {}", d.status) };
+    Err(Miss::failed(vec![format!("{what}: {last}")]))
+}
+
+#[cfg(test)]
+#[path = "engine_tests.rs"]
+mod tests;

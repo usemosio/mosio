@@ -1,0 +1,12 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#000}#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}
+
+#root{background:#101820}
+.gooey{position:absolute;left:0;top:100px;width:1080px;height:600px;}
+.gooey i{position:absolute;width:260px;height:260px;border-radius:50%;background:#ff5a5f;top:170px}
+h1{position:absolute;top:800px;width:100%;text-align:center;font-size:180px;}
+.ph{position:absolute;left:140px;top:1150px;width:800px;height:600px;object-fit:cover;}
+.g2{position:absolute;left:0;top:0;width:100%;height:100%;opacity:.12;pointer-events:none}
+
+</style></head><body><div id="root"><div class="gooey"><i id="a" style="left:160px"></i><i id="b" style="left:660px"></i></div><h1>LIQUID</h1><img class="ph" src="/assets/img/photo.jpg"></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>const tl=gsap.timeline({paused:true});
+tl.to('#a',{x:250,duration:1.8,ease:'sine.inOut'},0);tl.to('#b',{x:-250,duration:1.8,ease:'sine.inOut'},0);tl.from('h1',{scale:.5,opacity:0,duration:.8},0);
+window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

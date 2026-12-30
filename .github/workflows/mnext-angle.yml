@@ -1,0 +1,74 @@
+# Builds ANGLE on SwiftShader for the mnext experiment (experiments/mnext): the libraries mnext draws WebGL with.
+# A Chrome download cannot give them: Chrome links ANGLE into its own binary. Runs only when this file changes.
+name: mnext-angle
+
+on:
+  push:
+    branches: [claude/mnext-engine-prototype]
+    paths: [.github/workflows/mnext-angle.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mnext-angle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: blacksmith-32vcpu-ubuntu-2204
+    timeout-minutes: 150
+    env:
+      # ANGLE as Chromium 158.0.8127.88 (the Chromium Mosio pins) has it in its DEPS
+      ANGLE_REVISION: 1f6526a566c27c7c33aa73a78517450a4a2a1714
+    steps:
+      - name: depot_tools
+        run: |
+          git clone -q --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools "$RUNNER_TEMP/depot_tools"
+          echo "$RUNNER_TEMP/depot_tools" >> "$GITHUB_PATH"
+
+      - name: Fetch ANGLE and what it builds with
+        run: |
+          mkdir angle && cd angle
+          git init -q
+          git remote add origin https://chromium.googlesource.com/angle/angle
+          git fetch -q --depth 1 origin "$ANGLE_REVISION"
+          git checkout -q FETCH_HEAD
+          python3 scripts/bootstrap.py
+          gclient sync --no-history --shallow -j 32
+          df -h . | tail -1
+
+      - name: Build dependencies
+        run: cd angle && sudo ./build/install-build-deps.sh --no-prompt --no-chromeos-fonts --no-arm --no-nacl || true
+
+      - name: Build
+        run: |
+          cd angle
+          gn gen out/Release --args='is_debug=false is_component_build=false symbol_level=0 dcheck_always_on=false angle_build_tests=false angle_enable_vulkan=true angle_enable_swiftshader=true angle_enable_gl=false angle_enable_null=false angle_enable_wgpu=false angle_enable_cl=false use_remoteexec=false'
+          gn ls out/Release | grep -i -E "swiftshader.*(libvulkan|icd)|vulkan-loader.*:libvulkan" || true
+          time autoninja -C out/Release libEGL libGLESv2
+          autoninja -C out/Release third_party/SwiftShader/src/Vulkan:swiftshader_libvulkan third_party/SwiftShader/src/Vulkan:icd_file || true
+          ls -la out/Release | grep -E "\.so|\.json" || true
+
+      - name: Package
+        run: |
+          mkdir -p pkg/gl
+          cd angle/out/Release
+          for f in libEGL.so libGLESv2.so libvk_swiftshader.so libvulkan.so.1 vk_swiftshader_icd.json; do
+            if [ -e "$f" ]; then cp -L "$f" "$GITHUB_WORKSPACE/pkg/gl/"; else echo "::warning::not built: $f"; fi
+          done
+          cd "$GITHUB_WORKSPACE"
+          strip pkg/gl/*.so pkg/gl/*.so.1 2>/dev/null || true
+          cp angle/LICENSE pkg/LICENSE.angle
+          cp angle/third_party/SwiftShader/LICENSE.txt pkg/LICENSE.swiftshader
+          { echo "angle $ANGLE_REVISION"; echo "swiftshader $(git -C angle/third_party/SwiftShader rev-parse HEAD)"; } > pkg/REVISIONS
+          ls -la pkg pkg/gl
+          nm -D --defined-only pkg/gl/libGLESv2.so | wc -l
+          test -s pkg/gl/libEGL.so && test -s pkg/gl/libGLESv2.so && test -s pkg/gl/libvk_swiftshader.so
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mnext-angle-linux-x64
+          path: pkg
+          retention-days: 30

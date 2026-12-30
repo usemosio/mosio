@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1920px;height:1080px;overflow:hidden;background:#0f1222}
+#root{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff;background:#0f1222}
+svg path,svg circle,svg rect,svg ellipse,svg line,svg polyline,svg polygon{fill:none;stroke-linecap:round;stroke-linejoin:round}.t{fill:#fff;font-size:80px}</style></head><body><div id="root"><svg width="1920" height="1080" viewBox="0 0 1920 1080" ><path class="d" id="sig" d="M180 420 C 260 180, 360 180, 380 380 S 500 540, 560 330 q 40 -120 100 0 t 180 20 a80 60 20 1 1 120 40 L 1100 300 H 1250 V 420 Z" stroke="#fff" stroke-width="12"/>
+<circle class="d" cx="1550" cy="330" r="170" stroke="#06d6a0" stroke-width="22"/><polyline class="d" points="1470,335 1530,400 1645,265" stroke="#06d6a0" stroke-width="30"/>
+<rect class="d" x="180" y="600" width="520" height="300" rx="40" stroke="#ffd166" stroke-width="10"/><ellipse class="d" cx="1000" cy="750" rx="220" ry="130" stroke="#ef476f" stroke-width="14"/>
+<line class="d" x1="1320" y1="620" x2="1780" y2="620" stroke="#8ecae6" stroke-width="10"/><polygon class="d" points="1550,680 1700,930 1400,930" stroke="#c77dff" stroke-width="12"/>
+<path pathLength="1" id="norm" d="M180 980 Q 960 860 1780 980" stroke="#ffd166" stroke-width="16"/>
+<path pathLength="100" id="pct" d="M180 1040 H 1780" stroke="#06d6a0" stroke-width="10" stroke-dasharray="4 2"/>
+<text class="t" x="180" y="150">Tanda tangan digital</text></svg></div>
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>const tl=gsap.timeline({paused:true});
+document.querySelectorAll(".d").forEach((e,i)=>{const L=e.getTotalLength();gsap.set(e,{strokeDasharray:L,strokeDashoffset:L});tl.to(e,{strokeDashoffset:0,duration:1.2,ease:"power1.inOut"},i*.1)});
+tl.fromTo("#norm",{strokeDasharray:1,strokeDashoffset:1},{strokeDashoffset:0,duration:1.5,ease:"none"},0);tl.fromTo("#pct",{strokeDashoffset:100},{strokeDashoffset:0,duration:2,ease:"none"},0);
+tl.to({},{duration:2.0},0);window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

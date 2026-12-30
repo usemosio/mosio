@@ -1,0 +1,10 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#101018}#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}canvas{position:absolute;left:0;top:0}</style></head><body><div id="root"></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script src="/assets/js/pixi.min.js"></script><script>
+const W=640,H=360,D=0.3333333333333333;let _s=7;const rnd=()=>{_s=(_s*16807)%2147483647;return _s/2147483647;};
+(async()=>{const hold=window.__mosio?__mosio.delayFrame("pixi"):null;
+try{await document.fonts.load('700 40px Inter');
+const app=new PIXI.Application();await app.init(Object.assign({width:W,height:H,background:0x101828,antialias:true,autoStart:false,preference:"webgl",preserveDrawingBuffer:true},{}));app.ticker.stop();
+document.getElementById("root").appendChild(app.canvas);if(document.querySelector("#cap"))document.getElementById("root").appendChild(app.canvas);if(document.querySelector("#cap"))document.getElementById("root").prepend(app.canvas);const S=app.stage;
+const t=await PIXI.Assets.load('/assets/img/product-1.png');const s=new PIXI.Sprite(t);s.width=640;s.height=360;S.addChild(s);function draw(t){}
+const tl=gsap.timeline({paused:true});const st={t:0};const R=()=>{draw(st.t);app.render();};tl.to(st,{t:D,duration:D,ease:"none",onUpdate:R});R();window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);
+}catch(e){console.error("SCENE ERROR "+(e&&e.stack||e));throw e;}
+if(hold)hold.done();})();</script></body></html>

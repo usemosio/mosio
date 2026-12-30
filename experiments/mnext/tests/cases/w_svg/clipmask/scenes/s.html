@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1920px;height:1080px;overflow:hidden;background:#0f1222}
+#root{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff;background:#0f1222}
+.h{position:absolute;top:430px;width:300px;height:150px;font-size:40px;background:linear-gradient(90deg,#06d6a0,#3a86ff);display:flex;align-items:center;justify-content:center}.a{left:900px;clip-path:url(#obb)}.b{left:1280px;clip-path:polygon(10% 0,100% 0,90% 100%,0 100%)}</style></head><body><div id="root"><svg width="1920" height="1080" viewBox="0 0 1920 1080" ><defs><clipPath id="circ"><circle id="cc" cx="400" cy="300" r="20"/></clipPath><clipPath id="txt"><text x="760" y="330" font-size="300">SALE</text></clipPath>
+<clipPath id="obb" clipPathUnits="objectBoundingBox"><path d="M.5 0 1 .38 .8 1H.2L0 .38Z"/></clipPath>
+<linearGradient id="fade"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+<mask id="mf"><rect x="80" y="600" width="800" height="380" fill="url(#fade)"/></mask>
+<mask id="hole" maskUnits="userSpaceOnUse" x="0" y="0" width="1920" height="1080"><rect width="1920" height="1080" fill="white"/><circle id="hc" cx="1400" cy="780" r="60" fill="black"/></mask>
+<mask id="al" style="mask-type:alpha"><circle cx="1100" cy="780" r="150" fill="#000" fill-opacity=".6"/></mask></defs>
+<image href="/assets/img/photo.jpg" x="80" y="60" width="640" height="480" preserveAspectRatio="xMidYMid slice" clip-path="url(#circ)"/>
+<image href="/assets/img/photo.jpg" x="760" y="60" width="700" height="320" preserveAspectRatio="xMidYMid slice" clip-path="url(#txt)"/>
+<rect x="1520" y="80" width="340" height="340" fill="#ffd166" clip-path="url(#obb)"/>
+<rect x="80" y="600" width="800" height="380" fill="#f72585" mask="url(#mf)"/>
+<rect x="950" y="630" width="300" height="300" fill="#4cc9f0" mask="url(#al)"/>
+<rect x="1280" y="600" width="580" height="400" fill="#000" opacity=".8" mask="url(#hole)"/></svg><div class="h a">clip url</div><div class="h b">poligon</div></div>
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>const tl=gsap.timeline({paused:true});
+tl.to("#cc",{attr:{r:420},duration:1.8,ease:"power2.out"},0);tl.to("#hc",{attr:{r:170,cx:1600},duration:1.8},0);
+tl.to({},{duration:2.0},0);window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

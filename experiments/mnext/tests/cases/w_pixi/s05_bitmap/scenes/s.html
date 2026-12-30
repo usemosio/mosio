@@ -1,0 +1,20 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#101018}#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}canvas{position:absolute;left:0;top:0}</style></head><body><div id="root"></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script src="/assets/js/pixi.min.js"></script><script>
+const W=1080,H=1920,D=2.0;let _s=7;const rnd=()=>{_s=(_s*16807)%2147483647;return _s/2147483647;};
+(async()=>{const hold=window.__mosio?__mosio.delayFrame("pixi"):null;
+try{await document.fonts.load('700 40px Inter');
+const app=new PIXI.Application();await app.init(Object.assign({width:W,height:H,background:0x101828,antialias:true,autoStart:false,preference:"webgl",preserveDrawingBuffer:true},{}));app.ticker.stop();
+document.getElementById("root").appendChild(app.canvas);if(document.querySelector("#cap"))document.getElementById("root").prepend(app.canvas);const S=app.stage;
+const T=(text,style,x=0,y=0,ax=.5)=>{const o=new PIXI.Text({text,style:Object.assign({fontFamily:'Inter',fontWeight:'700',fill:0xffffff,fontSize:48},style)});o.anchor.set(ax,.5);o.position.set(x,y);return o;};
+
+PIXI.BitmapFont.install({name:'Big',style:{fontFamily:'Inter',fontWeight:'700',fontSize:120,fill:0xffffff},chars:[['a','z'],['A','Z'],['0','9'],' .,%+:RpKx!-']});
+const n=new PIXI.BitmapText({text:'0',style:{fontFamily:'Big',fontSize:200}});n.anchor.set(.5);n.position.set(540,500);n.tint=0xffd166;
+const l=new PIXI.BitmapText({text:'pengguna aktif',style:{fontFamily:'Big',fontSize:70}});l.anchor.set(.5);l.position.set(540,680);
+const dyn=new PIXI.BitmapText({text:'',style:{fontFamily:'Inter',fontSize:64,fill:0x4cc9f0,wordWrap:true,wordWrapWidth:900,align:'center'}});dyn.anchor.set(.5);dyn.position.set(540,900);
+const sp=new PIXI.SplitText({text:'SATU KLIK SELESAI',style:{fontFamily:'Inter',fontWeight:'700',fontSize:90,fill:0xffffff}});sp.position.set(100,1200);
+S.addChild(n,l,dyn,sp);const rows=[];for(let i=0;i<8;i++){const r=new PIXI.BitmapText({text:'+'+(i+1)*125+' order',style:{fontFamily:'Big',fontSize:52}});r.position.set(120+(i%2)*500,1400+Math.floor(i/2)*110);r.tint=[0x80ed99,0xff3d71][i%2];rows.push(r);S.addChild(r);}
+function draw(t){const k=Math.min(1,t/1.6);n.text=Math.round(128450*k).toLocaleString('id-ID');dyn.text='naik '+Math.round(320*k)+'% dalam 90 hari sejak peluncuran';
+sp.chars.forEach((c,i)=>{const q=Math.max(0,Math.min(1,t*3-i*.12));c.alpha=q;c.y=(1-q)*60;});rows.forEach((r,i)=>{r.alpha=Math.max(0,Math.min(1,t*4-i*.5));});}
+
+const tl=gsap.timeline({paused:true});const st={t:0};const R=()=>{draw(st.t);app.render();};tl.to(st,{t:D,duration:D,ease:"none",onUpdate:R});R();window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);
+}catch(e){console.error("SCENE ERROR "+(e&&e.stack||e));throw e;}
+if(hold)hold.done();})();</script></body></html>

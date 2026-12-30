@@ -1,0 +1,188 @@
+diff -ruN a/vendor/anyrender_svg/src/filter.rs b/vendor/anyrender_svg/src/filter.rs
+--- a/vendor/anyrender_svg/src/filter.rs
++++ b/vendor/anyrender_svg/src/filter.rs
+@@ -46,13 +46,23 @@
+ /// Returns `None` if any primitive cannot be expressed with [`FilterEffect`].
+ pub(crate) fn to_anyrender_filter(filters: &[Arc<usvg::filter::Filter>]) -> Option<Filter> {
+     let mut graph = Filter::new(to_rect(filters.first()?.region));
++    add_filters(&mut graph, filters, None)?;
++    Some(graph)
++}
++
++/// mnext: the same at the end of a graph whose result so far is `chain_input` (a CSS `filter` list may have
++/// `url()` and functions in it). Returns the result, `None` for a primitive that cannot be expressed.
++pub fn add_filters(
++    graph: &mut Filter,
++    filters: &[Arc<usvg::filter::Filter>],
+     // Output of the previous filter in the chain. It acts as `SourceGraphic`
+     // for the next filter.
+-    let mut chain_input: Option<FilterId> = None;
++    mut chain_input: Option<FilterId>,
++) -> Option<FilterId> {
+     for filter in filters {
+-        chain_input = Some(convert_filter(&mut graph, filter, chain_input)?);
++        chain_input = Some(convert_filter(graph, filter, chain_input)?);
+     }
+-    Some(graph)
++    chain_input
+ }
+ 
+ /// Convert a single usvg filter, appending its primitives to `graph`.
+diff -ruN a/vendor/anyrender_svg/src/lib.rs b/vendor/anyrender_svg/src/lib.rs
+--- a/vendor/anyrender_svg/src/lib.rs
++++ b/vendor/anyrender_svg/src/lib.rs
+@@ -28,6 +28,7 @@
+ mod util;
+ 
+ pub use error::Error;
++pub use filter::add_filters;
+ pub use usvg;
+ 
+ use anyrender::PaintScene;
+@@ -66,12 +67,16 @@
+ ///
+ /// This will draw a red box over (some) unsupported elements.
+ pub fn render_svg_tree<S: PaintScene>(scene: &mut S, svg: &usvg::Tree, transform: Affine) {
++    let mut cache = util::PatternCache::default();
++    // mnext: where a stroke that keeps its width is stroked
++    cache.host = Some(transform);
++    cache.host_pad = util::non_scaling_width(svg.root());
+     render::render_group(
+         scene,
+         svg.root(),
+         transform,
+         &mut util::default_error_handler,
+-        &mut util::PatternCache::default(),
++        &mut cache,
+     );
+ }
+ 
+diff -ruN a/vendor/anyrender_svg/src/render.rs b/vendor/anyrender_svg/src/render.rs
+--- a/vendor/anyrender_svg/src/render.rs
++++ b/vendor/anyrender_svg/src/render.rs
+@@ -69,7 +69,7 @@
+                     };
+                     let rect = group_transform
+                         .transform_rect_bbox(util::to_rect(bounding_box))
+-                        .inflate(2.0, 2.0)
++                        .inflate(2.0 + patterns.host_pad, 2.0 + patterns.host_pad)
+                         .expand();
+                     scene.push_layer(
+                         Fill::NonZero,
+@@ -194,12 +194,10 @@
+                     | usvg::ImageKind::WEBP(_) => {
+                         #[cfg(feature = "image")]
+                         {
+-                            let Ok(decoded_image) = util::decode_raw_raster_image(img.kind())
+-                            else {
++                            let Some(image) = util::decoded_image(img) else {
+                                 error_handler(scene, node, transform);
+                                 continue;
+                             };
+-                            let image = util::into_image(decoded_image, img.rendering_mode());
+                             scene.draw_image(image.as_ref(), transform);
+                         }
+ 
+@@ -428,6 +426,13 @@
+             util::to_brush(stroke.paint(), stroke.opacity(), patterns)
+         {
+             let conv_stroke = util::to_stroke(stroke);
++            // mnext: `vector-effect: non-scaling-stroke` under an uneven scale: the path is stroked as it lies in the
++            // drawing, so the pen is not stretched with it
++            if let Some(host) = patterns.host.filter(|_| util::non_scaling(stroke)) {
++                let to_host = host.inverse() * transform;
++                scene.stroke(&conv_stroke, host, paint.as_ref(), Some(to_host * brush_transform), &(to_host * local_path), anti_aliasing(path));
++                return;
++            }
+             scene.stroke(
+                 &conv_stroke,
+                 transform,
+diff -ruN a/vendor/anyrender_svg/src/util.rs b/vendor/anyrender_svg/src/util.rs
+--- a/vendor/anyrender_svg/src/util.rs
++++ b/vendor/anyrender_svg/src/util.rs
+@@ -54,6 +54,20 @@
+     conv_stroke
+ }
+ 
++/// mnext: the miter limit blitz-dom writes on a shape whose stroke keeps its width (round and bevel joins only)
++pub(crate) fn non_scaling(stroke: &usvg::Stroke) -> bool {
++    stroke.miterlimit().get() >= 1048576.0
++}
++
++/// mnext: the widest such stroke of a drawing, which its layers have to leave room for
++pub(crate) fn non_scaling_width(group: &usvg::Group) -> f64 {
++    group.children().iter().map(|node| match node {
++        usvg::Node::Group(g) => non_scaling_width(g),
++        usvg::Node::Path(p) => p.stroke().filter(|s| non_scaling(s)).map_or(0.0, |s| s.width().get() as f64),
++        _ => 0.0,
++    }).fold(0.0, f64::max)
++}
++
+ pub(crate) fn to_blend_mode(blend_mode: usvg::BlendMode) -> BlendMode {
+     let mix = match blend_mode {
+         usvg::BlendMode::PlusLighter => return BlendMode::new(Mix::Normal, Compose::PlusLighter),
+@@ -251,12 +265,12 @@
+                 * Affine::translate((rect.x() as f64, rect.y() as f64));
+             let alpha = opacity.get();
+             let key = (Arc::as_ptr(pattern) as usize, alpha.to_bits());
+-            let pattern = match patterns.get(&key) {
++            let pattern = match patterns.tiles.get(&key) {
+                 Some(converted) => converted.clone(),
+                 None => {
+                     let tile = Rect::new(0.0, 0.0, rect.width() as f64, rect.height() as f64);
+                     let converted = to_pattern(pattern, tile, alpha, patterns);
+-                    patterns.insert(key, converted.clone());
++                    patterns.tiles.insert(key, converted.clone());
+                     converted
+                 }
+             };
+@@ -267,7 +281,13 @@
+ 
+ /// Patterns already converted in one render, by usvg pattern and opacity, so that every shape
+ /// using a usvg pattern gets the same pattern id.
+-pub(crate) type PatternCache = HashMap<(usize, u32), Pattern>;
++#[derive(Default)]
++pub(crate) struct PatternCache {
++    pub(crate) tiles: HashMap<(usize, u32), Pattern>,
++    /// mnext: where a stroke that keeps its width is stroked (not in a tile), and the widest one
++    pub(crate) host: Option<Affine>,
++    pub(crate) host_pad: f64,
++}
+ 
+ fn to_pattern(
+     pattern: &usvg::Pattern,
+@@ -334,6 +354,34 @@
+     );
+ }
+ 
++/// mnext: the picture of an `<image>`, decoded once for as long as its file stays among the last 16. The file is kept
++/// with it, so its address stands for it; the same `Blob` lets the painter keep its own copy as well.
++#[cfg(feature = "image")]
++pub(crate) fn decoded_image(img: &usvg::Image) -> Option<ImageBrush> {
++    type Done = (std::sync::Arc<Vec<u8>>, u8, ImageBrush);
++    static DONE: std::sync::Mutex<Vec<Done>> = std::sync::Mutex::new(Vec::new());
++    let file = match img.kind() {
++        usvg::ImageKind::JPEG(d)
++        | usvg::ImageKind::PNG(d)
++        | usvg::ImageKind::GIF(d)
++        | usvg::ImageKind::WEBP(d) => d,
++        usvg::ImageKind::SVG(_) => return None,
++    };
++    let mode = img.rendering_mode() as u8;
++    let mut done = DONE.lock().unwrap();
++    if let Some(i) = done.iter().position(|d| std::sync::Arc::ptr_eq(&d.0, file) && d.1 == mode) {
++        let hit = done.remove(i);
++        done.push(hit);
++    } else {
++        let image = into_image(decode_raw_raster_image(img.kind()).ok()?, img.rendering_mode());
++        if done.len() == 16 {
++            done.remove(0);
++        }
++        done.push((file.clone(), mode, image));
++    }
++    done.last().map(|d| d.2.clone())
++}
++
+ #[cfg(feature = "image")]
+ pub(crate) fn decode_raw_raster_image(
+     img: &usvg::ImageKind,

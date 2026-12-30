@@ -1,0 +1,47 @@
+{
+ "mosio": 0,
+ "name": "s16-vedge",
+ "width": 1080,
+ "height": 1920,
+ "fps": 30,
+ "seed": 1,
+ "background": "#101018",
+ "libraries": [
+  "gsap@3.15.1"
+ ],
+ "assets": [
+  "assets/Inter-Bold.otf",
+  "assets/alpha.webm",
+  "assets/f60.mp4",
+  "assets/full709.mp4",
+  "assets/land.jpg",
+  "assets/land30.mp4",
+  "assets/opaque.webm",
+  "assets/rot90.mp4",
+  "assets/short25.mp4",
+  "assets/vfr.mp4"
+ ],
+ "scenes": [
+  {
+   "id": "s",
+   "src": "scenes/s.html",
+   "frames": 90
+  }
+ ],
+ "output": {
+  "default": {
+   "codec": "h264",
+   "crf": 18,
+   "gop_frames": 60,
+   "pix_fmt": "yuv420p",
+   "preset": "faster"
+  },
+  "ref": {
+   "codec": "h264",
+   "crf": 0,
+   "gop_frames": 60,
+   "pix_fmt": "yuv420p",
+   "preset": "ultrafast"
+  }
+ }
+}

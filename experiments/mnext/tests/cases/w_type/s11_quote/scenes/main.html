@@ -1,0 +1,28 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:"Inter";font-weight:400;font-style:normal;src:url("/assets/fonts/Inter-Regular.otf")}
+@font-face{font-family:"Inter";font-weight:700;font-style:normal;src:url("/assets/fonts/Inter-Bold.otf")}
+@font-face{font-family:"Serif";font-weight:400;font-style:italic;src:url("/assets/fonts/LiberationSerif-Italic.ttf")}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#fff7ed}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;color:#f8fafc}
+
+#root{background:#fff7ed;color:#1c1917}
+blockquote{position:absolute;left:110px;top:220px;width:860px;font-family:"Serif";font-style:italic;font-size:72px;line-height:1.35;quotes:"“" "”" "‘" "’";hanging-punctuation:first}
+blockquote::before{content:open-quote;position:absolute;left:-80px;top:-60px;font-size:220px;color:#fb923c}
+.hl{background:linear-gradient(transparent 60%,#fde047 60%);background-repeat:no-repeat;background-size:0% 100%}
+.who{position:absolute;left:110px;top:830px;font-size:40px;font-weight:700}.who::before{content:"— "}
+.u{position:absolute;left:80px;font-size:66px;font-weight:700;white-space:nowrap}
+.u1{text-decoration:underline wavy #ef4444 4px;text-underline-offset:14px}
+.u2{text-decoration:underline double #2563eb}.u3{text-decoration:underline dotted #16a34a 8px}.u4{text-decoration:underline dashed #9333ea 6px;text-underline-offset:10px}
+.u5{text-decoration:overline underline #0f766e 5px}.u6{text-decoration:underline;text-decoration-skip-ink:none;text-decoration-thickness:6px}
+.u7{text-decoration:underline;text-decoration-thickness:6px}
+.sw{position:relative;display:inline-block}.sw i{position:absolute;left:0;top:52%;height:10px;width:100%;background:#dc2626;transform-origin:left;border-radius:5px}
+q{font-size:50px}</style></head><body><div id="root"><blockquote>Sejak pakai aplikasi ini, <span class="hl">penjualan warung saya naik dua kali lipat</span> dalam tiga bulan.</blockquote>
+<div class="who">Bu Sri, pemilik “Warung Berkah”</div>
+<div class="u u1" style="top:960px">Garis bergelombang</div><div class="u u2" style="top:1070px">Garis ganda juga</div><div class="u u3" style="top:1180px">Titik-titik hijau</div><div class="u u4" style="top:1290px">Putus-putus ungu</div><div class="u u5" style="top:1400px">Atas dan bawah</div><div class="u u6" style="top:1510px">gypsy jumping (no skip)</div><div class="u u7" style="top:1620px">gypsy jumping (skip ink)</div>
+<div class="u" style="top:1740px"><span class="sw">Rp 250.000<i></i></span> → <q>jadi <q>murah</q></q></div></div><script>
+const tl=gsap.timeline({paused:true});
+tl.fromTo('.hl',{backgroundSize:'0% 100%'},{backgroundSize:'100% 100%',duration:1.2,ease:'power2.inOut'},0.4);
+tl.fromTo('.sw i',{scaleX:0},{scaleX:1,duration:.4},1.2);
+tl.to({},{duration:0.01},1.990000);
+__mosio.timeline(tl);
+</script></body></html>

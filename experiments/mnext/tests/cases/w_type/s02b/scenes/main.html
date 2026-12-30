@@ -1,0 +1,24 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:"Inter";font-weight:400;font-style:normal;src:url("/assets/fonts/Inter-Regular.otf")}
+@font-face{font-family:"Inter";font-weight:700;font-style:normal;src:url("/assets/fonts/Inter-Bold.otf")}
+@font-face{font-family:"Inter";font-weight:900;font-style:normal;src:url("/assets/fonts/Inter-Black.otf")}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#0f172a}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;color:#f8fafc}
+
+#root{background:linear-gradient(160deg,#334155,#0f172a 60%,#1e1b4b)}
+.cap{position:absolute;left:60px;right:60px;bottom:420px;text-align:center;font-weight:900;font-size:78px;line-height:1.35;text-transform:uppercase;text-wrap:balance}
+.cap span{display:inline-block;padding:0 14px;border-radius:16px;-webkit-text-stroke:10px #000;paint-order:stroke fill}
+.cap span.on{background:#facc15;color:#111;-webkit-text-stroke:0}
+.pill{position:absolute;left:50%;top:200px;transform:translateX(-50%);white-space:nowrap;background:rgba(0,0,0,.55);border-radius:999px;padding:18px 40px;font-size:40px;font-weight:700}
+.two{position:absolute;left:90px;right:90px;bottom:160px;font-size:40px;line-height:1.9;text-align:center}
+.two span{background:rgba(0,0,0,.7);padding:6px 14px}</style></head><body><div id="root"><div class="pill">EPISODE 12 · Tips Jualan Online</div>
+<div class="cap" id="c"></div>
+<div class="two"><span>Jangan lupa follow ya, biar kamu nggak ketinggalan tips berikutnya dari kami setiap hari Senin.</span></div></div><script>
+const tl=gsap.timeline({paused:true});
+const words='kalau mau jualan laris, foto produk harus terang dan jelas!'.split(' ');
+const c=document.getElementById('c');c.innerHTML=words.map(w=>'<span>'+w+'</span>').join(' ');
+[...c.children].forEach((e,i)=>{tl.set(e,{className:'on'},0.1+i*0.18);if(i)tl.set(c.children[i-1],{className:''},0.1+i*0.18);
+tl.fromTo(e,{scale:1},{scale:1.15,duration:.09,yoyo:true,repeat:1,immediateRender:false},0.1+i*0.18)});
+tl.to({},{duration:0.01},2.190000);
+__mosio.timeline(tl);
+</script></body></html>

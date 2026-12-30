@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1920px;height:1080px;overflow:hidden;background:#0f1222}
+#root{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff;background:#0f1222}
+svg{display:block}</style></head><body><div id="root"><svg width="1920" height="1080" viewBox="0 0 1920 1080" ><defs><filter id="blur"><feGaussianBlur id="gb" stdDeviation="20"/></filter><filter id="mblur"><feGaussianBlur stdDeviation="30 0"/></filter>
+<filter id="ds" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="12" dy="20" stdDeviation="14" flood-color="#000" flood-opacity=".6"/></filter>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur in="SourceGraphic" stdDeviation="14" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="noise" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="7" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope=".25"/></feComponentTransfer></filter>
+<filter id="cloud"><feTurbulence type="turbulence" baseFrequency=".008 .02" numOctaves="4" seed="3"/><feColorMatrix type="matrix" values="0 0 0 0 .3  0 0 0 0 .6  0 0 0 0 1  0 0 0 1 0"/></filter>
+<filter id="wob"><feTurbulence type="fractalNoise" baseFrequency=".02" numOctaves="2" seed="5" result="n"/><feDisplacementMap id="dm" in="SourceGraphic" in2="n" scale="40" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="gray"><feColorMatrix type="saturate" values="0.1"/></filter><filter id="hue"><feColorMatrix type="hueRotate" values="120"/></filter>
+<filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="18"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 20 -9"/></filter>
+<filter id="out"><feMorphology in="SourceAlpha" operator="dilate" radius="8" result="d"/><feFlood flood-color="#fff"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<rect x="0" y="0" width="480" height="320" filter="url(#cloud)"/><circle cx="700" cy="170" r="110" fill="#ffd166" filter="url(#blur)"/><rect x="880" y="100" width="240" height="140" fill="#ef476f" filter="url(#mblur)"/>
+<rect x="1220" y="70" width="300" height="200" rx="30" fill="#fff" filter="url(#ds)"/><text x="1600" y="200" font-size="90" fill="#06d6a0" filter="url(#glow)">NEON</text>
+<text x="100" y="480" font-size="120" fill="#fff" filter="url(#wob)">GLITCH TEKS</text><image href="/assets/img/photo.jpg" x="1000" y="350" width="360" height="260" preserveAspectRatio="none" filter="url(#gray)"/><image href="/assets/img/photo.jpg" x="1420" y="350" width="360" height="260" preserveAspectRatio="none" filter="url(#hue)"/>
+<g filter="url(#goo)" fill="#8338ec"><circle cx="300" cy="750" r="100"/><circle id="gc" cx="420" cy="750" r="70"/></g><text x="800" y="800" font-size="130" fill="#ef476f" filter="url(#out)">STIKER</text>
+<g style="filter:drop-shadow(0 10px 10px #000)"><path d="M1600 700l80 160h-160z" fill="#4cc9f0"/></g><rect x="0" y="0" width="1920" height="1080" filter="url(#noise)" opacity=".6"/></svg></div>
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>const tl=gsap.timeline({paused:true});
+tl.to("#gb",{attr:{stdDeviation:0},duration:1.6},0);tl.to("#gc",{attr:{cx:640},duration:1.8},0);tl.fromTo("#dm",{attr:{scale:80}},{attr:{scale:0},duration:1.8},0);
+tl.to({},{duration:2.0},0);window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

@@ -1,0 +1,27 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1920px;height:1080px;overflow:hidden;background:#101018}#root{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}canvas{position:absolute;left:0;top:0}</style></head><body><div id="root"></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script src="/assets/js/pixi.min.js"></script><script>
+const W=1920,H=1080,D=2.0;let _s=7;const rnd=()=>{_s=(_s*16807)%2147483647;return _s/2147483647;};
+(async()=>{const hold=window.__mosio?__mosio.delayFrame("pixi"):null;
+try{await document.fonts.load('700 40px Inter');
+const app=new PIXI.Application();await app.init(Object.assign({width:W,height:H,background:0x101828,antialias:true,autoStart:false,preference:"webgl",preserveDrawingBuffer:true},{}));app.ticker.stop();
+document.getElementById("root").appendChild(app.canvas);if(document.querySelector("#cap"))document.getElementById("root").prepend(app.canvas);const S=app.stage;
+const T=(text,style,x=0,y=0,ax=.5)=>{const o=new PIXI.Text({text,style:Object.assign({fontFamily:'Inter',fontWeight:'700',fill:0xffffff,fontSize:48},style)});o.anchor.set(ax,.5);o.position.set(x,y);return o;};
+
+const g=new PIXI.Graphics();S.addChild(g);S.addChild(T('GROWTH 2025',{fontSize:72},960,80));
+function draw(t){const k=Math.min(1,t/1.5);g.clear();
+for(let i=0;i<=5;i++)g.moveTo(120,900-i*130).lineTo(960,900-i*130);g.stroke({width:2,color:0x445577});
+[220,340,300,460,520,640].forEach((v,i)=>{g.roundRect(150+i*135,900-v*k,90,v*k,18).fill(i==5?0xffd166:0x4cc9f0);});
+g.moveTo(195,700);g.bezierCurveTo(330,500,420,720,600,480);g.quadraticCurveTo(760,300,900,250);g.stroke({width:14,color:0xff3d71,cap:'round',join:'round'});
+[[195,700],[600,480],[900,250]].forEach(p=>g.circle(p[0],p[1],18).fill(0xffffff).stroke({width:8,color:0xff3d71}));
+const cols=[0x4cc9f0,0xff3d71,0xffd166,0x80ed99];let a=-Math.PI/2;[.4,.25,.2,.15].forEach((f,i)=>{const b=a+f*Math.PI*2*k;g.moveTo(1420,420).arc(1420,420,260,a,b).closePath().fill(cols[i]);a=b;});
+g.circle(1420,420,130).fill(0x101828);
+g.arc(1420,420,300,0,Math.PI*1.5*k).stroke({width:16,color:0xffffff,alpha:.5,cap:'round'});
+g.rect(1100,780,300,200).fill(0x3a2a6a).circle(1250,880,70).cut();
+g.poly([1480,780,1600,780,1660,880,1600,980,1480,980,1540,880]).fill(0x80ed99).stroke({width:10,color:0xffffff,join:'miter'});
+g.ellipse(1790,880,70,100).stroke({width:6,color:0xffd166,alignment:1});
+g.regularPoly(1790,180,80,6,t).fill(0x9d4edd);g.roundPoly(1050,180,80,5,20,-t).fill(0xf08a5c);
+g.moveTo(80,1040).lineTo(200,990).lineTo(320,1040).lineTo(440,990).stroke({width:1,color:0xffffff,pixelLine:true});
+g.chamferRect(500,980,200,70,20).fill(0x777799);g.filletRect(720,980,200,70,20).fill(0x997777);}
+
+const tl=gsap.timeline({paused:true});const st={t:0};const R=()=>{draw(st.t);app.render();};tl.to(st,{t:D,duration:D,ease:"none",onUpdate:R});R();window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);
+}catch(e){console.error("SCENE ERROR "+(e&&e.stack||e));throw e;}
+if(hold)hold.done();})();</script></body></html>

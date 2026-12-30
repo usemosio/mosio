@@ -1,0 +1,16 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#000}#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}
+
+#root{background:linear-gradient(-45deg,#ee7752,#e73c7e,#23a6d5,#23d5ab);background-size:400% 400%;animation:gr 3s linear infinite}
+@keyframes gr{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+.p{position:absolute;left:390px;top:300px;width:300px;height:300px;border-radius:50%;background:#fff;animation:pulse 1s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,255,255,.8),0 0 0 0 rgba(255,255,255,.5)}100%{box-shadow:0 0 0 90px rgba(255,255,255,0),0 0 0 180px rgba(255,255,255,0)}}
+.f{position:absolute;left:90px;top:900px;width:900px;font-size:120px;text-align:center;animation:fl 1.5s ease-in-out infinite alternate}
+@keyframes fl{from{filter:drop-shadow(0 0 0 #fff) blur(6px);opacity:.3}to{filter:drop-shadow(0 30px 24px rgba(0,0,0,.6)) blur(0px);opacity:1}}
+.k{position:absolute;left:140px;top:1250px;width:800px;height:400px;background:#111;animation:clip 3s both}
+@keyframes clip{from{clip-path:polygon(50% 50%,50% 50%,50% 50%,50% 50%);background-color:#111}to{clip-path:polygon(0 0,100% 10%,100% 100%,0 90%);background-color:#fff}}
+.sp{position:absolute;left:465px;top:1720px;width:150px;height:150px;border-radius:50%;border:18px solid rgb(255 255 255/.3);border-top-color:#fff;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+
+</style></head><body><div id="root"><div class="p"></div><div class="f">Segera Hadir</div><div class="k"></div><div class="sp"></div></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>const tl=gsap.timeline({paused:true});
+tl.to({},{duration:3});
+window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

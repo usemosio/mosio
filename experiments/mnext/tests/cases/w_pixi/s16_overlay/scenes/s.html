@@ -1,0 +1,16 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:540px;height:960px;overflow:hidden;background:#101018}#root{position:relative;width:540px;height:960px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}canvas{position:absolute;left:0;top:0}#root{background:linear-gradient(160deg,#ff9a3c,#c2185b 55%,#311b92)}#cap{position:absolute;left:30px;width:480px;top:735px;text-align:center;font-size:48px;line-height:1.2;text-shadow:0 3px 10px #000}.w{display:inline-block;margin:0 6px}#top{position:absolute;top:60px;width:100%;text-align:center;font-size:56px;mix-blend-mode:overlay}</style></head><body><div id="root"><div id="top">BEST SELLER</div><div id="cap"><span class="w">Rasanya</span><span class="w">beda</span><span class="w">banget,</span><span class="w">cobain!</span></div></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script src="/assets/js/pixi.min.js"></script><script>
+const W=540,H=960,D=2.0;let _s=7;const rnd=()=>{_s=(_s*16807)%2147483647;return _s/2147483647;};
+(async()=>{const hold=window.__mosio?__mosio.delayFrame("pixi"):null;
+try{await document.fonts.load('700 40px Inter');
+const app=new PIXI.Application();await app.init(Object.assign({width:W,height:H,background:0x101828,antialias:true,autoStart:false,preference:"webgl",preserveDrawingBuffer:true},{width:540,height:960,backgroundAlpha:0,resolution:2,autoDensity:true}));app.ticker.stop();
+document.getElementById("root").appendChild(app.canvas);if(document.querySelector("#cap"))document.getElementById("root").prepend(app.canvas);const S=app.stage;
+const _im=async u=>{const i=new Image();i.src=u;await i.decode();return PIXI.Texture.from(i);};const [photo,prod]=await Promise.all([_im('/assets/img/photo.jpg'),_im('/assets/img/product-1.png')]);
+
+const rings=[];for(let i=0;i<6;i++){const g=new PIXI.Graphics().circle(0,0,120+i*70).stroke({width:6,color:0xffffff,alpha:.5-i*.06});g.position.set(270,480);S.addChild(g);rings.push(g);}
+const s=new PIXI.Sprite(prod);s.anchor.set(.5);s.position.set(270,480);s.scale.set(.4);S.addChild(s);
+const semi=new PIXI.Graphics().roundRect(30,700,480,160,30).fill({color:0x000000,alpha:.5});S.addChild(semi);
+function draw(t){rings.forEach((r,i)=>r.scale.set(1+.1*Math.sin(t*5-i)));s.rotation=Math.sin(t*2)*.1;document.querySelectorAll('.w').forEach((w,i)=>{const q=Math.max(0,Math.min(1,t*3-i*.6));w.style.opacity=q;w.style.transform=`translateY(${(1-q)*20}px) scale(${1+(Math.floor(t*2.5)==i?.15:0)})`;});}
+
+const tl=gsap.timeline({paused:true});const st={t:0};const R=()=>{draw(st.t);app.render();};tl.to(st,{t:D,duration:D,ease:"none",onUpdate:R});R();window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);
+}catch(e){console.error("SCENE ERROR "+(e&&e.stack||e));throw e;}
+if(hold)hold.done();})();</script></body></html>

@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#000}#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}
+
+.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:30% 50%}
+.shade{position:absolute;inset:0;background:linear-gradient(transparent 40%,rgba(0,0,0,.85)),linear-gradient(rgba(0,0,0,.5),transparent 20%)}
+.cap{position:absolute;left:60px;right:60px;bottom:360px;text-align:center;font-size:88px;line-height:1.5;will-change:transform}
+.cap span{display:inline-block;padding:0 18px;border-radius:14px}
+.on{background:#ffe600;color:#111;box-shadow:0 8px 0 #b89f00,0 16px 30px rgba(0,0,0,.5)}
+.grp{position:absolute;left:80px;top:120px;opacity:.55;isolation:isolate}
+.grp div{width:220px;height:220px;border-radius:50%;background:#fff;position:absolute}
+.grp div+div{left:130px;background:#ff3366}
+.bar{position:absolute;left:60px;bottom:160px;height:16px;width:960px;border-radius:8px;background:rgb(255 255 255/.25);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff0080,#ff8c00)}
+.tag{position:absolute;right:60px;top:140px;font-size:44px;padding:16px 30px;border-radius:12px 40px;background:rgb(0 0 0/.3);backdrop-filter:blur(12px);border-left:10px solid #ff3366}
+
+</style></head><body><div id="root"><img class="ph" src="/assets/img/photo.jpg"><div class="shade"></div><div class="grp"><div></div><div></div></div><div class="tag">@tokokami</div><div class="cap"><span>Ini</span> <span>cara</span> <span>paling</span> <span>gampang</span> <span>jualan</span> <span>online</span></div><div class="bar"><i></i></div></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>const tl=gsap.timeline({paused:true});
+document.querySelectorAll('.cap span').forEach((s,i,a)=>{tl.from(s,{opacity:0,scale:.4,duration:.2,ease:'back.out(3)'},i*.35);tl.call(()=>{},null,i*.35);tl.set(s,{className:'on'},i*.35+.01);if(i<a.length-1)tl.set(s,{className:''},(i+1)*.35)});tl.to('.bar i',{width:'100%',duration:2.5,ease:'none'},0);tl.to('.ph',{scale:1.15,filter:'brightness(.8) saturate(1.3)',duration:2.5},0);
+window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

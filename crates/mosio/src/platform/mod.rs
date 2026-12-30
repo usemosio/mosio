@@ -28,6 +28,10 @@ pub use self::windows::{
     symlink_dir, sync_dir, try_lock_exclusive,
 };
 
+/// Windows: only the process itself; what it started ends with mosio's kill-on-close job.
+#[cfg(windows)]
+pub use self::windows::kill_pid as kill_group;
+
 /// What the revision index and the blob store compare to tell whether a file changed or was replaced.
 /// Windows has no inode or change time: `dev`/`ino` are 0, `ctime_ns` repeats `mtime_ns`, `nlink` is 1.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -5,6 +5,7 @@ use super::*;
 mod args;
 mod cmd;
 mod commands;
+mod engine;
 mod frame_spec;
 mod help;
 mod render_cmds;
@@ -18,6 +19,7 @@ mod subcmds;
 pub(crate) use self::args::*;
 pub(crate) use self::cmd::*;
 pub(crate) use self::commands::*;
+pub(crate) use self::engine::Engine;
 pub(crate) use self::frame_spec::*;
 pub(crate) use self::render_cmds::*;
 #[cfg(test)]

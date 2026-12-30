@@ -34,6 +34,7 @@ pub const SERVE_ARG: &str = "__daemon";
 /// Environment variables (exact names, or prefixes ending in `_`) that are part of a daemon's identity.
 const ENV_KEYS: &[&str] = &[
     "MOSIO_",
+    "MNEXT_GL",
     "PATH",
     "HOME",
     "USERPROFILE",

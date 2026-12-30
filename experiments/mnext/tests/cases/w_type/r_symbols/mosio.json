@@ -1,0 +1,41 @@
+{
+ "mosio": 0,
+ "name": "r_symbols",
+ "width": 640,
+ "height": 360,
+ "fps": 30,
+ "seed": 1,
+ "background": "#202030",
+ "libraries": [
+  "gsap@3.15.1"
+ ],
+ "shared": [],
+ "assets": [
+  "assets/fonts/Inter-Black.otf"
+ ],
+ "scenes": [
+  {
+   "id": "main",
+   "src": "scenes/main.html",
+   "frames": 10
+  }
+ ],
+ "transitions": [],
+ "audio": [],
+ "output": {
+  "base": {
+   "codec": "h264",
+   "pix_fmt": "yuv420p",
+   "gop_frames": 60,
+   "preset": "faster",
+   "crf": 18
+  },
+  "ref": {
+   "codec": "h264",
+   "pix_fmt": "yuv420p",
+   "gop_frames": 60,
+   "preset": "ultrafast",
+   "crf": 0
+  }
+ }
+}

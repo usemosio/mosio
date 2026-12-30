@@ -1,0 +1,12 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#000}#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}
+
+.bg{position:absolute;inset:0;background:radial-gradient(circle at 20% 15%,#ff5ea8 0,transparent 45%),radial-gradient(ellipse 80% 50% at 90% 30%,#5b8cff 0,transparent 60%),radial-gradient(circle closest-side at 50% 80%,#ffd166,transparent),linear-gradient(160deg,#120a2a,#3b0d4f);background-size:100% 100%,100% 100%,100% 100%,100% 100%}
+.ray{position:absolute;left:-200px;top:-200px;width:1480px;height:1480px;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgb(255 255 255/.12) 0 8deg,transparent 8deg 20deg);mask-image:radial-gradient(closest-side,#000 20%,transparent)}
+.ring{position:absolute;left:240px;top:540px;width:600px;height:600px;border-radius:50%;background:conic-gradient(from 90deg,#ff0080,#7928ca,#2afadf,#ff0080);mask:radial-gradient(farthest-side,transparent calc(100% - 46px),#000 calc(100% - 45px))}
+.stripes{position:absolute;left:0;bottom:180px;width:1080px;height:120px;background:repeating-linear-gradient(45deg,#ffd166 0 30px,#17122b 30px 60px)}
+h1{position:absolute;top:1300px;width:100%;text-align:center;font-size:130px;background:linear-gradient(90deg,#fff,#ffd166,#ff5ea8,#fff) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+.pct{position:absolute;top:740px;width:100%;text-align:center;font-size:170px}
+
+</style></head><body><div id="root"><div class="bg"></div><div class="ray"></div><div class="ring"></div><div class="pct">70%</div><h1>MEGA SALE</h1><div class="stripes"></div></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>const tl=gsap.timeline({paused:true});
+tl.to('.ray',{rotation:60,duration:2.5,ease:'none'},0);tl.to('.ring',{rotation:360,duration:2.5,ease:'none'},0);tl.to('h1',{backgroundPosition:'200% 0',duration:2.5,ease:'none'},0);tl.to('.stripes',{backgroundPositionX:'170px',duration:2.5,ease:'none'},0);tl.to('.bg',{backgroundSize:'140% 140%,100% 100%,100% 100%,100% 100%',duration:2.5},0);
+window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

@@ -1,0 +1,32 @@
+{
+ "mosio": 0,
+ "name": "layer_turn",
+ "width": 1920,
+ "height": 1080,
+ "fps": 30,
+ "seed": 1,
+ "background": "#ffffff",
+ "libraries": [
+  "gsap@3.15.1"
+ ],
+ "shared": [],
+ "assets": [],
+ "scenes": [
+  {
+   "id": "main",
+   "src": "scenes/main.html",
+   "frames": 40
+  }
+ ],
+ "transitions": [],
+ "audio": [],
+ "output": {
+  "ref": {
+   "codec": "h264",
+   "pix_fmt": "yuv420p",
+   "gop_frames": 60,
+   "preset": "ultrafast",
+   "crf": 0
+  }
+ }
+}

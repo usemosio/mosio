@@ -1,0 +1,25 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:"Inter";font-weight:300;font-style:normal;src:url("/assets/fonts/Inter-Light.otf")}
+@font-face{font-family:"Inter";font-weight:400;font-style:normal;src:url("/assets/fonts/Inter-Regular.otf")}
+@font-face{font-family:"Inter";font-weight:700;font-style:normal;src:url("/assets/fonts/Inter-Bold.otf")}
+@font-face{font-family:"Serif";font-weight:400;font-style:italic;src:url("/assets/fonts/LiberationSerif-Italic.ttf")}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#111}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;color:#f8fafc}
+
+#root{background:#111}
+.t{position:absolute;left:0;width:1080px;text-align:center;white-space:nowrap}
+#a{top:520px;font-size:110px;font-weight:300;text-transform:uppercase}
+#b{top:720px;font-size:56px;font-weight:700;color:#d6b25e}
+#c{top:900px;font-size:64px;font-weight:400;font-family:"Serif";font-style:italic}
+#d{position:absolute;left:100px;width:880px;top:1100px;font-size:46px;line-height:1.6;text-align:center;font-variant:small-caps}
+.rule{position:absolute;left:540px;top:850px;height:2px;width:0;background:#d6b25e;transform:translateX(-50%)}</style></head><body><div id="root"><div class="t" id="a">Maison</div><div class="t" id="b">KOLEKSI 2027</div><div class="rule"></div><div class="t" id="c">keanggunan dalam setiap detail</div>
+<div id="d">Dibuat di Bandung · Jahitan Tangan · Kain Linen Pilihan · Garansi Tukar Ukuran 7 Hari</div></div><script>
+const tl=gsap.timeline({paused:true});
+tl.fromTo('#a',{letterSpacing:'0.8em',opacity:0},{letterSpacing:'0.12em',opacity:1,duration:1.6,ease:'power3.out'},0);
+tl.fromTo('#b',{letterSpacing:'-10px',opacity:0},{letterSpacing:'18px',opacity:1,duration:1.4},0.3);
+tl.to('.rule',{width:600,duration:1},0.5);
+tl.fromTo('#c',{wordSpacing:'80px',opacity:0},{wordSpacing:'0px',opacity:1,duration:1.2},0.6);
+tl.fromTo('#d',{wordSpacing:'0px',letterSpacing:'6px'},{wordSpacing:'14px',letterSpacing:'0px',duration:2},0);
+tl.to({},{duration:0.01},1.990000);
+__mosio.timeline(tl);
+</script></body></html>

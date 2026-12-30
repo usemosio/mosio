@@ -1,0 +1,27 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:"Inter";font-weight:400;font-style:normal;src:url("/assets/fonts/Inter-Regular.otf")}
+@font-face{font-family:"Inter";font-weight:700;font-style:normal;src:url("/assets/fonts/Inter-Bold.otf")}
+@font-face{font-family:"Inter";font-weight:900;font-style:normal;src:url("/assets/fonts/Inter-Black.otf")}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#ecfdf5}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;color:#f8fafc}
+
+#root{background:#ecfdf5;color:#064e3b}
+h2{position:absolute;left:80px;top:100px;font-size:80px;font-weight:900}
+ol.a{position:absolute;left:80px;top:260px;width:920px;font-size:44px;line-height:1.4;padding-left:70px}
+ol.a li{margin-bottom:20px}ol.a li::marker{color:#059669;font-weight:900;font-size:1.3em}
+ol.r{position:absolute;left:120px;top:700px;list-style:upper-roman;font-size:40px;line-height:1.6}
+ul.d{position:absolute;left:600px;top:700px;list-style:square inside;font-size:40px;line-height:1.6}
+ul.e{position:absolute;left:120px;top:920px;list-style:disc;font-size:40px;line-height:1.6}
+.steps{position:absolute;left:80px;top:1180px;width:920px;counter-reset:s}
+.step{counter-increment:s;position:relative;padding:20px 0 20px 130px;font-size:42px;min-height:150px}
+.step::before{content:counter(s,decimal-leading-zero);position:absolute;left:0;top:14px;width:96px;height:96px;border-radius:50%;background:#059669;color:#fff;font-weight:900;font-size:40px;display:flex;align-items:center;justify-content:center}
+.step:not(:last-child)::after{content:"";position:absolute;left:45px;top:116px;width:6px;height:50px;background:#a7f3d0}
+.step small{display:block;font-size:30px;color:#047857}</style></head><body><div id="root"><h2>Cara Pesan</h2><ol class="a"><li>Pilih produk di katalog kami, lalu klik tombol “Beli Sekarang”.</li><li>Isi alamat lengkap &amp; nomor HP aktif.</li><li value="10">Bayar via transfer, QRIS, atau COD.</li></ol>
+<ol class="r" start="3"><li>Kemas</li><li>Kirim</li><li>Sampai</li></ol><ul class="d"><li>Aman</li><li>Cepat</li><li>Murah</li></ul><ul class="e"><li>Chat admin sekarang juga</li><li>Dapatkan voucher Rp 10.000</li></ul>
+<div class="steps"><div class="step">Daftar akun<small>cuma 1 menit</small></div><div class="step">Unggah produk<small>maksimal 9 foto</small></div><div class="step">Mulai jualan<small>tanpa biaya admin</small></div></div></div><script>
+const tl=gsap.timeline({paused:true});
+tl.fromTo('li',{opacity:0,x:60},{opacity:1,x:0,duration:.3,stagger:.08},0);
+tl.fromTo('.step',{opacity:0,y:60},{opacity:1,y:0,duration:.4,stagger:.35},0.4);
+tl.to({},{duration:0.01},1.990000);
+__mosio.timeline(tl);
+</script></body></html>

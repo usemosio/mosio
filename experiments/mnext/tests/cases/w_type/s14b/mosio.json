@@ -1,0 +1,43 @@
+{
+ "mosio": 0,
+ "name": "s14b",
+ "width": 1080,
+ "height": 1920,
+ "fps": 30,
+ "seed": 1,
+ "background": "#052e16",
+ "libraries": [
+  "gsap@3.15.1"
+ ],
+ "shared": [],
+ "assets": [
+  "assets/fonts/Inter-Black.otf",
+  "assets/fonts/FreeSerif.ttf",
+  "assets/fonts/ipag.ttf"
+ ],
+ "scenes": [
+  {
+   "id": "main",
+   "src": "scenes/main.html",
+   "frames": 45
+  }
+ ],
+ "transitions": [],
+ "audio": [],
+ "output": {
+  "base": {
+   "codec": "h264",
+   "pix_fmt": "yuv420p",
+   "gop_frames": 60,
+   "preset": "faster",
+   "crf": 18
+  },
+  "ref": {
+   "codec": "h264",
+   "pix_fmt": "yuv420p",
+   "gop_frames": 60,
+   "preset": "ultrafast",
+   "crf": 0
+  }
+ }
+}

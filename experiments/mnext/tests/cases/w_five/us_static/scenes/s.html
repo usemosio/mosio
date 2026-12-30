@@ -1,0 +1,7 @@
+<!doctype html><html><head><meta charset="utf-8"><style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:960px;height:960px;overflow:hidden;background:#fff}#root{position:relative;width:960px;height:960px;overflow:hidden}</style></head><body><style>img{position:absolute;display:block}.m{mix-blend-mode:multiply}#cam{position:absolute;left:0;top:0;width:960px;height:960px;transform-origin:480px 270px}</style><div id="root"><div id="cam"></div></div>
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>
+const cam=document.getElementById('cam');const c=document.createElement('canvas');c.width=c.height=400;const g=c.getContext('2d');g.lineWidth=3;
+for(let i=0;i<24;i++){g.strokeStyle=i%3?'#210':'#a31';g.beginPath();g.arc(200,200,14+i*7,0,7);g.stroke();}for(let i=0;i<400;i+=16){g.fillStyle='#164';g.fillRect(i,(i*7)%400,3,3);}
+const u=c.toDataURL('image/png');const im=(x,y,w,cl)=>{const i=new Image();i.decoding='sync';i.src=u;i.className=cl||'';i.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${w}px`;cam.appendChild(i);return i;};
+im(20,20,260,'m');const sun=im(330,30,240);im(620,20,300,'m');im(40,340,400);im(500,360,420,'m');const p=document.createElement('p');p.textContent='';
+const tl=gsap.timeline({paused:true});gsap.set(cam,{scale:1.04});gsap.set(sun,{rotation:20});sun.style.transform='translate3d(0,0,0) rotate(20deg)';tl.to({},{duration:1},0);window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

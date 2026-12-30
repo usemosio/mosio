@@ -1,0 +1,12 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#000}#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}
+
+.bg{position:absolute;inset:0;background:url(/assets/img/product-1.png) center/cover}
+.orb{position:absolute;border-radius:50%;width:460px;height:460px;background:linear-gradient(135deg,#f72585,#4cc9f0)}
+.card{position:absolute;left:90px;width:900px;border-radius:48px;padding:56px;background:linear-gradient(135deg,rgba(255,255,255,.28),rgba(255,255,255,.06));backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);border:2px solid rgba(255,255,255,.35);box-shadow:0 30px 80px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.6),inset 0 -20px 60px rgba(255,255,255,.08)}
+.card h2{font-size:64px;text-shadow:0 4px 20px rgba(0,0,0,.4)}.card p{font-size:40px;opacity:.8;margin-top:16px}
+.pill{display:inline-block;margin-top:30px;padding:18px 40px;border-radius:999px;background:rgb(0 0 0/.35);font-size:36px;outline:3px solid rgb(255 255 255/.7);outline-offset:8px}
+.dark{backdrop-filter:blur(10px) brightness(.5) contrast(1.4);background:rgb(10 10 20/.2)}
+
+</style></head><body><div id="root"><div class="bg"></div><div class="orb" id="o1" style="left:-80px;top:260px"></div><div class="orb" id="o2" style="left:640px;top:980px"></div><div class="card" id="c1" style="top:420px"><h2>Fitur Baru</h2><p>Kirim otomatis setiap hari</p><div class="pill">Coba gratis</div></div><div class="card dark" id="c2" style="top:1100px"><h2>Rp 49.000</h2><p>per bulan, batal kapan saja</p></div></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>const tl=gsap.timeline({paused:true});
+tl.to('#o1',{x:500,y:300,duration:2.5,ease:'sine.inOut'},0);tl.to('#o2',{x:-500,y:-260,duration:2.5,ease:'sine.inOut'},0);tl.from('#c1',{y:120,opacity:0,duration:.7},.1);tl.from('#c2',{y:120,opacity:0,duration:.7},.5);
+window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

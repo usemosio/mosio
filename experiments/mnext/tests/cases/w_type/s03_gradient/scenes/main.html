@@ -1,0 +1,22 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:"Inter";font-weight:400;font-style:normal;src:url("/assets/fonts/Inter-Regular.otf")}
+@font-face{font-family:"Inter";font-weight:700;font-style:normal;src:url("/assets/fonts/Inter-Bold.otf")}
+@font-face{font-family:"Inter";font-weight:900;font-style:normal;src:url("/assets/fonts/Inter-Black.otf")}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#0f172a}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;color:#f8fafc}
+
+.g{position:absolute;left:0;width:1080px;text-align:center;font-weight:900;background:linear-gradient(90deg,#f472b6,#facc15,#22d3ee,#f472b6);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+#a{top:300px;font-size:200px;line-height:1}
+#b{top:560px;font-size:110px;background-image:linear-gradient(180deg,#fff 40%,#64748b)}
+.neon{position:absolute;top:900px;width:1080px;text-align:center;font-weight:700;font-size:130px;color:#fff;text-shadow:0 0 10px #fff,0 0 30px #e879f9,0 0 70px #e879f9,0 0 120px #a21caf}
+.d3{position:absolute;top:1180px;width:1080px;text-align:center;font-weight:900;font-size:150px;color:#fde047;text-shadow:1px 1px 0 #b45309,2px 2px 0 #b45309,3px 3px 0 #b45309,4px 4px 0 #b45309,5px 5px 0 #b45309,6px 6px 0 #b45309,7px 7px 0 #b45309,8px 8px 0 #b45309,9px 9px 0 #b45309,18px 24px 30px rgba(0,0,0,.6)}
+.ds{position:absolute;top:1500px;width:1080px;text-align:center;font-size:90px;font-weight:900;filter:drop-shadow(0 0 24px #22d3ee)}
+.ds span{background:linear-gradient(90deg,#22d3ee,#a78bfa);-webkit-background-clip:text;-webkit-text-fill-color:transparent}</style></head><body><div id="root"><div class="g" id="a">FLASH<br>SALE</div><div class="g" id="b">12.12</div><div class="neon" id="n">BUKA 24 JAM</div><div class="d3">SERBU!</div><div class="ds"><span>Cuma hari ini</span></div></div><script>
+const tl=gsap.timeline({paused:true});
+tl.fromTo('#a',{backgroundPosition:'0% 0%'},{backgroundPosition:'200% 0%',duration:2,ease:'none'},0);
+tl.fromTo('#a',{scale:.6,opacity:0},{scale:1,opacity:1,duration:.6,ease:'back.out(2)'},0);
+tl.fromTo('#n',{opacity:.2},{opacity:1,duration:.1,repeat:7,yoyo:true,ease:'steps(1)'},0.3);
+tl.fromTo('.d3',{y:120,rotation:-8},{y:0,rotation:-4,duration:.7,ease:'elastic.out(1,.5)'},0.4);
+tl.to({},{duration:0.01},1.990000);
+__mosio.timeline(tl);
+</script></body></html>

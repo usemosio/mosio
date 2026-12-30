@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1920px;height:1080px;overflow:hidden;background:#0f1222}
+#root{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff;background:#0f1222}
+</style></head><body><div id="root"><svg width="1920" height="1080" viewBox="0 0 1920 1080" ><defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ffd166"/></linearGradient><path id="arc" d="M300 560 A 300 300 0 0 1 900 560"/><path id="wave" d="M100 900 C 500 750, 900 1050, 1300 900 S 1800 800 1900 900"/><circle id="ring" cx="1500" cy="420" r="200"/></defs>
+<text x="960" y="160" text-anchor="middle" font-size="140" fill="url(#tg)" stroke="#ef476f" stroke-width="14" paint-order="stroke" stroke-linejoin="round">PROMO AKHIR TAHUN</text>
+<text x="100" y="270" font-size="60" fill="#fff">Harga <tspan fill="#8d99ae" text-decoration="line-through">Rp99rb</tspan> <tspan fill="#06d6a0" font-size="90" dy="10">Rp49rb</tspan><tspan baseline-shift="super" font-size="36">*</tspan></text>
+<text font-size="56" fill="#fff" x="100" y="360">baris satu<tspan x="100" dy="1.2em">baris dua dengan dy</tspan><tspan x="100" dy="1.2em" letter-spacing="12">SPASI LEBAR</tspan></text>
+<text font-size="54" fill="#ffd166"><textPath href="#arc" startOffset="50%" text-anchor="middle">melengkung di atas</textPath></text>
+<text font-size="46" fill="#4cc9f0"><textPath id="tp" href="#wave" startOffset="0%">teks berjalan mengikuti gelombang • gratis ongkir •</textPath></text>
+<text id="spin" font-size="44" fill="#fff" letter-spacing="4"><textPath href="#ring">BARANG ORIGINAL • GARANSI RESMI • COD •</textPath></text>
+<text x="100" y="640" font-size="60" fill="#fff" textLength="700" lengthAdjust="spacingAndGlyphs">dipaksa 700px lebar</text>
+<text x="100" y="720" font-size="60" fill="#fff" textLength="700">renggang textLength</text>
+<g font-size="44" fill="#fff"><line x1="900" y1="660" x2="1850" y2="660" stroke="#666"/><text x="900" y="660" dominant-baseline="hanging">hanging</text><text x="1100" y="660" dominant-baseline="middle">middle</text><text x="1300" y="660" dominant-baseline="central">central</text><text x="1500" y="660">alpha</text><text x="1650" y="660" dy=".35em">dy35</text></g>
+<text x="1800" y="750" font-size="50" fill="#fff" text-anchor="end">rata kanan</text>
+<text x="1500" y="440" font-size="90" text-anchor="middle" fill="none" stroke="#fff" stroke-width="2">OUTLINE</text>
+<text x="100 160 220 280 340" y="800 780 800 780 800" font-size="60" fill="#c77dff">ABCDE</text>
+<text x="450" y="800" font-size="60" rotate="-15 0 15 0" fill="#06d6a0">putar</text></svg></div>
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>const tl=gsap.timeline({paused:true});
+tl.to("#tp",{attr:{startOffset:"30%"},duration:2,ease:"none"},0);tl.to("#spin",{rotation:60,svgOrigin:"1500 420",duration:2,ease:"none"},0);
+tl.to({},{duration:2.0},0);window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

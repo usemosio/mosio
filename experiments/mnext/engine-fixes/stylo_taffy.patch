@@ -1,0 +1,109 @@
+diff -ruN a/vendor/stylo_taffy/src/wrapper.rs b/vendor/stylo_taffy/src/wrapper.rs
+--- a/vendor/stylo_taffy/src/wrapper.rs
++++ b/vendor/stylo_taffy/src/wrapper.rs
+@@ -44,6 +44,8 @@
+     pub style: T,
+     /// Extra node-derived flags that are not part of the stylo style
+     pub flags: StyleFlags,
++    /// mnext: the parts (top, right, bottom, left, in px) of a collapsed table's lines that are inside this cell
++    pub collapsed_border: Option<[f32; 4]>,
+     /// The writing mode of the algorithm laying this box out, whose inline/block axes the Taffy
+     /// getters are expressed in (see [`crate::writing_mode`]). Defaults to the style's own.
+     #[cfg(feature = "writing-mode")]
+@@ -80,6 +82,7 @@
+         Self {
+             style,
+             flags,
++            collapsed_border: None,
+             #[cfg(feature = "writing-mode")]
+             layout_wm,
+             #[cfg(feature = "writing-mode")]
+@@ -96,6 +99,7 @@
+         Self {
+             style,
+             flags,
++            collapsed_border: None,
+             #[cfg(feature = "writing-mode")]
+             layout_wm,
+             #[cfg(feature = "writing-mode")]
+@@ -276,6 +280,12 @@
+ 
+     #[inline]
+     fn aspect_ratio(&self) -> Option<f32> {
++        // A subgrid is stretched over its subgridded tracks, and an item with a ratio and no size of its own is
++        // stretched in the inline axis: with both sizes given by the parent's tracks the ratio has nothing to decide.
++        #[cfg(feature = "grid")]
++        if self.is_subgrid(true) || self.is_subgrid(false) {
++            return None;
++        }
+         let ratio = convert::aspect_ratio(self.style.get_position().aspect_ratio);
+         self.layout_wm().logical_aspect_ratio(ratio)
+     }
+@@ -319,6 +329,14 @@
+     #[inline]
+     fn border(&self) -> taffy::Rect<taffy::LengthPercentage> {
+         let border_styles = self.style.get_border();
++        // mnext: a cell of a table whose borders are collapsed has no border of its own in layout: it holds its
++        // share of the table's lines
++        if self.style.get_box().display.inside() == stylo::DisplayInside::TableCell
++            && self.style.get_inherited_table().border_collapse == style::computed_values::border_collapse::T::Collapse
++        {
++            let [top, right, bottom, left] = self.collapsed_border.unwrap_or_default().map(taffy::LengthPercentage::length);
++            return self.rect(taffy::Rect { left, right, top, bottom });
++        }
+         self.rect(taffy::Rect {
+             left: convert::border(
+                 &border_styles.border_left_width,
+@@ -700,6 +718,13 @@
+ /// given Taffy role in the layout writing mode (rows and columns swap in a vertical one).
+ #[cfg(feature = "grid")]
+ impl<T: Deref<Target = ComputedValues>> TaffyStyloStyle<T> {
++    /// Whether this box takes its row (or column) tracks from its parent grid.
++    #[inline]
++    fn is_subgrid(&self, rows: bool) -> bool {
++        let p = self.style.get_position();
++        matches!(if rows { &p.grid_template_rows } else { &p.grid_template_columns }, stylo::GenericGridTemplateComponent::Subgrid(_))
++    }
++
+     #[inline]
+     fn template_rows_source(&self) -> &stylo::GenericGridTemplateComponent<LengthPercentage, i32> {
+         let position_styles = self.style.get_position();
+@@ -872,6 +897,17 @@
+     }
+ 
+     #[inline]
++    fn subgrid(&self) -> Option<taffy::Subgrid> {
++        let (columns, rows) = (self.is_subgrid(false), self.is_subgrid(true));
++        if !(columns || rows) || self.style.clone_display().inside() != stylo::DisplayInside::Grid {
++            return None;
++        }
++        let gap = |g: &stylo::Gap| (!matches!(g, stylo::Gap::Normal)).then(|| convert::gap(g));
++        let position = self.style.get_position();
++        Some(taffy::Subgrid { columns, rows, column_gap: gap(&position.column_gap), row_gap: gap(&position.row_gap) })
++    }
++
++    #[inline]
+     fn grid_auto_flow(&self) -> taffy::GridAutoFlow {
+         convert::grid_auto_flow(self.style.get_position().grid_auto_flow)
+     }
+@@ -949,6 +985,10 @@
+ 
+     #[inline]
+     fn align_self(&self) -> Option<taffy::AlignSelf> {
++        // a subgrid always fills the tracks it subgrids
++        if self.is_subgrid(true) {
++            return Some(taffy::AlignSelf::STRETCH);
++        }
+         self.self_alignment(
+             self.style.get_position().align_self.0,
+             !self.align_axis_is_inline(),
+@@ -957,6 +997,9 @@
+ 
+     #[inline]
+     fn justify_self(&self) -> Option<taffy::AlignSelf> {
++        if self.is_subgrid(false) {
++            return Some(taffy::AlignSelf::STRETCH);
++        }
+         self.self_alignment(
+             self.style.get_position().justify_self.0,
+             self.align_axis_is_inline(),

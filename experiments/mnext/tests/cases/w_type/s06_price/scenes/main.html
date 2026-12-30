@@ -1,0 +1,29 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:"Inter";font-weight:400;font-style:normal;src:url("/assets/fonts/Inter-Regular.otf")}
+@font-face{font-family:"Inter";font-weight:700;font-style:normal;src:url("/assets/fonts/Inter-Bold.otf")}
+@font-face{font-family:"Inter";font-weight:900;font-style:normal;src:url("/assets/fonts/Inter-Black.otf")}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#fef3c7}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;color:#f8fafc}
+
+#root{background:#fef3c7;color:#1f2937}
+.r{position:absolute;left:70px;width:940px;white-space:nowrap}
+.big{font-size:200px;font-weight:900;color:#b91c1c;letter-spacing:-6px}
+.cur{font-size:64px;font-weight:700;vertical-align:top;line-height:1.6}
+sup,sub{font-size:.45em}
+.strike{text-decoration:line-through;text-decoration-color:#dc2626;text-decoration-thickness:8px;color:#6b7280}
+.mid{vertical-align:middle;font-size:34px;background:#111;color:#fff;border-radius:999px;padding:8px 24px}
+.tb{vertical-align:text-bottom;font-size:30px}.tt{vertical-align:text-top;font-size:30px}.up{vertical-align:30px;font-size:40px}.pc{vertical-align:-50%;font-size:40px}
+ul{position:absolute;left:100px;top:1250px;list-style:none;font-size:48px;line-height:1.9}
+li::before{content:"✓ ";color:#16a34a;font-weight:900}</style></head><body><div id="root"><div class="r" style="top:200px;font-size:60px;font-weight:700">Paket Hemat<sup>*</sup> H<sub>2</sub>O Mineral</div>
+<div class="r" style="top:360px;font-size:72px"><span class="strike">Rp 45.000</span> <span class="mid">HEMAT 60%</span></div>
+<div class="r" style="top:500px"><span class="cur">Rp</span><span class="big" id="p">18.000</span><span style="font-size:48px">/pcs</span></div>
+<div class="r" style="top:800px;font-size:100px;font-weight:700">Ag<span class="tt">text-top</span><span class="tb">bottom</span><span class="up">+30px</span><span class="pc">-50%</span></div>
+<div class="r" style="top:980px;font-size:48px">WhatsApp: <b>0812-3456-7890</b> · (022) 87654321</div>
+<div class="r" style="top:1080px;font-size:44px">Luas 36m² — ½ harga · ¾ isi · 2×3 m · 25°C · €5 · ₹9 · ★★★★☆</div>
+<ul><li>Gratis ongkir se-Jawa</li><li>Bisa COD (bayar di tempat)</li><li>Garansi uang kembali 100%</li></ul></div><script>
+const tl=gsap.timeline({paused:true});
+tl.fromTo('.big',{scale:0,transformOrigin:'0% 100%'},{scale:1,duration:.6,ease:'back.out(1.8)'},0.2);
+tl.fromTo('li',{x:-80,opacity:0},{x:0,opacity:1,duration:.4,stagger:.2},0.4);
+tl.to({},{duration:0.01},1.990000);
+__mosio.timeline(tl);
+</script></body></html>

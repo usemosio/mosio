@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#101018}#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}canvas{position:absolute;left:0;top:0}</style></head><body><div id="root"></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script src="/assets/js/pixi.min.js"></script><script>
+const W=1080,H=1920,D=2.0;let _s=7;const rnd=()=>{_s=(_s*16807)%2147483647;return _s/2147483647;};
+(async()=>{const hold=window.__mosio?__mosio.delayFrame("pixi"):null;
+try{await document.fonts.load('700 40px Inter');
+const app=new PIXI.Application();await app.init(Object.assign({width:W,height:H,background:0x101828,antialias:true,autoStart:false,preference:"webgl",preserveDrawingBuffer:true},{}));app.ticker.stop();
+document.getElementById("root").appendChild(app.canvas);if(document.querySelector("#cap"))document.getElementById("root").prepend(app.canvas);const S=app.stage;
+const T=(text,style,x=0,y=0,ax=.5)=>{const o=new PIXI.Text({text,style:Object.assign({fontFamily:'Inter',fontWeight:'700',fill:0xffffff,fontSize:48},style)});o.anchor.set(ax,.5);o.position.set(x,y);return o;};
+const _im=async u=>{const i=new Image();i.src=u;await i.decode();return PIXI.Texture.from(i);};const [photo,prod]=await Promise.all([_im('/assets/img/photo.jpg'),_im('/assets/img/product-1.png')]);
+
+S.sortableChildren=true;const groups=[];
+const mkc=(i)=>{const c=new PIXI.Container();const bg=new PIXI.Graphics().roundRect(0,0,420,260,30).fill([0x7b2ff7,0xf107a3,0x4cc9f0,0xffc14d][i]);c.addChild(bg);
+const s=new PIXI.Sprite(prod);s.width=200;s.height=150;s.position.set(30,80);c.addChild(s);c.addChild(T('Paket '+(i+1),{fontSize:48},210,40));
+const d=new PIXI.Container();d.position.set(320,160);d.addChild(new PIXI.Graphics().circle(0,0,60).fill(0xffffff),T('HOT',{fontSize:36,fill:0x111111}));c.addChild(d);c.sub=d;c.pivot.set(210,130);return c;};
+for(let i=0;i<4;i++){const c=mkc(i);c.position.set(300+(i%2)*440,600+Math.floor(i/2)*380);S.addChild(c);groups.push(c);}
+const cached=mkc(2);cached.position.set(540,1600);cached.cacheAsTexture(true);S.addChild(cached);
+const title=T('PILIH PAKETMU',{fontSize:90},540,200);S.addChild(title);
+function draw(t){groups.forEach((c,i)=>{c.rotation=Math.sin(t*2+i)*.15;c.scale.set(1+.1*Math.sin(t*3+i),1);c.skew.x=i==1?Math.sin(t*2)*.2:0;c.alpha=i==3?.55:1;c.zIndex=i==Math.floor(t*2)%4?10:i;c.sub.rotation=-t*2;c.sub.scale.set(1+.2*Math.sin(t*6));});cached.rotation=t*.4;cached.alpha=.8;}
+
+const tl=gsap.timeline({paused:true});const st={t:0};const R=()=>{draw(st.t);app.render();};tl.to(st,{t:D,duration:D,ease:"none",onUpdate:R});R();window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);
+}catch(e){console.error("SCENE ERROR "+(e&&e.stack||e));throw e;}
+if(hold)hold.done();})();</script></body></html>

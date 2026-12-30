@@ -1,0 +1,25 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:"Inter";font-weight:400;font-style:normal;src:url("/assets/fonts/Inter-Regular.otf")}
+@font-face{font-family:"Inter";font-weight:700;font-style:normal;src:url("/assets/fonts/Inter-Bold.otf")}
+@font-face{font-family:"Inter";font-weight:900;font-style:normal;src:url("/assets/fonts/Inter-Black.otf")}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#020617}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Inter",sans-serif;color:#f8fafc}
+
+#root{background:#020617}
+.n{position:absolute;left:0;width:1080px;text-align:center;font-weight:900;font-size:170px;font-variant-numeric:tabular-nums}
+.l{position:absolute;left:0;width:1080px;text-align:center;font-size:44px;color:#94a3b8}
+.row{position:absolute;left:120px;width:840px;font-size:64px;text-align:right;line-height:1.35;border-bottom:2px solid #1e293b}
+.row b{float:left;font-weight:400;color:#64748b}
+.tn{font-variant-numeric:tabular-nums}.ff{font-feature-settings:"tnum" 1,"zero" 1,"ss01" 1}
+.fr{font-variant-numeric:diagonal-fractions}.caps{font-feature-settings:"case" 1}.nk{font-kerning:none}</style></head><body><div id="root"><div class="n" id="a" style="top:180px">0</div><div class="l" style="top:390px">pelanggan puas</div>
+<div class="n" id="b" style="top:520px;color:#4ade80">Rp 0</div><div class="l" style="top:730px">omzet bulan ini</div>
+<div class="n" id="c" style="top:850px;color:#38bdf8">00:00</div>
+<div class="row tn" style="top:1150px"><b>tabular</b>1.111.111</div><div class="row" style="top:1250px"><b>proporsional</b>1.111.111</div><div class="row ff" style="top:1350px"><b>tnum zero ss01</b>10.690,04</div><div class="row fr" style="top:1450px"><b>pecahan</b>1/2 3/4 7/8</div><div class="row caps" style="top:1550px"><b>case</b>(A-B) @ 1:2</div><div class="row" style="top:1650px"><b>kerning</b>AVATAR To Wa</div><div class="row nk" style="top:1750px"><b>no kerning</b>AVATAR To Wa</div></div><script>
+const tl=gsap.timeline({paused:true});
+const o={a:0,b:0,c:0};
+tl.to(o,{a:25430,duration:1.8,ease:'power2.out',onUpdate:()=>{document.getElementById('a').textContent=Math.round(o.a).toLocaleString('id-ID')+'+'}},0.1);
+tl.to(o,{b:187500000,duration:1.8,ease:'power1.inOut',onUpdate:()=>{document.getElementById('b').textContent=new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Math.round(o.b))}},0.1);
+tl.to(o,{c:95,duration:2,ease:'none',onUpdate:()=>{const s=Math.floor(o.c);document.getElementById('c').textContent=String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}},0);
+tl.to({},{duration:0.01},1.990000);
+__mosio.timeline(tl);
+</script></body></html>

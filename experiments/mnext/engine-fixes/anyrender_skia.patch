@@ -1,0 +1,2662 @@
+diff -ruN a/vendor/anyrender_skia/src/blur.rs b/vendor/anyrender_skia/src/blur.rs
+--- a/vendor/anyrender_skia/src/blur.rs
++++ b/vendor/anyrender_skia/src/blur.rs
+@@ -0,0 +1,145 @@
++//! mnext: a Gaussian blur of 8-bit pixels as three box blurs (the Filter Effects specification's way, which Skia and
++//! so Chromium take from a sigma of 2), made for many columns at once. Three running sums, one inside the other, over
++//! the input's own third difference are the three boxes: no window has to be kept, and a step reads only a few rows of
++//! the input. The sums wrap around; the last one fits in 32 bits while a window is at most 255 wide.
++
++/// The box as wide as the specification says for this sigma.
++pub(crate) fn window(sigma: f32) -> usize {
++    (f64::from(sigma) * 3.0 * (2.0 * std::f64::consts::PI).sqrt() / 4.0 + 0.5).floor() as usize
++}
++
++/// How far a blur with this window reaches to each side.
++pub(crate) fn reach(window: usize) -> usize {
++    if window % 2 == 1 { 3 * (window - 1) / 2 } else { 3 * window / 2 - 1 }
++}
++
++/// Which windows are made here.
++pub(crate) fn fits(sigma: f32) -> bool { sigma >= 2.0 && window(sigma) <= 255 }
++
++/// Bytes worked on side by side: the sums of a strip stay in the nearest cache, and memory is read along the rows.
++const STRIP: usize = 1024;
++
++/// One row further: `lines` are the rows of the third difference, `to` the row that is ready (none before the first).
++#[inline(always)]
++fn step(lines: [&[u8]; 6], even: bool, sums: &mut [[u32; STRIP]; 3], n: usize, (weight, half): (u32, u32), to: Option<&mut [u8]>) {
++    let [l0, l1, l2, l3, l4, l5] = lines.map(|l| &l[..n]);
++    let [a, b, c] = sums;
++    let (a, b, c) = (&mut a[..n], &mut b[..n], &mut c[..n]);
++    let mut add = |i: usize, d: i16| {
++        a[i] = a[i].wrapping_add(d as i32 as u32);
++        b[i] = b[i].wrapping_add(a[i]);
++        c[i] = c[i].wrapping_add(b[i]);
++    };
++    if even {
++        for i in 0..n { add(i, l0[i] as i16 - 2 * l1[i] as i16 - l2[i] as i16 + l3[i] as i16 + 2 * l4[i] as i16 - l5[i] as i16); }
++    } else {
++        for i in 0..n { add(i, l0[i] as i16 - l3[i] as i16 + 3 * (l2[i] as i16 - l1[i] as i16)); }
++    }
++    if let Some(to) = to {
++        let to = &mut to[..n];
++        for i in 0..n { to[i] = ((c[i].wrapping_add(half) as u64 * weight as u64) >> 32) as u8; }
++    }
++}
++
++/// Blurs down the columns of `src` (rows of `row` bytes, `rows` of them) into `dst`, whose first row is `above` rows
++/// over the source's first; outside the source is nothing.
++#[inline(always)]
++fn down(src: &[u8], row: usize, rows: usize, dst: &mut [u8], above: isize, window: usize) {
++    let out_rows = dst.len() / row;
++    let w = window as isize;
++    let even = window % 2 == 0;
++    // the third difference: which rows go into the first sum (how many times: `step`). An even box has no middle:
++    // two of them half a pixel to each side, and one box a pixel wider.
++    let (taps, volume) = if even {
++        ([0, w, w + 1, 2 * w, 2 * w + 1, 3 * w + 1], (window * window * (window + 1)) as u64)
++    } else {
++        ([0, w, 2 * w, 3 * w, 3 * w, 3 * w], (window * window * window) as u64)
++    };
++    let weight = ((1u64 << 32) as f64 / volume as f64).round() as u32;
++    let half = ((volume + 1) / 2) as u32;
++    let reach = reach(window) as isize;
++    let zero = [0u8; STRIP];
++    let first = -above;
++    let mut x = 0;
++    while x < row {
++        let n = STRIP.min(row - x);
++        let mut sums = [[0u32; STRIP]; 3];
++        // the sums start before the first row that is wanted: the input's first row enters at `-reach`
++        for y in (-reach).min(first)..out_rows as isize + first {
++            let lines = taps.map(|back| {
++                let at = y + reach - back;
++                if at < 0 || at >= rows as isize { &zero[..] } else { &src[at as usize * row + x..][..n] }
++            });
++            let to = (y >= first).then(|| (y - first) as usize * row + x);
++            step(lines, even, &mut sums, n, (weight, half), to.map(|to| &mut dst[to..to + n]));
++        }
++        x += STRIP;
++    }
++}
++
++/// Rows to columns, of pixels of `N` bytes.
++#[inline(always)]
++fn turn<const N: usize>(src: &[u8], w: usize, h: usize, dst: &mut [u8]) {
++    const B: usize = 8;
++    let (src, dst) = (&src.as_chunks::<N>().0[..w * h], &mut dst.as_chunks_mut::<N>().0[..w * h]);
++    for y0 in (0..h).step_by(B) {
++        for x0 in (0..w).step_by(B) {
++            if y0 + B <= h && x0 + B <= w {
++                let from: [&[[u8; N]; B]; B] = std::array::from_fn(|y| src[(y0 + y) * w + x0..][..B].try_into().unwrap());
++                for x in 0..B {
++                    let to: &mut [[u8; N]; B] = (&mut dst[(x0 + x) * h + y0..][..B]).try_into().unwrap();
++                    for y in 0..B { to[y] = from[y][x]; }
++                }
++            } else {
++                for y in y0..(y0 + B).min(h) {
++                    for x in x0..(x0 + B).min(w) { dst[x * h + y] = src[y * w + x]; }
++                }
++            }
++        }
++    }
++}
++
++/// Bytes of rows blurred across at a time: turned, they stay in the cache.
++const PIECE: usize = 256;
++
++#[inline(always)]
++fn both<const N: usize>(src: Vec<u8>, w: usize, h: usize, (left, top, out_w, out_h): (isize, isize, usize, usize), (wx, wy): (usize, usize)) -> Vec<u8> {
++    let mut across = src;
++    let piece = PIECE / N;
++    if wx > 1 {
++        let from = across;
++        across = vec![0u8; out_w * h * N];
++        let (mut turned, mut blurred) = (vec![0u8; w * piece * N], vec![0u8; out_w * piece * N]);
++        for (from, to) in from.chunks(w * piece * N).zip(across.chunks_mut(out_w * piece * N)) {
++            let rows = from.len() / (w * N);
++            let (turned, blurred) = (&mut turned[..w * rows * N], &mut blurred[..out_w * rows * N]);
++            turn::<N>(from, w, rows, turned);
++            down(turned, rows * N, w, blurred, left, wx);
++            turn::<N>(blurred, rows, out_w, to);
++        }
++    }
++    if wy <= 1 { return across; }
++    let mut out = vec![0u8; out_w * out_h * N];
++    down(&across, out_w * N, h, &mut out, top, wy);
++    out
++}
++
++#[cfg(target_arch = "x86_64")]
++#[target_feature(enable = "avx2")]
++fn both_avx2<const N: usize>(src: Vec<u8>, w: usize, h: usize, out: (isize, isize, usize, usize), windows: (usize, usize)) -> Vec<u8> { both::<N>(src, w, h, out, windows) }
++#[cfg(target_arch = "x86_64")]
++#[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
++fn both_avx512<const N: usize>(src: Vec<u8>, w: usize, h: usize, out: (isize, isize, usize, usize), windows: (usize, usize)) -> Vec<u8> { both::<N>(src, w, h, out, windows) }
++
++/// Blurs `src`, `w` by `h` pixels of `N` bytes, into a picture of `out` = (how far it starts left of the source, how
++/// far above it, its width, its height). A window of 0 or 1 leaves that direction as it is (its start is then 0 and its
++/// size the source's).
++pub(crate) fn blur<const N: usize>(src: Vec<u8>, w: usize, h: usize, out: (isize, isize, usize, usize), windows: (usize, usize)) -> Vec<u8> {
++    #[cfg(target_arch = "x86_64")]
++    {
++        // SAFETY: the processor has what the function is compiled for
++        if is_x86_feature_detected!("avx512f") && is_x86_feature_detected!("avx512bw") && is_x86_feature_detected!("avx512dq") && is_x86_feature_detected!("avx512vl") { return unsafe { both_avx512::<N>(src, w, h, out, windows) }; }
++        if is_x86_feature_detected!("avx2") { return unsafe { both_avx2::<N>(src, w, h, out, windows) }; }
++    }
++    both::<N>(src, w, h, out, windows)
++}
+diff -ruN a/vendor/anyrender_skia/src/bounded.rs b/vendor/anyrender_skia/src/bounded.rs
+--- a/vendor/anyrender_skia/src/bounded.rs
++++ b/vendor/anyrender_skia/src/bounded.rs
+@@ -0,0 +1,410 @@
++//! mnext: a layer for `opacity` or blending is as large as its clip, and blitz-paint's clip for one is the whole
++//! page: twelve cards that fade were twelve full-size pictures cleared and composited every frame. A recorded
++//! scene says what is drawn in each layer, so the layer is made only that large (Chromium's layers are).
++//! Outside what is drawn a layer is transparent, and laying transparent over a picture leaves it as it was.
++
++use anyrender::recording::{LayerCommand, RenderCommand as C, Scene};
++use anyrender::filters::FilterEffect;
++use anyrender::PaintScene;
++use kurbo::{Affine, Rect, Shape};
++use skia_safe::{ClipOp, GlyphId, IRect};
++
++use crate::SkiaScenePainter;
++
++/// mnext: see `RASTER` in blitz-paint.
++pub(crate) const RASTER: f64 = -9.876543212348e250;
++
++/// A raster layer: its transform to the screen, the scale its picture is made at, and what is known of it: 1 for
++/// text drawn as outlines in it, 2 for a clip and 4 for an effect in it (blitz-paint's composited.rs).
++type Mark = (Affine, f64, f64, u8);
++
++fn raster_mark(c: &C) -> Option<Mark> {
++    let C::PushLayer(l) = c else { return None };
++    match (l.clip.elements().first(), l.clip.elements().get(1)) {
++        (Some(kurbo::PathEl::MoveTo(a)), Some(kurbo::PathEl::LineTo(b))) if b.y == RASTER => Some((l.transform, a.x, a.y, b.x as u8)),
++        _ => None,
++    }
++}
++
++/// How much a layer's picture is stretched on the screen.
++fn ratio((at, rx, ry, _): Mark) -> Option<(f64, f64)> {
++    let c = at.as_coeffs();
++    let r = (c[0].hypot(c[1]) / rx, c[2].hypot(c[3]) / ry);
++    (at.determinant().abs() > 1e-12 && r.0.is_finite() && r.1.is_finite()).then_some(r)
++}
++
++/// The command that closes what command `i` opens.
++pub(crate) fn closing(cmds: &[C], i: usize) -> usize {
++    let mut depth = 0;
++    for (k, c) in cmds.iter().enumerate().skip(i) {
++        match c { C::PushLayer(_) | C::PushClipLayer(_) | C::PushMaskLayer(_) => depth += 1, C::PopLayer => { depth -= 1; if depth == 0 { return k; } } _ => {} }
++    }
++    cmds.len()
++}
++
++/// The smallest rectangle of a picture that holds all that is not transparent.
++pub(crate) fn used_pixels(bytes: &[u8], row: usize, width: usize) -> Option<IRect> {
++    let (mut x0, mut y0, mut x1, mut y1) = (width, usize::MAX, 0, 0);
++    for (y, line) in bytes.chunks(row).enumerate() {
++        let alpha = |x: usize| line[x * 4 + 3] != 0;
++        let Some(first) = (0..width).find(|x| alpha(*x)) else { continue };
++        let last = (first..width).rev().find(|x| alpha(*x)).unwrap_or(first);
++        (x0, y0, x1, y1) = (x0.min(first), y0.min(y), x1.max(last + 1), y + 1);
++    }
++    (x1 > x0).then(|| IRect::new(x0 as i32, y0 as i32, x1 as i32, y1 as i32))
++}
++
++/// What is known of the pixels something draws: `None` is anywhere.
++type Bounds = Option<Rect>;
++
++/// What a layer has to hold to show all it can, and what is drawn in it before its filter (`None`: anywhere).
++#[derive(Clone, Copy, Default)]
++pub(crate) struct Room { pub(crate) shows: Option<IRect>, pub(crate) drawn: Bounds }
++
++fn join(a: Bounds, b: Bounds) -> Bounds {
++    let (a, b) = (a?, b?);
++    // an empty rect has no place of its own
++    Some(if a.is_zero_area() { b } else if b.is_zero_area() { a } else { a.union(b) })
++}
++
++fn placed(t: Affine, local: Rect) -> Bounds {
++    let r = t.transform_rect_bbox(local);
++    (r.is_finite() && r.x0 > -1e7 && r.y0 > -1e7 && r.x1 < 1e7 && r.y1 < 1e7).then(|| r.inflate(2.0, 2.0))
++}
++
++impl SkiaScenePainter<'_> {
++    /// `scene.replay(self)`, with every layer no larger than what is drawn in it.
++    pub fn replay_bounded(&mut self, scene: &Scene) {
++        self.replay_commands(&scene.commands, scene.tolerance);
++    }
++
++    /// The same for a part of a scene, which is read where it is and not copied.
++    pub(crate) fn replay_commands(&mut self, cmds: &[C], tolerance: f64) {
++        self.layer_queue = self.measure(cmds, false).0.into();
++        if !cmds.iter().any(|c| raster_mark(c).is_some()) {
++            self.replay_kept(cmds, tolerance);
++        } else {
++            let mut from = 0;
++            let mut i = 0;
++            while i < cmds.len() {
++                let Some(mark) = raster_mark(&cmds[i]) else { i += 1; continue };
++                self.replay_kept(&cmds[from..i], tolerance);
++                let end = closing(cmds, i);
++                let skipped = cmds[i..end].iter().filter(|c| matches!(c, C::PushLayer(_))).count();
++                self.layer_queue.drain(..skipped.min(self.layer_queue.len()));
++                let rest = std::mem::take(&mut self.layer_queue);
++                self.draw_raster(&cmds[i + 1..end], mark, tolerance);
++                self.layer_queue = rest;
++                i = end + 1;
++                from = i;
++            }
++            self.replay_kept(&cmds[from.min(cmds.len())..], tolerance);
++        }
++        self.layer_queue.clear();
++    }
++
++    /// The content of a `will-change: transform` layer, as Chromium composites it: a picture made at the layer's
++    /// raster scale, drawn with the layer's transform. A layer inside has its own picture, so this one is made in
++    /// parts around it.
++    ///
++    /// The picture is resampled where it lands between pixels, except one with text in it that is neither turned nor
++    /// stretched: that is made anew for its place, so it is drawn as it comes.
++    fn draw_raster(&mut self, cmds: &[C], (at, rx, ry, holds): Mark, tolerance: f64) {
++        let outlines = holds & 1 != 0;
++        let c = at.as_coeffs();
++        let r = ratio((at, rx, ry, holds));
++        let upright = r.is_some_and(|r| (r.0 - 1.0).abs() <= 1e-4 && (r.1 - 1.0).abs() <= 1e-4) && c[1].abs() <= 1e-4 && c[2].abs() <= 1e-4 && c[0] > 0.0 && c[3] > 0.0;
++        let whole = (c[4] - c[4].round()).abs() <= 1e-3 && (c[5] - c[5].round()).abs() <= 1e-3;
++        if r.is_none() || upright && (whole || outlines) || crate::scene::projected() {
++            return self.replay_commands(cmds, tolerance);
++        }
++        // the parts of this layer, and between them the layers inside with the clips open around each
++        let mut parts: Vec<Vec<C>> = vec![];
++        let mut inner: Vec<(Vec<C>, std::ops::Range<usize>, Mark)> = vec![];
++        let split = cmds.iter().any(|c| raster_mark(c).is_some());
++        // the commands open at a place, and where the part not yet drawn starts
++        let (mut open, mut from, mut i): (Vec<usize>, usize, usize) = (vec![], 0, 0);
++        let mut prefix: Vec<usize> = vec![];
++        let part = |prefix: &[usize], open: &[usize], a: usize, b: usize| {
++            let mut v: Vec<C> = prefix.iter().map(|k| cmds[*k].clone()).collect();
++            v.extend_from_slice(&cmds[a..b]);
++            v.extend(open.iter().map(|_| C::PopLayer));
++            v
++        };
++        while i < cmds.len() {
++            // (a group for opacity or blending is put together on the screen when a layer is in it; one that blends with
++            // what other layers drew too)
++            let (mark, group) = match (raster_mark(&cmds[i]), &cmds[i]) {
++                (None, C::PushLayer(l)) if split && l.filter.is_none() && l.backdrop_filter.is_none() && !crate::kept::marked(&cmds[i])
++                    && (l.blend != Default::default() || cmds[i..closing(cmds, i)].iter().any(|c| raster_mark(c).is_some())) => {
++                        // what blends with something composited before it is a layer of its own, without that effect in it
++                        let alone = l.blend != Default::default() && !inner.is_empty();
++                        (Some((at, rx, ry, if alone { holds & !4 } else { holds })), true)
++                    }
++                (mark, _) => (mark, false),
++            };
++            if let Some(mark) = mark {
++                if open.iter().all(|k| matches!(cmds[*k], C::PushClipLayer(_))) {
++                    parts.push(part(&prefix, &open, from, i));
++                    let end = closing(cmds, i);
++                    inner.push((open.iter().copied().chain(group.then_some(i)).map(|k| cmds[k].clone()).collect(), i + 1..end, mark));
++                    i = end + 1;
++                    from = i;
++                    prefix = open.clone();
++                    continue;
++                }
++            }
++            match cmds[i] { C::PushLayer(_) | C::PushClipLayer(_) | C::PushMaskLayer(_) => open.push(i), C::PopLayer => { open.pop(); } _ => {} }
++            i += 1;
++        }
++        parts.push(part(&prefix, &open, from.min(cmds.len()), cmds.len()));
++        let sharp = if upright { self.with_text(cmds, &parts, &inner) } else { vec![false; parts.len()] };
++        let mut inner = inner.into_iter();
++        for (part, sharp) in parts.into_iter().zip(sharp) {
++            if sharp { self.replay_commands(&part, tolerance); } else { self.raster_part(part, (at, rx, ry), holds & 6 == 0, tolerance); }
++            if let Some((clips, inside, mark)) = inner.next() {
++                let n = clips.len();
++                self.replay_kept(&clips, tolerance);
++                self.draw_raster(&cmds[inside], mark, tolerance);
++                (0..n).for_each(|_| self.pop_layer());
++            }
++        }
++    }
++
++    /// Which parts of a layer end up in a picture that has text. What comes after a layer inside is one picture with
++    /// what came before it only when it covers nothing of that layer, and when the two together are not much larger
++    /// than each alone (PendingLayer in Blink).
++    fn with_text(&mut self, cmds: &[C], parts: &[Vec<C>], inner: &[(Vec<C>, std::ops::Range<usize>, Mark)]) -> Vec<bool> {
++        let texts: Vec<bool> = parts.iter().map(|p| p.iter().any(|c| matches!(c, C::GlyphRun(_)))).collect();
++        if inner.is_empty() || !texts.contains(&true) || !texts.contains(&false) { return texts; }
++        let draws = |p: &[C]| p.iter().any(|c| !matches!(c, C::PushLayer(_) | C::PushClipLayer(_) | C::PushMaskLayer(_) | C::PopLayer));
++        let bounds: Vec<Option<Rect>> = parts.iter().map(|p| if draws(p) { self.bounds(p) } else { Some(Rect::ZERO) }).collect();
++        let between: Vec<Option<Rect>> = inner.iter().map(|(_, r, _)| self.bounds(&cmds[r.clone()])).collect();
++        // (the bounds have two pixels of room on each side)
++        let apart = |a: Rect, b: Rect| { let o = a.inflate(-2.0, -2.0).intersect(b.inflate(-2.0, -2.0)); o.width() <= 0.0 || o.height() <= 0.0 };
++        let mut group: Vec<usize> = (0..parts.len()).collect();
++        let mut whole = bounds.clone();
++        for k in 1..parts.len() {
++            let Some(own) = bounds[k] else { continue };
++            for j in (0..k).rev() {
++                if between[j].is_none_or(|b| !apart(own, b)) { break; }
++                let g = group[j];
++                let Some(there) = whole[g] else { break };
++                if there.is_zero_area() { continue; }
++                let both = own.union(there);
++                if both.area() - own.area() - there.area() <= 10000.0 { group[k] = g; whole[g] = Some(both); break; }
++                if !apart(own, there) { break; }
++            }
++        }
++        (0..parts.len()).map(|k| (0..parts.len()).any(|j| group[j] == group[k] && texts[j])).collect()
++    }
++
++    fn raster_part(&mut self, commands: Vec<C>, (at, rx, ry): (Affine, f64, f64), bare: bool, tolerance: f64) {
++        // from the screen to the pixels of the layer's picture
++        let to = Affine::scale_non_uniform(rx, ry) * at.inverse();
++        let mut layer = Scene { tolerance, commands: vec![] };
++        Scene { tolerance, commands }.replay(&mut layer, to);
++        crate::kept::settle(&mut layer.commands);
++        let content = self.bounds(&layer.commands);
++        // what can be seen on the screen, or all of it when that is no more than a screen: so it is the same picture
++        // while the layer moves (what is seen goes by large steps for that)
++        let size = self.inner.base_layer_size();
++        let view = to.transform_rect_bbox(Rect::new(-4.0, -4.0, f64::from(size.width) + 4.0, f64::from(size.height) + 4.0));
++        let r = content.map_or(view, |c| c.intersect(view));
++        if !r.is_finite() || r.width() <= 0.0 || r.height() <= 0.0 { return; }
++        let r = match content {
++            Some(c) if c.area() <= f64::from(size.width) * f64::from(size.height) => c,
++            c => {
++                let step = |v: f64, up: bool| { let v = v / 256.0; (if up { v.ceil() } else { v.floor() }) * 256.0 };
++                let v = Rect::new(step(view.x0, false), step(view.y0, false), step(view.x1, true), step(view.y1, true));
++                c.map_or(v, |c| c.intersect(v))
++            }
++        };
++        let (x, y) = ((r.x0 / 16.0).floor() * 16.0, (r.y0 / 16.0).floor() * 16.0);
++        let w = ((r.x1 / 16.0).ceil() * 16.0 - x) as i32;
++        let h = ((r.y1 / 16.0).ceil() * 16.0 - y) as i32;
++        // a layer shrunk so far that what is seen of it is larger than any picture kept here (Chromium cuts its own
++        // into tiles): drawn as it is, all of it
++        if w > 8192 || h > 8192 {
++            return Scene { tolerance, commands: layer.commands }.replay(self, to.inverse());
++        }
++        // one picture and nothing else, not even a clip: Chromium takes its own pixels for the layer's and samples it
++        // once (what is left here to pass over is the picture's own clip and the element's own opacity)
++        let passed = |c: &C| match c { C::PushClipLayer(_) | C::PopLayer => true, C::PushLayer(l) => !crate::kept::marked(c) && l.blend == Default::default() && l.filter.is_none() && l.backdrop_filter.is_none(), _ => false };
++        let single = layer.commands.iter().filter(|c| !passed(c)).collect::<Vec<_>>();
++        if let ([C::Fill(f)], true) = (&single[..], bare) {
++            if matches!(f.brush, anyrender::Paint::Image(_)) { return Scene { tolerance, commands: layer.commands }.replay(self, to.inverse()); }
++        }
++        let place = IRect::from_xywh(x as i32, y as i32, w, h);
++        let kept = self.cache.kept.layer_picture(&layer.commands, place);
++        let picture = match kept {
++            Some(p) => p,
++            None => {
++                let Some(p) = self.make_layer(&layer, place) else { return };
++                self.cache.kept.keep_layer(layer.commands, place, p.clone());
++                p
++            }
++        };
++        let Some((image, used)) = picture else { return };
++        self.inner.save();
++        let m = at * Affine::scale_non_uniform(1.0 / rx, 1.0 / ry) * Affine::translate((f64::from(used.left), f64::from(used.top)));
++        self.inner.set_matrix(&crate::scene::sk_kurbo::m44_from_affine(m));
++        let all = skia_safe::Rect::from_iwh(used.width(), used.height());
++        let brush = crate::sampler::Brush { image: image.clone(), at: *skia_safe::Matrix::i(), repeat: false, alpha: 1.0 };
++        // (Chromium's compositor samples a turned picture with the finer sampler)
++        let turned = m.as_coeffs()[1].abs() > 1e-6 || m.as_coeffs()[2].abs() > 1e-6;
++        if turned || !crate::sampler::draw(self.inner, &brush, all, true, |c| { c.clip_rect(all, ClipOp::Intersect, true); }) {
++            let mut paint = skia_safe::Paint::default();
++            paint.set_anti_alias(true);
++            self.inner.draw_image_rect_with_sampling_options(&image, Some((&all, skia_safe::canvas::SrcRectConstraint::Strict)), all,
++                skia_safe::SamplingOptions::new(skia_safe::FilterMode::Linear, skia_safe::MipmapMode::None), &paint);
++        }
++        self.inner.restore();
++    }
++
++    /// The pixels `place` of a layer, as far as something is drawn in them (`Some(None)`: nowhere).
++    fn make_layer(&mut self, layer: &Scene, place: IRect) -> Option<Option<(skia_safe::Image, IRect)>> {
++        let info = skia_safe::ImageInfo::new_n32_premul((place.width(), place.height()), self.inner.image_info().color_space());
++        let mut surface = self.inner.new_surface(&info, None)?;
++        let mut moved = Scene { tolerance: layer.tolerance, commands: vec![] };
++        layer.replay(&mut moved, Affine::translate((-f64::from(place.left), -f64::from(place.top))));
++        // (a surface of its own: its corner is not the frame's)
++        crate::kept::with_origin((0, 0), || {
++            let mut painter = SkiaScenePainter { inner: surface.canvas(), cache: &mut *self.cache, base_color: self.base_color, layer_queue: Default::default() };
++            painter.layer_queue = painter.measure(&moved.commands, false).0.into();
++            moved.replay(&mut painter, Affine::IDENTITY);
++        });
++        // the picture is no larger than what is in it, as a layer of Chromium's is: at its edges the last pixel is
++        // repeated, not blended with nothing
++        let Some(used) = surface.peek_pixels().and_then(|p| used_pixels(p.bytes()?, p.row_bytes(), place.width() as usize)) else { return Some(None) };
++        let image = surface.image_snapshot_with_bounds(used)?;
++        Some(Some((image, used.with_offset((place.left, place.top)))))
++    }
++
++    /// What all of it covers (`None`: anywhere).
++    fn bounds(&mut self, commands: &[C]) -> Bounds { self.measure(commands, true).1 }
++
++    /// For each `PushLayer` in order, the device pixels its layer has to hold.
++    /// Also what all of it covers (`None`: anywhere), if that is asked for: what is in no layer is looked at only then,
++    /// and on most pages that is nearly everything.
++    fn measure(&mut self, commands: &[C], all: bool) -> (Vec<Room>, Bounds) {
++        // what is open: what is drawn in it so far, and for a `PushLayer` its place in `out`
++        enum Open<'a> { Layer(usize, &'a LayerCommand, Bounds), Clip, Mask(Bounds) }
++        let mut out: Vec<Room> = vec![];
++        // (the first entry takes what is drawn outside every layer)
++        let mut open: Vec<Open> = vec![Open::Mask(Some(Rect::ZERO))];
++        // adds to the innermost layer; what is drawn in a mask takes pixels away, it adds none
++        fn add(open: &mut [Open<'_>], b: Bounds) {
++            for o in open.iter_mut().rev() {
++                match o { Open::Layer(_, _, have) | Open::Mask(have) => { *have = join(*have, b); return; } Open::Clip => {} }
++            }
++        }
++        // how many layers and masks are open
++        let mut inside = 0;
++        for cmd in commands {
++            if !all && inside == 0 && matches!(cmd, C::Fill(_) | C::Stroke(_) | C::BoxShadow(_) | C::GlyphRun(_)) { continue; }
++            match cmd {
++                C::PushLayer(l) => { inside += 1; open.push(Open::Layer(out.len(), l, Some(Rect::ZERO))); out.push(Room::default()); }
++                C::PushClipLayer(_) => open.push(Open::Clip),
++                C::PushMaskLayer(_) => { inside += 1; open.push(Open::Mask(Some(Rect::ZERO))); }
++                C::PopLayer => {
++                    let last = open.pop();
++                    // (a part of a page can close more than it opens: what is left empty was the first entry)
++                    if !open.is_empty() && matches!(last, Some(Open::Layer(..) | Open::Mask(_))) { inside -= 1; }
++                    let Some(Open::Layer(i, l, content)) = last else { continue };
++                    // a projection (blitz-paint's mark for a 3D transform) is not a layer
++                    let projection = matches!(l.clip.elements().get(1), Some(kurbo::PathEl::LineTo(p)) if p.y < -1e200 && p.y != RASTER);
++                    // what the layer adds to the one around it
++                    let mut shows = content;
++                    if l.backdrop_filter.is_some() || l.blend.compose != peniko::Compose::SrcOver || projection {
++                        shows = None;
++                    } else if let Some(f) = &l.filter {
++                        // a blur or a shadow reaches past its picture; other filters may draw where there is nothing
++                        let reach = f.nodes().iter().try_fold(Rect::ZERO, |r, n| match &n.effect {
++                            FilterEffect::GaussianBlur(_) | FilterEffect::DropShadow(_) => {
++                                let e = n.effect.expansion_rect();
++                                Some(Rect::new(r.x0 + e.x0.min(0.0), r.y0 + e.y0.min(0.0), r.x1 + e.x1.max(0.0), r.y1 + e.y1.max(0.0)))
++                            }
++                            // a change of colour that leaves what is clear as it is
++                            FilterEffect::ColorMatrix(m) if m.0[19] <= 0.0 => Some(r),
++                            FilterEffect::ComponentTransfer(t) if matches!(t.alpha_function, anyrender::filters::component_transfer::TransferFunction::Identity) => Some(r),
++                            _ => None,
++                        });
++                        shows = reach.zip(content).and_then(|(r, c)| {
++                            if c.is_zero_area() { return Some(c); }
++                            // the reach is in the layer's own units: it goes through the transform without its shift,
++                            // and Skia's blur of three boxes goes a little past three sigma
++                            let s = l.transform.with_translation(kurbo::Vec2::ZERO).transform_rect_bbox(r);
++                            let (gx, gy) = (s.width() * 0.1 + 4.0, s.height() * 0.1 + 4.0);
++                            Some(Rect::new(c.x0 + s.x0 - gx, c.y0 + s.y0 - gy, c.x1 + s.x1 + gx, c.y1 + s.y1 + gy))
++                        });
++                    }
++                    // (whole multiples of 16, so dithering and sampling fall where they did)
++                    out[i].drawn = content;
++                    out[i].shows = shows.map(|r| IRect::new(
++                        (r.x0 / 16.0).floor() as i32 * 16, (r.y0 / 16.0).floor() as i32 * 16,
++                        (r.x1 / 16.0).ceil() as i32 * 16, (r.y1 / 16.0).ceil() as i32 * 16));
++                    add(&mut open, shows);
++                }
++                C::Fill(f) => add(&mut open, placed(f.transform, f.shape.bounding_box())),
++                C::Stroke(s) => {
++                    let w = s.style.width * s.style.miter_limit.max(1.5);
++                    add(&mut open, placed(s.transform, s.shape.bounding_box().inflate(w, w)));
++                }
++                C::BoxShadow(s) => {
++                    let grow = s.spread.abs() + 3.0 * s.std_dev.abs() + 2.0;
++                    let at = s.box_shape.rect + s.offset;
++                    add(&mut open, placed(s.transform, s.box_shape.rect.union(at.inflate(grow, grow))));
++                }
++                C::GlyphRun(g) => {
++                    let b = self.glyph_bounds(g);
++                    add(&mut open, b);
++                }
++            }
++        }
++        let all = match open.first() { Some(Open::Mask(b)) => *b, _ => None };
++        (out, all)
++    }
++
++    /// `replay_bounded` of a single draw, clipped to these device rows and, if given, columns.
++    pub fn replay_clipped(&mut self, scene: &Scene, columns: Option<(i32, i32)>, top: i32, bottom: i32) {
++        let (left, right) = columns.unwrap_or((-(1 << 20), 1 << 20));
++        self.inner.save();
++        self.inner.reset_matrix();
++        self.inner.clip_irect(IRect::new(left, top, right, bottom), ClipOp::Intersect);
++        self.replay_bounded(scene);
++        self.inner.restore();
++    }
++
++    /// The device pixels `commands` (whole layers) draw, or `None` for anywhere.
++    pub fn drawn_bounds(&mut self, commands: &[C]) -> Option<Rect> {
++        self.bounds(commands)
++    }
++
++    fn glyph_bounds(&mut self, g: &anyrender::recording::GlyphRunCommand) -> Bounds {
++        let font = self.get_or_cache_font(&g.font_data, &g.normalized_coords, g.font_size, g.pixel_snap.hints())?;
++        let ids: Vec<GlyphId> = g.glyphs.iter().map(|x| x.id as GlyphId).collect();
++        let mut rects = vec![skia_safe::Rect::default(); ids.len()];
++        font.get_bounds(&ids, &mut rects, None);
++        // room for hinting, a made-up bold and the width of an outline
++        let mut grow = 2.0 + f64::from(g.font_size) * 0.1;
++        if let peniko::Style::Stroke(s) = &g.style { grow += s.width * s.miter_limit.max(1.5); }
++        let mut all = Rect::ZERO;
++        for (glyph, r) in g.glyphs.iter().zip(&rects) {
++            let mut r = Rect::new(r.left.into(), r.top.into(), r.right.into(), r.bottom.into()).inflate(grow, grow);
++            if let Some(gt) = g.glyph_transform { r = gt.transform_rect_bbox(r); }
++            r = r + kurbo::Vec2::new(glyph.x.into(), glyph.y.into());
++            all = if all.is_zero_area() { r } else { all.union(r) };
++        }
++        if all.is_zero_area() { Some(all) } else { placed(g.transform, all) }
++    }
++
++    /// Called by `push_layer` between its `save` and its transform, with what `replay_bounded` found for it.
++    pub(crate) fn clip_to_bounds(&mut self, bounds: Option<IRect>) {
++        if let Some(b) = bounds {
++            let (x, y) = crate::kept::origin();
++            self.inner.reset_matrix();
++            self.inner.clip_irect(b.with_offset((-x, -y)), ClipOp::Intersect);
++        }
++    }
++}
+diff -ruN a/vendor/anyrender_skia/src/covered.rs b/vendor/anyrender_skia/src/covered.rs
+--- a/vendor/anyrender_skia/src/covered.rs
++++ b/vendor/anyrender_skia/src/covered.rs
+@@ -0,0 +1,58 @@
++//! mnext: the part of an outer box shadow that its own box is painted over right afterwards. Nobody sees it, and it is
++//! most of the shadow of a large box.
++
++use anyrender::{BoxShadowKind, Paint};
++use anyrender::recording::RenderCommand as C;
++use kurbo::{Point, Rect, Shape};
++use skia_safe::{IRect, Matrix};
++
++/// The largest simple rectangle of the box of the shadow at `cmds[i]` that the box's own fill replaces, read from the
++/// commands themselves: after the shadow come only other shadows of the same box and then, in the same layer and under
++/// the same clips, one fill of the same place with one opaque colour. What is done with that layer (opacity, blending,
++/// a filter, a mask) then sees the same pixels.
++pub(crate) fn covered(cmds: &[C], i: usize) -> Option<Rect> {
++    let Some(C::BoxShadow(s)) = cmds.get(i) else { return None };
++    if s.kind != BoxShadowKind::OutsetUnclipped { return None; }
++    let next = cmds[i + 1..].iter().find(|c| !matches!(c, C::BoxShadow(o) if o.transform == s.transform && o.box_shape == s.box_shape))?;
++    let C::Fill(f) = next else { return None };
++    let solid = matches!(&f.brush, Paint::Solid(c) if c.components[3] >= 1.0);
++    let (b, r) = (s.box_shape.rect, s.box_shape.radii);
++    let at = f.shape.bounding_box();
++    let same = [at.x0 - b.x0, at.y0 - b.y0, at.x1 - b.x1, at.y1 - b.y1].iter().all(|d| d.abs() < 1e-3);
++    if !solid || f.transform != s.transform || !same { return None; }
++    // inside the round corners: a quarter of an ellipse is 0.293 of its radii away from the corner at its middle
++    let round = |f: fn(&kurbo::Vec2) -> f64| [r.top_left, r.top_right, r.bottom_right, r.bottom_left].iter().map(|v| f(&kurbo::Vec2::new(v.x, v.y))).fold(0.0, f64::max) * 0.3;
++    let inner = b.inflate(-round(|v| v.x), -round(|v| v.y));
++    let corners = [(inner.x0, inner.y0), (inner.x1, inner.y0), (inner.x1, inner.y1), (inner.x0, inner.y1)];
++    // (just inside: a corner of a box without round ones is on its edge)
++    let middle = inner.center();
++    (inner.width() > 0.0 && inner.height() > 0.0 && corners.iter().all(|c| f.shape.contains(Point::from(*c).lerp(middle, 1e-4)))).then_some(inner)
++}
++
++/// The whole pixels of the canvas that are well inside `r`, as one rectangle: clear of its edge, which the fill covers
++/// in part. Of a box that lies too slanted there is none.
++pub(crate) fn inside(m: &Matrix, r: Rect) -> Option<IRect> {
++    let q = on_canvas(m, skia_safe::Rect::new(r.x0 as f32, r.y0 as f32, r.x1 as f32, r.y1 as f32))?;
++    if q.iter().any(|p| p.x.abs().max(p.y.abs()) > 1e6) { return None; }
++    let (mut x, mut y) = (q.map(|p| p.x), q.map(|p| p.y));
++    x.sort_by(f32::total_cmp);
++    y.sort_by(f32::total_cmp);
++    let r = IRect::new(x[1].ceil() as i32 + 3, y[1].ceil() as i32 + 3, x[2].floor() as i32 - 3, y[2].floor() as i32 - 3);
++    if r.width() < 32 || r.height() < 32 { return None; }
++    // at least two pixels from every side of the box, and on the same side of all of them
++    let far = |x: i32, y: i32| (0..4).map(move |i| {
++        let (a, b) = (q[i], q[(i + 1) % 4]);
++        let (dx, dy) = (b.x - a.x, b.y - a.y);
++        (dx * (y as f32 - a.y) - dy * (x as f32 - a.x)) / dx.hypot(dy)
++    });
++    let all = || [(r.left, r.top), (r.right, r.top), (r.right, r.bottom), (r.left, r.bottom)].into_iter().flat_map(|(x, y)| far(x, y));
++    (all().all(|d| d >= 2.0) || all().all(|d| d <= -2.0)).then_some(r)
++}
++
++/// Where the corners of a rectangle are on the canvas, in order round it, unless some of it is behind the viewer.
++pub(crate) fn on_canvas(m: &Matrix, r: skia_safe::Rect) -> Option<[skia_safe::Point; 4]> {
++    let corners = [(r.left, r.top), (r.right, r.top), (r.right, r.bottom), (r.left, r.bottom)].map(skia_safe::Point::from);
++    let v = [m.scale_x(), m.skew_x(), m.translate_x(), m.skew_y(), m.scale_y(), m.translate_y(), m.persp_x(), m.persp_y(), m[8]];
++    let to = corners.map(|p| { let w = v[6] * p.x + v[7] * p.y + v[8]; ((v[0] * p.x + v[1] * p.y + v[2]) / w, (v[3] * p.x + v[4] * p.y + v[5]) / w, w) });
++    to.iter().all(|p| p.2 > 1e-3 && p.0.is_finite() && p.1.is_finite()).then(|| to.map(|p| skia_safe::Point::new(p.0, p.1)))
++}
+diff -ruN a/vendor/anyrender_skia/src/filter_once.rs b/vendor/anyrender_skia/src/filter_once.rs
+--- a/vendor/anyrender_skia/src/filter_once.rs
++++ b/vendor/anyrender_skia/src/filter_once.rs
+@@ -0,0 +1,512 @@
++//! Filter graphs that use a blur more than once, worked out on the pixels of their layer.
++//!
++//! Skia asks each use of a result for its own area, so a blur that three others read is made three times, and what
++//! that blur reads as often again. Here every result is made once. Most of such a graph (the "goo" of blur, contrast
++//! and light) also needs only the transparency of what it blurs, which is a quarter of the pixels' bytes.
++use std::rc::Rc;
++
++use anyrender::filters::{
++    FilterColorSpace, FilterEffect, FilterId, FilterInput, FilterSource, composite::CompositeOperator,
++};
++use kurbo::{Affine, Rect};
++
++use anyrender::Filter;
++
++/// What is known of a result: a value for each pixel, of which some need no pixels of their own.
++#[derive(Clone)]
++enum Value {
++    /// The alpha alone; nobody asked for the colour.
++    Alpha(Rc<Vec<u8>>),
++    /// Premultiplied, as the layer has it.
++    Color(Rc<Vec<u32>>),
++    /// A colour for each value of a plane, read this many pixels to the left and above.
++    Table { of: Rc<Vec<u8>>, dx: i32, dy: i32, table: Rc<[[f32; 4]; 256]> },
++}
++
++/// The part of a filter that is worked out here: the results up to `last`, on a layer drawn with `at`.
++pub(crate) struct Once {
++    filter: std::sync::Arc<Filter>,
++    last: usize,
++    scale: f64,
++    shift: (f64, f64),
++    /// For each result, whether its colour is asked for.
++    colored: Vec<bool>,
++    /// Where nothing is drawn all that is blurred and shown is transparent.
++    clear: bool,
++    /// How far from what is drawn a result can reach.
++    reach: f64,
++    /// What the filter itself reads of the layer, if the layer is larger.
++    shown: Option<Rect>,
++}
++
++struct Area {
++    w: usize,
++    h: usize,
++    /// Whether a pixel starts with its red, not its blue.
++    red: bool,
++}
++
++fn input_of(input: &Option<FilterInput>, id: usize) -> Option<FilterInput> {
++    Some(match input {
++        None if id == 0 => FilterInput::Source(FilterSource::SourceGraphic),
++        None => FilterInput::Result(FilterId(id as u16 - 1)),
++        Some(i) => i.clone(),
++    })
++}
++
++/// Skia moves a picture by whole pixels.
++fn whole(v: f64) -> i32 { (v as f32 + 0.5).floor() as i32 }
++
++impl Once {
++    /// Whether this filter gains from it and can be done, and up to which result.
++    pub(crate) fn new(filter: &std::sync::Arc<Filter>, transform: Affine) -> Option<Self> {
++        let nodes = filter.nodes();
++        let c = transform.as_coeffs();
++        let scale = c[0];
++        if nodes.len() < 3 || scale <= 0.0 || (c[3] - scale).abs() > 1e-6 * scale || c[1].abs() > 1e-9 || c[2].abs() > 1e-9 {
++            return None;
++        }
++        let region = nodes[0].region;
++        let two = |i: usize| matches!(nodes[i].effect, FilterEffect::Composite(_) | FilterEffect::Blend(_) | FilterEffect::DisplacementMap(_));
++        let inputs = |i: usize| {
++            let n = &nodes[i];
++            let first = input_of(&n.inputs.primary, i);
++            let second = if two(i) { input_of(&n.inputs.secondary, i) } else { None };
++            [first, second]
++        };
++        let known = |i: usize| {
++            let n = &nodes[i];
++            n.region == region && n.subregion == region && n.color_space == FilterColorSpace::Srgb
++                && inputs(i).iter().flatten().all(|i| matches!(i, FilterInput::Result(_) | FilterInput::Source(FilterSource::SourceAlpha | FilterSource::SourceGraphic)))
++                && match &n.effect {
++                    FilterEffect::GaussianBlur(b) => {
++                        let s = f64::from(b.std_deviation_x) * scale;
++                        b.std_deviation_x == b.std_deviation_y && (2.0..100.0).contains(&s)
++                    }
++                    FilterEffect::ColorMatrix(_) | FilterEffect::Offset(_) => true,
++                    FilterEffect::Composite(o) => matches!(o, CompositeOperator::Over | CompositeOperator::In | CompositeOperator::Arithmetic(_)),
++                    _ => false,
++                }
++        };
++        let count = (0..nodes.len()).take_while(|i| known(*i)).count();
++        // the last result that all after it can start from
++        let output = filter.output().0 as usize;
++        let last = (0..count).rev().find(|z| {
++            *z == output || (output > *z && (z + 1..=output).all(|i| match &nodes[i].effect {
++                FilterEffect::Turbulence(_) => true,
++                // (it moves pixels: of nothing it makes nothing)
++                FilterEffect::DisplacementMap(_) => i == output && inputs(i)[0] == Some(FilterInput::Result(FilterId(*z as u16)))
++                    && matches!(&inputs(i)[1], Some(FilterInput::Result(r)) if r.0 as usize > *z),
++                _ => false,
++            }))
++        })?;
++        // which colours are asked for, from the end
++        let mut colored = vec![false; last + 1];
++        colored[last] = true;
++        let mut uses = vec![0; last + 1];
++        for i in (0..=last).rev() {
++            let color = colored[i];
++            let mut ask = |input: &Option<FilterInput>, color: bool| if let Some(FilterInput::Result(r)) = input {
++                colored[r.0 as usize] |= color;
++                uses[r.0 as usize] += 1;
++            };
++            let [first, second] = inputs(i);
++            match &nodes[i].effect {
++                FilterEffect::ColorMatrix(m) => {
++                    let rows = if color { 0..4 } else { 3..4 };
++                    if rows.clone().any(|r| m.0[r * 5..r * 5 + 3].iter().any(|v| *v != 0.0)) { return None; }
++                    ask(&first, false);
++                }
++                FilterEffect::GaussianBlur(_) => { if color { return None; } ask(&first, false); }
++                FilterEffect::Offset(_) => ask(&first, color),
++                FilterEffect::Composite(CompositeOperator::In) => { ask(&first, color); ask(&second, false); }
++                FilterEffect::Composite(CompositeOperator::Over) => { ask(&first, color); ask(&second, color); }
++                FilterEffect::Composite(_) => { if color { return None; } ask(&first, false); ask(&second, false); }
++                _ => return None,
++            }
++        }
++        // does any blur, or anything a blur reads, have more than one reader?
++        let mut under = vec![false; last + 1];
++        let mut twice = false;
++        for i in 0..=last {
++            let before = inputs(i).iter().flatten().any(|n| matches!(n, FilterInput::Result(r) if under[r.0 as usize]));
++            under[i] = before || matches!(nodes[i].effect, FilterEffect::GaussianBlur(_));
++            twice |= under[i] && uses[i] > 1;
++        }
++        if !twice { return None; }
++        let reach = nodes[..=last].iter().map(|n| match &n.effect {
++            FilterEffect::GaussianBlur(b) => 3.0 * f64::from(b.std_deviation_x) * scale + 6.0,
++            FilterEffect::Offset(v) => v.x.abs().max(v.y.abs()) * scale + 1.0,
++            _ => 0.0,
++        }).sum();
++        let mut once = Self { filter: filter.clone(), last, scale, shift: (c[4], c[5]), colored, clear: false, reach, shown: None };
++        // what comes of a pixel where nothing is drawn
++        let values = once.results(&Area { w: 1, h: 1, red: true }, &[0]);
++        let nothing = |v: &Value| match v { Value::Alpha(a) => a[0] == 0, Value::Color(c) => c[0] == 0, Value::Table { table, .. } => table[0] == [0.0; 4] };
++        once.clear = nothing(&values[last]) && (0..=last).all(|i| {
++            !matches!(nodes[i].effect, FilterEffect::GaussianBlur(_) | FilterEffect::Offset(_))
++                || match &inputs(i)[0] { Some(FilterInput::Result(r)) => nothing(&values[r.0 as usize]), _ => true }
++        });
++        // (a filter that fills its region has to know where the region ends to the pixel)
++        once.clear.then_some(once)
++    }
++
++    /// What is left for Skia to do, on the result of this.
++    pub(crate) fn rest(&self) -> Option<Filter> {
++        let nodes = self.filter.nodes();
++        let output = self.filter.output().0 as usize;
++        if output == self.last { return None; }
++        let mut rest = Filter::new(nodes[0].region);
++        let map = |input: &Option<FilterInput>, i: usize| match input_of(input, i) {
++            Some(FilterInput::Result(r)) if r.0 as usize > self.last => Some(FilterInput::Result(FilterId(r.0 - self.last as u16 - 1))),
++            _ => Some(FilterInput::Source(FilterSource::SourceGraphic)),
++        };
++        for i in self.last + 1..=output {
++            let mut n = nodes[i].clone();
++            n.inputs.primary = map(&n.inputs.primary, i);
++            n.inputs.secondary = map(&n.inputs.secondary, i);
++            rest.add_node(n);
++        }
++        Some(rest)
++    }
++
++    /// What of `drawn` can be seen in a layer that shows `layer`: all of it has to be in the layer.
++    pub(crate) fn needs(&self, drawn: Rect, layer: Rect) -> Rect {
++        let seen = drawn.intersect(self.region()).intersect(layer.inflate(self.reach, self.reach));
++        if seen.is_zero_area() { layer } else { seen.union(layer).expand() }
++    }
++
++    /// `filter` (or the picture itself), reading as far as `needs` where it would read only `layer`: two pixels in the
++    /// corners of what is `seen` are said to come from the corners of `needs`, which `run` leaves empty.
++    pub(crate) fn reading(&mut self, filter: Option<skia_safe::ImageFilter>, needs: Rect, layer: Rect, seen: Rect) -> Option<skia_safe::ImageFilter> {
++        use skia_safe::image_filters::{crop, merge, offset};
++        let local = |x: f64, y: f64| (((x - self.shift.0) / self.scale) as f32, ((y - self.shift.1) / self.scale) as f32);
++        let one = (1.0 / self.scale) as f32;
++        let corner = |x: f64, y: f64, dx: f64, dy: f64| {
++            let (l, t) = local(x, y);
++            crop(skia_safe::Rect::from_xywh(l, t, one, one), None, offset(((dx / self.scale) as f32, (dy / self.scale) as f32), None, None))
++        };
++        let mut parts = vec![filter];
++        if needs.x0 < layer.x0 || needs.y0 < layer.y0 {
++            parts.push(corner(seen.x0, seen.y0, seen.x0 - needs.x0, seen.y0 - needs.y0));
++        }
++        if needs.x1 > layer.x1 || needs.y1 > layer.y1 {
++            parts.push(corner(seen.x1 - 1.0, seen.y1 - 1.0, seen.x1 - needs.x1, seen.y1 - needs.y1));
++        }
++        self.shown = Some(layer);
++        merge(parts, None)
++    }
++
++    fn region(&self) -> Rect {
++        let r = self.filter.nodes()[0].region;
++        let (s, t) = (self.scale, self.shift);
++        Rect::new(r.x0 * s + t.0, r.y0 * s + t.1, r.x1 * s + t.0, r.y1 * s + t.1)
++    }
++
++    /// Replaces the layer's pixels (whose corner is at `origin`) by what the filter makes of them.
++    pub(crate) fn run(&self, bytes: &mut [u8], row: usize, (w, h): (usize, usize), origin: (i32, i32), red: bool) {
++        let r = self.region();
++        let (x0, y0) = ((r.x0.round() as i32 - origin.0).clamp(0, w as i32) as usize, (r.y0.round() as i32 - origin.1).clamp(0, h as i32) as usize);
++        let (x1, y1) = ((r.x1.round() as i32 - origin.0).clamp(0, w as i32) as usize, (r.y1.round() as i32 - origin.1).clamp(0, h as i32) as usize);
++        let line = |y: usize| y * row..y * row + w * 4;
++        // the source is cut to the filter's region
++        for y in 0..h {
++            let l = &mut bytes[line(y)];
++            if y < y0 || y >= y1 { l.fill(0); } else { l[..x0 * 4].fill(0); l[x1.max(x0) * 4..].fill(0); }
++        }
++        let Some(used) = used(bytes, row, (x0, y0, x1, y1)) else { return };
++        let reach = self.reach.ceil() as usize;
++        let (ax, ay) = (used.0.saturating_sub(reach).max(x0), used.1.saturating_sub(reach).max(y0));
++        let (bx, by) = ((used.2 + reach).min(x1), (used.3 + reach).min(y1));
++        let area = Area { w: bx - ax, h: by - ay, red };
++        let mut source = vec![0u32; area.w * area.h];
++        for (y, to) in source.chunks_exact_mut(area.w).enumerate() {
++            let from = &bytes[line(ay + y)][ax * 4..bx * 4];
++            for (t, f) in to.iter_mut().zip(from.chunks_exact(4)) { *t = u32::from_le_bytes([f[0], f[1], f[2], f[3]]); }
++        }
++        let mut values = self.results(&area, &source);
++        let Some(last) = values.pop() else { return };
++        let last = last.color(&area);
++        for (y, from) in last.chunks_exact(area.w).enumerate() {
++            let to = &mut bytes[line(ay + y)][ax * 4..bx * 4];
++            for (t, f) in to.chunks_exact_mut(4).zip(from) { t.copy_from_slice(&f.to_le_bytes()); }
++        }
++        // (see `reading`)
++        if let Some(shown) = self.shown {
++            let hidden = |x: usize, y: usize| !shown.contains((f64::from(origin.0) + x as f64 + 0.5, f64::from(origin.1) + y as f64 + 0.5));
++            for (x, y) in (0..9).map(|i| (i % 3, i / 3)) {
++                for (x, y) in [(x, y), (w.saturating_sub(x + 1), h.saturating_sub(y + 1))] {
++                    if x < w && y < h && hidden(x, y) { bytes[y * row + x * 4..][..4].fill(0); }
++                }
++            }
++        }
++    }
++
++    fn results(&self, area: &Area, source: &[u32]) -> Vec<Value> {
++        let source_alpha: Rc<Vec<u8>> = Rc::new(source.iter().map(|p| (p >> 24) as u8).collect());
++        let mut values: Vec<Value> = Vec::with_capacity(self.last + 1);
++        for (i, n) in self.filter.nodes()[..=self.last].iter().enumerate() {
++            let get = |input: &Option<FilterInput>, color: bool| match input_of(input, i) {
++                Some(FilterInput::Result(r)) => values[r.0 as usize].clone(),
++                Some(FilterInput::Source(FilterSource::SourceGraphic)) if color => Value::Color(Rc::new(source.to_vec())),
++                _ => Value::Alpha(source_alpha.clone()),
++            };
++            let color = self.colored[i];
++            let a = get(&n.inputs.primary, color);
++            values.push(match &n.effect {
++                FilterEffect::GaussianBlur(b) => Value::Alpha(Rc::new(blur(&a.alpha(area), area, f64::from(b.std_deviation_x) * self.scale))),
++                FilterEffect::ColorMatrix(m) => {
++                    let table = |a: f32| -> [f32; 4] {
++                        let v = |r: usize| m.0[r * 5 + 3].mul_add(a, m.0[r * 5 + 4]).clamp(0.0, 1.0);
++                        let alpha = v(3);
++                        if color { [v(0) * alpha, v(1) * alpha, v(2) * alpha, alpha] } else { [0.0, 0.0, 0.0, alpha] }
++                    };
++                    let (of, dx, dy, table) = match &a {
++                        Value::Table { of, dx, dy, table: t } => (of.clone(), *dx, *dy, std::array::from_fn(|k| table(t[k][3]))),
++                        _ => (a.alpha(area), 0, 0, std::array::from_fn(|k| table(k as f32 * (1.0 / 255.0)))),
++                    };
++                    let v = Value::Table { of, dx, dy, table: Rc::new(table) };
++                    if color { v } else { Value::Alpha(v.alpha(area)) }
++                }
++                FilterEffect::Offset(v) => {
++                    let (mx, my) = (whole(v.x * self.scale), whole(v.y * self.scale));
++                    match a {
++                        Value::Table { of, dx, dy, table } => Value::Table { of, dx: dx + mx, dy: dy + my, table },
++                        Value::Alpha(p) => Value::Alpha(Rc::new(moved(&p, area, mx, my))),
++                        Value::Color(p) => Value::Color(Rc::new(moved(&p, area, mx, my))),
++                    }
++                }
++                FilterEffect::Composite(o) => {
++                    let b = get(&n.inputs.secondary, color && matches!(o, CompositeOperator::Over));
++                    match o {
++                        CompositeOperator::In if color => Value::Color(Rc::new(a.times(&b.alpha(area), area))),
++                        CompositeOperator::Over if color => {
++                            let (a, b) = (a.color(area), b.color(area));
++                            let mut out = vec![0u32; a.len()];
++                            over(&a, &b, &mut out);
++                            Value::Color(Rc::new(out))
++                        }
++                        _ => {
++                            let (a, b) = (a.alpha(area), b.alpha(area));
++                            let f = |a: f32, b: f32| match o {
++                                CompositeOperator::Arithmetic(k) => k.k1 * a * b + k.k2 * a + k.k3 * b + k.k4,
++                                CompositeOperator::Over => a + b * (1.0 - a),
++                                _ => a * b,
++                            };
++                            Value::Alpha(Rc::new(match o {
++                                // (the difference of two, as in an edge light, is a whole number already)
++                                CompositeOperator::Arithmetic(k) if (k.k1, k.k2, k.k3, k.k4) == (0.0, 1.0, -1.0, 0.0) =>
++                                    a.iter().zip(b.iter()).map(|(a, b)| a.saturating_sub(*b)).collect(),
++                                _ => a.iter().zip(b.iter()).map(|(a, b)| (f(f32::from(*a) / 255.0, f32::from(*b) / 255.0).clamp(0.0, 1.0) * 255.0).round_ties_even() as u8).collect(),
++                            }))
++                        }
++                    }
++                }
++                _ => unreachable!("not one of the effects `new` lets through"),
++            });
++        }
++        values
++    }
++}
++
++/// The part of `area` (left, top, right, bottom) of a layer that is not transparent.
++fn used(bytes: &[u8], row: usize, (x0, y0, x1, y1): (usize, usize, usize, usize)) -> Option<(usize, usize, usize, usize)> {
++    let mut out: Option<(usize, usize, usize, usize)> = None;
++    for y in y0..y1 {
++        let line = &bytes[y * row + x0 * 4..y * row + x1 * 4];
++        let some = |p: &[u8]| p[3] != 0;
++        // (a whole empty row is seen at once)
++        if line.chunks(256).all(|c| c.iter().fold(0, |a, b| a | b) == 0) { continue; }
++        let Some(first) = line.chunks_exact(4).position(some) else { continue };
++        let last = line.chunks_exact(4).rposition(some).unwrap_or(first);
++        let o = out.get_or_insert((usize::MAX, y, 0, 0));
++        *o = (o.0.min(x0 + first), o.1, o.2.max(x0 + last + 1), y + 1);
++    }
++    out
++}
++
++/// `plane` moved to the right and down, with nothing coming in.
++fn moved<T: Copy + Default>(plane: &[T], area: &Area, dx: i32, dy: i32) -> Vec<T> {
++    let mut out = vec![T::default(); plane.len()];
++    let (w, h) = (area.w as i32, area.h as i32);
++    let (x0, x1) = (dx.clamp(0, w), (w + dx).clamp(0, w));
++    if x1 <= x0 { return out; }
++    for y in dy.max(0)..(h + dy).min(h) {
++        let (to, from) = ((y * w) as usize, ((y - dy) * w) as usize);
++        let n = (x1 - x0) as usize;
++        let start = (x0 - dx) as usize;
++        out[to + x0 as usize..][..n].copy_from_slice(&plane[from + start..][..n]);
++    }
++    out
++}
++
++fn packed(v: [f32; 4], red: bool) -> u32 {
++    let b = v.map(|v| (v.clamp(0.0, 1.0) * 255.0).round_ties_even() as u8);
++    u32::from_le_bytes(if red { b } else { [b[2], b[1], b[0], b[3]] })
++}
++
++impl Value {
++    fn alpha(&self, area: &Area) -> Rc<Vec<u8>> {
++        match self {
++            Self::Alpha(a) => a.clone(),
++            Self::Color(c) => Rc::new(c.iter().map(|p| (p >> 24) as u8).collect()),
++            Self::Table { of, dx, dy, table } => {
++                let t: [u8; 256] = std::array::from_fn(|k| (table[k][3] * 255.0).round_ties_even() as u8);
++                let out: Vec<u8> = of.iter().map(|k| t[*k as usize]).collect();
++                Rc::new(if (*dx, *dy) == (0, 0) { out } else { moved(&out, area, *dx, *dy) })
++            }
++        }
++    }
++
++    fn color(&self, area: &Area) -> Rc<Vec<u32>> {
++        match self {
++            Self::Alpha(a) => Rc::new(a.iter().map(|a| u32::from(*a) << 24).collect()),
++            Self::Color(c) => c.clone(),
++            Self::Table { of, dx, dy, table } => {
++                let t: [u32; 256] = std::array::from_fn(|k| packed(table[k], area.red));
++                let out: Vec<u32> = of.iter().map(|k| t[*k as usize]).collect();
++                Rc::new(if (*dx, *dy) == (0, 0) { out } else { moved(&out, area, *dx, *dy) })
++            }
++        }
++    }
++
++    /// This, where `mask` is.
++    fn times(&self, mask: &[u8], area: &Area) -> Vec<u32> {
++        let mut out = vec![0u32; mask.len()];
++        match self {
++            Self::Table { of, dx, dy, table } => {
++                let (w, h) = (area.w as i32, area.h as i32);
++                let whole: [u32; 256] = std::array::from_fn(|k| packed(table[k], area.red));
++                for y in dy.max(&0).to_owned()..(h + dy).min(h) {
++                    for x in dx.max(&0).to_owned()..(w + dx).min(w) {
++                        let at = (y * w + x) as usize;
++                        let m = mask[at];
++                        if m == 0 { continue; }
++                        let k = of[((y - dy) * w + x - dx) as usize] as usize;
++                        out[at] = if m == 255 { whole[k] } else { let m = f32::from(m) * (1.0 / 255.0); packed(table[k].map(|v| v * m), area.red) };
++                    }
++                }
++            }
++            _ => for ((out, p), m) in out.iter_mut().zip(self.color(area).iter()).zip(mask) {
++                *out = match m { 0 => 0, 255 => *p, m => {
++                    let f = f32::from(*m) / 255.0;
++                    u32::from_le_bytes(p.to_le_bytes().map(|v| (f32::from(v) * f).round_ties_even() as u8))
++                } };
++            },
++        }
++        out
++    }
++}
++
++fn over(a: &[u32], b: &[u32], out: &mut [u32]) {
++    for ((o, a), b) in out.iter_mut().zip(a).zip(b) {
++        *o = match a >> 24 {
++            0 => *b,
++            255 => *a,
++            k => {
++                let (a, b, k) = (a.to_le_bytes(), b.to_le_bytes(), 255 - k);
++                u32::from_le_bytes(std::array::from_fn(|i| (u32::from(a[i]) + ((u32::from(b[i]) * k + 255) >> 8)).min(255) as u8))
++            }
++        };
++    }
++}
++
++/// Skia's blur of a picture without colour: three box averages one after the other, across and then down.
++fn blur(plane: &[u8], area: &Area, sigma: f64) -> Vec<u8> {
++    let window = ((sigma * 3.0 * std::f64::consts::TAU.sqrt() / 4.0 + 0.5).floor() as usize).max(1);
++    let (w, h) = (area.w, area.h);
++    let mut across = vec![0u8; w * h];
++    // rows are turned to stand beside each other, so both ways are the same work
++    const N: usize = 64;
++    let (mut a, mut b) = (vec![0u8; w * N], vec![0u8; w * N]);
++    for y in (0..h).step_by(N) {
++        let n = N.min(h - y);
++        let rows = &plane[y * w..(y + n) * w];
++        if rows.chunks(256).all(|c| c.iter().fold(0, |a, b| a | b) == 0) { continue; }
++        if n < N { a.fill(0); }
++        turn(rows, w, n, &mut a, N);
++        down(&a, &mut b, N, N, w, window);
++        turn_back(&b, N, w, &mut across[y * w..(y + n) * w], n);
++    }
++    let mut out = vec![0u8; w * h];
++    for x in (0..w).step_by(N) {
++        let n = N.min(w - x);
++        down(&across[x..], &mut out[x..], w, n, h, window);
++    }
++    out
++}
++
++/// `to[x][y] = from[y][x]` for `n` rows of `w`.
++fn turn(from: &[u8], w: usize, n: usize, to: &mut [u8], step: usize) {
++    for bx in (0..w).step_by(16) {
++        let ex = (bx + 16).min(w);
++        for y in 0..n { for x in bx..ex { to[x * step + y] = from[y * w + x]; } }
++    }
++}
++
++fn turn_back(from: &[u8], step: usize, w: usize, to: &mut [u8], n: usize) {
++    for bx in (0..w).step_by(16) {
++        let ex = (bx + 16).min(w);
++        for y in 0..n { for x in bx..ex { to[y * w + x] = from[x * step + y]; } }
++    }
++}
++
++/// The three averages down `n` (at most 64) columns of `h` pixels that are `row` bytes apart.
++fn down(from: &[u8], to: &mut [u8], row: usize, n: usize, h: usize, window: usize) {
++    #[cfg(target_arch = "x86_64")]
++    if std::arch::is_x86_feature_detected!("avx2") {
++        #[target_feature(enable = "avx2")]
++        unsafe fn wide(from: &[u8], to: &mut [u8], row: usize, n: usize, h: usize, window: usize) { down_any(from, to, row, n, h, window) }
++        // SAFETY: the processor has it
++        return unsafe { wide(from, to, row, n, h, window) };
++    }
++    down_any(from, to, row, n, h, window)
++}
++
++#[inline(always)]
++fn down_any(from: &[u8], to: &mut [u8], row: usize, n: usize, h: usize, window: usize) {
++    const N: usize = 64;
++    let odd = window % 2 == 1;
++    let pass = window - 1;
++    let border = if odd { 3 * (pass / 2) } else { 3 * (window / 2) - 1 };
++    let cube = window * window * window;
++    let divisor = if odd { cube } else { cube + window * window };
++    let factor = ((1.0 / divisor as f64) * 4294967296.0).round() as u64;
++    let half = (divisor as u32 + 1) >> 1;
++    if pass == 0 { for y in 0..h { to[y * row..][..n].copy_from_slice(&from[y * row..][..n]); } return; }
++    let last = if odd { pass } else { pass + 1 };
++    let (mut s0, mut s1, mut s2) = ([0u32; N], [0u32; N], [half; N]);
++    let mut r1 = vec![[0u32; N]; pass];
++    let mut r2 = vec![[0u32; N]; last];
++    let (mut i1, mut i2) = (0, 0);
++    // since when nothing but zeros came: once all three are empty the rest is skipped
++    let mut quiet = usize::MAX / 2;
++    for y in 0..h + border {
++        let mut x = [0u32; N];
++        let mut any = 0u8;
++        if y < h { for (x, f) in x[..n].iter_mut().zip(&from[y * row..][..n]) { *x = u32::from(*f); any |= *f; } }
++        quiet = if any == 0 { quiet + 1 } else { 0 };
++        if quiet > 3 * window + 3 {
++            if y >= border { to[(y - border) * row..][..n].fill(0); }
++            continue;
++        }
++        let mut leave = [0u32; N];
++        if y >= pass && y - pass < h { for (x, f) in leave[..n].iter_mut().zip(&from[(y - pass) * row..][..n]) { *x = u32::from(*f); } }
++        let (b1, b2) = (&mut r1[i1], &mut r2[i2]);
++        let mut out = [0u8; N];
++        for k in 0..N {
++            s0[k] += x[k];
++            s1[k] += s0[k];
++            s2[k] += s1[k];
++            out[k] = ((u64::from(s2[k]) * factor) >> 32) as u8;
++            s2[k] -= b2[k];
++            b2[k] = s1[k];
++            s1[k] -= b1[k];
++            b1[k] = s0[k];
++            s0[k] -= leave[k];
++        }
++        if y >= border { to[(y - border) * row..][..n].copy_from_slice(&out[..n]); }
++        i1 = if i1 + 1 == pass { 0 } else { i1 + 1 };
++        i2 = if i2 + 1 == last { 0 } else { i2 + 1 };
++    }
++}
+diff -ruN a/vendor/anyrender_skia/src/image_renderer.rs b/vendor/anyrender_skia/src/image_renderer.rs
+--- a/vendor/anyrender_skia/src/image_renderer.rs
++++ b/vendor/anyrender_skia/src/image_renderer.rs
+@@ -10,6 +10,21 @@
+     scene_cache: SkiaSceneCache,
+ }
+ 
++impl SkiaImageRenderer {
++    /// A painter that draws nowhere, for what only asks about a drawing (`drawn_bounds`).
++    pub fn measure<F: FnOnce(&mut SkiaScenePainter<'_>)>(&mut self, f: F) {
++        let mut surface = surfaces::raster_n32_premul((1, 1)).unwrap();
++        f(&mut SkiaScenePainter { inner: surface.canvas(), cache: &mut self.scene_cache, base_color: Color::TRANSPARENT, layer_queue: Default::default() });
++    }
++
++    /// Draws over what `buffer` already holds, without clearing it first.
++    pub fn render_over<F: FnOnce(&mut SkiaScenePainter<'_>)>(&mut self, draw_fn: F, buffer: &mut [u8]) {
++        let mut surface = surfaces::wrap_pixels(&self.image_info, &mut buffer[..], None, Some(&self.surface_props)).unwrap();
++        draw_fn(&mut SkiaScenePainter { inner: surface.canvas(), cache: &mut self.scene_cache, base_color: Color::TRANSPARENT, layer_queue: Default::default() });
++        self.scene_cache.next_gen();
++    }
++}
++
+ impl RenderContext for SkiaImageRenderer {}
+ impl ImageRenderer for SkiaImageRenderer {
+     type ScenePainter<'a>
+@@ -20,12 +35,16 @@
+     fn new(width: u32, height: u32) -> Self {
+         graphics::set_font_cache_count_limit(100);
+         graphics::set_typeface_cache_count_limit(100);
+-        graphics::set_resource_cache_total_bytes_limit(10485760);
++        // mnext: room for the tiles of patterns and the masks of shadows between frames (they are made again when
++        // pushed out; the pixels are the same either way)
++        graphics::set_resource_cache_total_bytes_limit(32 << 20);
+ 
+         Self {
+             image_info: ImageInfo::new(
+                 (width as i32, height as i32),
+-                ColorType::RGBA8888,
++                // mnext: Skia's own order (N32), as in Chromium: only for it does Skia use its older blitters, which
++                // round a translucent colour, a layer and a picture otherwise than the pipeline does
++                ColorType::BGRA8888,
+                 AlphaType::Opaque,
+                 None,
+             ),
+@@ -37,7 +56,7 @@
+     fn resize(&mut self, width: u32, height: u32) {
+         self.image_info = ImageInfo::new(
+             (width as i32, height as i32),
+-            ColorType::RGBA8888,
++            ColorType::BGRA8888,
+             AlphaType::Opaque,
+             None,
+         );
+@@ -69,6 +88,7 @@
+             inner: surface.canvas(),
+             cache: &mut self.scene_cache,
+             base_color: Color::TRANSPARENT,
++            layer_queue: Default::default(),
+         });
+         timer.record_time("render");
+ 
+@@ -96,6 +116,7 @@
+             inner: surface.canvas(),
+             cache: &mut self.scene_cache,
+             base_color: Color::TRANSPARENT,
++            layer_queue: Default::default(),
+         });
+         timer.record_time("render");
+ 
+diff -ruN a/vendor/anyrender_skia/src/kept.rs b/vendor/anyrender_skia/src/kept.rs
+--- a/vendor/anyrender_skia/src/kept.rs
++++ b/vendor/anyrender_skia/src/kept.rs
+@@ -0,0 +1,417 @@
++//! mnext: filtered layers kept between frames. A recorded scene says what is drawn in a layer, so a layer drawn with the
++//! same content as before is the same picture: the filter runs once and its picture is put down again. The layer's
++//! opacity, blending and clip are not part of the picture. It is kept from the second request: a layer that changes
++//! every frame costs only the comparison.
++
++use anyrender::PaintScene;
++use anyrender::filters::{FilterColorSpace, FilterEffect, FilterInput, FilterSource};
++use anyrender::recording::{LayerCommand, RenderCommand as C};
++use kurbo::Affine;
++use skia_safe::{Canvas, IRect, Image, ImageInfo, Paint};
++use std::cell::Cell;
++
++use crate::{SkiaScenePainter, blur};
++use crate::scene::projected;
++
++/// All kept pictures together, for one renderer (a worker has its own): seven full-HD layers.
++const BYTES: usize = 64 << 20;
++/// Drawings an entry without a picture is remembered for, and one with a picture (there are up to eight a frame).
++const AGE_SEEN: u32 = 16;
++const AGE_KEPT: u32 = 240;
++const ENTRIES: usize = 256;
++struct Entry {
++    /// From a `PushLayer` to its `PopLayer`.
++    commands: Vec<C>,
++    picture: Option<Picture>,
++    used: u32,
++}
++
++/// The bytes a picture takes.
++fn size(picture: &Option<(Image, IRect)>) -> usize { picture.as_ref().map_or(0, |p| p.0.image_info().compute_min_byte_size()) }
++
++/// A filtered layer, and the pixels of the frame it covers (none: nothing can be seen).
++#[derive(Clone)]
++struct Picture {
++    image: Option<(Image, IRect)>,
++    /// What of the layer could be seen when it was made: its clip, and the bounds of what is drawn in it.
++    seen: (IRect, Option<IRect>),
++}
++
++impl Picture {
++    fn bytes(&self) -> usize { size(&self.image) }
++}
++
++impl Entry {
++    fn bytes(&self) -> usize { self.picture.as_ref().map_or(0, Picture::bytes) }
++}
++
++/// The picture of a part of a composited layer (`bounded.rs`). It is made on the layer's own grid of whole pixels, so it
++/// is the same wherever the layer is on the screen.
++struct Layer {
++    /// What is drawn, in the pixels of the layer.
++    commands: Vec<C>,
++    /// The pixels of the layer the picture is made for.
++    at: IRect,
++    /// Those of them that have something (none: nothing to be seen).
++    picture: Option<(Image, IRect)>,
++    used: u32,
++    /// It was asked for again in a later drawing.
++    again: bool,
++}
++
++impl Layer {
++    fn bytes(&self) -> usize { size(&self.picture) }
++}
++
++#[derive(Default)]
++pub(crate) struct Kept { entries: Vec<Entry>, layers: Vec<Layer>, now: u32 }
++
++/// Parts of a pixel that places in a layer are rounded to: more than is lost in the sums, and far finer than Skia reads
++/// a place, as a hard edge right between two pixels must not fall to the other side.
++const GRID: f64 = 4294967296.0;
++
++/// Places in a layer come out of the layer's place on the screen and back: what is lost on the way must not make the
++/// same content another one. (Rounded always, kept or not, so that a frame is the same whatever came before it.)
++pub(crate) fn settle(commands: &mut [C]) {
++    let one = |t: &mut Affine| *t = Affine::new(t.as_coeffs().map(|v| { let r = (v * GRID).round() / GRID; if r.is_finite() { r + 0.0 } else { v } }));
++    for c in commands {
++        match c {
++            C::PushLayer(c) => one(&mut c.transform),
++            C::PushClipLayer(c) => one(&mut c.transform),
++            C::PushMaskLayer(c) => one(&mut c.transform),
++            C::PopLayer => {}
++            C::Stroke(c) => one(&mut c.transform),
++            C::Fill(c) => one(&mut c.transform),
++            C::GlyphRun(c) => one(&mut c.transform),
++            C::BoxShadow(c) => one(&mut c.transform),
++        }
++    }
++}
++
++impl Kept {
++    pub(crate) fn next_gen(&mut self) {
++        let now = self.now;
++        self.entries.retain(|e| now - e.used < if e.picture.is_some() { AGE_KEPT } else { AGE_SEEN });
++        // (a layer whose content changes all the time leaves nothing behind)
++        self.layers.retain(|l| now - l.used < if l.again { AGE_KEPT } else { 2 });
++        self.now += 1;
++    }
++
++    /// The kept picture of this content, `Some(None)` when there is nothing to be seen in it.
++    pub(crate) fn layer_picture(&mut self, commands: &[C], at: IRect) -> Option<Option<(Image, IRect)>> {
++        let now = self.now;
++        let l = self.layers.iter_mut().find(|l| l.at == at && l.commands == commands)?;
++        l.again |= l.used != now;
++        l.used = now;
++        Some(l.picture.clone())
++    }
++
++    pub(crate) fn keep_layer(&mut self, commands: Vec<C>, at: IRect, picture: Option<(Image, IRect)>) {
++        let l = Layer { commands, at, picture, used: self.now, again: false };
++        if self.layers.len() < ENTRIES && self.room(l.bytes()) { self.layers.push(l); }
++    }
++
++    /// The entry of the layer with this content.
++    fn layer(&mut self, commands: &[C]) -> Option<usize> {
++        let i = self.entries.iter().position(|e| same_layer(&e.commands, commands))?;
++        self.entries[i].used = self.now;
++        Some(i)
++    }
++
++    /// Makes room for `bytes`, from the pictures that were not used in this drawing: first those of layers that were
++    /// never asked for again, then the oldest.
++    fn room(&mut self, bytes: usize) -> bool {
++        let now = self.now;
++        let mut have: usize = self.entries.iter().map(Entry::bytes).sum::<usize>() + self.layers.iter().map(Layer::bytes).sum::<usize>();
++        while have + bytes > BYTES {
++            let layer = self.layers.iter().enumerate().filter(|(_, l)| l.used < now).min_by_key(|(_, l)| (l.again, l.used)).map(|(i, l)| (i, l.again, l.used));
++            let entry = self.entries.iter_mut().filter(|e| e.picture.is_some() && e.used < now).min_by_key(|e| e.used);
++            match (layer, entry) {
++                (Some((i, again, used)), e) if !again || e.as_ref().is_none_or(|e| used <= e.used) => have -= self.layers.swap_remove(i).bytes(),
++                (_, Some(old)) => { have -= old.bytes(); old.picture = None; }
++                _ => return false,
++            }
++        }
++        true
++    }
++}
++
++thread_local! {
++    /// Where the canvas being drawn on has its corner in the pixels of the frame (not 0, 0 while a picture is made).
++    static ORIGIN: Cell<(i32, i32)> = const { Cell::new((0, 0)) };
++}
++
++pub(crate) fn origin() -> (i32, i32) { ORIGIN.get() }
++
++/// Runs `f` for a canvas whose corner is at `at` in the frame.
++pub(crate) fn with_origin<T>(at: (i32, i32), f: impl FnOnce() -> T) -> T {
++    let old = ORIGIN.replace(at);
++    let r = f();
++    ORIGIN.set(old);
++    r
++}
++
++/// `m` for the canvas being drawn on.
++pub(crate) fn placed(m: skia_safe::M44) -> skia_safe::M44 {
++    match origin() {
++        (0, 0) => m,
++        (x, y) => skia_safe::M44::concat(&skia_safe::M44::translate(-x as f32, -y as f32, 0.0), &m),
++    }
++}
++
++/// Whether these draw the same layer, apart from its opacity and blending.
++fn same_layer(old: &[C], new: &[C]) -> bool {
++    let (C::PushLayer(a), C::PushLayer(b)) = (&old[0], &new[0]) else { return false };
++    old.len() == new.len() && a.transform == b.transform && a.fill == b.fill && a.clip == b.clip && a.filter == b.filter && old[1..] == new[1..]
++}
++
++/// Whether a filter looks at more than one pixel at a time or makes a picture: a change of colour alone is no more work
++/// than putting the kept picture down.
++fn costly(f: &anyrender::Filter) -> bool {
++    f.nodes().iter().any(|n| !matches!(n.effect, FilterEffect::ColorMatrix(_) | FilterEffect::ComponentTransfer(_) | FilterEffect::Flood(_) | FilterEffect::Offset(_)))
++}
++
++/// A filter that is made here: how far it blurs, in pixels of the frame, and for a shadow its offset and colour.
++struct Plain { sigma: (f32, f32), shadow: Option<((i32, i32), peniko::Color)> }
++
++/// The layer's filter when it is one blur or one shadow and nothing else.
++fn plain_blur(l: &LayerCommand) -> Option<Plain> {
++    let [node] = l.filter.as_ref()?.nodes() else { return None };
++    let c = l.transform.as_coeffs();
++    if c[1] != 0.0 || c[2] != 0.0 || node.color_space != FilterColorSpace::Srgb || !matches!(node.inputs.primary, None | Some(FilterInput::Source(FilterSource::SourceGraphic))) { return None; }
++    let (x, y, shadow) = match &node.effect {
++        FilterEffect::GaussianBlur(b) => (b.std_deviation_x, b.std_deviation_y, None),
++        FilterEffect::DropShadow(d) => {
++            let by = (f64::from(d.dx) * c[0], f64::from(d.dy) * c[3]);
++            let whole = (by.0.round(), by.1.round());
++            if (by.0 - whole.0).abs() > 1e-4 || (by.1 - whole.1).abs() > 1e-4 || whole.0.abs().max(whole.1.abs()) > 1e5 { return None; }
++            (d.std_deviation_x, d.std_deviation_y, Some(((whole.0 as i32, whole.1 as i32), d.color)))
++        }
++        _ => return None,
++    };
++    let sigma = (x * c[0].abs() as f32, y * c[3].abs() as f32);
++    (blur::fits(sigma.0) && blur::fits(sigma.1)).then_some(Plain { sigma, shadow })
++}
++
++/// Whether a layer is not turned or slanted: Skia filters one that is upright and samples it then, from where it starts.
++fn upright(t: Affine) -> bool { let c = t.as_coeffs(); c[1] == 0.0 && c[2] == 0.0 }
++
++/// A mark of blitz-paint (a projection, a raster layer) in place of a clip: such a layer is not only its content.
++pub(crate) fn marked(c: &C) -> bool {
++    matches!(c, C::PushLayer(l) if matches!(l.clip.elements().get(1), Some(kurbo::PathEl::LineTo(p)) if p.y < -1e200))
++}
++
++/// A picture that has the pixels `at` of the frame, without the clear pixels around it.
++fn trimmed((image, at): (Image, IRect)) -> Option<(Image, IRect)> {
++    // (on the graphics card: as it is)
++    let Some(pixels) = image.peek_pixels() else { return Some((image, at)) };
++    let (row, bytes) = (pixels.row_bytes(), pixels.bytes()?);
++    let used = crate::bounded::used_pixels(bytes, row, at.width() as usize)?;
++    if used == IRect::from_wh(at.width(), at.height()) { drop(pixels); return Some((image, at)); }
++    let w = used.width() as usize * 4;
++    let mut out = Vec::with_capacity(w * used.height() as usize);
++    for y in used.top..used.bottom { out.extend_from_slice(&bytes[y as usize * row + used.left as usize * 4..][..w]); }
++    let info = image.image_info().with_dimensions((used.width(), used.height()));
++    Some((skia_safe::images::raster_from_data(&info, skia_safe::Data::new_with_owner(out), w)?, used.with_offset((at.left, at.top))))
++}
++
++fn area(r: &IRect) -> i64 { i64::from(r.width().max(0)) * i64::from(r.height().max(0)) }
++
++impl SkiaScenePainter<'_> {
++    /// The commands drawn as they come, with filtered layers taken from the ones kept.
++    pub(crate) fn replay_kept(&mut self, cmds: &[C], tolerance: f64) {
++        let mut i = 0;
++        while i < cmds.len() {
++            if let C::PushLayer(l) = &cmds[i] {
++                if l.filter.as_ref().is_some_and(|f| costly(f)) && upright(l.transform) && l.backdrop_filter.is_none() && l.blend.compose == peniko::Compose::SrcOver && !marked(&cmds[i]) && !projected() {
++                    let end = crate::bounded::closing(cmds, i);
++                    if end < cmds.len() && self.kept_layer(l, &cmds[i..=end], tolerance) {
++                        i = end + 1;
++                        continue;
++                    }
++                }
++            }
++            if let Some(cover) = crate::covered::covered(cmds, i) { self.cache.cover = Some(cover); }
++            self.replay_one(&cmds[i]);
++            i += 1;
++        }
++    }
++
++    /// Draws a filtered layer from its kept picture. False: it is to be drawn as it comes.
++    fn kept_layer(&mut self, l: &LayerCommand, cmds: &[C], tolerance: f64) -> bool {
++        let found = self.cache.kept.layer(cmds);
++        if found.is_none() {
++            let k = &mut self.cache.kept;
++            if k.entries.len() < ENTRIES && !cmds.iter().any(marked) { k.entries.push(Entry { commands: cmds.to_vec(), picture: None, used: k.now }); }
++            if cmds.iter().any(marked) { return false; }
++        }
++        // what of it can be seen
++        let bounds = self.layer_queue.front().and_then(|r| r.shows);
++        self.inner.save();
++        self.layer_clip(l, bounds);
++        let o = origin();
++        let need = self.inner.device_clip_bounds().map(|r| r.with_offset(o));
++        let drawn = match need {
++            None => true,
++            Some(need) if need.is_empty() => true,
++            Some(need) => match found {
++                Some(at) => self.put_kept(l, cmds, tolerance, at, need, bounds),
++                None => match self.make(l, cmds, tolerance, need, bounds) {
++                    Some(made) => { if let Some((image, r)) = made { self.put(l, &image, r); } true }
++                    None => false,
++                },
++            },
++        };
++        self.inner.restore();
++        if drawn {
++            let skipped = cmds.iter().filter(|c| matches!(c, C::PushLayer(_))).count();
++            self.layer_queue.drain(..skipped.min(self.layer_queue.len()));
++        }
++        drawn
++    }
++
++    fn put_kept(&mut self, l: &LayerCommand, cmds: &[C], tolerance: f64, at: usize, need: IRect, bounds: Option<IRect>) -> bool {
++        let seen = (need, bounds);
++        let picture = match self.cache.kept.entries[at].picture.clone() {
++            Some(p) if p.seen == seen => p,
++            _ => {
++                self.cache.kept.entries[at].picture = None;
++                let Some(image) = self.make(l, cmds, tolerance, need, bounds) else { return false };
++                let p = Picture { image, seen };
++                if self.cache.kept.room(p.bytes()) {
++                    // (layers inside this one may have moved the entries)
++                    if let Some(at) = self.cache.kept.layer(cmds) { self.cache.kept.entries[at].picture = Some(p.clone()); }
++                }
++                p
++            }
++        };
++        if let Some((image, r)) = &picture.image { self.put(l, image, *r); }
++        true
++    }
++
++    /// The filtered layer as far as something is drawn in the pixels `need` (`Some(None)`: nowhere). A layer that is seen
++    /// for the first time is made in the same way and for the same pixels as one that is kept: a blur starts where these
++    /// do, and what Skia rounds depends on how far a picture reaches.
++    fn make(&mut self, l: &LayerCommand, cmds: &[C], tolerance: f64, need: IRect, bounds: Option<IRect>) -> Option<Option<(Image, IRect)>> {
++        let made = match self.make_blurred(l, cmds, tolerance, need, bounds) {
++            Some(made) => made,
++            None => Some((self.make_kept(l, cmds, tolerance, need)?, need)),
++        };
++        Some(made.and_then(trimmed))
++    }
++
++    /// Lays a filtered layer's picture, which covers the pixels `r` of the frame, under the clip that is set.
++    fn put(&mut self, l: &LayerCommand, image: &Image, r: IRect) {
++        let o = origin();
++        let mut paint = Paint::default();
++        paint.set_anti_alias(true);
++        paint.set_alpha_f(l.alpha);
++        paint.set_blend_mode(crate::scene::blend_mode(l.blend));
++        self.inner.reset_matrix();
++        // (through a filter that does nothing: Skia rounds the opacity and the blending of a filter's result its own way)
++        paint.set_image_filter(skia_safe::image_filters::offset((0.0, 0.0), None, None));
++        self.inner.draw_image(image, (r.left - o.0, r.top - o.1), Some(&paint));
++    }
++
++    /// The pixels `need` of a layer whose filter is only a blur, blurred here (`blur.rs`): what is drawn in it, and as
++    /// much of the frame as that covers. `Some(None)`: nothing can be seen. `None`: Skia has to do it.
++    fn make_blurred(&mut self, l: &LayerCommand, cmds: &[C], tolerance: f64, need: IRect, bounds: Option<IRect>) -> Option<Option<(Image, IRect)>> {
++        let Plain { sigma: (sx, sy), shadow } = plain_blur(l)?;
++        let (wx, wy) = (blur::window(sx), blur::window(sy));
++        let (gx, gy) = (blur::reach(wx) as i32, blur::reach(wy) as i32);
++        let mut from = need.with_outset((gx, gy));
++        if let Some((by, _)) = shadow { from = IRect::join(&from.with_offset((-by.0, -by.1)), &need); }
++        if let Some(b) = bounds { let Some(both) = IRect::intersect(&from, &b) else { return Some(None) }; from = both; }
++        if area(&from) > 1 << 25 { return None; }
++        // drawn from where Skia's own layer would start, so that sampling and dithering fall where they do there (it
++        // gives a layer with a filter one more pixel on each side). A new surface takes memory only where it is drawn on.
++        let whole = crate::scene::layer_reach(l, need)?;
++        let Some(from) = IRect::intersect(&from, &whole) else { return Some(None) };
++        if whole.width() > 1 << 14 || whole.height() > 1 << 14 { return None; }
++        let info = ImageInfo::new_n32_premul((whole.width(), whole.height()), self.inner.image_info().color_space());
++        let mut surface = self.inner.new_surface(&info, None)?;
++        let part = from.with_offset((-whole.left, -whole.top));
++        surface.canvas().clip_irect(part, None);
++        let queue = std::mem::take(&mut self.layer_queue);
++        with_origin((whole.left, whole.top), || SkiaScenePainter::new(surface.canvas(), &mut *self.cache).replay_commands(&cmds[1..cmds.len() - 1], tolerance));
++        self.layer_queue = queue;
++        let pixels = surface.peek_pixels()?;
++        let row = pixels.row_bytes();
++        let bytes = &pixels.bytes()?[part.top as usize * row + part.left as usize * 4..];
++        let bytes = &bytes[..bytes.len().min(part.height() as usize * row)];
++        let Some(used) = crate::bounded::used_pixels(bytes, row, from.width() as usize) else { return Some(None) };
++        let at = used.with_offset((from.left, from.top));
++        let mut reached = at.with_outset((gx, gy));
++        if let Some((by, _)) = shadow { reached = reached.with_offset(by); }
++        let blurred_at = IRect::intersect(&reached, &need);
++        let shown = match (shadow, blurred_at) {
++            (None, None) => return Some(None),
++            (None, r) => r,
++            (Some(_), r) => match (IRect::intersect(&at, &need), r) { (Some(a), Some(b)) => Some(IRect::join(&a, &b)), (a, b) => a.or(b) },
++        };
++        let Some(out) = shown else { return Some(None) };
++        // the filter's own region cuts its input and its result: only one that cuts nothing is made here
++        let node = &l.filter.as_ref()?.nodes()[0];
++        let inside = |r: &IRect, region: kurbo::Rect| {
++            let d = l.transform.transform_rect_bbox(region);
++            f64::from(r.left) >= d.x0 && f64::from(r.top) >= d.y0 && f64::from(r.right) <= d.x1 && f64::from(r.bottom) <= d.y1
++        };
++        if !inside(&at, node.region) || !inside(&out, node.subregion) { return None; }
++        let (w, h) = (used.width() as usize, used.height() as usize);
++        let line = |y: i32| &bytes[y as usize * row + used.left as usize * 4..][..w * 4];
++        let info = info.with_dimensions((out.width(), out.height()));
++        let place = |r: &IRect, by: (i32, i32)| ((at.left + by.0 - r.left) as isize, (at.top + by.1 - r.top) as isize, r.width() as usize, r.height() as usize);
++        let Some((by, color)) = shadow else {
++            let mut src = Vec::with_capacity(w * h * 4);
++            for y in used.top..used.bottom { src.extend_from_slice(line(y)); }
++            let blurred = blur::blur::<4>(src, w, h, place(&out, (0, 0)), (wx, wy));
++            let image = skia_safe::images::raster_from_data(&info, skia_safe::Data::new_copy(&blurred), out.width() as usize * 4)?;
++            return Some(Some((image, out)));
++        };
++        // a shadow is made of the picture's alpha alone, and the picture goes on top of it
++        let mut made = self.inner.new_surface(&info, None)?;
++        made.canvas().clear(skia_safe::Color::TRANSPARENT);
++        if let Some(r) = blurred_at {
++            let mut src = Vec::with_capacity(w * h);
++            for y in used.top..used.bottom { src.extend(line(y).as_chunks::<4>().0.iter().map(|p| p[3])); }
++            let blurred = blur::blur::<1>(src, w, h, place(&r, by), (wx, wy));
++            let black: Vec<u8> = blurred.iter().flat_map(|a| [0, 0, 0, *a]).collect();
++            let size = info.with_dimensions((r.width(), r.height()));
++            let black = skia_safe::images::raster_from_data(&size, skia_safe::Data::new_copy(&black), r.width() as usize * 4)?;
++            let mut paint = Paint::default();
++            paint.set_color_filter(skia_safe::color_filters::blend_with_color_space(crate::scene::color4f(color), None, skia_safe::BlendMode::SrcIn));
++            made.canvas().draw_image(black, (r.left - out.left, r.top - out.top), Some(&paint));
++        }
++        made.canvas().draw_image(surface.image_snapshot(), (whole.left - out.left, whole.top - out.top), None);
++        let image = made.image_snapshot();
++        Some(Some((image, out)))
++    }
++
++    /// The filtered layer alone, without its clip, opacity and blending: the pixels `r` of the frame.
++    fn make_kept(&mut self, l: &LayerCommand, cmds: &[C], tolerance: f64, r: IRect) -> Option<Image> {
++        let info = ImageInfo::new_n32_premul((r.width(), r.height()), self.inner.image_info().color_space());
++        let mut surface = self.inner.new_surface(&info, None)?;
++        surface.canvas().clear(skia_safe::Color::TRANSPARENT);
++        with_origin((r.left, r.top), || {
++            let canvas: &Canvas = surface.canvas();
++            let mut painter = SkiaScenePainter::new(canvas, &mut *self.cache);
++            painter.open_filtered(l);
++            painter.replay_commands(&cmds[1..cmds.len() - 1], tolerance);
++            canvas.restore();
++        });
++        Some(surface.image_snapshot())
++    }
++
++    fn replay_one(&mut self, cmd: &C) {
++        match cmd {
++            C::PushLayer(c) => self.push_layer(c.fill, c.blend, c.alpha, c.transform, &c.clip, c.filter.clone(), c.backdrop_filter.clone()),
++            C::PushClipLayer(c) => self.push_clip_layer(c.fill, c.transform, &c.clip),
++            C::PushMaskLayer(c) => self.push_mask_layer(c.fill, c.mode, c.transform, &c.clip),
++            C::PopLayer => self.pop_layer(),
++            C::Stroke(c) => self.stroke(&c.style, c.transform, c.brush.as_ref(), c.brush_transform, &c.shape, c.anti_aliasing),
++            C::Fill(c) => self.fill(c.fill, c.transform, c.brush.as_ref(), c.brush_transform, &c.shape, c.anti_aliasing),
++            C::GlyphRun(c) => self.draw_glyphs(&c.font_data, c.font_size, c.pixel_snap, &c.normalized_coords, c.embolden, &c.style, c.brush.as_ref(), c.brush_alpha, c.transform, c.glyph_transform, c.glyphs.iter().copied(), c.anti_aliasing),
++            C::BoxShadow(c) => self.draw_box_shadow(c.transform, &c.box_shape, c.offset, c.spread, c.std_dev, c.color, c.kind),
++        }
++    }
++}
+diff -ruN a/vendor/anyrender_skia/src/lib.rs b/vendor/anyrender_skia/src/lib.rs
+--- a/vendor/anyrender_skia/src/lib.rs
++++ b/vendor/anyrender_skia/src/lib.rs
+@@ -1,5 +1,12 @@
++mod bounded;
++mod covered;
++mod filter_once;
+ mod image_renderer;
++mod blur;
++mod kept;
++mod sampler;
+ mod scene;
++mod soft_shadow;
+ mod window_renderer;
+ 
+ // Backends
+diff -ruN a/vendor/anyrender_skia/src/sampler.rs b/vendor/anyrender_skia/src/sampler.rs
+--- a/vendor/anyrender_skia/src/sampler.rs
++++ b/vendor/anyrender_skia/src/sampler.rs
+@@ -0,0 +1,162 @@
++//! mnext: a picture that is scaled or lies between pixels, sampled as Chromium's Skia samples it. Chromium is built with Skia's
++//! older bilinear sampler (`SK_ENABLE_LEGACY_SHADERCONTEXT`, SkBitmapProcState); the Skia mnext links is not, and its
++//! pipeline is finer. The older one places a sample to 1/16 of a pixel and cuts the sum off to a whole number, so a
++//! picture there is up to 17 steps away at an edge and half a step darker all over.
++
++use skia_safe::{Contains, IRect, RoundOut, AlphaType, Canvas, ClipOp, ColorType, Data, Image, ImageInfo, Matrix, Paint, Rect, SamplingOptions};
++use std::ops::Range;
++
++/// What the paint's shader draws, noted by `set_paint_brush` for `fill` (`SkiaSceneCache::brush`): the picture, its place, whether it repeats, its alpha.
++pub(crate) struct Brush { pub image: Image, pub at: Matrix, pub repeat: bool, pub alpha: f32 }
++
++/// A row of the picture along the columns: four 16-bit channels to a pixel, 16 times as large. The columns `run` read
++/// pixels that follow each other with the same shares (`steady`): there the row is one plain sum of bytes, which the
++/// compiler makes many pixels of at a time. A picture that only moves is all such columns.
++fn along(src: &[u32], bytes: &[u8], cols: &[(u32, u32, u32)], run: &Range<usize>, out: &mut [[u16; 4]]) {
++    let wide = |p: u32| { let p = p as u64; let p = (p | p << 16) & 0x0000ffff_0000ffff; (p | p << 8) & 0x00ff00ff_00ff00ff };
++    let mut each = |of: Range<usize>| for (o, &(a, b, u)) in out[of.clone()].iter_mut().zip(&cols[of]) {
++        let v = wide(src[a as usize]) * (16 - u) as u64 + wide(src[b as usize]) * u as u64;
++        *o = [v as u16, (v >> 16) as u16, (v >> 32) as u16, (v >> 48) as u16];
++    };
++    each(0..run.start);
++    each(run.end..cols.len());
++    if run.is_empty() { return; }
++    let (a, _, u) = cols[run.start];
++    let (from, n, u) = (&bytes[a as usize * 4..], run.len() * 4, u as u16);
++    for ((o, a), b) in out[run.clone()].as_flattened_mut().iter_mut().zip(&from[..n]).zip(&from[4..][..n]) {
++        *o = u16::from(*a) * (16 - u) + u16::from(*b) * u;
++    }
++}
++
++/// The columns from the first that is not at an edge of the picture on, as long as each reads one pixel further than the
++/// one before it and takes the same shares.
++fn steady(cols: &[(u32, u32, u32)]) -> Range<usize> {
++    let Some(start) = cols.iter().position(|c| c.1 == c.0 + 1) else { return 0..0 };
++    let (a, b, u) = cols[start];
++    let n = cols[start..].iter().zip(0..).take_while(|(c, i)| **c == (a + i, b + i, u)).count();
++    start..start + n
++}
++
++/// Two such rows, one over the other, with `v` / 16 of the second and then `alpha` / 256 of it all.
++fn down(a: &[[u16; 4]], b: &[[u16; 4]], v: u16, alpha: u32, out: &mut [u32]) {
++    #[cfg(target_arch = "x86_64")]
++    {
++        #[target_feature(enable = "avx2")]
++        fn fast(a: &[[u16; 4]], b: &[[u16; 4]], v: u16, alpha: u32, out: &mut [u32]) { down_all(a, b, v, alpha, out) }
++        // SAFETY: the processor has what the function is compiled for
++        if is_x86_feature_detected!("avx2") { return unsafe { fast(a, b, v, alpha, out) }; }
++    }
++    down_all(a, b, v, alpha, out)
++}
++
++#[inline(always)]
++fn down_all(a: &[[u16; 4]], b: &[[u16; 4]], v: u16, alpha: u32, out: &mut [u32]) {
++    let n = out.len();
++    let (a, b) = (a[..n].as_flattened(), b[..n].as_flattened());
++    // SAFETY: a u32 is four u8, and any bits are a value of each
++    let out = unsafe { std::slice::from_raw_parts_mut(out.as_mut_ptr() as *mut u8, n * 4) };
++    let u = 16 - v;
++    if alpha == 256 {
++        for ((o, a), b) in out.iter_mut().zip(a).zip(b) { *o = (a.wrapping_mul(u).wrapping_add(b.wrapping_mul(v)) >> 8) as u8; }
++    } else {
++        let alpha = alpha as u16;
++        for ((o, a), b) in out.iter_mut().zip(a).zip(b) { *o = ((a.wrapping_mul(u).wrapping_add(b.wrapping_mul(v)) >> 8).wrapping_mul(alpha) >> 8) as u8; }
++    }
++}
++
++/// Pixels that Skia reads where they are.
++struct Pixels(Vec<u32>);
++impl AsRef<[u8]> for Pixels {
++    // SAFETY: four bytes to a pixel
++    fn as_ref(&self) -> &[u8] { unsafe { std::slice::from_raw_parts(self.0.as_ptr() as *const u8, self.0.len() * 4) } }
++}
++
++/// Fills `shape` (in the canvas's units; `None`: not a rectangle on whole axes, `clip` cuts it) with the picture.
++/// False: not one of these, draw it the usual way.
++pub(crate) fn draw(canvas: &Canvas, brush: &Brush, bounds: Rect, is_rect: bool, clip: impl FnOnce(&Canvas)) -> bool {
++    if canvas.image_info().color_type() != ColorType::N32 { return false; }
++    let ctm = canvas.local_to_device_as_3x3();
++    let total = Matrix::concat(&ctm, &brush.at);
++    // (a turned picture is sampled by the pipeline there too)
++    if total.has_perspective() || total.skew_x() != 0.0 || total.skew_y() != 0.0 { return false; }
++    // a picture at its own size on whole pixels is copied, not sampled, and its alpha is put on by Skia's sprite blitter
++    let (tx, ty) = (total.translate_x(), total.translate_y());
++    if is_rect && !brush.repeat && total.is_translate() && tx.fract() == 0.0 && ty.fract() == 0.0 {
++        let on = ctm.map_rect(bounds).0;
++        let whole = Rect::from_xywh(tx, ty, brush.image.width() as f32, brush.image.height() as f32);
++        if { let (a, b): (IRect, IRect) = (on.round(), on.round_out()); a == b } && whole.contains(on) {
++            let mut p = Paint::default();
++            p.set_alpha_f(brush.alpha);
++            canvas.save();
++            canvas.reset_matrix();
++            canvas.clip_rect(on, ClipOp::Intersect, false);
++            canvas.draw_image(&brush.image, (tx, ty), Some(&p));
++            canvas.restore();
++            return true;
++        }
++    }
++    // a picture at its own size on whole pixels comes out the same from the pipeline
++    if total.is_translate() && tx.fract() == 0.0 && ty.fract() == 0.0 && brush.alpha == 1.0 { return false; }
++    let Some(inv) = total.invert() else { return false };
++    let Some(src) = brush.image.peek_pixels() else { return false };
++    let (sw, sh) = (src.width() as i64, src.height() as i64);
++    if src.color_type() != ColorType::N32 || src.alpha_type() == AlphaType::Unpremul || sw > 32767 || sh > 32767 { return false; }
++    let (Some(px), Some(bytes)) = (src.pixels::<u32>(), src.bytes()) else { return false };
++    let stride = src.row_bytes() / 4;
++    // the pixels to fill
++    let (on, _) = ctm.map_rect(bounds);
++    let all: IRect = on.round_out();
++    let Some(seen) = canvas.device_clip_bounds() else { return true };
++    let Some(r) = IRect::intersect(&all, &seen) else { return true };
++    let (w, h) = (r.width() as usize, r.height() as usize);
++    let alpha = (brush.alpha.clamp(0.0, 1.0) * 255.0 + 0.5) as u32 + 1;
++    let fixed = |v: f32| (v as f64 * 4294967296.0) as i64;
++    let dx = fixed(inv.scale_x());
++    let wrap = |v: i64, n: i64| if brush.repeat { v.rem_euclid(n) } else { v.clamp(0, n - 1) } as usize;
++    let mut out = vec![0u32; w * h];
++    let start = |j: usize| { let p = inv.map_point((r.left as f32 + 0.5, (r.top + j as i32) as f32 + 0.5)); (fixed(p.x) - (1 << 31), fixed(p.y) - (1 << 31)) };
++    // each column's two pixels and its place between them
++    let mut fx = start(0).0;
++    let cols: Vec<(u32, u32, u32)> = (0..w).map(|_| { let x = fx >> 32; let c = (wrap(x, sw) as u32, wrap(x + 1, sw) as u32, ((fx >> 28) & 15) as u32); fx += dx; c }).collect();
++    // the sum is only cut off at the end, so it can be made along the rows first; a picture made larger uses each
++    // of its rows several times
++    let run = steady(&cols);
++    let mut lines = [(usize::MAX, vec![[0u16; 4]; w]), (usize::MAX, vec![[0u16; 4]; w])];
++    for (j, row) in out.chunks_exact_mut(w).enumerate() {
++        let fy = start(j).1;
++        let (y, v) = (fy >> 32, ((fy >> 28) & 15) as u16);
++        let (y0, y1) = (wrap(y, sh), wrap(y + 1, sh));
++        if lines[1].0 == y0 || lines[0].0 == y1 && lines[0].0 != y0 { lines.swap(0, 1); }
++        for (line, y) in lines.iter_mut().zip([y0, y1]) {
++            if line.0 != y { along(&px[y * stride..][..sw as usize], &bytes[y * stride * 4..][..sw as usize * 4], &cols, &run, &mut line.1); line.0 = y; }
++        }
++        down(&lines[0].1, &lines[1].1, v, alpha, row);
++    }
++    let solid = alpha == 256 && src.is_opaque();
++    let info = ImageInfo::new((w as i32, h as i32), ColorType::N32, if solid { AlphaType::Opaque } else { AlphaType::Premul }, None);
++    let Some(image) = skia_safe::images::raster_from_data(&info, Data::new_with_owner(Pixels(out)), w * 4) else { return false };
++    let at = (r.left, r.top);
++    let edges = is_rect && ctm.is_scale_translate();
++    canvas.save();
++    if !edges { clip(canvas); }
++    canvas.reset_matrix();
++    // whole pixels go straight on, as the older sampler puts them; those the edge cuts are mixed in by how much they are covered
++    let inner = Rect::new(on.left.ceil(), on.top.ceil(), on.right.floor(), on.bottom.floor());
++    if edges {
++        canvas.save();
++        canvas.clip_rect(inner, ClipOp::Intersect, false);
++        canvas.draw_image(&image, at, None);
++        canvas.restore();
++        if inner != on {
++            canvas.clip_rect(inner, ClipOp::Difference, false);
++            let mut p = Paint::default();
++            p.set_anti_alias(true);
++            p.set_shader(image.to_shader(None, SamplingOptions::default(), Some(&Matrix::translate((at.0 as f32, at.1 as f32)))));
++            canvas.draw_rect(on, &p);
++        }
++    } else {
++        canvas.draw_image(&image, at, None);
++    }
++    canvas.restore();
++    true
++}
+diff -ruN a/vendor/anyrender_skia/src/scene.rs b/vendor/anyrender_skia/src/scene.rs
+--- a/vendor/anyrender_skia/src/scene.rs
++++ b/vendor/anyrender_skia/src/scene.rs
+@@ -38,11 +38,18 @@
+     typeface: GenerationalCache<(u64, u32), Typeface>,
+     normalized_typeface: GenerationalCache<NormalizedTypefaceCacheKey, Typeface>,
+     image: GenerationalCache<u64, Image>,
++    level: GenerationalCache<(u64, i32), Image>,
+     pattern_picture: GenerationalCache<u64, Picture>,
+     font: GenerationalCache<FontCacheKey, Font>,
+     font_mgr: FontMgr,
+     glyph_id_buf: Vec<GlyphId>,
+     glyph_pos_buf: Vec<Point>,
++    /// mnext: see `kept.rs`.
++    pub(crate) kept: crate::kept::Kept,
++    /// mnext: what will be painted over of the box shadow that is drawn next (see `covered.rs`).
++    pub(crate) cover: Option<kurbo::Rect>,
++    /// mnext: the picture the paint's shader draws (see `sampler.rs`).
++    brush: Option<crate::sampler::Brush>,
+ }
+ 
+ impl SkiaSceneCache {
+@@ -58,7 +65,9 @@
+         self.typeface.next_gen();
+         self.normalized_typeface.next_gen();
+         self.image.next_gen();
++        self.level.next_gen();
+         self.pattern_picture.next_gen();
++        self.kept.next_gen();
+         self.font.next_gen();
+     }
+ }
+@@ -75,20 +84,40 @@
+             typeface: GenerationalCache::new(1),
+             normalized_typeface: GenerationalCache::new(1),
+             image: GenerationalCache::new(1),
++            level: GenerationalCache::new(1),
+             pattern_picture: GenerationalCache::new(1),
+             font: GenerationalCache::new(10),
+             font_mgr: FontMgr::new(),
+             glyph_id_buf: Default::default(),
+             glyph_pos_buf: Default::default(),
++            kept: Default::default(),
++            cover: None,
++            brush: None,
+         }
+     }
+ }
+ 
++/// mnext: see `PROJECTION` in blitz-paint.
++const PROJECTION: f64 = -9.876543212345e250;
++const PROJECTION_OVER: f64 = -9.876543212346e250;
++/// mnext: see `CRISP` in blitz-paint.
++const CRISP: f64 = -9.876543212347e250;
++thread_local! {
++    /// The projections of the layers that are open, each already under the ones before it, and what it is under.
++    static PROJECTIONS: std::cell::RefCell<Vec<(skia_safe::M44, skia_safe::M44)>> = const { std::cell::RefCell::new(Vec::new()) };
++    /// For each open layer, whether it is a projection.
++    static LAYERS: std::cell::RefCell<Vec<bool>> = const { std::cell::RefCell::new(Vec::new()) };
++    /// The open layers whose filter is worked out when they close, by how many layers were open with them.
++    static ONCE: std::cell::RefCell<Vec<(usize, crate::filter_once::Once)>> = const { std::cell::RefCell::new(Vec::new()) };
++}
++
+ pub struct SkiaScenePainter<'a> {
+     pub(crate) inner: &'a Canvas,
+     pub(crate) cache: &'a mut SkiaSceneCache,
+     /// The colour the renderer cleared the canvas to, restored by `reset`.
+     pub(crate) base_color: Color,
++    /// mnext: see `bounded.rs`.
++    pub(crate) layer_queue: std::collections::VecDeque<crate::bounded::Room>,
+ }
+ 
+ impl SkiaScenePainter<'_> {
+@@ -97,6 +126,7 @@
+             inner: canvas,
+             cache,
+             base_color: Color::TRANSPARENT,
++            layer_queue: Default::default(),
+         }
+     }
+ 
+@@ -105,6 +135,9 @@
+         Self { base_color, ..self }
+     }
+ 
++    /// mnext: says for a box shadow drawn by itself, `cmds[i]`, what its box covers afterwards.
++    pub fn cover_next(&mut self, cmds: &[anyrender::recording::RenderCommand], i: usize) { self.cache.cover = crate::covered::covered(cmds, i); }
++
+     fn reset_paint(&mut self) {
+         self.cache.paint.reset();
+         self.cache.paint.set_anti_alias(true);
+@@ -127,7 +160,12 @@
+     }
+ 
+     fn set_matrix(&self, transform: kurbo::Affine) {
+-        self.inner.set_matrix(&sk_kurbo::m44_from_affine(transform));
++        let m = sk_kurbo::m44_from_affine(transform);
++        // mnext: inside a projection layer every transform is under the projection
++        match PROJECTIONS.with(|p| p.borrow().last().map(|e| e.0.clone())) {
++            Some(base) => self.inner.set_matrix(&crate::kept::placed(skia_safe::M44::concat(&base, &m))),
++            None => self.inner.set_matrix(&crate::kept::placed(m)),
++        };
+     }
+ 
+     fn clip(&self, fill: peniko::Fill, shape: &impl kurbo::Shape) {
+@@ -168,7 +206,7 @@
+                 // Only the decoded image is cached: the shader depends on this brush's
+                 // transform and sampler, which differ between draws of the same image.
+                 let blob_id = image_brush.image.data.id();
+-                let image = match self.cache.image.hit(&blob_id) {
++                let mut image = match self.cache.image.hit(&blob_id) {
+                     Some(image) => image.clone(),
+                     None => {
+                         let image = sk_peniko::image_from_image_data(image_brush.image);
+@@ -176,9 +214,44 @@
+                         image
+                     }
+                 };
++                // Chromium draws a picture shrunk to half its size or less from a copy made at the mipmap level next
++                // above the size drawn at (the size halved, rounded down), bilinearly; without it fine detail aliases
++                let mut sampler = image_brush.sampler;
++                let mut brush_transform = brush_transform;
++                if sampler.quality == peniko::ImageQuality::Medium {
++                    let m = self.inner.local_to_device_as_3x3();
++                    let [a, b, c, d, ..] = brush_transform.map_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0], |t| t.as_coeffs());
++                    let x = (m.scale_x() as f64).hypot(m.skew_y() as f64) * a.hypot(b);
++                    let y = (m.skew_x() as f64).hypot(m.scale_y() as f64) * c.hypot(d);
++                    // (a turned picture's scale is a rounding error off: exactly half its size is still a level down)
++                    let level = ((1.0 / x.max(y)).log2() + 1e-5).floor().min(16.0) as i32;
++                    if level >= 1 {
++                        let (w, h) = (image.width(), image.height());
++                        let size = ((w >> level).max(1), (h >> level).max(1));
++                        let key = (blob_id, level);
++                        let small = match self.cache.level.hit(&key) {
++                            Some(small) => Some(small.clone()),
++                            None => {
++                                let info = image.image_info().with_dimensions(size);
++                                let small = image.make_scaled(&info, skia_safe::SamplingOptions::new(skia_safe::FilterMode::Linear, skia_safe::MipmapMode::Nearest));
++                                if let Some(small) = &small { self.cache.level.insert(key, small.clone()); }
++                                small
++                            }
++                        };
++                        if let Some(small) = small {
++                            image = small;
++                            brush_transform = Some(brush_transform.unwrap_or(kurbo::Affine::IDENTITY) * kurbo::Affine::scale_non_uniform(w as f64 / size.0 as f64, h as f64 / size.1 as f64));
++                        }
++                    }
++                }
++                let repeat = sampler.x_extend == peniko::Extend::Repeat;
++                if sampler.quality != peniko::ImageQuality::Low && sampler.x_extend == sampler.y_extend && (repeat || sampler.x_extend == peniko::Extend::Pad) {
++                    let at = brush_transform.map(sk_kurbo::matrix_from_affine).unwrap_or_else(|| *skia_safe::Matrix::i());
++                    self.cache.brush = Some(crate::sampler::Brush { image: image.clone(), at, repeat, alpha: sampler.alpha });
++                }
+                 self.cache.paint.set_shader(sk_peniko::shader_from_image(
+                     image,
+-                    image_brush.sampler,
++                    sampler,
+                     brush_transform,
+                 ));
+                 self.set_paint_alpha(image_brush.sampler.alpha);
+@@ -193,12 +266,27 @@
+                         brush_transform.unwrap_or(kurbo::Affine::IDENTITY)
+                             * kurbo::Affine::translate(tile.origin().to_vec2()),
+                     );
+-                    let shader = picture.to_shader(
++                    // Under a 3D projection Chromium has the element's pixels flat, at its own size, and samples
++                    // those bilinearly. A picture shader would pick a raster size of its own there and lose thin lines.
++                    let flat = PROJECTIONS.with(|p| !p.borrow().is_empty()).then(|| {
++                        // (twice its size: the parts the projection brings nearer stay sharp, as they do there)
++                        let size = ((2.0 * tile.width()).ceil().max(1.0) as i32, (2.0 * tile.height()).ceil().max(1.0) as i32);
++                        let mut surface = skia_safe::surfaces::raster_n32_premul(size)?;
++                        surface.canvas().scale((size.0 as f32 / tile.width() as f32, size.1 as f32 / tile.height() as f32));
++                        surface.canvas().draw_picture(picture, None, None);
++                        let back = skia_safe::Matrix::scale((tile.width() as f32 / size.0 as f32, tile.height() as f32 / size.1 as f32));
++                        surface.image_snapshot().to_shader(
++                            (TileMode::Repeat, TileMode::Repeat),
++                            skia_safe::SamplingOptions::from(skia_safe::FilterMode::Linear),
++                            Some(&skia_safe::Matrix::concat(&local_matrix, &back)),
++                        )
++                    }).flatten();
++                    let shader = flat.unwrap_or_else(|| picture.to_shader(
+                         (TileMode::Repeat, TileMode::Repeat),
+                         skia_safe::FilterMode::Linear,
+                         Some(&local_matrix),
+                         &sk_kurbo::rect_from(tile.with_origin(kurbo::Point::ORIGIN)),
+-                    );
++                    ));
+                     self.cache.paint.set_shader(shader);
+                 }
+             }
+@@ -226,10 +314,13 @@
+         let bounds = sk_kurbo::rect_from(tile.with_origin(kurbo::Point::ORIGIN));
+         let mut recorder = PictureRecorder::new();
+         let canvas = recorder.begin_recording(bounds, false);
+-        pattern.scene().replay(
++        // mnext: the tile is flat: the projections open on the canvas it will be drawn on are not for it
++        let outer = PROJECTIONS.with(|p| std::mem::take(&mut *p.borrow_mut()));
++        crate::kept::with_origin((0, 0), || pattern.scene().replay(
+             &mut SkiaScenePainter::new(canvas, self.cache),
+             kurbo::Affine::translate(-tile.origin().to_vec2()),
+-        );
++        ));
++        PROJECTIONS.with(|p| *p.borrow_mut() = outer);
+         if let Some(picture) = recorder.finish_recording_as_picture(Some(&bounds)) {
+             self.cache.pattern_picture.insert(pattern.id(), picture);
+         }
+@@ -306,12 +397,18 @@
+             let mut path = sk_kurbo::path_from_shape(shape);
+             if let Some(fill) = fill.into() {
+                 path.set_fill_type(sk_peniko::path_fill_type_from_fill(fill));
++                // a recorded rectangle comes as a path; Skia's edges of a path are cut to quarters of a pixel, those
++                // of a rectangle (which Chromium draws) are not
++                if let Some((rect, true, _)) = path.is_rect() {
++                    self.inner.draw_rect(rect, &self.cache.paint);
++                    return;
++                }
+             }
+             self.inner.draw_path(&path, &self.cache.paint);
+         }
+     }
+ 
+-    fn get_or_cache_font(
++    pub(crate) fn get_or_cache_font(
+         &mut self,
+         font: &peniko::FontData,
+         normalized_coords: &[anyrender::NormalizedCoord],
+@@ -341,17 +438,9 @@
+         };
+ 
+         let mut font = Font::from_typeface(typeface, font_size);
+-        font.set_hinting(if hint {
+-            // Slight (vertical-only) hinting is the fontconfig default, and what Chrome and
+-            // Firefox use on Linux. Full hinting distorts glyph shapes at small sizes.
+-            if crate::FREETYPE_TEXT {
+-                FontHinting::Slight
+-            } else {
+-                FontHinting::Normal
+-            }
+-        } else {
+-            FontHinting::None
+-        });
++        // mnext: the pictures mnext is held to are Chromium's with `--font-render-hinting=none`: outlines are not
++        // moved to the pixel grid (`hint` still snaps the baseline where Chromium does)
++        font.set_hinting(FontHinting::None);
+         font.set_subpixel(true);
+         font.set_edging(Edging::SubpixelAntiAlias);
+ 
+@@ -564,6 +653,8 @@
+ impl RenderContext for SkiaScenePainter<'_> {}
+ impl PaintScene for SkiaScenePainter<'_> {
+     fn reset(&mut self) {
++        PROJECTIONS.with(|p| p.borrow_mut().clear());
++        LAYERS.with(|l| l.borrow_mut().clear());
+         self.inner.clear(self.base_color);
+     }
+ 
+@@ -577,22 +668,99 @@
+         filter: Option<Arc<Filter>>,
+         backdrop_filter: Option<Arc<Filter>>,
+     ) {
++        let room = self.layer_queue.pop_front().unwrap_or_default();
++        let bounds = room.shows;
++        // mnext: a raster layer that `replay_bounded` draws as it comes (not a layer here)
++        if matches!(clip.path_elements(0.1).nth(1), Some(kurbo::PathEl::LineTo(b)) if b.y == crate::bounded::RASTER) {
++            self.inner.save();
++            self.inner.save();
++            LAYERS.with(|l| l.borrow_mut().push(false));
++            return;
++        }
++        // mnext: a layer that is a projection, not a clip (blitz-paint pushes it around an element with a 3D transform)
++        let mut ends = clip.path_elements(0.1);
++        let mark = match (ends.next(), ends.next()) {
++            (Some(kurbo::PathEl::MoveTo(a)), Some(kurbo::PathEl::LineTo(b))) if b.y == PROJECTION || b.y == PROJECTION_OVER => Some((a.x, a.y, b.x, b.y == PROJECTION_OVER)),
++            _ => None,
++        };
++        if let Some(r) = mark {
++            let c = transform.as_coeffs();
++            let m = skia_safe::M44::row_major(&[
++                c[0] as f32, c[2] as f32, 0.0, c[4] as f32,
++                c[1] as f32, c[3] as f32, 0.0, c[5] as f32,
++                0.0, 0.0, 1.0, 0.0,
++                r.0 as f32, r.1 as f32, 0.0, r.2 as f32,
++            ]);
++            self.inner.save();
++            self.inner.save();
++            PROJECTIONS.with(|p| {
++                let mut p = p.borrow_mut();
++                // a child of a `preserve-3d` element is under what its parent is under, not under its parent
++                let under = match p.last() { Some(e) if r.3 => e.1.clone(), Some(e) => e.0.clone(), None => skia_safe::M44::new_identity() };
++                p.push((skia_safe::M44::concat(&under, &m), under));
++            });
++            LAYERS.with(|l| l.borrow_mut().push(true));
++            return;
++        }
++        LAYERS.with(|l| l.borrow_mut().push(false));
+         let blend: peniko::BlendMode = blend.into();
+ 
+         self.reset_paint();
+         self.set_paint_alpha(alpha);
+         self.set_paint_blend_mode(blend);
+ 
+-        if let Some(filter) = filter.as_ref().and_then(|f| convert_filter(f)) {
+-            self.set_paint_filter(filter);
+-        }
++        // mnext: a filter whose parts are used more than once is worked out here, each part once
++        let flat = PROJECTIONS.with(|p| p.borrow().is_empty());
++        let once = match (&filter, &backdrop_filter, room.drawn) {
++            (Some(f), None, Some(drawn)) if flat => {
++                // (in the pixels of the canvas that is drawn on)
++                let (x, y) = crate::kept::origin();
++                let to = kurbo::Vec2::new(-f64::from(x), -f64::from(y));
++                crate::filter_once::Once::new(f, kurbo::Affine::translate(to) * transform).map(|o| (o, drawn + to))
++            }
++            _ => None,
++        };
+ 
+         self.inner.save();
+ 
++        // mnext: only what is drawn in the layer (not under a projection, which moves it)
++        if PROJECTIONS.with(|p| p.borrow().is_empty()) { self.clip_to_bounds(bounds); }
+         self.set_matrix(transform);
+         self.clip(fill, clip);
+ 
+-        let backdrop_filter = backdrop_filter.as_ref().and_then(|f| convert_filter(f));
++        // mnext: Chromium's `backdrop-filter` sees what is behind the box only, mirrored past its edges
++        let edges = sk_kurbo::rect_from(clip.bounding_box());
++        let backdrop_filter = backdrop_filter.as_ref().and_then(|f| convert_filter(f)).and_then(|f| {
++            skia_safe::image_filters::compose(f, skia_safe::image_filters::crop(edges, skia_safe::TileMode::Mirror, None)?)
++        });
++        if let Some((mut once, drawn)) = once {
++            let mut wanted: Option<kurbo::Rect> = None;
++            let rest = once.rest().and_then(|f| convert_filter(&f));
++            self.cache.paint.set_image_filter(rest.clone());
++            // what is blurred can be past the edges of the picture: then a second, larger layer is made
++            let seen = self.inner.device_clip_bounds().map(|r| kurbo::Rect::new(r.left.into(), r.top.into(), r.right.into(), r.bottom.into())).unwrap_or_default();
++            for _ in 0..2 {
++                self.inner.save_layer(&SaveLayerRec::default().paint(&self.cache.paint));
++                let layer = self.inner.access_top_layer_pixels().filter(|p| matches!(p.info.color_type(), skia_safe::ColorType::BGRA8888 | skia_safe::ColorType::RGBA8888)).map(|p| {
++                    let (x, y) = (f64::from(p.origin.x), f64::from(p.origin.y));
++                    kurbo::Rect::new(x, y, x + f64::from(p.info.width()), y + f64::from(p.info.height()))
++                });
++                let Some(layer) = layer else { self.inner.restore(); break };
++                let needs = wanted.unwrap_or_else(|| once.needs(drawn, layer));
++                if needs.union(layer) == layer {
++                    ONCE.with(|o| o.borrow_mut().push((LAYERS.with(|l| l.borrow().len()), once)));
++                    return;
++                }
++                self.inner.restore();
++                if wanted.is_some() { break; }
++                wanted = Some(needs);
++                self.cache.paint.set_image_filter(once.reading(rest.clone(), needs, layer, seen));
++            }
++            self.cache.paint.set_image_filter(None);
++        }
++        if let Some(filter) = filter.as_ref().and_then(|f| convert_filter(f)) {
++            self.set_paint_filter(filter);
++        }
+         let mut save_layer_rec = SaveLayerRec::default().paint(&self.cache.paint);
+         if let Some(backdrop_filter) = backdrop_filter.as_ref() {
+             save_layer_rec = save_layer_rec.backdrop(backdrop_filter);
+@@ -608,6 +776,7 @@
+         transform: kurbo::Affine,
+         clip: &impl kurbo::Shape,
+     ) {
++        LAYERS.with(|l| l.borrow_mut().push(false));
+         self.reset_paint();
+         self.cache.paint.set_blend_mode(SkBlendMode::DstIn);
+         if mode == anyrender::MaskMode::Luminance {
+@@ -637,14 +806,32 @@
+         transform: kurbo::Affine,
+         clip: &impl kurbo::Shape,
+     ) {
++        LAYERS.with(|l| l.borrow_mut().push(false));
+         self.inner.save(); // we need to do two saves because of pop_layer
+ 
+         self.set_matrix(transform);
+-        self.clip(fill, clip);
++        // mnext: the two parts of a plane that is cut share their edge: each pixel on it goes to one of them
++        match clip.path_elements(0.1).next() {
++            Some(kurbo::PathEl::MoveTo(a)) if a.y == CRISP => {
++                let rest: kurbo::BezPath = clip.path_elements(0.1).skip(1).collect();
++                self.inner.clip_path(&sk_kurbo::path_from_shape(&rest), ClipOp::Intersect, false);
++            }
++            _ => self.clip(fill, clip),
++        }
+         self.inner.save();
+     }
+ 
+     fn pop_layer(&mut self) {
++        let open = LAYERS.with(|l| l.borrow().len());
++        if let Some((_, once)) = ONCE.with(|o| o.borrow_mut().pop_if(|o| o.0 == open)) {
++            if let Some(p) = self.inner.access_top_layer_pixels() {
++                let size = (p.info.width() as usize, p.info.height() as usize);
++                once.run(p.pixels, p.row_bytes, size, (p.origin.x, p.origin.y), p.info.color_type() == skia_safe::ColorType::RGBA8888);
++            }
++        }
++        if LAYERS.with(|l| l.borrow_mut().pop()) == Some(true) {
++            PROJECTIONS.with(|p| { p.borrow_mut().pop(); });
++        }
+         self.inner.restore();
+         self.inner.restore();
+     }
+@@ -689,8 +876,22 @@
+ 
+         self.reset_paint();
+         self.cache.paint.set_anti_alias(anti_aliasing.is_enabled());
++        self.cache.brush = None;
+         self.set_paint_brush(brush, brush_transform);
+         self.set_paint_style(style);
++        if let Some(b) = self.cache.brush.take() {
++            let r = shape.bounding_box();
++            let is_rect = shape.as_rect().is_some() || {
++                let on = |v: f64, a: f64, b: f64| v == a || v == b;
++                let mut n = 0;
++                shape.path_elements(0.1).all(|e| { n += 1; match e {
++                    kurbo::PathEl::MoveTo(p) | kurbo::PathEl::LineTo(p) => on(p.x, r.x0, r.x1) && on(p.y, r.y0, r.y1),
++                    kurbo::PathEl::ClosePath => true,
++                    _ => false,
++                } }) && n <= 6 && n >= 4 && (shape.area().abs() - r.area()).abs() < 1e-6 * r.area()
++            };
++            if crate::sampler::draw(self.inner, &b, sk_kurbo::rect_from(r), is_rect, |_| self.clip(style, shape)) { return; }
++        }
+         self.draw_shape_with_fill(shape, style);
+     }
+ 
+@@ -744,6 +945,10 @@
+             font.set_edging(skia_safe::font::Edging::Alias);
+         }
+         font.set_baseline_snap(pixel_snap.snaps_baseline());
++        // mnext: blitz-paint's sign for a bold the family does not have (FAKE_BOLD there)
++        if embolden.x == -9.876543212347e250 {
++            font.set_embolden(true);
++        }
+ 
+         let mut offset = kurbo::Vec2::ZERO;
+         if let Some(glyph_transform) = glyph_transform {
+@@ -798,6 +1003,9 @@
+ 
+         self.inner.save();
+         self.set_matrix(transform);
++        // mnext: the pixels the box covers afterwards
++        let hidden = self.cache.cover.take().filter(|_| kind == anyrender::BoxShadowKind::OutsetUnclipped)
++            .and_then(|r| crate::covered::inside(&self.inner.local_to_device_as_3x3(), r));
+         match kind {
+             anyrender::BoxShadowKind::Outset => {
+                 self.inner
+@@ -810,6 +1018,30 @@
+             }
+         }
+ 
++        let shadow = sk_kurbo::rrect_from_non_uniform(&geometry.shadow);
++        let outer = geometry.is_inset().then(|| {
++            // Paint the blurred inverse of the hole as a ring whose outer edge is far enough
++            // outside of the box that it isn't affected by the blur.
++            let margin = 3.0 * geometry.std_dev + 1.0;
++            let outer = box_shape
++                .rect
++                .union(geometry.shadow.rect)
++                .inflate(margin, margin);
++            RRect::new_rect(sk_kurbo::rect_from(outer))
++        });
++        // mnext: a wide blur that Skia would make in full size
++        if geometry.std_dev > 0.0 && crate::soft_shadow::draw(self.inner, &shadow, outer.as_ref(), geometry.std_dev as f32, color4f(color), crate::kept::origin(), hidden) {
++            self.inner.restore();
++            return;
++        }
++
++        // mnext: a clip on whole pixels, which changes none of the others
++        if let Some(h) = hidden {
++            self.inner.reset_matrix();
++            self.inner.clip_irect(h, skia_safe::ClipOp::Difference);
++            self.set_matrix(transform);
++        }
++
+         self.reset_paint();
+         self.set_paint_brush(color, None);
+         self.cache.paint.set_style(PaintStyle::Fill);
+@@ -819,16 +1051,7 @@
+             );
+         }
+ 
+-        let shadow = sk_kurbo::rrect_from_non_uniform(&geometry.shadow);
+-        if geometry.is_inset() {
+-            // Paint the blurred inverse of the hole as a ring whose outer edge is far enough
+-            // outside of the box that it isn't affected by the blur.
+-            let margin = 3.0 * geometry.std_dev + 1.0;
+-            let outer = box_shape
+-                .rect
+-                .union(geometry.shadow.rect)
+-                .inflate(margin, margin);
+-            let outer = RRect::new_rect(sk_kurbo::rect_from(outer));
++        if let Some(outer) = outer {
+             self.inner.draw_drrect(outer, shadow, &self.cache.paint);
+         } else {
+             self.inner.draw_rrect(shadow, &self.cache.paint);
+@@ -1318,8 +1541,8 @@
+             let bounds = sk_kurbo::rect_from(node.subregion);
+             let mut recorder = skia_safe::PictureRecorder::new();
+             let mut cache = SkiaSceneCache::new();
+-            SkiaScenePainter::new(recorder.begin_recording(bounds, false), &mut cache)
+-                .append_scene(image.scene.clone(), kurbo::Affine::IDENTITY);
++            crate::kept::with_origin((0, 0), || SkiaScenePainter::new(recorder.begin_recording(bounds, false), &mut cache)
++                .append_scene(image.scene.clone(), kurbo::Affine::IDENTITY));
+             let picture = recorder.finish_recording_as_picture(None);
+             let image = picture.and_then(|picture| image_filters::picture(picture, None));
+             // The content is drawn in sRGB.
+@@ -1406,22 +1629,32 @@
+     };
+ 
+     pub(super) fn image_from_image_data(image_data: &ImageData) -> SkImage {
+-        let image_info = SkImageInfo::new(
++        // mnext: as Chromium holds a decoded picture: premultiplied (with plain pixels the colour of clear ones shows
++        // at the edges of a picture that is scaled) and blue first, the one order Skia's older samplers take
++        let rgba = image_data.format == ImageFormat::Rgba8;
++        let plain = image_data.alpha_type == ImageAlphaType::Alpha;
++        let info = SkImageInfo::new(
+             (image_data.width as i32, image_data.height as i32),
+-            match image_data.format {
+-                ImageFormat::Rgba8 => SkColorType::RGBA8888,
+-                ImageFormat::Bgra8 => SkColorType::BGRA8888,
+-                _ => unreachable!(),
+-            },
+-            match image_data.alpha_type {
+-                ImageAlphaType::Alpha => SkAlphaType::Unpremul,
+-                ImageAlphaType::AlphaPremultiplied => SkAlphaType::Premul,
+-            },
++            SkColorType::BGRA8888,
++            SkAlphaType::Premul,
+             None,
+         );
+-        let pixels = SkData::new_with_owner(image_data.data.clone());
+-        skia_safe::images::raster_from_data(&image_info, pixels, image_info.min_row_bytes())
+-            .unwrap()
++        let from = image_data.data.data();
++        // blue first already and nothing to multiply (a frame of a film, a canvas): Skia reads it where it is
++        if !rgba && !(plain && from.chunks_exact(4).any(|p| p[3] != 255)) {
++            return skia_safe::images::raster_from_data(&info, SkData::new_with_owner(image_data.data.clone()), info.min_row_bytes()).unwrap();
++        }
++        let mut px = from.to_vec();
++        if rgba {
++            for p in px.as_chunks_mut::<4>().0 { let v = u32::from_le_bytes(*p); *p = (v & 0xff00ff00 | (v & 0xff) << 16 | v >> 16 & 0xff).to_le_bytes(); }
++        }
++        if plain {
++            for p in px.as_chunks_mut::<4>().0.iter_mut().filter(|p| p[3] != 255) {
++                let a = p[3] as u32;
++                for c in &mut p[..3] { *c = ((*c as u32 * a + 127) / 255) as u8; }
++            }
++        }
++        skia_safe::images::raster_from_data(&info, SkData::new_with_owner(px), info.min_row_bytes()).unwrap()
+     }
+ 
+     pub(super) fn shader_from_image(
+@@ -1433,12 +1666,13 @@
+             peniko::ImageQuality::Low => {
+                 SkSamplingOptions::new(skia_safe::FilterMode::Nearest, skia_safe::MipmapMode::None)
+             }
++            // prototype: plain bilinear, no mipmaps (they were rebuilt for every frame)
+             peniko::ImageQuality::Medium => SkSamplingOptions::new(
+                 skia_safe::FilterMode::Linear,
+-                skia_safe::MipmapMode::Nearest,
++                skia_safe::MipmapMode::None,
+             ),
+             peniko::ImageQuality::High => {
+-                SkSamplingOptions::new(skia_safe::FilterMode::Linear, skia_safe::MipmapMode::Linear)
++                SkSamplingOptions::new(skia_safe::FilterMode::Linear, skia_safe::MipmapMode::Nearest)
+             }
+         };
+ 
+@@ -1707,7 +1941,7 @@
+     }
+ }
+ 
+-mod sk_kurbo {
++pub(crate) mod sk_kurbo {
+     use kurbo::{Affine, PathEl, Point};
+     use kurbo::{Rect, RoundedRect, Shape};
+     use skia_safe::M44 as SkM44;
+@@ -1763,7 +1997,7 @@
+         )
+     }
+ 
+-    pub(super) fn m44_from_affine(affine: Affine) -> SkM44 {
++    pub(crate) fn m44_from_affine(affine: Affine) -> SkM44 {
+         let m = affine.as_coeffs();
+         let scale_x = m[0] as f32;
+         let shear_y = m[1] as f32;
+@@ -1918,3 +2152,36 @@
+         assert!(weak.upgrade().is_none(), "blob outlived the cache");
+     }
+ }
++
++pub(crate) fn blend_mode(b: peniko::BlendMode) -> SkBlendMode { sk_peniko::blend_mode_from(b) }
++
++pub(crate) fn color4f(c: peniko::Color) -> skia_safe::Color4f { color4f_from_alpha_color(c) }
++
++/// mnext: the pixels Skia's layer for `l` holds when `need` of it is to be seen.
++pub(crate) fn layer_reach(l: &anyrender::recording::LayerCommand, need: skia_safe::IRect) -> Option<skia_safe::IRect> {
++    let filter = convert_filter(l.filter.as_ref()?)?;
++    let m = sk_kurbo::m44_from_affine(l.transform).to_m33();
++    Some(filter.filter_bounds(need, &m, skia_safe::image_filter::MapDirection::Reverse, None).with_outset((1, 1)))
++}
++
++/// mnext: the parts of a layer, for `kept.rs`.
++impl SkiaScenePainter<'_> {
++    /// The clip `push_layer` gives a layer.
++    pub(crate) fn layer_clip(&mut self, l: &anyrender::recording::LayerCommand, bounds: Option<skia_safe::IRect>) {
++        self.clip_to_bounds(bounds);
++        self.set_matrix(l.transform);
++        self.clip(l.fill, &l.clip);
++    }
++    /// The layer itself with its filter, without the clip, the opacity and the blending. The caller restores it.
++    pub(crate) fn open_filtered(&mut self, l: &anyrender::recording::LayerCommand) {
++        self.reset_paint();
++        if let Some(filter) = l.filter.as_ref().and_then(|f| convert_filter(f)) {
++            self.set_paint_filter(filter);
++        }
++        self.set_matrix(l.transform);
++        self.inner.save_layer(&SaveLayerRec::default().paint(&self.cache.paint));
++    }
++}
++
++/// mnext: whether what is drawn now goes through a projection
++pub(crate) fn projected() -> bool { PROJECTIONS.with(|p| !p.borrow().is_empty()) }
+diff -ruN a/vendor/anyrender_skia/src/soft_shadow.rs b/vendor/anyrender_skia/src/soft_shadow.rs
+--- a/vendor/anyrender_skia/src/soft_shadow.rs
++++ b/vendor/anyrender_skia/src/soft_shadow.rs
+@@ -0,0 +1,211 @@
++//! mnext: wide box shadows made small and enlarged. Skia blurs every pixel of the shadow of a turned or tilted box, in
++//! every frame. A wide blur has no fine detail: here the shadow's shape is drawn at a half to a sixteenth of the size,
++//! as it lies on the screen, blurred there by the same three boxes Skia takes, and enlarged between the points of the
++//! small picture. Nothing is kept: the pixels depend on the shadow alone. The points lie on whole multiples of a power
++//! of two in the frame, so a narrower clip gives the same pixels.
++
++use crate::covered::on_canvas;
++use skia_safe::{AlphaType, Canvas, Color, Color4f, ColorType, Data, IRect, ImageInfo, Matrix, Paint, Point, RRect, Rect, images, surfaces};
++
++/// Below this Skia's own blur is cheap.
++const LEAST_SIGMA: f32 = 10.0;
++/// Pixels of the blur's spread between two points, at least: the error of a straight line between them is then below
++/// half a step of 255.
++const FINE: f32 = 5.0;
++/// Rows enlarged at a time: they stay in the cache until they are on the canvas.
++const BAND: i32 = 32;
++const MOST_CELLS: i64 = 1 << 22;
++
++/// The variance of Skia's three box averages for `sigma`, in pixels.
++fn variance(sigma: f64) -> f64 {
++    let w = crate::blur::window(sigma as f32) as f64;
++    let one = |w: f64| (w * w - 1.0) / 12.0;
++    if w % 2.0 == 1.0 { 3.0 * one(w) } else { 2.0 * one(w) + one(w + 1.0) }
++}
++
++/// Three boxes one after the other, together of this variance, at whole steps from the middle.
++fn kernel(variance: f64) -> Vec<f32> {
++    let w = (4.0 * variance).sqrt();
++    let n = (1.5 * w).ceil() as i32;
++    let at = |i: i32| {
++        let x = f64::from(i).abs() / w;
++        if x < 0.5 { 0.75 - x * x } else if x < 1.5 { (1.5 - x) * (1.5 - x) / 2.0 } else { 0.0 }
++    };
++    let sum: f64 = (-n..=n).map(at).sum();
++    (-n..=n).map(|i| (at(i) / sum) as f32).collect()
++}
++
++/// `w` by `h` cells, each the average of `parts` by `parts` bytes, blurred both ways; outside is nothing.
++#[inline(always)]
++fn blur(src: &[u8], row: usize, parts: usize, w: usize, h: usize, k: &[f32]) -> Vec<f32> {
++    let n = k.len() / 2;
++    let mut across = vec![0f32; w * h];
++    let mut line = vec![0f32; w + 2 * n];
++    let mut sums = vec![0u16; w * parts];
++    let share = 1.0 / (parts * parts) as f32;
++    for (from, to) in src.chunks(row * parts).zip(across.chunks_mut(w)) {
++        sums.fill(0);
++        for from in from.chunks(row) { for (s, f) in sums.iter_mut().zip(from) { *s += u16::from(*f); } }
++        if sums.iter().all(|v| *v == 0) { continue; }
++        for (l, s) in line[n..].iter_mut().zip(sums.chunks(parts)) { *l = f32::from(s.iter().sum::<u16>()) * share; }
++        for (t, k) in k.iter().enumerate() {
++            for (o, i) in to.iter_mut().zip(&line[t..]) { *o += k * i; }
++        }
++    }
++    let mut out = vec![0f32; w * h];
++    for (y, to) in out.chunks_mut(w).enumerate() {
++        for (t, k) in k.iter().enumerate() {
++            let Some(at) = (y + t).checked_sub(n).filter(|at| *at < h) else { continue };
++            for (o, i) in to.iter_mut().zip(&across[at * w..]) { *o += k * i; }
++        }
++    }
++    out
++}
++
++/// One row between two rows of cells: `S` pixels from each cell's middle to the next one's, in the shadow's colour.
++#[inline(always)]
++fn enlarge<const S: usize>(a: &[f32], b: &[f32], down: f32, color: [f32; 4], to: &mut [u32]) {
++    let part: [f32; S] = std::array::from_fn(|j| (j as f32 + 0.5) / S as f32);
++    let n = to.len() / S;
++    let (a, b) = (&a[..n + 1], &b[..n + 1]);
++    for (i, to) in to.as_chunks_mut::<S>().0.iter_mut().enumerate() {
++        let v = a[i] + (b[i] - a[i]) * down;
++        let by = a[i + 1] + (b[i + 1] - a[i + 1]) * down - v;
++        for j in 0..S {
++            let m = v + by * part[j];
++            // SAFETY: a mask of 0 to 255 times a part of 1
++            // (the alpha is rounded down more often: laid over a picture the result is rounded down as well)
++            let c = |k: usize| unsafe { (m * color[k] + if k == 3 { 0.25 } else { 0.5 }).to_int_unchecked::<i32>() };
++            to[j] = (c(0) | c(1) << 8 | c(2) << 16 | c(3) << 24) as u32;
++        }
++    }
++}
++
++#[inline(always)]
++fn enlarge_by(step: i32, a: &[f32], b: &[f32], down: f32, color: [f32; 4], to: &mut [u32]) {
++    match step {
++        2 => enlarge::<2>(a, b, down, color, to),
++        4 => enlarge::<4>(a, b, down, color, to),
++        8 => enlarge::<8>(a, b, down, color, to),
++        _ => enlarge::<16>(a, b, down, color, to),
++    }
++}
++
++#[cfg(target_arch = "x86_64")]
++#[target_feature(enable = "avx2")]
++fn blur_avx2(src: &[u8], row: usize, parts: usize, w: usize, h: usize, k: &[f32]) -> Vec<f32> { blur(src, row, parts, w, h, k) }
++#[cfg(target_arch = "x86_64")]
++#[target_feature(enable = "avx2")]
++fn enlarge_avx2(step: i32, a: &[f32], b: &[f32], down: f32, color: [f32; 4], to: &mut [u32]) { enlarge_by(step, a, b, down, color, to) }
++
++/// Paints `shape` (or what of `around` is outside it) blurred by `std_dev` under the canvas's matrix; `origin` is the
++/// place of the canvas in the frame, `hidden` the pixels of it that are painted over afterwards.
++/// The matrix is not the same afterwards. False: nothing was painted, Skia has to do it.
++pub(crate) fn draw(canvas: &Canvas, shape: &RRect, around: Option<&RRect>, std_dev: f32, color: Color4f, origin: (i32, i32), hidden: Option<IRect>) -> bool {
++    let m = canvas.local_to_device_as_3x3();
++    if stretched(&m, shape, around.is_some(), std_dev) { return false; }
++    let Some(sigma) = spread(&m, std_dev).filter(|s| *s >= LEAST_SIGMA) else { return false };
++    let info = canvas.image_info();
++    let swap = match info.color_type() { ColorType::RGBA8888 => false, ColorType::BGRA8888 => true, _ => return false };
++    if canvas.recording_context().is_some() { return false; }
++    let Some(corners) = on_canvas(&m, *around.unwrap_or(shape).rect()) else { return false };
++    let Some(clip) = canvas.device_clip_bounds() else { return true };
++
++    let mut step = 2;
++    while step < 16 && sigma >= FINE * (2 * step) as f32 { step *= 2; }
++    let s = f64::from(step);
++    // without what drawing small (a pixel's average) and enlarging (a line between points) blur by themselves
++    let k = kernel((variance(f64::from(sigma)) + 1.0 / 12.0) / (s * s) - 1.0 / 12.0 - 1.0 / 6.0);
++    let reach = k.len() as i32 / 2 + 1;
++    // the cells: those the shadow reaches, near the canvas
++    let size = canvas.base_layer_size();
++    let cells = |low: f32, high: f32, o: i32, size: i32| {
++        let (low, high) = (low.max(-1e6) + o as f32, high.min(1e6) + o as f32);
++        (((low / step as f32).floor() as i32).max(o.div_euclid(step) - 2) - reach, ((high / step as f32).ceil() as i32).min((o + size).div_euclid(step) + 3) + reach)
++    };
++    let side = |f: fn(&Point) -> f32| corners.iter().map(f).fold((f32::MAX, f32::MIN), |b, v| (b.0.min(v), b.1.max(v)));
++    let ((l, rr), (t, b)) = (side(|p| p.x), side(|p| p.y));
++    let ((x0, x1), (y0, y1)) = (cells(l, rr, origin.0, size.width), cells(t, b, origin.1, size.height));
++    let (w, h) = (x1 - x0, y1 - y0);
++    if w <= 2 * reach || h <= 2 * reach { return true; }
++    if i64::from(w) * i64::from(h) > MOST_CELLS { return false; }
++
++    // (Skia places the edge of a round shape on quarters of a row: that shows less the wider the blur is)
++    let across = if sigma < 40.0 { 1 } else { 2 };
++    let parts = step / across;
++    let Some(mut small) = surfaces::raster(&ImageInfo::new_a8((w * parts, h * parts)), None, None) else { return false };
++    let mut to_cells = Matrix::scale((1.0 / across as f32, 1.0 / across as f32));
++    to_cells.pre_translate(((origin.0 - x0 * step) as f32, (origin.1 - y0 * step) as f32));
++    small.canvas().clear(Color::TRANSPARENT);
++    small.canvas().set_matrix(&Matrix::concat(&to_cells, &m).into());
++    let mut paint = Paint::default();
++    paint.set_anti_alias(true);
++    match around { Some(outer) => small.canvas().draw_drrect(outer, shape, &paint), None => small.canvas().draw_rrect(shape, &paint) };
++    let Some(pixels) = small.peek_pixels() else { return false };
++    let (row, Some(bytes)) = (pixels.row_bytes(), pixels.bytes()) else { return false };
++    let (w, h, parts) = (w as usize, h as usize, parts as usize);
++    #[cfg(target_arch = "x86_64")]
++    let fast = is_x86_feature_detected!("avx2");
++    #[cfg(target_arch = "x86_64")]
++    // SAFETY: the processor has what the function is compiled for
++    let mask = if fast { unsafe { blur_avx2(bytes, row, parts, w, h, &k) } } else { blur(bytes, row, parts, w, h, &k) };
++    #[cfg(not(target_arch = "x86_64"))]
++    let mask = blur(bytes, row, parts, w, h, &k);
++
++    // enlarged: the pixels between the middles of the first and the last cells, those that the clip lets through
++    let c = [color.r, color.g, color.b, 1.0].map(|v| v.max(0.0).min(1.0) * color.a.max(0.0).min(1.0));
++    let c = if swap { [c[2], c[1], c[0], c[3]] } else { c };
++    let half = step / 2;
++    let (left, top) = (x0 * step + half - origin.0, y0 * step + half - origin.1);
++    let all = IRect::new(left, top, left + (w as i32 - 1) * step, top + (h as i32 - 1) * step);
++    let Some(seen) = IRect::intersect(&all, &clip) else { return true };
++    // whole cells
++    let (from, to) = ((seen.left - left).div_euclid(step), (seen.right - left + step - 1).div_euclid(step));
++    canvas.reset_matrix();
++    let mut band = vec![0u32; ((to - from) * step * BAND) as usize];
++    let mut y = seen.top;
++    while y < seen.bottom {
++        let end = (y + BAND).min(seen.bottom);
++        // (a band is on one side of the hidden part or beside it, not both)
++        let beside = hidden.filter(|h| y >= h.top && y < h.bottom);
++        let end = match hidden { Some(h) if y < h.top => end.min(h.top), Some(h) if y < h.bottom => end.min(h.bottom), _ => end };
++        let gap = beside.map_or((to, to), |h| {
++            let (a, b) = (((h.left - left + step - 1).div_euclid(step)).max(from), (h.right - left).div_euclid(step).min(to));
++            if b > a { (a, b) } else { (to, to) }
++        });
++        for (from, to) in [(from, gap.0), (gap.1, to)] {
++            if to <= from { continue; }
++            let wide = ((to - from) * step) as usize;
++            for (line, y) in band.chunks_mut(wide).zip(y..end) {
++                let (cell, part) = ((y - top).div_euclid(step) as usize, (y - top).rem_euclid(step));
++                let down = (part as f32 + 0.5) / step as f32;
++                let a = &mask[cell * w + from as usize..][..(to - from) as usize + 1];
++                let b = &mask[(cell + 1) * w + from as usize..][..(to - from) as usize + 1];
++                #[cfg(target_arch = "x86_64")]
++                // SAFETY: as above
++                if fast { unsafe { enlarge_avx2(step, a, b, down, c, line) }; continue; }
++                enlarge_by(step, a, b, down, c, line);
++            }
++            let info = ImageInfo::new((wide as i32, end - y), info.color_type(), AlphaType::Premul, info.color_space());
++            let bytes = unsafe { std::slice::from_raw_parts(band.as_ptr().cast::<u8>(), wide * (end - y) as usize * 4) };
++            // SAFETY: a canvas of pixels is done with the picture when the call returns
++            let Some(image) = images::raster_from_data(&info, unsafe { Data::new_bytes(bytes) }, wide * 4) else { continue };
++            canvas.draw_image(image, (left + from * step, y), None);
++        }
++        y = end;
++    }
++    true
++}
++
++/// Whether Skia makes this shadow from its corners alone, and stretches the rest: an upright one that is large enough.
++fn stretched(m: &Matrix, shape: &RRect, inner: bool, std_dev: f32) -> bool {
++    if m.has_perspective() || !m.rect_stays_rect() { return false; }
++    let round = shape.radii_ref().iter().fold(0.0f32, |b, r| b.max(r.x).max(r.y));
++    if inner { round == 0.0 } else { shape.width().min(shape.height()) > 2.0 * (round + 3.0 * std_dev) + 8.0 }
++}
++
++/// `std_dev` in pixels, as Skia takes it: by how long the matrix makes it at its origin, and no more than 128.
++fn spread(m: &Matrix, std_dev: f32) -> Option<f32> {
++    let [o, x, _, y] = on_canvas(m, Rect::from_wh(std_dev, std_dev))?;
++    Some(((x - o).length() * (y - o).length()).sqrt().min(128.0)).filter(|s| s.is_finite())
++}
+diff -ruN a/vendor/anyrender_skia/src/window_renderer.rs b/vendor/anyrender_skia/src/window_renderer.rs
+--- a/vendor/anyrender_skia/src/window_renderer.rs
++++ b/vendor/anyrender_skia/src/window_renderer.rs
+@@ -346,6 +346,7 @@
+             inner: surface.canvas(),
+             cache: &mut state.scene_cache,
+             base_color: self.options.base_color,
++            layer_queue: Default::default(),
+         });
+         timer.record_time("cmd");
+ 

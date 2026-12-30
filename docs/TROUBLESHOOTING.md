@@ -215,6 +215,9 @@ object); calls it cannot resolve, such as computed selectors, label positions or
 | `E_CAPTURE` | The browser returned no frame, or one of the wrong size. | Retry. If it persists, check `mosio doctor`. |
 | `E_TMP_SPACE` | The temp directory has less free space than the render's working files need (twice the expected output, at least 512 MB). The message names the directory. It is checked when the render starts and again before the mux. | Free space there, or point the temp directory at a bigger disk: `TMPDIR=$HOME/.cache/mosio-tmp mosio render ...` (Windows: `TEMP`). A small tmpfs `/tmp` is the usual cause. |
 | `E_CAPTURE_MODE` | `--capture` is not valid. | Use `png` or `jpeg:1` to `jpeg:100`. |
+| `E_ENGINE` | `$MOSIO_ENGINE` is not `chromium`, `mnext` or `auto`. | Set one of those, or unset it (the default is `chromium`). |
+| `E_ENGINE_MISSING` | `--engine mnext` found no mnext program. | Name it in `$MOSIO_MNEXT`, put it next to `mosio`, or use `--engine auto`. |
+| `E_ENGINE_REFUSED`, `E_ENGINE_FAILED` | `--engine mnext`: mnext does not draw this video as Chromium does, cannot honour an option of the render, or broke off. The message has the reasons. | Use `--engine auto`, or leave out `--engine`. |
 | `E_QUALITY` | `$MOSIO_QUALITY` is not `master`, `fast`, `small` or `lossless`. | Set one of those, or unset it (the default is `master`). |
 | `E_FRAME_RANGE` | A requested frame is outside the scene, or not a number. | Use `all`, `12`, `0,5,9` or `3..10` (the end is exclusive), inside `0..frames`. |
 | `E_OUTPUT` | The `-o` output directory cannot be created, or the project's `out/` (or `out/<id>/`) is a symlink. | Choose a writable path; make `out/` a plain folder. |

@@ -1,0 +1,570 @@
+diff -ruN a/vendor/parley/src/layout/data.rs b/vendor/parley/src/layout/data.rs
+--- a/vendor/parley/src/layout/data.rs
++++ b/vendor/parley/src/layout/data.rs
+@@ -96,6 +96,9 @@
+     /// Empty for lines with only baseline-relative content because the root aligned subtree
+     /// for each line trivially has an offset of 0
+     pub(crate) aligned_subtree_offsets: Range<u32>,
++    /// mnext: the hyphen the line ends in, if it was broken inside a word: its glyph (of the last run's font), and its
++    /// advance, which is part of the line's.
++    pub(crate) hyphen: Option<(u32, f32)>,
+ }
+ 
+ /// Position of an [independent aligned subtree] rooted at a span with
+@@ -221,6 +224,9 @@
+     // Output of shaping (input to line breaking)
+     pub(crate) shaped_text: ShapedText,
+     pub(crate) runs: Vec<RunData>,
++    /// mnext: how each style's text is hyphenated, and each run's hyphen. Empty when nothing here can be.
++    pub(crate) hyphens: Vec<super::Hyphens>,
++    pub(crate) run_hyphens: Vec<(u32, f32)>,
+ 
+     // Settings for line breaking and alignment
+     pub(crate) alignment_setting: super::Alignment,
+@@ -275,6 +281,8 @@
+             floated_boxes: Vec::new(),
+             shaped_text: ShapedText::new(),
+             runs: Vec::new(),
++            hyphens: Vec::new(),
++            run_hyphens: Vec::new(),
+             lines: Vec::new(),
+             line_items: Vec::new(),
+             reshaped: ReshapedText::new(),
+@@ -308,6 +316,8 @@
+         self.floated_boxes.clear();
+         self.shaped_text.clear();
+         self.runs.clear();
++        self.hyphens.clear();
++        self.run_hyphens.clear();
+         self.lines.clear();
+         self.line_items.clear();
+         self.reshaped.clear();
+diff -ruN a/vendor/parley/src/layout/hyphen.rs b/vendor/parley/src/layout/hyphen.rs
+--- a/vendor/parley/src/layout/hyphen.rs
++++ b/vendor/parley/src/layout/hyphen.rs
+@@ -0,0 +1,117 @@
++//! mnext: `hyphens`: the places a word may be broken at, as Chromium finds them.
++//!
++//! The dictionaries (`hyb/*.hyb`) are the ones Chromium ships: the TeX hyph-utf8 patterns, compiled for Android's
++//! minikin. A break needs two letters before it and three after it. What follows a break is looked up again as a
++//! word of its own, when its line comes to be filled.
++
++use alloc::vec::Vec;
++
++/// The languages with a dictionary here.
++static DICTIONARIES: [(&str, &[u8]); 8] = [
++    ("en-us", include_bytes!("hyb/hyph-en-us.hyb")),
++    ("en-gb", include_bytes!("hyb/hyph-en-gb.hyb")),
++    ("es", include_bytes!("hyb/hyph-es.hyb")),
++    ("pt", include_bytes!("hyb/hyph-pt.hyb")),
++    ("fr", include_bytes!("hyb/hyph-fr.hyb")),
++    ("de", include_bytes!("hyb/hyph-de-1996.hyb")),
++    ("it", include_bytes!("hyb/hyph-it.hyb")),
++    ("nl", include_bytes!("hyb/hyph-nl.hyb")),
++];
++/// The other languages Chromium has a dictionary for.
++const ELSEWHERE: &[&str] = &[
++    "af", "as", "be", "bg", "bn", "cs", "cu", "cy", "da", "el", "et", "eu", "ga", "gl", "gu", "hi", "hr", "hu", "hy", "ka", "kn", "la", "lt", "lv",
++    "ml", "mn", "mr", "am", "byn", "gez", "ti", "wal", "nb", "nn", "no", "or", "pa", "ru", "sk", "sl", "sq", "sv", "ta", "te", "tk", "uk", "und",
++];
++
++/// How the text of a style is hyphenated.
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub enum Hyphens {
++    /// Not even at a soft hyphen.
++    None,
++    /// At soft hyphens.
++    #[default]
++    Manual,
++    /// At soft hyphens and where the dictionary of the language says.
++    Auto(u8),
++}
++
++impl Hyphens {
++    /// `hyphens: auto` for text in `language`; `Err` for a language Chromium has a dictionary for and this has not.
++    pub fn auto(language: &str) -> Result<Self, ()> {
++        let language = language.to_ascii_lowercase();
++        let mut parts = language.split('-');
++        let name = match parts.next().unwrap_or("") {
++            "en" if matches!(language.as_str(), "en" | "en-us") => "en-us",
++            "en" => "en-gb",
++            // (the spelling of before 1996 has a dictionary of its own)
++            "de" if parts.any(|p| p == "1901") => return Err(()),
++            l => l,
++        };
++        if let Some(at) = DICTIONARIES.iter().position(|d| d.0 == name) { return Ok(Self::Auto(at as u8)); }
++        if ELSEWHERE.contains(&name) { Err(()) } else { Ok(Self::Manual) }
++    }
++}
++
++/// The byte offsets in `text` (what lies between two places a line can end at) where it can be hyphenated.
++pub(crate) fn points(dictionary: u8, text: &str) -> Vec<usize> {
++    let opens = |c: char| matches!(c, '(' | '[' | '{' | '"' | '\'' | '¡' | '¿' | '«' | '»' | '‹' | '›' | '\u{2018}'..='\u{201f}');
++    let ends = |c: char| c.is_whitespace() || (c.is_ascii_punctuation() && !matches!(c, '$' | '+' | '<' | '=' | '>' | '^' | '`' | '|' | '~'))
++        || matches!(c, '¡' | '§' | '«' | '¶' | '·' | '»' | '¿' | '\u{2010}'..='\u{2027}' | '\u{2030}'..='\u{2043}' | '\u{2045}'..='\u{2051}' | '\u{2053}'..='\u{205e}');
++    let word = text.trim_start_matches(opens);
++    let start = text.len() - word.len();
++    let word = word.trim_end_matches(ends);
++    let (name, data) = DICTIONARIES[dictionary as usize];
++    // (Chromium leaves a word with a capital alone in English only)
++    if name.starts_with("en") && word.starts_with(char::is_uppercase) { return Vec::new(); }
++    let count = word.chars().count();
++    if !(5..=45).contains(&count) { return Vec::new(); }
++    let breaks = look_up(data, word, count).unwrap_or_default();
++    word.char_indices().enumerate().filter(|(i, _)| breaks.get(*i).is_some_and(|b| b & 1 == 1)).map(|(_, (at, _))| start + at).collect()
++}
++
++/// The hyphenation value before each letter of `word` (odd: a break), from a `.hyb` file. `None` when a letter is not
++/// in the language's alphabet.
++fn look_up(data: &[u8], word: &str, count: usize) -> Option<Vec<u8>> {
++    let u32_at = |at: usize| data.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
++    let (alphabet, trie, patterns) = (u32_at(8)? as usize, u32_at(12)? as usize, u32_at(16)? as usize);
++    let code = |c: u32| -> Option<u32> {
++        if u32_at(alphabet)? == 0 {
++            let (low, high) = (u32_at(alphabet + 4)?, u32_at(alphabet + 8)?);
++            if c < low || c >= high { return None; }
++            data.get(alphabet + 12 + (c - low) as usize).map(|b| u32::from(*b))
++        } else {
++            // sorted by letter
++            let (mut from, mut to) = (0, u32_at(alphabet + 4)? as usize);
++            while from < to {
++                let middle = (from + to) / 2;
++                let entry = u32_at(alphabet + 8 + 4 * middle)?;
++                match (entry >> 11).cmp(&c) { core::cmp::Ordering::Less => from = middle + 1, core::cmp::Ordering::Greater => to = middle, core::cmp::Ordering::Equal => return Some(entry & 0x7ff) }
++            }
++            None
++        }
++    };
++    let mut codes = Vec::with_capacity(count + 2);
++    codes.push(0);
++    for c in word.chars() { codes.push(code(c as u32).filter(|c| *c != 0)?); }
++    codes.push(0);
++    let (char_mask, link_shift, link_mask, pattern_shift) = (u32_at(trie + 4)?, u32_at(trie + 8)?, u32_at(trie + 12)?, u32_at(trie + 16)?);
++    let values = patterns + u32_at(patterns + 8)? as usize;
++    let (first, last) = (2_usize, count - 2);
++    let mut out = alloc::vec![0_u8; codes.len()];
++    for i in 0..codes.len() - 1 {
++        let mut node = 0;
++        for (j, c) in codes.iter().enumerate().skip(i) {
++            let entry = u32_at(trie + 24 + 4 * (node + c) as usize)?;
++            if entry & char_mask != *c { break; }
++            node = (entry & link_mask) >> link_shift;
++            let pattern = u32_at(trie + 24 + 4 * node as usize)? >> pattern_shift;
++            if pattern != 0 {
++                let entry = u32_at(patterns + 16 + 4 * pattern as usize)?;
++                let (len, shift, at) = ((entry >> 26) as usize, (entry >> 20 & 63) as usize, values + (entry & 0xfffff) as usize);
++                let Some(offset) = (j + 1).checked_sub(len + shift) else { continue };
++                for k in first.saturating_sub(offset)..len.min(last.saturating_sub(offset)) { out[offset + k] = out[offset + k].max(*data.get(at + k)?); }
++            }
++        }
++    }
++    Some(out)
++}
+diff -ruN a/vendor/parley/src/layout/layout.rs b/vendor/parley/src/layout/layout.rs
+--- a/vendor/parley/src/layout/layout.rs
++++ b/vendor/parley/src/layout/layout.rs
+@@ -129,7 +129,26 @@
+     /// This method currently may not return the correct results for
+     /// mixed-direction text.
+     pub fn calculate_content_widths(&self) -> ContentWidths {
+-        self.data.calculate_content_widths()
++        let mut widths = self.data.calculate_content_widths();
++        // mnext: hyphenated, the words are narrower: as wide as the lines come to when there is no room at all
++        if !self.data.hyphens.is_empty() {
++            let mut narrow = self.clone();
++            narrow.break_all_lines(Some(0.));
++            widths.min = (narrow.data.lines.iter()).map(|l| l.metrics.indent + l.metrics.advance - l.metrics.hanging_advance).fold(0., f32::max);
++        }
++        widths
++    }
++
++    /// mnext: hyphenate the text: `styles` says how for each of [`Self::styles`], `glyph` gives the hyphen of a run's
++    /// font and its advance. To be called before lines are broken.
++    pub fn set_hyphens(&mut self, styles: alloc::vec::Vec<super::Hyphens>, glyph: impl Fn(&super::Run<'_, B>) -> (u32, f32)) {
++        self.data.run_hyphens = (0..self.data.runs.len()).map(|i| glyph(&super::Run::new(self, 0, 0, i, None))).collect();
++        self.data.hyphens = styles;
++    }
++
++    /// mnext: the shaped runs of the text, before lines are broken.
++    pub fn runs(&self) -> impl Iterator<Item = super::Run<'_, B>> {
++        (0..self.data.runs.len()).map(|i| super::Run::new(self, 0, 0, i, None))
+     }
+ 
+     /// Returns the height of the layout.
+diff -ruN a/vendor/parley/src/layout/line.rs b/vendor/parley/src/layout/line.rs
+--- a/vendor/parley/src/layout/line.rs
++++ b/vendor/parley/src/layout/line.rs
+@@ -260,6 +260,8 @@
+     offset: f32,
+     baseline: f32,
+     advance: f32,
++    /// mnext: the hyphen at the end of the line, if this run is its last
++    hyphen: Option<(u32, f32)>,
+ }
+ 
+ impl<'a, B: Brush> GlyphRun<'a, B> {
+@@ -308,7 +310,8 @@
+ 
+     /// Returns an iterator over the glyphs in the run.
+     pub fn glyphs(&self) -> impl Iterator<Item = Glyph> + 'a + Clone + use<'a, B> {
+-        self.run.glyphs_in(self.shaped_clusters.into())
++        (self.run.glyphs_in(self.shaped_clusters.into()))
++            .chain(self.hyphen.map(|(id, advance)| Glyph { id, x: 0., y: 0., advance }))
+     }
+ 
+     /// Returns an iterator over the fully positioned glyphs in the run.
+@@ -446,6 +449,12 @@
+                     "The calculated shaped cluster range of this glyph run must hold exactly the number of glyphs we counted above."
+                 );
+                 let offset = self.offset;
++                let hyphen = (self.line.data.hyphen).filter(|_| {
++                    self.item_index + 1 == self.line.data.item_range.end - self.line.data.item_range.start
++                        && !is_rtl
++                        && (shaped_clusters[position as usize..].iter()).all(|c| c.glyph_len() == 0 && !c.is_inline_object())
++                });
++                advance += hyphen.map_or(0., |h| h.1);
+                 self.offset += advance;
+                 return Some(PositionedLayoutItem::GlyphRun(GlyphRun {
+                     run,
+@@ -456,6 +465,7 @@
+                         + self.line.data.metrics.offset,
+                     baseline: self.line.style_baseline(style_index),
+                     advance,
++                    hyphen,
+                 }));
+             }
+ 
+diff -ruN a/vendor/parley/src/layout/line_break.rs b/vendor/parley/src/layout/line_break.rs
+--- a/vendor/parley/src/layout/line_break.rs
++++ b/vendor/parley/src/layout/line_break.rs
+@@ -16,7 +16,7 @@
+ use crate::layout::spacing::{EffectiveSpacing, Justification, Spacing, is_word_separator};
+ use crate::layout::style_metrics::{BoxMetrics, StyleMetrics, inline_box_placement};
+ use crate::layout::whitespace::{atom_hanging_advance, whitespace_hangs};
+-use crate::layout::{BreakReason, Layout, LayoutData, LineData, LineItemData, LineMetrics, Run};
++use crate::layout::{BreakReason, Hyphens, Layout, LayoutData, LineData, LineItemData, LineMetrics, Run};
+ use crate::style::Brush;
+ use crate::{BaselineShift, OverflowWrap, TextWrapMode, VerticalAlign, WhiteSpaceCollapse};
+ 
+@@ -95,6 +95,39 @@
+     /// These are the line's justification opportunities, before subtracting those that end up in
+     /// the line's hanging whitespace.
+     num_word_separators: u32,
++
++    /// mnext: the hyphen the line ends in (see [`LineData::hyphen`])
++    hyphen: Option<(u32, f32)>,
++}
++
++/// mnext: the places the word being walked can be hyphenated at.
++#[derive(Default)]
++struct HyphenPoints {
++    /// The character the word ends before. 0 before the first word.
++    end: u32,
++    at: Vec<u32>,
++}
++
++impl HyphenPoints {
++    /// Whether the text can be broken with a hyphen before character `c`; `Some(false)` for a soft hyphen that does not
++    /// count. To be asked for every atom from the start of the line on.
++    #[inline(never)]
++    fn before<B: Brush>(&mut self, data: &LayoutData<B>, c: u32, soft_wrap: bool) -> Option<bool> {
++        let characters = data.shaped_text.characters();
++        let mode = |c: u32| data.hyphens[characters[c as usize].style_index as usize];
++        let byte = |c: u32| characters.get(c as usize).map_or(data.text.len(), |c| c.text_byte_start as usize);
++        if !soft_wrap && c < self.end {
++            return (self.at.binary_search(&c).is_ok() && matches!(mode(c), Hyphens::Auto(_))).then_some(true);
++        }
++        self.end = (c + 1..characters.len() as u32).find(|&i| characters[i as usize].flags.is_soft_wrap_opportunity()).unwrap_or(characters.len() as u32);
++        self.at.clear();
++        if let Hyphens::Auto(dictionary) = mode(c) {
++            let from = byte(c);
++            let points = crate::layout::hyphen::points(dictionary, &data.text[from..byte(self.end)]);
++            self.at.extend((c + 1..self.end).filter(|&i| points.contains(&(byte(i) - from))));
++        }
++        (soft_wrap && data.text[..byte(c)].ends_with('\u{ad}')).then(|| mode(c - 1) != Hyphens::None)
++    }
+ }
+ 
+ impl LineState {
+@@ -104,6 +137,7 @@
+         self.in_reshaped_start = false;
+         self.box_metrics.reset();
+         self.num_word_separators = 0;
++        self.hyphen = None;
+     }
+ }
+ 
+@@ -870,6 +904,8 @@
+         data: &LayoutData<B>,
+         is_word_separator: bool,
+         fit_max_advance: f32,
++        // mnext: rather than those, the places the word can be hyphenated at, and the hyphen
++        hyphens: Option<(&[u32], (u32, f32))>,
+     ) {
+         let style = &data.styles[cluster.style_index as usize];
+         if self.line.text_wrap_mode != TextWrapMode::Wrap
+@@ -885,7 +921,9 @@
+         let mut grapheme = 0_u32;
+         for (i, character) in characters.iter().enumerate().skip(1) {
+             grapheme += u32::from(character.grapheme_start);
+-            let is_opportunity = if emergency {
++            let is_opportunity = if let Some((at, _)) = hyphens {
++                at.binary_search(&(cluster.chars_range().start + i as u32)).is_ok()
++            } else if emergency {
+                 character.grapheme_start
+             } else {
+                 character.flags.is_soft_wrap_opportunity()
+@@ -893,7 +931,7 @@
+             if !is_opportunity {
+                 continue;
+             }
+-            let position = self.line.x + advance * grapheme as f32 / graphemes as f32;
++            let position = self.line.x + advance * grapheme as f32 / graphemes as f32 + hyphens.map_or(0., |h| h.1.1);
+             // A line's first grapheme stays on the line whether or not it fits, as for whole
+             // clusters.
+             if position > fit_max_advance && (self.line.x != 0. || grapheme > 1) {
+@@ -915,6 +953,7 @@
+             state.clusters.end = cluster_idx + 1;
+             state.x += advance;
+             state.num_word_separators += u32::from(is_word_separator);
++            state.hyphen = hyphens.map(|h| h.1);
+             let boundary = Some(PrevBoundaryState {
+                 run_idx: self.run_idx,
+                 cluster_idx: cluster_idx + 1,
+@@ -947,6 +986,15 @@
+         });
+     }
+ 
++    /// mnext: [`Self::mark_line_break_opportunity`] for a line that ends in `hyphen`.
++    fn mark_hyphen_opportunity(&mut self, hyphen: (u32, f32)) {
++        self.mark_line_break_opportunity();
++        if let Some(boundary) = &mut self.prev_boundary {
++            boundary.state.hyphen = Some(hyphen);
++            boundary.position += hyphen.1;
++        }
++    }
++
+     /// Store the current iteration state so that we can revert to it if we later want to take
+     /// an *emergency* line breaking opportunity at this point.
+     #[inline]
+@@ -1162,7 +1210,7 @@
+                 return false;
+             }
+             let (_, advance) = reshape_line(&mut this.reshaper, text, shaped_text, line);
+-            advance > max_advance
++            advance + line.hyphen.map_or(0., |h| h.1) > max_advance
+         }
+ 
+         let line = &self.state.line;
+@@ -1340,6 +1388,16 @@
+         self.done
+     }
+ 
++    /// mnext: where the text of the last line that was broken ends, and the brushes of the characters before and
++    /// after that place (`None` at the end of the text)
++    pub fn last_break(&self) -> Option<(&B, &B)> {
++        let end = self.lines.lines.last()?.text_range.end;
++        let characters = self.layout.data.shaped_text.characters();
++        let at = characters.partition_point(|c| (c.text_byte_start as usize) < end);
++        let brush = |i: usize| characters.get(i).map(|c| &self.layout.data.styles[c.style_index as usize].brush);
++        Some((brush(at.checked_sub(1)?)?, brush(at)?))
++    }
++
+     /// Computes the next line in the paragraph. Returns the advance and size
+     /// (width and height for horizontal layouts) of the line.
+     pub fn break_next(&mut self) -> Option<YieldData> {
+@@ -1372,6 +1430,7 @@
+ 
+         // Iterate over remaining runs in the Layout
+         let run_count = self.layout.data.runs.len();
++        let mut hyphen_points = (!self.layout.data.hyphens.is_empty()).then(HyphenPoints::default);
+         while self.state.run_idx < run_count {
+             let run_idx = self.state.run_idx;
+             let run = Run::new(self.layout, 0, 0, run_idx, None);
+@@ -1441,7 +1500,8 @@
+                         return self.yield_floated_box();
+                     }
+                     let whitespace = cluster.whitespace();
+-                    is_separator = is_word_separator(whitespace);
++                    // (mnext: not the no-break space of no size that holds the room of an inline box's edge)
++                    is_separator = is_word_separator(whitespace) && advance > 0.01;
+                     max_height_exceeded = self.state.line.max_height_exceeded;
+                     let style = &styles[cluster.style_index as usize];
+ 
+@@ -1464,7 +1524,21 @@
+                             max_advance,
+                             line_indent,
+                         );
+-                    } else if cluster.is_soft_wrap_opportunity_before()
++                    }
++                    // mnext: a break here that takes a hyphen
++                    let hyphen = hyphen_points.as_mut().and_then(|points| {
++                        points.before(&self.layout.data, cluster.chars_range().start, cluster.is_soft_wrap_opportunity_before())
++                    });
++                    if hyphen == Some(true)
++                        && text_wrap_mode == TextWrapMode::Wrap
++                        && self.state.line.x != 0.0
++                        && let glyph = self.layout.data.run_hyphens[self.state.line.items.end - 1]
++                        && (self.state.line.x + glyph.1 <= fit_max_advance
++                            || (style.overflow_wrap == OverflowWrap::Normal && self.state.prev_boundary.is_none()))
++                    {
++                        self.state.mark_hyphen_opportunity(glyph);
++                    } else if hyphen.is_none()
++                        && cluster.is_soft_wrap_opportunity_before()
+                         && text_wrap_mode == TextWrapMode::Wrap
+                     {
+                         // We don't record boundaries when the advance is 0. As we do not want overflowing content to cause extra consecutive
+@@ -1509,6 +1583,24 @@
+                         &self.layout.data,
+                         is_separator,
+                         fit_max_advance,
++                        None,
++                    );
++                }
++                // mnext: a ligature the word is hyphenated in
++                if let Some(points) = &hyphen_points
++                    && cluster.char_len() > 1
++                    && cluster.chars_range().any(|c| points.at.binary_search(&c).is_ok())
++                {
++                    self.state.mark_break_opportunity_inside_shaped_cluster(
++                        false,
++                        cluster,
++                        cluster_idx,
++                        advance,
++                        slice.characters_in(cluster.chars_range()),
++                        &self.layout.data,
++                        is_separator,
++                        fit_max_advance,
++                        Some((&points.at, self.layout.data.run_hyphens[self.state.run_idx])),
+                     );
+                 }
+ 
+@@ -1549,6 +1641,7 @@
+                             &self.layout.data,
+                             is_separator,
+                             fit_max_advance,
++                            None,
+                         );
+                     }
+ 
+@@ -1709,7 +1802,7 @@
+                     self.state.line.x + advance,
+                     slice.characters_in(chars.start..chars.end.min(end_char)),
+                     &self.layout.data,
+-                    is_atom_start && is_word_separator(whitespace),
++                    is_atom_start && is_word_separator(whitespace) && cluster.advance > 0.01,
+                 );
+                 if chars.end > end_char {
+                     // The next line starts with the rest of this cluster.
+@@ -1900,24 +1993,12 @@
+             );
+         }
+ 
+-        let top = if quantize {
+-            self.state.line_y.round() as f32
+-        } else {
+-            self.state.line_y as f32
+-        };
++        // mnext: not rounded here, `quantize` or not: Blink keeps a line where the lines above it end (in 1/64 px)
++        // and rounds only when it paints, with the fraction of the paragraph's own place added
++        let top = self.state.line_y as f32;
+         line.metrics.baseline = top + line_box_extents.over;
+         line.metrics.block_min_coord = top;
+-        line.metrics.block_max_coord = if quantize {
+-            // TODO: perhaps this should be something like the following, to ensure quantized line
+-            // boxes tile exactly without gaps or overlap. However, that would cause some
+-            // line height asserts to fail in the tests.
+-            // ```
+-            // (self.state.line_y as f32 + self.state.line.box_metrics.line_height()).round()
+-            // ```
+-            (line.metrics.baseline + line_box_extents.under).round()
+-        } else {
+-            line.metrics.baseline + line_box_extents.under
+-        };
++        line.metrics.block_max_coord = line.metrics.baseline + line_box_extents.under;
+         line.metrics.content_block_min_coord = line.metrics.baseline - content_box_extents.over;
+         line.metrics.content_block_max_coord = line.metrics.baseline + content_box_extents.under;
+ 
+@@ -2001,7 +2082,7 @@
+         reshaped_line.map_or(state.clusters, |l| l.source_shaped_clusters_range().into());
+     let (reshaped_start_run, reshaped_end_run) =
+         reshaped_line.map_or((None, None), |l| (l.start_run(), l.end_run()));
+-    let advance = reshaped_advance.unwrap_or(state.x);
++    let advance = reshaped_advance.unwrap_or(state.x) + state.hyphen.map_or(0., |h| h.1);
+ 
+     let start_item_idx = lines.line_items.len();
+ 
+@@ -2172,6 +2253,7 @@
+             ..Default::default()
+         },
+         aligned_subtree_offsets: Range::default(),
++        hyphen: state.hyphen,
+     });
+ 
+     // Reset state for the new line
+diff -ruN a/vendor/parley/src/layout/mod.rs b/vendor/parley/src/layout/mod.rs
+--- a/vendor/parley/src/layout/mod.rs
++++ b/vendor/parley/src/layout/mod.rs
+@@ -5,6 +5,7 @@
+ 
+ mod alignment;
+ mod cluster;
++mod hyphen;
+ mod line;
+ mod line_break;
+ mod run;
+@@ -26,6 +27,7 @@
+ pub use alignment::{Alignment, AlignmentOptions};
+ pub use cluster::{Affinity, Cluster, ClusterPath, ClusterSide};
+ pub use data::BreakReason;
++pub use hyphen::Hyphens;
+ pub use layout::Layout;
+ pub use line::{GlyphRun, Line, LineMetrics, PositionedInlineBox, PositionedLayoutItem};
+ pub use line_break::{
+diff -ruN a/vendor/parley/src/layout/spacing.rs b/vendor/parley/src/layout/spacing.rs
+--- a/vendor/parley/src/layout/spacing.rs
++++ b/vendor/parley/src/layout/spacing.rs
+@@ -214,8 +214,12 @@
+         let mut gaps = self
+             .spacing
+             .gaps(whitespace, first_cluster.is_default_ignorable());
++        if is_word_separator(whitespace) && first_cluster.advance <= 0.01 {
++            gaps.after -= self.spacing.word;
++        }
+ 
+-        if is_word_separator(whitespace)
++        // (mnext: not the no-break space of no size that holds the room of an inline box's edge)
++        if is_word_separator(whitespace) && first_cluster.advance > 0.01
+             && atom.char_range().end <= self.justification.justification_end_char
+         {
+             gaps.after += self.justification.amount_per_opportunity;
+diff -ruN a/vendor/parley/src/layout/style_metrics.rs b/vendor/parley/src/layout/style_metrics.rs
+--- a/vendor/parley/src/layout/style_metrics.rs
++++ b/vendor/parley/src/layout/style_metrics.rs
+@@ -269,9 +269,9 @@
+     };
+     let shift = match align.shift {
+         BaselineShift::Length(length) => length,
+-        // Constants as used by WebKit and Blink.
+-        BaselineShift::Sub => -(parent.font_size / 5.),
+-        BaselineShift::Super => parent.font_size / 3.,
++        // Constants as used by Blink, which keeps them in its layout units (1/64 px) and adds one px (mnext).
++        BaselineShift::Sub => -((parent.font_size * 64. / 5.).floor() / 64. + 1.),
++        BaselineShift::Super => (parent.font_size * 64. / 3.).floor() / 64. + 1.,
+         BaselineShift::Top | BaselineShift::Bottom => 0.,
+     };
+     alignment + shift
+diff -ruN a/vendor/parley/src/shape/mod.rs b/vendor/parley/src/shape/mod.rs
+--- a/vendor/parley/src/shape/mod.rs
++++ b/vendor/parley/src/shape/mod.rs
+@@ -294,7 +294,9 @@
+             if is_emoji {
+                 use core::iter::once;
+                 let emoji_family = QueryFamily::Generic(GenericFamily::Emoji);
+-                self.query.set_families(fonts.chain(once(emoji_family)));
++                // mnext: a cluster shown as emoji takes the emoji font first, as in Chromium; after the
++                // page's fonts, a text font that has the sign (a plain heart, say) would win
++                self.query.set_families(once(emoji_family).chain(fonts));
+                 self.fonts_id = None;
+                 self.query_yields_font = None;
+             } else if self.fonts_id != Some(fonts_id) {

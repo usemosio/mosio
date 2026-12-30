@@ -165,6 +165,10 @@ time and name the field or file involved.
 | `E_ENCODE` | `crates/mosio-telemetry/src/allow.rs` | the VP9 encoder stopped: |
 | `E_ENCODER` | `crates/mosio/src/encode.rs` | --encoder is libx264, auto, nvenc, vaapi, qsv or videotoolbox, not |
 | `E_ENCODING` | `crates/mosio/src/editfile.rs` |  |
+| `E_ENGINE` | `crates/mosio/src/cli/engine.rs` | $MOSIO_ENGINE must be chromium, mnext or auto, not |
+| `E_ENGINE_FAILED` | `crates/mosio/src/cli/engine.rs` |  |
+| `E_ENGINE_MISSING` | `crates/mosio/src/cli/engine.rs` | --engine mnext needs the mnext program: name it in $MOSIO_MNEXT or put it next to the mosi |
+| `E_ENGINE_REFUSED` | `crates/mosio/src/cli/engine.rs` |  |
 | `E_EXISTS` | `crates/mosio/src/studio_host/host.rs` |  |
 | `E_EXTENSION_NAME` | `crates/mosio/src/project/check.rs` |  |
 | `E_FADE` | `crates/mosio/src/project/check.rs` |  |
@@ -373,7 +377,7 @@ time and name the field or file involved.
 | `E_OPEN` | `crates/mosio/src/studio_host/mod.rs` |  |
 | `E_ORIGIN` | `crates/mosio/src/studio_host/agent.rs` |  |
 | `E_OTHER` | `scripts/gen-proto-goldens.mjs` |  |
-| `E_OUTPUT` | `crates/mosio/src/cli/render_cmds.rs` | cannot create |
+| `E_OUTPUT` | `crates/mosio/src/cli/engine.rs` | cannot create the output directory |
 | `E_OUTPUT_FORMAT` | `crates/mosio/src/encode.rs` | output preset ' |
 | `E_OUTSIDE_WORKSPACE` | `crates/mosio/src/studio_host/host.rs` |  |
 | `E_OVERRIDES3D_ID` | `crates/mosio/src/overrides3d.rs` |  |
@@ -381,7 +385,7 @@ time and name the field or file involved.
 | `E_OVERRIDES3D_SCENE` | `crates/mosio/src/overrides3d.rs` | scene |
 | `E_OVERRIDES3D_UNKNOWN_ID` | `crates/mosio/src/adapters/mosio-three.js` |  |
 | `E_OVERRIDES3D_VALUE` | `crates/mosio/src/overrides3d.rs` |  |
-| `E_PANIC` | `crates/mosio-telemetry/src/allow.rs` | a frame worker panicked |
+| `E_PANIC` | `crates/mosio-telemetry/src/allow.rs` | mnext stdout reader |
 | `E_PARAMS` | `crates/mosio/src/editfile.rs` |  |
 | `E_PARAM_SCHEMA` | `crates/mosio/src/project/check_outputs.rs` |  |
 | `E_PARAM_UNKNOWN` | `crates/mosio/src/project/check_outputs.rs` |  |

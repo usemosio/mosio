@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 200 200">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff3d71"/><stop offset="1" stop-color="#ffb13d"/></linearGradient>
+<filter id="s"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-opacity="0.5"/></filter><path id="c" d="M30 100a70 70 0 1 1 140 0"/></defs>
+<style>.t{font:700 34px sans-serif;fill:#fff} .r{fill:none;stroke:#fff;stroke-width:3;stroke-dasharray:8 6}</style>
+<circle cx="100" cy="100" r="90" fill="url(#g)" filter="url(#s)"/><circle class="r" cx="100" cy="100" r="78"/>
+<text class="t" x="100" y="112" text-anchor="middle">-50%</text><text font-family="sans-serif" font-size="16" fill="#fff"><textPath href="#c" startOffset="50%" text-anchor="middle">HARI INI SAJA</textPath></text></svg>

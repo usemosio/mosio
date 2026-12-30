@@ -1,0 +1,12 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1280px;height:720px;overflow:hidden;background:#101018}
+#root{position:relative;width:1280px;height:720px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff;background:#14141c;font-size:40px;padding:40px}
+.b{width:300px;height:200px;background:#ff3d71;border-radius:16px}.g{background:linear-gradient(90deg,#ff3d71,#ffd166,#06d6a0)}
+#root{padding:0;font-size:28px}.st{position:absolute;width:300px;height:220px}.cd{width:220px;height:150px;margin:35px 40px;border-radius:18px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#ff3d71,#ffd166);box-shadow:0 12px 30px rgba(0,0,0,.5);border:3px solid #fff}
+#sa{left:40px;top:30px;perspective:800px}#sb{left:480px;top:30px}#b{transform:perspective(600px) rotateX(40deg);background:#06d6a0}
+#sc{left:900px;top:30px;perspective:500px;perspective-origin:0 0}#sd{left:40px;top:380px;perspective:700px}#d{backface-visibility:hidden;background:#7c5cff}
+#se{left:480px;top:380px;perspective:900px}#e{transform:rotateX(35deg)}#e2{width:120px;height:70px;border-radius:10px;background:#101018;color:#ffd166;display:flex;align-items:center;justify-content:center;transform:rotateY(50deg)}
+#sf{left:900px;top:380px;perspective:600px}#f{rotate:y 45deg;translate:0 0 80px;background:#ffd166;color:#101018}</style></head><body><div id="root"><div class="st" id="sa"><div class="cd" id="a">Putar</div></div><div class="st" id="sb"><div class="cd" id="b">Miring</div></div><div class="st" id="sc"><div class="cd" id="c">Maju</div></div>
+<div class="st" id="sd"><div class="cd" id="d">Balik</div></div><div class="st" id="se"><div class="cd" id="e"><div id="e2">dalam</div></div></div><div class="st" id="sf"><div class="cd" id="f">Sendiri</div></div></div>
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>const tl=gsap.timeline({paused:true});
+tl.to("#a",{rotationY:360,duration:3,ease:"none"},0);tl.fromTo("#c",{z:-300},{z:200,duration:3,ease:"sine.inOut"},0);tl.to("#d",{rotationY:360,duration:3,ease:"none"},0);tl.to("#e",{rotationX:-35,duration:3,ease:"sine.inOut"},0);
+window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

@@ -1,0 +1,1 @@
+const E=window.E=window.E||[];const cx=document.createElement('canvas').getContext('2d');const s=document.getElementById('s');function b(n){cx.font='700 20px X, monospace';E.push(n+' dom'+s.offsetWidth+' cv'+cx.measureText('iiiiiiiiii').width.toFixed(0));document.getElementById('o').textContent=E.join(' | ')}b('ext');addEventListener('DOMContentLoaded',()=>b('dclx'));
