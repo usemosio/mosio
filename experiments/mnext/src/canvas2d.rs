@@ -518,7 +518,8 @@ impl Canvas2D {
             let p = self.patterns.get(id)?;
             let mut m = p.matrix;
             m.pre_scale((1.0 / p.scale, 1.0 / p.scale), None);
-            return p.img.to_shader(Some(p.tile), self.sampling(true, false), &m);
+            // (a pattern is not taken through its mipmaps at the default quality, as a picture is)
+            return p.img.to_shader(Some(p.tile), self.sampling(false, false), &m);
         }
         let Style::Gradient(id) = s else { return None };
         let g = self.gradients.get(id)?;
