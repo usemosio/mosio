@@ -4,6 +4,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-30
+
 ### Added
 
 - **`mosio render --engine auto` tries the experimental renderer without a browser** (`mnext`, a separate program named in
