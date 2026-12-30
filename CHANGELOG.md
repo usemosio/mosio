@@ -4,6 +4,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
 ### Changed
 
 - **`mosio render` draws with mnext, the renderer without a browser, wherever its program is installed.** `--engine auto`
