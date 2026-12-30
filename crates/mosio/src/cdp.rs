@@ -169,6 +169,15 @@ fn verdict(policy: Option<&Policy>, url: &str) -> Option<String> {
     }
 }
 
+/// Whether the URL's last path segment is an encoded fragment (`%23n`): an SVG `filter='url(%23n)'` inside a CSS
+/// `data:image/svg+xml;utf8,` image is resolved by Chrome against the scene as a file `/scenes/%23n`. It never names a
+/// project file, so it stays blocked (same as a 404) but is not an undeclared read: a common grain/noise texture failed
+/// inspect with `E_UNDECLARED_READ` (prod, 2026-12-30).
+fn is_encoded_fragment(url: &str) -> bool {
+    let path = url.split(['?', '#']).next().unwrap_or("");
+    path.rsplit('/').next().is_some_and(|seg| seg.len() > 3 && seg.get(..3).is_some_and(|p| p.eq_ignore_ascii_case("%23")))
+}
+
 pub const BASE_FLAGS: &[&str] = &[
     "--headless",
     "--remote-debugging-pipe",
@@ -551,7 +560,7 @@ fn dispatch(sh: &Shared, buf: &[u8]) {
             // decide while holding the lock: no copy of the allow-list per request
             let verdict = verdict(sh.policies.lock_or_recover().get(&session), &url);
             let id = sh.next_id.fetch_add(1, Ordering::SeqCst);
-            let silent_404 = url.ends_with("/favicon.ico");
+            let silent_404 = url.ends_with("/favicon.ico") || is_encoded_fragment(&url);
             let _ = match &verdict {
                 None => sh.send_raw(id, "Fetch.continueRequest", json!({ "requestId": rid }), Some(&session)),
                 Some(_) => {
@@ -714,6 +723,15 @@ mod tests {
         assert_eq!(verdict(Some(&p), "http://127.0.0.1:9/scenes/a.html?f=1"), None);
         assert_eq!(verdict(Some(&p), "http://127.0.0.1:9/_lib/gsap@3.15.1/gsap.min.js"), None);
         assert_eq!(verdict(Some(&p), "data:image/png;base64,AA"), None);
+    }
+
+    #[test]
+    fn an_svg_fragment_resolved_as_a_path_is_not_a_read() {
+        assert!(is_encoded_fragment("http://127.0.0.1:9/scenes/%23n"));
+        assert!(is_encoded_fragment("http://127.0.0.1:9/scenes/%23noise?x=1"));
+        assert!(!is_encoded_fragment("http://127.0.0.1:9/scenes/a.html"));
+        assert!(!is_encoded_fragment("http://127.0.0.1:9/scenes/%23"));
+        assert!(!is_encoded_fragment("http://127.0.0.1:9/%23x/a.png"));
     }
 
     #[test]
