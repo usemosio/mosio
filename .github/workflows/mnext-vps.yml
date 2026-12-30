@@ -6,7 +6,7 @@ name: mnext-vps
 on:
   push:
     branches: [main]
-    paths: ['experiments/mnext/**', '.github/workflows/mnext-vps.yml']
+    paths: ['experiments/mnext/**', 'crates/mosio/src/**', '.github/workflows/mnext-vps.yml']
 
 permissions:
   contents: read
@@ -56,6 +56,20 @@ jobs:
             rm -rf /home/runner/cache/refpng/* "$d" && touch /home/runner/cache/fonts.done
           fi
           fc-list : family | sort -u | wc -l
+      # The references are made by this checkout's mosio, not by one installed on the machine, and are made
+      # again when the code that draws them changes: a reference from an older mosio would hide what it fixed.
+      - name: mosio for the references
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          CARGO_TARGET_DIR=/home/runner/cache/mosio-target cargo build --release --locked -p mosio -j 5
+          m=/home/runner/cache/mosio-target/release/mosio
+          "$m" setup > /dev/null
+          key=$(git rev-parse HEAD:crates/mosio/src)
+          if [ "$(cat /home/runner/cache/refpng.key 2>/dev/null)" != "$key" ]; then
+            mkdir -p /home/runner/cache/refpng && rm -rf /home/runner/cache/refpng/* && echo "$key" > /home/runner/cache/refpng.key
+            echo "references dropped: crates/mosio/src changed"
+          fi
+          echo "MOSIO=$m" >> "$GITHUB_ENV"
       - name: build
         run: |
           scripts/vendor.sh
