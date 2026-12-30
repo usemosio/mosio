@@ -750,10 +750,49 @@ fn mapped(spec: &str) -> String {
 }
 /// Set when the page's HTML or a style sheet names an animation or a transition. Those start when a style changes,
 /// so a worker that begins in the middle of the video first goes through the frames before its own.
+use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 static TIMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// A page with `will-change`: how a frame looks depends on the frames before it (the raster scale of a layer).
 static HISTORY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 fn note_history(text: &str) { if text.contains("will-change") || text.contains("willChange") { HISTORY.store(true, std::sync::atomic::Ordering::Relaxed); } }
+/// What the workers that take pieces of a video share: the number of the next piece and, for a page whose pieces are
+/// checked where they meet, what the first frame of each piece looked like to the worker that jumped to it and to the
+/// one that came to it from the frame before.
+struct Pieces { next: &'static AtomicU64, bad: &'static AtomicU64, seams: &'static [AtomicU64] }
+static PIECES: std::sync::OnceLock<Pieces> = std::sync::OnceLock::new();
+impl Pieces {
+    /// In memory that a forked process shares with this one or, with a file, any process that opens it.
+    fn shared(frames: u32, file: Option<&std::path::Path>) -> Pieces {
+        use std::os::fd::AsRawFd;
+        let n = 2 + 2 * frames as usize;
+        let file = file.map(|f| { let f = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(f).unwrap(); f.set_len(n as u64 * 8).unwrap(); f });
+        let (kind, fd) = match &file { Some(f) => (libc::MAP_SHARED, f.as_raw_fd()), None => (libc::MAP_SHARED | libc::MAP_ANONYMOUS, -1) };
+        // SAFETY: a fresh mapping of that many words, aligned to a page, zeros to begin with, never taken away
+        let all = unsafe {
+            let p = libc::mmap(std::ptr::null_mut(), n * 8, libc::PROT_READ | libc::PROT_WRITE, kind, fd, 0);
+            assert!(p != libc::MAP_FAILED);
+            std::slice::from_raw_parts(p as *const AtomicU64, n)
+        };
+        Pieces { next: &all[0], bad: &all[1], seams: &all[2..] }
+    }
+    fn take(&self, len: u32, frames: u32) -> Option<(u32, u32, u32)> {
+        let i = self.next.fetch_add(1, SeqCst) as u32;
+        (i < frames.div_ceil(len)).then(|| (i, i * len, ((i + 1) * len).min(frames)))
+    }
+    /// Frame `f`, the first of a piece, as drawn after a jump or after the frame before it.
+    fn seam(&self, f: u32, jumped: bool, rgba: &[u8]) {
+        let mut h = 0xcbf29ce484222325u64;
+        for c in rgba.chunks_exact(8) { h = (h.rotate_left(5) ^ u64::from_le_bytes(c.try_into().unwrap())).wrapping_mul(0x517cc1b727220a95); }
+        let (h, at) = (h | 1, 2 * f as usize);
+        self.seams[at + jumped as usize].store(h, SeqCst);
+        let other = self.seams[at + !jumped as usize].load(SeqCst);
+        if other != 0 && other != h { self.bad.store(1, SeqCst); }
+    }
+}
+/// Set for a second go at a page whose frames turned out to depend on the ones before: every worker goes through all of
+/// them up to its share.
+fn straight() -> bool { std::env::var_os("MNEXT_STRAIGHT").is_some() }
+
 /// The machine's fonts, where Chromium would use them: for the generic families, for emoji, and for the letters of
 /// other scripts that the page's text has. fontconfig is asked, as Chromium asks it, so the answer is the machine's
 /// and a page that leans on it is drawn the same only next to a Chromium on the same machine. Returns the files
@@ -1161,7 +1200,13 @@ fn main() {
     }
     let t_all = Instant::now();
     let mut stats = json!({});
-    if workers == 1 {
+    if let Ok(p) = std::env::var("MNEXT_PIECES") {
+        // a worker of another mnext that shares the video out in pieces (a page with WebGL, which each opens itself)
+        let (len, file) = p.split_once(':').unwrap();
+        let (len, out) = (len.parse().unwrap(), out.clone().unwrap());
+        let all = PIECES.get_or_init(|| Pieces::shared(frames, Some(file.as_ref())));
+        stats = frames_range(scope, &mut || all.take(len, frames).map(|(i, lo, hi)| (lo, hi, Some(format!("{out}.seg{i}.mp4")))), w, h, fps, &enc_args);
+    } else if workers == 1 {
         let (lo, hi) = opt("--range").map(|r| { let (a, b) = r.split_once(':').unwrap(); (a.parse().unwrap(), b.parse().unwrap()) }).unwrap_or((0, frames));
         let mut one = Some((lo, hi, out.clone()));
         stats = frames_range(scope, &mut || one.take(), w, h, fps, &enc_args);
@@ -1181,39 +1226,42 @@ fn main() {
         let fork = st().driver.is_none() && st().gpu.is_none();
         // The frames a page really draws often sit together (a still page after its entrance draws none), so a
         // worker with an equal share of the frames had nearly all the drawing. Workers take pieces instead, the next
-        // one when done, each no longer than the encoder's key frame interval. A page with canvases, or with CSS
-        // animations or transitions, keeps one share per worker: what comes before a piece is run again up to it,
-        // which would cost every worker the whole video.
+        // one when done, each no longer than the encoder's key frame interval. A page with CSS animations or
+        // transitions keeps one share per worker: what comes before a piece is run again up to it, which would cost
+        // every worker the whole video.
+        // A page that draws on canvases can go on from what it drew before, so without WebGL it keeps one share per
+        // worker too. A page with WebGL takes pieces: most of its time is drawing. Where one of its pieces ends, the
+        // worker draws the next frame too, and that has to be the picture the worker of the next piece began with.
+        // Where it is not, all of it is done again without jumps.
         let timed = TIMED.load(std::sync::atomic::Ordering::Relaxed) || HISTORY.load(std::sync::atomic::Ordering::Relaxed) || blitz_dom::util::has_animations();
-        let pieces = fork && !timed && st().canvases.is_empty() && st().canvas_nodes.is_empty();
+        let canvas = !st().canvases.is_empty() || !st().canvas_nodes.is_empty();
+        let pieces = !timed && !straight() && if fork { !canvas } else { !gpu && st().gpu.is_none() };
+        // (MNEXT_PIECE: another length, to try a page with many pieces)
+        let len = std::env::var("MNEXT_PIECE").ok().and_then(|v| v.parse().ok()).unwrap_or(2 * fps).min(frames.div_ceil(workers)).max(1);
         let ranges: Vec<(u32, u32)> = if pieces {
-            let len = (2 * fps).min(frames.div_ceil(workers)).max(1);
             (0..frames.div_ceil(len)).map(|i| (i * len, ((i + 1) * len).min(frames))).collect()
         } else {
             (0..workers).map(|k| (frames * k / workers, frames * (k + 1) / workers)).collect()
         };
-        // the number of the next piece to take, in memory that the forked workers share
-        let taken: &std::sync::atomic::AtomicUsize = unsafe {
-            let p = libc::mmap(std::ptr::null_mut(), 8, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_SHARED | libc::MAP_ANONYMOUS, -1, 0);
-            assert!(p != libc::MAP_FAILED);
-            &*(p as *const std::sync::atomic::AtomicUsize)
-        };
+        let table = format!("{out}.pieces");
+        if !fork && pieces { std::fs::write(&table, []).unwrap(); }
+        let shared = Pieces::shared(frames, (!fork && pieces).then(|| table.as_ref()));
+        // (a page without WebGL takes pieces with no look at where they meet)
+        let plain = Pieces { next: shared.next, bad: shared.bad, seams: &[] };
+        let all = PIECES.get_or_init(|| if fork { plain } else { shared });
         for k in 0..workers {
             let (lo, hi) = (frames * k / workers, frames * (k + 1) / workers);
             if !fork {
                 let mut a: Vec<String> = vec![];
                 let mut i = 1;
                 while i < args.len() { if args[i] == "--workers" || args[i] == "--out" { i += 2; } else { a.push(args[i].clone()); i += 1; } }
-                children.push((k, Command::new(std::env::current_exe().unwrap()).args(a).args(["--range", &format!("{lo}:{hi}"), "--out", &seg(k)]).stdout(Stdio::piped()).spawn().unwrap()));
+                children.push((k, Command::new(std::env::current_exe().unwrap()).args(a).args(["--range", &format!("{lo}:{hi}"), "--out", &if pieces { out.clone() } else { seg(k) }]).envs(pieces.then(|| ("MNEXT_PIECES", format!("{len}:{table}")))).stdout(Stdio::piped()).spawn().unwrap()));
                 continue;
             }
             let pid = unsafe { libc::fork() };
             if pid == 0 {
-                let mut own = Some(k as usize);
-                let mut next = || {
-                    let i = if pieces { Some(taken.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) } else { own.take() };
-                    i.and_then(|i| ranges.get(i).map(|r| (r.0, r.1, Some(seg(i as u32)))))
-                };
+                let mut own = Some((k, lo, hi));
+                let mut next = || (if pieces { all.take(len, frames) } else { own.take() }).map(|(i, lo, hi)| (lo, hi, Some(seg(i))));
                 let r = frames_range(scope, &mut next, w, h, fps, &enc_args);
                 std::fs::write(format!("{}.json", seg(k)), r.to_string()).unwrap();
                 unsafe { libc::_exit(0) };
@@ -1223,6 +1271,13 @@ fn main() {
         let mut failed = 0;
         for (k, c) in children { let o = c.wait_with_output().unwrap(); if !o.status.success() { failed += 1; } std::fs::write(format!("{}.json", seg(k)), o.stdout).unwrap(); }
         for pid in pids { let mut st = 0; unsafe { libc::waitpid(pid, &mut st, 0) }; if st != 0 { failed += 1; } }
+        let _ = std::fs::remove_file(&table);
+        if all.bad.load(SeqCst) != 0 {
+            for k in 0..ranges.len().max(workers as usize) as u32 { let _ = std::fs::remove_file(seg(k)); let _ = std::fs::remove_file(format!("{}.json", seg(k))); }
+            eprintln!("mnext: a frame of this page depends on the ones before it: rendering again without jumps");
+            let again = Command::new(std::env::current_exe().unwrap()).args(&args[1..]).env("MNEXT_STRAIGHT", "1").status().unwrap();
+            std::process::exit(again.code().unwrap_or(4));
+        }
         let list = format!("{out}.txt");
         // a piece whose frames are all a transition's has no file
         let edges = std::env::var("MNEXT_EDGES").ok().and_then(|e| { let mut p = e.splitn(3, ':'); Some((p.next()?.parse::<u32>().ok()?, p.next()?.parse::<u32>().ok()?)) }).unwrap_or((0, frames));
@@ -1236,7 +1291,7 @@ fn main() {
         let seen: Vec<Value> = parts.iter().flat_map(|p| p["guard"].as_array().cloned().unwrap_or_default()).collect();
         for p in &parts { for u in p["notes"].as_array().into_iter().flatten() { if let Some(u) = u.as_str() { note(u.to_string()); } } }
         for p in &parts { for u in p["unsupported"].as_array().into_iter().flatten() { if let Some(u) = u.as_str() { st().unsup.push(u.to_string()); } } }
-        stats = json!({ "workers": workers, "failed_workers": failed, "joined": ok, "drawn": sum("drawn"), "media_ms": sum("media_ms"), "preroll_ms": sum("preroll_ms"), "script_ms": sum("script_ms"), "resolve_ms": sum("resolve_ms"), "paint_ms": sum("paint_ms"), "encode_ms": sum("encode_ms"), "canvas_ms": sum("canvas_ms"), "own_page_per_worker": !fork, "held_frames": sum("held_frames"), "part_frames": sum("part_frames"), "part_bad": sum("part_bad"), "guard": seen, "workers_drawn": parts.iter().map(|p| p["drawn"].clone()).collect::<Vec<_>>(), "workers_ms": parts.iter().map(|p| p["busy_ms"].clone()).collect::<Vec<_>>() });
+        stats = json!({ "workers": workers, "failed_workers": failed, "joined": ok, "drawn": sum("drawn"), "media_ms": sum("media_ms"), "preroll_ms": sum("preroll_ms"), "script_ms": sum("script_ms"), "resolve_ms": sum("resolve_ms"), "paint_ms": sum("paint_ms"), "encode_ms": sum("encode_ms"), "canvas_ms": sum("canvas_ms"), "own_page_per_worker": !fork, "pieces": if pieces { ranges.len() } else { 0 }, "rendered_again": straight(), "held_frames": sum("held_frames"), "part_frames": sum("part_frames"), "part_bad": sum("part_bad"), "guard": seen, "workers_drawn": parts.iter().map(|p| p["drawn"].clone()).collect::<Vec<_>>(), "workers_ms": parts.iter().map(|p| p["busy_ms"].clone()).collect::<Vec<_>>() });
     }
     let st = st();
     let blocking = st.blocking();
@@ -1376,10 +1431,13 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
     // how many frames the page has been through, and the encoders that may still be writing
     let (mut done, mut encoders): (u32, std::collections::VecDeque<std::process::Child>) = (0, Default::default());
     let mut t_skip = 0.0;
-    while let Some((lo, hi, out)) = ranges() {
+    let seams = PIECES.get().filter(|p| !p.seams.is_empty());
+    let mut next = ranges();
+    while let Some((lo, hi, out)) = next.take() {
     let t = Instant::now();
     let history = HISTORY.load(std::sync::atomic::Ordering::Relaxed);
-    if lo > done && (history || TIMED.load(std::sync::atomic::Ordering::Relaxed) || blitz_dom::util::has_animations()) {
+    let jumped = lo != done;
+    if lo > done && (straight() || history || TIMED.load(std::sync::atomic::Ordering::Relaxed) || blitz_dom::util::has_animations()) {
         for f in done..lo {
             let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
             let st = st();
@@ -1393,7 +1451,18 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
     t_skip += t.elapsed().as_secs_f64() * 1e3;
     done = hi;
     let mut enc: Option<std::process::Child> = None;
-    for f in lo..hi {
+    for f in lo..=hi {
+        if f == hi {
+            next = ranges();
+            // the frame after the piece, to compare; not where this worker goes on with it
+            if seams.is_none_or(|p| f as usize * 2 >= p.seams.len()) || next.as_ref().is_some_and(|n| n.0 == hi) { break; }
+            done = hi + 1;
+        }
+        if seams.is_some_and(|p| p.bad.load(SeqCst) != 0) {
+            // what the workers make is thrown away (see where they are started)
+            for mut e in enc.take().into_iter().chain(encoders.drain(..)) { let _ = e.kill(); let _ = e.wait(); }
+            unsafe { libc::_exit(7) }
+        }
         let t0 = Instant::now();
         let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
         let st = st();
@@ -1489,6 +1558,8 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
             drawn += 1;
             stale |= held == held_before;
         }
+        if let Some(p) = seams.filter(|_| f == hi || f == lo && jumped) { p.seam(f, f == lo && jumped, &buf); }
+        if f == hi { continue; }
         if let Some(g) = guard.as_mut() { if let Err(e) = g.frame(f, &buf, w, h) { st.unsup.push(e); } }
         let t3 = Instant::now();
         if let Some((_, _, dir)) = edges.as_ref().filter(|e| f < e.0 || f >= e.1) { std::fs::write(format!("{dir}/{f}.rgba"), &buf).unwrap(); continue; }
