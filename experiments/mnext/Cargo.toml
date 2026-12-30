@@ -36,7 +36,7 @@ style = { package = "stylo", version = "=0.26.0" }
 opt-level = 3
 debug = false
 
-# The engine crates with engine-fixes.patch applied; scripts/vendor.sh puts them in vendor/.
+# The engine crates with the patches in engine-fixes/ applied; scripts/vendor.sh puts them in vendor/.
 [patch.crates-io]
 blitz-paint = { path = "vendor/blitz-paint" }
 anyrender_skia = { path = "vendor/anyrender_skia" }

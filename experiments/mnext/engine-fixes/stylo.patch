@@ -1,0 +1,644 @@
+diff -ruN a/vendor/stylo/properties/counted_unknown_properties.py b/vendor/stylo/properties/counted_unknown_properties.py
+--- a/vendor/stylo/properties/counted_unknown_properties.py
++++ b/vendor/stylo/properties/counted_unknown_properties.py
+@@ -86,7 +86,6 @@
+     "-webkit-mask-repeat-y",
+     "user-zoom",
+     "min-zoom",
+-    "-webkit-box-decoration-break",
+     "orientation",
+     "max-zoom",
+     "-webkit-app-region",
+diff -ruN a/vendor/stylo/properties/declaration_block.rs b/vendor/stylo/properties/declaration_block.rs
+--- a/vendor/stylo/properties/declaration_block.rs
++++ b/vendor/stylo/properties/declaration_block.rs
+@@ -1724,9 +1724,9 @@
+         // The error no longer carries the property name, but `slice` is the
+         // declaration text, i.e. `<name>: <value>`.
+         let name = slice.split(':').next().unwrap_or("").trim();
+-        if is_non_mozilla_vendor_identifier(name) {
++        if is_non_mozilla_vendor_identifier(name) && !name.starts_with("-webkit-") {
+             // If the unrecognized property looks like a vendor-specific property,
+-            // silently ignore it instead of polluting the error output.
++            // silently ignore it instead of polluting the error output. Not -webkit-: Chromium draws those.
+             return;
+         }
+         if let Some(alias) = alias_of_known_property(name) {
+diff -ruN a/vendor/stylo/properties/longhands.toml b/vendor/stylo/properties/longhands.toml
+--- a/vendor/stylo/properties/longhands.toml
++++ b/vendor/stylo/properties/longhands.toml
+@@ -129,7 +129,6 @@
+ type = "ColorOrAuto"
+ initial = "generics::color::ColorOrAuto::Auto"
+ struct = "inherited_ui"
+-engine = "gecko"
+ spec = "https://drafts.csswg.org/css-ui-4/#widget-accent"
+ ignored_when_colors_disabled = true
+ affects = "paint"
+@@ -1430,7 +1429,6 @@
+ type = "PositionOrAuto"
+ initial = "computed::PositionOrAuto::auto()"
+ struct = "box"
+-engine = "gecko"
+ flags = "CAN_ANIMATE_ON_COMPOSITOR SCROLL_LINKED_EFFECTIVE"
+ spec = "https://drafts.fxtf.org/motion-1/#offset-anchor-property"
+ servo_restyle_damage = "rebuild_box"
+@@ -1441,7 +1439,6 @@
+ type = "LengthPercentage"
+ initial = "computed::LengthPercentage::zero()"
+ struct = "box"
+-engine = "gecko"
+ flags = "CAN_ANIMATE_ON_COMPOSITOR SCROLL_LINKED_EFFECTIVE"
+ spec = "https://drafts.fxtf.org/motion-1/#offset-distance-property"
+ servo_restyle_damage = "rebuild_box"
+@@ -1461,7 +1458,6 @@
+ type = "OffsetPosition"
+ initial = "computed::OffsetPosition::normal()"
+ struct = "box"
+-engine = "gecko"
+ flags = "CAN_ANIMATE_ON_COMPOSITOR SCROLL_LINKED_EFFECTIVE"
+ spec = "https://drafts.fxtf.org/motion-1/#offset-position-property"
+ servo_restyle_damage = "rebuild_box"
+@@ -1472,7 +1468,6 @@
+ type = "OffsetRotate"
+ initial = "computed::OffsetRotate::auto()"
+ struct = "box"
+-engine = "gecko"
+ flags = "CAN_ANIMATE_ON_COMPOSITOR SCROLL_LINKED_EFFECTIVE"
+ spec = "https://drafts.fxtf.org/motion-1/#offset-rotate-property"
+ servo_restyle_damage = "rebuild_box"
+@@ -2520,7 +2515,6 @@
+ type = "Color"
+ initial = "computed_value::T::currentcolor()"
+ struct = "inherited_text"
+-engine = "gecko"
+ ignored_when_colors_disabled = true
+ spec = "https://compat.spec.whatwg.org/#the-webkit-text-stroke-color"
+ affects = "paint"
+@@ -2529,7 +2523,6 @@
+ type = "LineWidth"
+ initial = "app_units::Au(0)"
+ struct = "inherited_text"
+-engine = "gecko"
+ spec = "https://compat.spec.whatwg.org/#the-webkit-text-stroke-width"
+ animation_type = "discrete"
+ affects = "overflow"
+@@ -2634,7 +2627,6 @@
+ type = "TextDecorationSkipInk"
+ initial = "computed::TextDecorationSkipInk::Auto"
+ struct = "inherited_text"
+-engine = "gecko"
+ animation_type = "discrete"
+ spec = "https://drafts.csswg.org/css-text-decor-4/#text-decoration-skip-ink-property"
+ affects = "overflow"
+@@ -3704,6 +3696,7 @@
+ 
+ [box-decoration-break]
+ struct = "border"
++aliases = ["-webkit-box-decoration-break"]
+ spec = "https://drafts.csswg.org/css-break/#propdef-box-decoration-break"
+ animation_type = "discrete"
+ affects = "layout"
+diff -ruN a/vendor/stylo/properties/shorthands.rs b/vendor/stylo/properties/shorthands.rs
+--- a/vendor/stylo/properties/shorthands.rs
++++ b/vendor/stylo/properties/shorthands.rs
+@@ -518,7 +518,6 @@
+     }
+ }
+ 
+-#[cfg(feature = "gecko")]
+ pub mod container {
+     use super::*;
+     pub use crate::properties::generated::shorthands::container::*;
+@@ -617,7 +616,6 @@
+     }
+ }
+ 
+-#[cfg(feature = "gecko")]
+ pub mod offset {
+     use super::*;
+     use crate::Zero;
+@@ -683,7 +681,9 @@
+         {
+             // The basic concept is: we must serialize offset-position or offset-path group.
+             // offset-path group means "offset-path offset-distance offset-rotate".
+-            let must_serialize_path = *self.offset_path != OffsetPath::None
++            // mnext: the servo build passes a longhand that is behind a pref as an `Option`
++            let Some(offset_path) = self.offset_path else { return Ok(()) };
++            let must_serialize_path = *offset_path != OffsetPath::None
+                 || (!self.offset_distance.is_zero() || !self.offset_rotate.is_auto());
+             let position_is_default = matches!(self.offset_position, OffsetPosition::Normal);
+             if !position_is_default || !must_serialize_path {
+@@ -694,7 +694,7 @@
+                 if !position_is_default {
+                     dest.write_char(' ')?;
+                 }
+-                self.offset_path.to_css(dest)?;
++                offset_path.to_css(dest)?;
+             }
+ 
+             if !self.offset_distance.is_zero() {
+@@ -976,7 +976,6 @@
+     }
+ }
+ 
+-#[cfg(feature = "gecko")]
+ pub mod _webkit_text_stroke {
+     pub use crate::properties::generated::shorthands::_webkit_text_stroke::*;
+ 
+diff -ruN a/vendor/stylo/properties/shorthands.toml b/vendor/stylo/properties/shorthands.toml
+--- a/vendor/stylo/properties/shorthands.toml
++++ b/vendor/stylo/properties/shorthands.toml
+@@ -209,7 +209,7 @@
+ kind = "two_properties"
+ 
+ [container]
+-engine = "gecko"
++servo_pref = "layout.css.container-queries.enabled"
+ sub_properties = ["container-name", "container-type"]
+ spec = "https://drafts.csswg.org/css-contain-3/#container-shorthand"
+ 
+@@ -236,7 +236,6 @@
+ spec = "https://drafts.csswg.org/css-break-3/#page-break-properties"
+ 
+ [offset]
+-engine = "gecko"
+ sub_properties = ["offset-path", "offset-distance", "offset-rotate", "offset-anchor", "offset-position"]
+ spec = "https://drafts.fxtf.org/motion-1/#offset-shorthand"
+ 
+@@ -550,7 +549,6 @@
+ derive_value_info = false
+ 
+ [-webkit-text-stroke]
+-engine = "gecko"
+ sub_properties = ["-webkit-text-stroke-width", "-webkit-text-stroke-color"]
+ spec = "https://compat.spec.whatwg.org/#the-webkit-text-stroke"
+ derive_serialize = true
+diff -ruN a/vendor/stylo/servo/animation.rs b/vendor/stylo/servo/animation.rs
+--- a/vendor/stylo/servo/animation.rs
++++ b/vendor/stylo/servo/animation.rs
+@@ -62,7 +62,8 @@
+ 
+     /// The output of the timing function given the progress ration of this animation.
+     fn timing_function_output(&self, progress: f64) -> f64 {
+-        let epsilon = 1. / (200. * self.duration);
++        // mnext: Chromium solves the curve to 1e-7; `1 / (200 * duration)` is off by pixels in a short animation
++        let epsilon = 1e-7;
+         // FIXME: Need to set the before flag correctly.
+         // In order to get the before flag, we have to know the current animation phase
+         // and whether the iteration is reversed. For now, we skip this calculation
+@@ -87,6 +88,17 @@
+     }
+ }
+ 
++/// mnext: a CSS time as the number that was written: through `f32`, `.4s` is a little more than 0.4, and a step
++/// that begins on a frame is then taken for one that has not begun
++fn css_seconds(s: f32) -> f64 {
++    (s as f64 * 1e6).round() / 1e6
++}
++
++/// mnext: the time from `start` to `now`, to the nanosecond: 1.4 - -0.6 is two whole seconds, as in Chromium
++fn since(now: f64, start: f64) -> f64 {
++    ((now - start) * 1e9).round() / 1e9
++}
++
+ /// This structure represents the state of an animation.
+ #[derive(Clone, Debug, MallocSizeOf, PartialEq)]
+ pub enum AnimationState {
+@@ -299,6 +311,23 @@
+     /// The animation values to transition to and from when processing this
+     /// keyframe animation step.
+     values: Box<[AnimationValueOrReference]>,
++
++    /// mnext: for each property, what is laid over the value the animations before this one give it: the
++    /// keyframe's own value and how, or nothing where the keyframe takes the value from below as it is.
++    /// `None` for a keyframe that replaces it.
++    over: Box<[Option<Option<(AnimationValue, AnimationComposition)>>]>,
++}
++
++impl ComputedKeyframe {
++    /// mnext: the value of a property at this keyframe, over what `map` holds from the animations before
++    fn value_over(&self, property_index: usize, value: &AnimationValue, map: &AnimationValueMap) -> AnimationValue {
++        let Some(over) = &self.over[property_index] else { return value.clone() };
++        let Some(below) = map.get(&value.id().to_owned()) else { return value.clone() };
++        match over {
++            Some((own, composition)) => composite_animation_value(below, own.clone(), *composition),
++            None => below.clone(),
++        }
++    }
+ }
+ 
+ /// Composite a keyframe value with the underlying value according to the
+@@ -352,6 +381,9 @@
+     start_percentage: f64,
+ 
+     value: &'a AnimationValue,
++
++    /// mnext: the keyframe the value is of
++    keyframe: &'a ComputedKeyframe,
+ }
+ 
+ #[derive(Clone, Copy, Debug)]
+@@ -360,16 +392,6 @@
+     Backward,
+ }
+ 
+-impl Direction {
+-    fn relative_to_animation_direction(&self, reverse: bool) -> Self {
+-        match self {
+-            Self::Forward if reverse => Self::Backward,
+-            Self::Backward if reverse => Self::Forward,
+-            _ => *self,
+-        }
+-    }
+-}
+-
+ impl Animation {
+     /// Starting from the keyframe at `keyframe_index`, returns the contents of the next keyframe in `direction`
+     /// that sets the property at `property_index`.
+@@ -387,6 +409,7 @@
+                 timing_function: &relevant_keyframe.timing_function,
+                 start_percentage: relevant_keyframe.start_percentage,
+                 value: animation_value,
++                keyframe: relevant_keyframe,
+             },
+             AnimationValueOrReference::NotDefinedHere(offsets) => {
+                 let next_relevant_keyframe_index = match direction {
+@@ -404,6 +427,7 @@
+                     timing_function: &next_relevant_keyframe.timing_function,
+                     start_percentage: next_relevant_keyframe.start_percentage,
+                     value: &animation_value,
++                    keyframe: next_relevant_keyframe,
+                 }
+             },
+         };
+@@ -456,6 +480,7 @@
+             let composition = step.composition.unwrap_or(default_composition);
+             let step_style = step.resolve_style(element, context, base_style, resolver);
+ 
++            let mut over = vec![None; number_of_animating_properties];
+             let values: Box<[_]> = {
+                 // For each property that is animating, pull the value from the resolved
+                 // style for this step if it's in one of the declarations.
+@@ -471,6 +496,9 @@
+                                 &step_style,
+                             )
+                             .unwrap();
++                            if composition != AnimationComposition::Replace {
++                                over[property_index] = Some(Some((animation_value.clone(), composition)));
++                            }
+                             let animation_value = composite_animation_value(
+                                 &animation_values_from_style[property_index],
+                                 animation_value,
+@@ -485,6 +513,7 @@
+                         // > not specified, then the user agent constructs a 100% keyframe using the computed values
+                         // > of the properties being animated.
+                         if step_index == 0 || remaining_steps.as_slice().is_empty() {
++                            over[property_index] = Some(None);
+                             return AnimationValueOrReference::AnimationValue(
+                                 animation_values_from_style[property_index].clone(),
+                             );
+@@ -529,6 +558,7 @@
+                 timing_function,
+                 start_percentage,
+                 values,
++                over: over.into_boxed_slice(),
+             });
+ 
+             step_index += 1;
+@@ -696,7 +726,8 @@
+     /// Whether or not the current iteration is over. Note that this method assumes that
+     /// the animation is still running.
+     fn iteration_over(&self, time: f64) -> bool {
+-        time > (self.started_at + self.current_iteration_duration())
++        // mnext: as in Chromium, the next iteration has begun at the very end of this one
++        since(time, self.started_at) >= self.current_iteration_duration()
+     }
+ 
+     /// Assuming this animation is running, whether or not it is on the last iteration.
+@@ -715,7 +746,7 @@
+         let progress = match self.state {
+             AnimationState::Finished => return true,
+             AnimationState::Paused(progress) => progress,
+-            AnimationState::Running => (time - self.started_at) / self.duration,
++            AnimationState::Running => since(time, self.started_at) / self.duration,
+             AnimationState::Pending | AnimationState::Canceled => return false,
+         };
+ 
+@@ -847,7 +878,7 @@
+         // >1.0 (after end or during multiple iterations).
+         let progress = match self.state {
+             AnimationState::Running | AnimationState::Pending | AnimationState::Finished => {
+-                (now - self.started_at) / self.duration
++                since(now, self.started_at) / self.duration
+             },
+             AnimationState::Paused(progress) => progress,
+             AnimationState::Canceled => return,
+@@ -869,11 +900,12 @@
+         // If we only need to take into account one keyframe, then exit early
+         // in order to avoid doing more work.
+         let mut add_declarations_to_map = |keyframe: &ComputedKeyframe| {
+-            for value_or_reference in keyframe.values.iter() {
++            for (i, value_or_reference) in keyframe.values.iter().enumerate() {
+                 let AnimationValueOrReference::AnimationValue(value) = value_or_reference else {
+                     unreachable!("First or last keyframes define all properties");
+                 };
+-                map.insert(value.id().to_owned(), value.clone());
++                let value = keyframe.value_over(i, value, map);
++                map.insert(value.id().to_owned(), value);
+             }
+         };
+ 
+@@ -903,39 +935,23 @@
+             return;
+         }
+ 
++        // mnext: as in Chromium, a reversed iteration is the forward one read at `1 - progress`: the
++        // timing function runs after the direction, not before it.
++        let total_progress = match self.current_direction {
++            AnimationDirection::Normal => total_progress,
++            AnimationDirection::Reverse => 1. - total_progress,
++            _ => unreachable!(),
++        };
++
+         // Get the indices of the previous (from) keyframe and the next (to) keyframe.
+-        let next_keyframe_index;
+-        let prev_keyframe_index;
+         let num_steps = self.computed_steps.len();
+-        match self.current_direction {
+-            AnimationDirection::Normal => {
+-                next_keyframe_index = self
+-                    .computed_steps
+-                    .iter()
+-                    .position(|step| total_progress < step.start_percentage);
+-                prev_keyframe_index = next_keyframe_index
+-                    .and_then(|pos| if pos != 0 { Some(pos - 1) } else { None })
+-                    .unwrap_or(0);
+-            },
+-            AnimationDirection::Reverse => {
+-                next_keyframe_index = self
+-                    .computed_steps
+-                    .iter()
+-                    .rev()
+-                    .position(|step| total_progress <= 1. - step.start_percentage)
+-                    .map(|pos| num_steps - pos - 1);
+-                prev_keyframe_index = next_keyframe_index
+-                    .and_then(|pos| {
+-                        if pos != num_steps - 1 {
+-                            Some(pos + 1)
+-                        } else {
+-                            None
+-                        }
+-                    })
+-                    .unwrap_or(num_steps - 1)
+-            },
+-            _ => unreachable!(),
+-        }
++        let next_keyframe_index = Some(
++            self.computed_steps
++                .iter()
++                .position(|step| total_progress < step.start_percentage)
++                .unwrap_or(num_steps - 1),
++        );
++        let prev_keyframe_index = next_keyframe_index.map_or(0, |pos: usize| pos.saturating_sub(1));
+ 
+         debug!(
+             "Animation::get_property_declaration_at_time: keyframe from {:?} to {:?}",
+@@ -962,12 +978,11 @@
+         }
+ 
+         // Interpolate a new value for each animating property
+-        let reversed = self.current_direction != AnimationDirection::Normal;
+         for property_index in 0..self.number_of_animating_properties {
+             let Some(previous_keyframe) = self.next_relevant_keyframe_for_property_in_direction(
+                 property_index,
+                 prev_keyframe_index,
+-                Direction::Backward.relative_to_animation_direction(reversed),
++                Direction::Backward,
+             ) else {
+                 // Animation of this property has not started yet
+                 continue;
+@@ -976,30 +991,23 @@
+             let Some(next_keyframe) = self.next_relevant_keyframe_for_property_in_direction(
+                 property_index,
+                 next_keyframe_index,
+-                Direction::Forward.relative_to_animation_direction(reversed),
++                Direction::Forward,
+             ) else {
+                 // This property has finished animating, just use the previous data
+-                map.insert(
+-                    previous_keyframe.value.id().to_owned(),
+-                    previous_keyframe.value.clone(),
+-                );
++                let value = previous_keyframe.keyframe.value_over(property_index, previous_keyframe.value, map);
++                map.insert(value.id().to_owned(), value);
+                 continue;
+             };
+ 
+             let percentage_between_keyframes =
+                 (next_keyframe.start_percentage - previous_keyframe.start_percentage).abs();
+             let duration_between_keyframes = percentage_between_keyframes * self.duration;
+-            let direction_aware_prev_keyframe_start_percentage = match self.current_direction {
+-                AnimationDirection::Normal => previous_keyframe.start_percentage,
+-                AnimationDirection::Reverse => 1. - previous_keyframe.start_percentage,
+-                _ => unreachable!(),
+-            };
+             let progress_between_keyframes = (total_progress
+-                - direction_aware_prev_keyframe_start_percentage)
++                - previous_keyframe.start_percentage)
+                 / percentage_between_keyframes;
+             let animation = PropertyAnimation {
+-                from: previous_keyframe.value.clone(),
+-                to: next_keyframe.value.clone(),
++                from: previous_keyframe.keyframe.value_over(property_index, previous_keyframe.value, map),
++                to: next_keyframe.keyframe.value_over(property_index, next_keyframe.value, map),
+                 timing_function: previous_keyframe.timing_function.clone(),
+                 duration: duration_between_keyframes,
+             };
+@@ -1292,8 +1300,12 @@
+         E: TElement,
+     {
+         for animation in self.animations.iter_mut() {
+-            if animation.is_cancelled_in_new_style(new_style) {
++            if animation.state != AnimationState::Canceled && animation.is_cancelled_in_new_style(new_style) {
+                 animation.state = AnimationState::Canceled;
++                // mnext: the style of this traversal was cascaded with the animation's values still in it; mark the
++                // set so that the caller cascades again without them. Otherwise an animation that had finished with
++                // `fill-mode: forwards` leaves its last values on the element after it is taken away.
++                self.dirty = true;
+             }
+         }
+ 
+@@ -1387,8 +1399,8 @@
+         };
+ 
+         let timing_function = style.transition_timing_function_mod(index);
+-        let duration = style.transition_duration_mod(index).seconds() as f64;
+-        let delay = style.transition_delay_mod(index).seconds() as f64;
++        let duration = css_seconds(style.transition_duration_mod(index).seconds());
++        let delay = css_seconds(style.transition_delay_mod(index).seconds());
+         let now = context.current_time_for_animations;
+         let transitionable = property_declaration_id.is_animatable()
+             && (allow_discrete || !property_declaration_id.is_discrete_animatable())
+@@ -1823,7 +1835,7 @@
+         };
+ 
+         debug!("maybe_start_animations: name={}", name);
+-        let duration = style.animation_duration_mod(i).seconds() as f64;
++        let duration = css_seconds(style.animation_duration_mod(i).seconds());
+         if duration == 0. {
+             continue;
+         }
+@@ -1837,7 +1849,7 @@
+         // NB: This delay may be negative, meaning that the animation may be created
+         // in a state where we have advanced one or more iterations or even that the
+         // animation begins in a finished state.
+-        let delay = style.animation_delay_mod(i).seconds() as f64;
++        let delay = css_seconds(style.animation_delay_mod(i).seconds());
+ 
+         let iteration_count = style.animation_iteration_count_mod(i);
+         let iteration_state = if iteration_count.0.is_infinite() {
+@@ -1860,9 +1872,11 @@
+         let now = context.current_time_for_animations;
+         let started_at = now + delay;
+         let starting_progress = (now - started_at) / duration;
++        // mnext: Mosio's Chromium sets every animation's time to the frame's, paused or not, so
++        // `animation-play-state` shows nothing in a render
++        let _ = starting_progress;
+         let state = match style.animation_play_state_mod(i) {
+-            AnimationPlayState::Paused => AnimationState::Paused(starting_progress),
+-            AnimationPlayState::Running => AnimationState::Pending,
++            AnimationPlayState::Paused | AnimationPlayState::Running => AnimationState::Pending,
+         };
+ 
+         // Determine the set of animating properties. This is not equivalent to the set of changed properties
+diff -ruN a/vendor/stylo/stylesheets/rule_parser.rs b/vendor/stylo/stylesheets/rule_parser.rs
+--- a/vendor/stylo/stylesheets/rule_parser.rs
++++ b/vendor/stylo/stylesheets/rule_parser.rs
+@@ -283,7 +283,7 @@
+             "counter-style" if cfg!(feature = "gecko") => Self::CounterStyle,
+             "media" => Self::Media,
+             "custom-media" if crate::pref!("layout.css.custom-media.enabled") => Self::CustomMedia,
+-            "container" if cfg!(feature = "gecko") => Self::Container,
++            "container" => Self::Container,
+             "supports" => Self::Supports,
+             "keyframes" => Self::Keyframes(None),
+             "-webkit-keyframes" => Self::Keyframes(Some(VendorPrefix::WebKit)),
+diff -ruN a/vendor/stylo/values/specified/box.rs b/vendor/stylo/values/specified/box.rs
+--- a/vendor/stylo/values/specified/box.rs
++++ b/vendor/stylo/values/specified/box.rs
+@@ -771,29 +771,25 @@
+     /// writing modes when 'text-orientation' is 'mixed' or 'upright'.
+     Auto,
+     /// Use the text-under baseline.
+-    #[parse(aliases = "text-after-edge")]
++    // mnext: under the names of SVG, which are the ones Chromium takes
++    #[css(keyword = "text-after-edge")]
+     TextBottom,
+     /// Use the alphabetic baseline.
+-    #[parse(condition = "modern_baseline_metrics_enabled")]
+     Alphabetic,
+     /// Use the ideographic-under baseline.
+-    #[parse(condition = "modern_baseline_metrics_enabled")]
+     Ideographic,
+     /// In general, use the x-middle baselines; except under text-orientation: upright
+     /// (where the alphabetic and x-height baselines are essentially meaningless) use
+     /// the central baseline instead.
+     Middle,
+     /// Use the central baseline.
+-    #[parse(condition = "modern_baseline_metrics_enabled")]
+     Central,
+     /// Use the math baseline.
+-    #[parse(condition = "modern_baseline_metrics_enabled")]
+     Mathematical,
+     /// Use the hanging baseline.
+-    #[parse(condition = "modern_baseline_metrics_enabled")]
+     Hanging,
+     /// Use the text-over baseline.
+-    #[parse(aliases = "text-before-edge")]
++    #[css(keyword = "text-before-edge")]
+     TextTop,
+ }
+ 
+diff -ruN a/vendor/stylo/values/specified/font.rs b/vendor/stylo/values/specified/font.rs
+--- a/vendor/stylo/values/specified/font.rs
++++ b/vendor/stylo/values/specified/font.rs
+@@ -1000,35 +1000,9 @@
+     /// of different styles and font instances when "random" floating-point sizes are used.
+     #[inline]
+     pub fn quantize_font_size(size: CSSPixelLength) -> CSSPixelLength {
+-        // If the size is < 1024px and >= 0.1px, just snap to an integer number of appUnits.
+-        if size.px() < 1024.0 && size.px() >= 0.1 {
+-            return CSSPixelLength::from(app_units::Au::from_f32_px(size.px()));
+-        }
+-
+-        // Based on the Veltkamp-Dekker float-splitting algorithm, see e.g.
+-        // https://indico.cern.ch/event/313684/contributions/1687773/attachments/600513/826490/FPArith-Part2.pdf
+-        // A 32-bit float has 24 bits of precision (23 stored, plus an implicit 1 bit
+-        // at the start of the mantissa).
+-        // (Compare also QuantizeFontSize in dom/canvas/CanvasRenderingContext2D.cpp.)
+-        // If we ever change the representation of CSSPixelLength (e.g. to f64 or some fixed-point type)
+-        // this will need to be revised.
+-        size_of_test!(CSSPixelLength, std::mem::size_of::<f32>());
+-        const BITS_TO_DROP: u32 = 14; // leaving 10 bits of precision
+-        const SCALE_PLUS_ONE: f32 = ((1 << BITS_TO_DROP) + 1) as f32;
+-        const LIMIT: f32 = f32::MAX / SCALE_PLUS_ONE;
+-        if size.px() >= LIMIT {
+-            return CSSPixelLength::new(LIMIT);
+-        }
+-        let d = size.px() * SCALE_PLUS_ONE;
+-        let t = d - size.px();
+-        let quantized = d - t;
+-        if quantized < 0.1 {
+-            // Don't snap tiny values.
+-            CSSPixelLength::new(quantized)
+-        } else {
+-            // Snap the quantized result to integer appUnits.
+-            CSSPixelLength::from(app_units::Au::from_f32_px(quantized))
+-        }
++        // mnext: not snapped as Gecko does it. Chromium keeps the size as the float it computed, and a font's
++        // ascent and descent are rounded from that: 37.676px has one pixel less of line height than 37.683px.
++        size
+     }
+ }
+ 
+diff -ruN a/vendor/stylo/values/specified/length.rs b/vendor/stylo/values/specified/length.rs
+--- a/vendor/stylo/values/specified/length.rs
++++ b/vendor/stylo/values/specified/length.rs
+@@ -186,12 +186,12 @@
+             "dvi" if !in_page_rule => Self::Dvi,
+             // Container query lengths. Inherit the limitation from viewport units since
+             // we may fall back to them.
+-            "cqw" if !in_page_rule && cfg!(feature = "gecko") => Self::Cqw,
+-            "cqh" if !in_page_rule && cfg!(feature = "gecko") => Self::Cqh,
+-            "cqi" if !in_page_rule && cfg!(feature = "gecko") => Self::Cqi,
+-            "cqb" if !in_page_rule && cfg!(feature = "gecko") => Self::Cqb,
+-            "cqmin" if !in_page_rule && cfg!(feature = "gecko") => Self::Cqmin,
+-            "cqmax" if !in_page_rule && cfg!(feature = "gecko") => Self::Cqmax,
++            "cqw" if !in_page_rule => Self::Cqw,
++            "cqh" if !in_page_rule => Self::Cqh,
++            "cqi" if !in_page_rule => Self::Cqi,
++            "cqb" if !in_page_rule => Self::Cqb,
++            "cqmin" if !in_page_rule => Self::Cqmin,
++            "cqmax" if !in_page_rule => Self::Cqmax,
+             _ => return Err(()),
+         })
+     }
+diff -ruN a/vendor/stylo/values/specified/svg.rs b/vendor/stylo/values/specified/svg.rs
+--- a/vendor/stylo/values/specified/svg.rs
++++ b/vendor/stylo/values/specified/svg.rs
+@@ -617,9 +617,14 @@
+ )]
+ #[repr(u8)]
+ pub enum MaskComposite {
++    // mnext: the aliases are the words Chromium takes for `-webkit-mask-composite`
++    #[parse(aliases = "source-over")]
+     Add,
++    #[parse(aliases = "source-out")]
+     Subtract,
++    #[parse(aliases = "source-in")]
+     Intersect,
++    #[parse(aliases = "xor")]
+     Exclude,
+ }
+ 

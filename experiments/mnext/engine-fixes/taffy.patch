@@ -1,0 +1,603 @@
+diff -ruN a/vendor/taffy/src/compute/block.rs b/vendor/taffy/src/compute/block.rs
+--- a/vendor/taffy/src/compute/block.rs
++++ b/vendor/taffy/src/compute/block.rs
+@@ -585,13 +585,15 @@
+     // while probing intrinsic sizes, so measure passes stay content-based. Only a
+     // newly-filled axis is adopted (and clamped); an incoming known size is left
+     // as the parent resolved it (re-clamping would undo padding/border overrides).
++    // mnext: a height that comes through the ratio is a definite one: `height: 100%` inside resolves against it
++    let ratio_gives_height = aspect_ratio.is_some() && known_dimensions.height.is_none() && known_dimensions.width.is_some();
+     let known_dimensions = {
+         let derived = known_dimensions.maybe_apply_aspect_ratio(aspect_ratio).maybe_clamp(min_size, max_size);
+         Size { width: known_dimensions.width.or(derived.width), height: known_dimensions.height.or(derived.height) }
+     };
+     let percentage_basis_dimensions = Size {
+         width: known_dimensions.width,
+-        height: known_dimensions.height.filter(|_| inputs.known_dimensions_are_definite.height),
++        height: known_dimensions.height.filter(|_| inputs.known_dimensions_are_definite.height || ratio_gives_height),
+     };
+     let container_content_box_size = percentage_basis_dimensions.maybe_sub(content_box_inset.sum_axes());
+ 
+diff -ruN a/vendor/taffy/src/compute/flexbox.rs b/vendor/taffy/src/compute/flexbox.rs
+--- a/vendor/taffy/src/compute/flexbox.rs
++++ b/vendor/taffy/src/compute/flexbox.rs
+@@ -259,6 +259,18 @@
+     node: NodeId,
+     inputs: LayoutInput,
+ ) -> LayoutOutput {
++    // mnext: a box with an `aspect-ratio` whose width is given by the box around it (a block stretched to its
++    // parent's width) has the height the ratio says, as a block container has
++    let inputs = {
++        let style = tree.get_flexbox_container_style(node);
++        let mut inputs = inputs;
++        if inputs.sizing_mode == SizingMode::InherentSize && inputs.known_dimensions.height.is_none() {
++            let height = crate::compute::ratio_height(&style, inputs, |val, basis| tree.calc(val, basis));
++            inputs.known_dimensions.height = height;
++            inputs.known_dimensions_are_definite.height |= height.is_some();
++        }
++        inputs
++    };
+     let LayoutInput { known_dimensions, parent_size, run_mode, .. } = inputs;
+     let style = tree.get_flexbox_container_style(node);
+ 
+diff -ruN a/vendor/taffy/src/compute/grid/mod.rs b/vendor/taffy/src/compute/grid/mod.rs
+--- a/vendor/taffy/src/compute/grid/mod.rs
++++ b/vendor/taffy/src/compute/grid/mod.rs
+@@ -43,6 +43,8 @@
+ #[cfg(feature = "grid_lanes")]
+ mod lanes;
+ mod placement;
++mod subgrid;
++pub use subgrid::{Subgrid, SubgridTracks};
+ mod track_sizing;
+ mod types;
+ mod util;
+@@ -227,6 +229,17 @@
+     node: NodeId,
+     inputs: LayoutInput,
+ ) -> LayoutOutput {
++    // mnext: see `compute_flexbox_layout`
++    let inputs = {
++        let style = tree.get_grid_container_style(node);
++        let mut inputs = inputs;
++        if inputs.sizing_mode == SizingMode::InherentSize && inputs.known_dimensions.height.is_none() {
++            let height = crate::compute::ratio_height(&style, inputs, |val, basis| tree.calc(val, basis));
++            inputs.known_dimensions.height = height;
++            inputs.known_dimensions_are_definite.height |= height.is_some();
++        }
++        inputs
++    };
+     let LayoutInput { known_dimensions, run_mode, .. } = inputs;
+ 
+     let style = tree.get_grid_container_style(node);
+@@ -323,6 +336,17 @@
+         None,
+     );
+ 
++    // mnext: a subgrid laid out on the tracks its parent gave it
++    let (given_cols, given_rows) = match style.subgrid() {
++        Some(sub) => {
++            let (cols, rows) = tree.subgrid_tracks(node);
++            (cols.filter(|t| sub.columns && !t.sizes.is_empty()), rows.filter(|t| sub.rows && !t.sizes.is_empty()))
++        }
++        None => (None, None),
++    };
++    let grid_template_col_count = given_cols.as_ref().map_or(grid_template_col_count, |t| t.sizes.len() as u16);
++    let grid_template_row_count = given_rows.as_ref().map_or(grid_template_row_count, |t| t.sizes.len() as u16);
++
+     // type CustomIdent<'a> = <<Tree as LayoutPartialTree>::CoreContainerStyle<'_> as CoreStyle>::CustomIdent;
+     let mut name_resolver = NamedLineResolver::new(&style, col_auto_repetition_count, row_auto_repetition_count);
+ 
+@@ -379,8 +403,16 @@
+     place_grid_items(&mut cell_occupancy_matrix, &mut items, &placements, style.grid_auto_flow());
+ 
+     // Extract track counts from previous step (auto-placement can expand the number of tracks)
+-    let final_col_counts = *cell_occupancy_matrix.track_counts(AbsoluteAxis::Horizontal);
+-    let final_row_counts = *cell_occupancy_matrix.track_counts(AbsoluteAxis::Vertical);
++    let mut final_col_counts = *cell_occupancy_matrix.track_counts(AbsoluteAxis::Horizontal);
++    let mut final_row_counts = *cell_occupancy_matrix.track_counts(AbsoluteAxis::Vertical);
++    if let Some(t) = &given_cols {
++        items.iter_mut().for_each(|item| subgrid::clamp(&mut item.column, t.sizes.len() as u16));
++        final_col_counts = subgrid::counts(t);
++    }
++    if let Some(t) = &given_rows {
++        items.iter_mut().for_each(|item| subgrid::clamp(&mut item.row, t.sizes.len() as u16));
++        final_row_counts = subgrid::counts(t);
++    }
+ 
+     // 5. Initialize Tracks
+     // Initialize (explicit and implicit) grid tracks (and gutters)
+@@ -403,6 +435,12 @@
+         row_auto_repetition_count,
+         |row_index| cell_occupancy_matrix.row_is_occupied(row_index),
+     );
++    if let Some(t) = &given_cols {
++        subgrid::fixed_tracks(&mut columns, t);
++    }
++    if let Some(t) = &given_rows {
++        subgrid::fixed_tracks(&mut rows, t);
++    }
+ 
+     drop(grid_template_rows);
+     drop(grid_template_columns);
+@@ -420,6 +458,22 @@
+     // Record this as a boolean (per-axis) on each item for later use in the track-sizing algorithm
+     determine_if_item_crosses_flexible_or_intrinsic_tracks(&mut items, &columns, &rows);
+ 
++    // mnext: subgrids among the children: the columns and the rows are each sized from their own list of items
++    let subgrids = subgrid::subgrid_items(tree, &items, inner_node_size.width);
++    let mut sizing = (!subgrids.is_empty()).then(|| {
++        for sub in &subgrids {
++            tree.set_subgrid_tracks(items[sub.index].node, None, None);
++        }
++        let parent_gap = tree.get_grid_container_style(node).gap();
++        let list = |columns_axis| {
++            let mut list = subgrid::sizing_items(tree, &items, &subgrids, columns_axis, inner_node_size.width, parent_gap, align_items, justify_items);
++            resolve_item_track_indexes(&mut list, final_col_counts, final_row_counts);
++            determine_if_item_crosses_flexible_or_intrinsic_tracks(&mut list, &columns, &rows);
++            list
++        };
++        (list(true), list(false))
++    });
++
+     // Determine if the grid has any baseline aligned items
+     let has_baseline_aligned_item = items.iter().any(|item| item.participates_in_baseline_alignment());
+ 
+@@ -435,7 +489,7 @@
+         inner_node_size,
+         &mut columns,
+         &mut rows,
+-        &mut items,
++        match sizing.as_mut() { Some(s) => &mut s.0, None => &mut items },
+         |track: &GridTrack, parent_size: Option<f32>, tree: &Tree| {
+             track.max_track_sizing_function.definite_value(parent_size, |val, basis| tree.calc(val, basis))
+         },
+@@ -455,6 +509,10 @@
+     }
+ 
+     items.iter_mut().for_each(|item| item.grid_area_size_cache = None);
++    if let Some(s) = sizing.as_mut() {
++        s.1.iter_mut().for_each(|item| item.grid_area_size_cache = None);
++        subgrid::give_tracks(tree, &items, &subgrids, &columns, None, false, inner_node_size.width);
++    }
+ 
+     // Run track sizing algorithm for Block axis
+     track_sizing_algorithm(
+@@ -468,7 +526,7 @@
+         inner_node_size,
+         &mut rows,
+         &mut columns,
+-        &mut items,
++        match sizing.as_mut() { Some(s) => &mut s.1, None => &mut items },
+         |track: &GridTrack, _, _| Some(track.base_size),
+         false, // TODO: Support baseline alignment in the vertical axis
+     );
+@@ -522,7 +580,7 @@
+     if !rerun_column_sizing {
+         // Note: every item must be visited (no short-circuiting) as the closure updates each item's caches
+         intrinsic_column_contribution_changed =
+-            items.iter_mut().filter(|item| item.crosses_intrinsic_column).fold(false, |any_changed, item| {
++            match sizing.as_mut() { Some(s) => &mut s.0, None => &mut items }.iter_mut().filter(|item| item.crosses_intrinsic_column).fold(false, |any_changed, item| {
+                 let grid_area_size = item.grid_area_size(
+                     AbstractAxis::Inline,
+                     &columns,
+@@ -547,7 +605,7 @@
+         rerun_column_sizing = intrinsic_column_contribution_changed;
+     } else {
+         // Clear intrinsic width caches
+-        items.iter_mut().for_each(|item| {
++        match sizing.as_mut() { Some(s) => &mut s.0, None => &mut items }.iter_mut().for_each(|item| {
+             item.grid_area_size_cache = None;
+             item.min_content_contribution_cache.width = None;
+             item.max_content_contribution_cache.width = None;
+@@ -565,7 +623,7 @@
+ 
+     if rerun_row_sizing {
+         // Clear intrinsic height caches
+-        items.iter_mut().for_each(|item| {
++        match sizing.as_mut() { Some(s) => &mut s.1, None => &mut items }.iter_mut().for_each(|item| {
+             item.grid_area_size_cache = None;
+             item.min_content_contribution_cache.height = None;
+             item.max_content_contribution_cache.height = None;
+@@ -586,17 +644,21 @@
+             inner_node_size,
+             &mut columns,
+             &mut rows,
+-            &mut items,
++            match sizing.as_mut() { Some(s) => &mut s.0, None => &mut items },
+             |track: &GridTrack, _, _| Some(track.base_size),
+             has_baseline_aligned_item,
+         );
+ 
++        if !subgrids.is_empty() {
++            subgrid::give_tracks(tree, &items, &subgrids, &columns, None, false, inner_node_size.width);
++        }
++
+         // The column widths may have changed, so the items' intrinsic height contributions need to be recomputed
+         // (unless row sizing is being re-run anyway, in which case the caches have already been cleared).
+         if !rerun_row_sizing {
+             // Note: every item must be visited (no short-circuiting) as the closure updates each item's caches
+             intrinsic_row_contribution_changed =
+-                items.iter_mut().filter(|item| item.crosses_intrinsic_row).fold(false, |any_changed, item| {
++                match sizing.as_mut() { Some(s) => &mut s.1, None => &mut items }.iter_mut().filter(|item| item.crosses_intrinsic_row).fold(false, |any_changed, item| {
+                     let grid_area_size = item.grid_area_size(
+                         AbstractAxis::Block,
+                         &rows,
+@@ -635,7 +697,7 @@
+             inner_node_size,
+             &mut rows,
+             &mut columns,
+-            &mut items,
++            match sizing.as_mut() { Some(s) => &mut s.1, None => &mut items },
+             |track: &GridTrack, _, _| Some(track.base_size),
+             false, // TODO: Support baseline alignment in the vertical axis
+         );
+@@ -699,6 +761,10 @@
+         false,
+     );
+ 
++    if !subgrids.is_empty() {
++        subgrid::give_tracks(tree, &items, &subgrids, &columns, Some(&rows), true, inner_node_size.width);
++    }
++
+     // 9. Size, Align, and Position Grid Items
+ 
+     #[cfg_attr(not(feature = "content_size"), allow(unused_mut))]
+diff -ruN a/vendor/taffy/src/compute/grid/subgrid.rs b/vendor/taffy/src/compute/grid/subgrid.rs
+--- a/vendor/taffy/src/compute/grid/subgrid.rs
++++ b/vendor/taffy/src/compute/grid/subgrid.rs
+@@ -0,0 +1,235 @@
++//! mnext: `subgrid`. Chromium sizes the parent's tracks from the subgrid's own items (the subgrid's margin, border,
++//! padding and gap standing in as extra margins on them), and then lays the subgrid out on the parent's tracks.
++use super::placement::{ItemPlacement, place_grid_items};
++use super::types::{CellOccupancyMatrix, GridItem, GridTrack, NamedLineResolver, TrackCounts};
++use super::{OriginZeroLine, compute_grid_size_estimate};
++use crate::tree::LayoutPartialTreeExt;
++use crate::geometry::{InBothAbsAxis, Line};
++use crate::util::sys::Vec;
++use crate::util::{MaybeResolve, ResolveOrZero};
++use crate::{
++    BoxGenerationMode, CoreStyle, GridContainerStyle, GridItemStyle, LayoutGridContainer, LengthPercentage,
++    LengthPercentageAuto, NodeId, style_helpers::*,
++};
++
++/// Which of a grid's axes take their tracks from the parent grid, and the gaps it sets itself (`None`: `normal`)
++#[derive(Debug, Clone, Copy, Default)]
++pub struct Subgrid {
++    /// `grid-template-columns: subgrid`
++    pub columns: bool,
++    /// `grid-template-rows: subgrid`
++    pub rows: bool,
++    /// The subgrid's own `column-gap`
++    pub column_gap: Option<LengthPercentage>,
++    /// The subgrid's own `row-gap`
++    pub row_gap: Option<LengthPercentage>,
++}
++
++/// The tracks a subgrid is given in one axis
++#[derive(Debug, Clone, PartialEq)]
++pub struct SubgridTracks {
++    /// The size of each track
++    pub sizes: crate::util::sys::Vec<f32>,
++    /// The size of every gutter between them
++    pub gap: f32,
++}
++
++/// One in-flow child of this grid that is a subgrid
++pub(super) struct SubgridItem {
++    pub index: usize,
++    pub subgrid: Subgrid,
++    /// margin + border + padding
++    pub inset: crate::geometry::Rect<f32>,
++}
++
++/// Puts the items of a subgridded axis inside the tracks there are: a subgrid makes no implicit tracks there
++pub(super) fn clamp(span: &mut Line<OriginZeroLine>, tracks: u16) {
++    let n = tracks.max(1) as i16;
++    let start = span.start.0.clamp(0, n - 1);
++    *span = Line { start: OriginZeroLine(start), end: OriginZeroLine(span.end.0.clamp(start + 1, n)) };
++}
++
++pub(super) fn subgrid_items<Tree: LayoutGridContainer>(
++    tree: &Tree,
++    items: &[GridItem],
++    width: Option<f32>,
++) -> Vec<SubgridItem> {
++    let mut found = Vec::new();
++    for (index, item) in items.iter().enumerate() {
++        let style = tree.get_grid_container_style(item.node);
++        let Some(subgrid) = style.subgrid() else { continue };
++        let calc = |val, basis| tree.calc(val, basis);
++        let inset = style.margin().resolve_or_zero(width, calc)
++            + style.padding().resolve_or_zero(width, calc)
++            + style.border().resolve_or_zero(width, calc);
++        found.push(SubgridItem { index, subgrid, inset });
++    }
++    found
++}
++
++/// The items the parent's `columns` (or else rows) are sized from: a subgrid in that axis stands aside for its own
++pub(super) fn sizing_items<Tree: LayoutGridContainer>(
++    tree: &Tree,
++    items: &[GridItem],
++    subgrids: &[SubgridItem],
++    columns: bool,
++    width: Option<f32>,
++    parent_gap: crate::geometry::Size<LengthPercentage>,
++    align_items: crate::AlignItems,
++    justify_items: crate::AlignItems,
++) -> Vec<GridItem> {
++    let mut out = Vec::new();
++    for (index, item) in items.iter().enumerate() {
++        let sub = subgrids.iter().find(|s| s.index == index && if columns { s.subgrid.columns } else { s.subgrid.rows });
++        let Some(sub) = sub else {
++            let mut copy = GridItem::new_with_style_and_order(
++                item.node,
++                tree.get_grid_child_style(item.node),
++                align_items,
++                justify_items,
++                item.source_order,
++            );
++            (copy.row, copy.column) = (item.row, item.column);
++            out.push(copy);
++            continue;
++        };
++        let style = tree.get_grid_container_style(item.node);
++        let cols = if sub.subgrid.columns { item.column.span() } else { 1 };
++        let rows = if sub.subgrid.rows { item.row.span() } else { 1 };
++        let mut names = NamedLineResolver::new(&style, 0, 0);
++        names.set_explicit_column_count(cols);
++        names.set_explicit_row_count(rows);
++        let sub_align = style.align_items();
++        let sub_justify = style.justify_items();
++        let mut inner = Vec::new();
++        let mut placements: Vec<ItemPlacement> = Vec::new();
++        for child in tree.child_ids(item.node) {
++            let child_style = tree.get_grid_child_style(child);
++            if child_style.box_generation_mode() == BoxGenerationMode::None || child_style.position().is_out_of_flow()
++            {
++                continue;
++            }
++            placements.push(InBothAbsAxis {
++                horizontal: names.resolve_column_names(&child_style.grid_column()).into_origin_zero(cols),
++                vertical: names.resolve_row_names(&child_style.grid_row()).into_origin_zero(rows),
++            });
++            inner.push(GridItem::new_with_style_and_order(child, child_style, sub_align, sub_justify, item.source_order));
++        }
++        let (est_cols, est_rows) = compute_grid_size_estimate(cols, rows, &placements);
++        let mut occupancy = CellOccupancyMatrix::with_track_counts(est_cols, est_rows);
++        place_grid_items(&mut occupancy, &mut inner, &placements, style.grid_auto_flow());
++
++        for mut child in inner {
++            clamp(&mut child.column, cols);
++            clamp(&mut child.row, rows);
++            // the extra margin at each edge: the subgrid's own box at its ends, half of what its gap adds inside
++            let extra = |at_start: bool, at_end: bool, own: Option<LengthPercentage>, ends: (f32, f32), parent: LengthPercentage| {
++                let half = own.map_or(0.0, |g| (g.resolve_or_zero(width, |v, b| tree.calc(v, b)) - parent.resolve_or_zero(width, |v, b| tree.calc(v, b))) / 2.0);
++                (if at_start { ends.0 } else { half }, if at_end { ends.1 } else { half })
++            };
++            let sub_cols = sub.subgrid.columns;
++            let sub_rows = sub.subgrid.rows;
++            let x = extra(
++                !sub_cols || child.column.start.0 == 0,
++                !sub_cols || child.column.end.0 == cols as i16,
++                if sub_cols { sub.subgrid.column_gap } else { None },
++                (sub.inset.left, sub.inset.right),
++                parent_gap.width,
++            );
++            let y = extra(
++                !sub_rows || child.row.start.0 == 0,
++                !sub_rows || child.row.end.0 == rows as i16,
++                if sub_rows { sub.subgrid.row_gap } else { None },
++                (sub.inset.top, sub.inset.bottom),
++                parent_gap.height,
++            );
++            let add = |m: &mut LengthPercentageAuto, extra: f32| {
++                if extra != 0.0 {
++                    let v = m.maybe_resolve(width, |v, b| tree.calc(v, b)).unwrap_or(0.0);
++                    *m = LengthPercentageAuto::from_length(v + extra);
++                }
++            };
++            add(&mut child.margin.left, x.0);
++            add(&mut child.margin.right, x.1);
++            add(&mut child.margin.top, y.0);
++            add(&mut child.margin.bottom, y.1);
++            child.column = if sub_cols {
++                Line { start: item.column.start + child.column.start.0 as u16, end: item.column.start + child.column.end.0 as u16 }
++            } else {
++                item.column
++            };
++            child.row = if sub_rows {
++                Line { start: item.row.start + child.row.start.0 as u16, end: item.row.start + child.row.end.0 as u16 }
++            } else {
++                item.row
++            };
++            out.push(child);
++        }
++    }
++    out
++}
++
++/// Hands each subgrid the tracks it covers. `aligned`: the tracks have their final offsets.
++pub(super) fn give_tracks<Tree: LayoutGridContainer>(
++    tree: &mut Tree,
++    items: &[GridItem],
++    subgrids: &[SubgridItem],
++    columns: &[GridTrack],
++    rows: Option<&[GridTrack]>,
++    aligned: bool,
++    width: Option<f32>,
++) {
++    for sub in subgrids {
++        let item = &items[sub.index];
++        let of = |tracks: &[GridTrack], range: Line<u16>, own: Option<LengthPercentage>, ends: (f32, f32), tree: &Tree| {
++            let spanned: Vec<&GridTrack> =
++                (range.start as usize + 1..range.end as usize).step_by(2).map(|i| &tracks[i]).collect();
++            let parent_gap = if spanned.len() < 2 {
++                0.0
++            } else if aligned {
++                (spanned[1].offset - spanned[0].offset).abs() - spanned[0].base_size
++            } else {
++                tracks[range.start as usize + 2].base_size
++            };
++            let gap = own.map_or(parent_gap, |g| g.resolve_or_zero(width, |v, b| tree.calc(v, b)));
++            let half = (gap - parent_gap) / 2.0;
++            let n = spanned.len();
++            let sizes = spanned
++                .iter()
++                .enumerate()
++                .map(|(i, t)| {
++                    (t.base_size - if i == 0 { ends.0 } else { half } - if i + 1 == n { ends.1 } else { half }).max(0.0)
++                })
++                .collect();
++            SubgridTracks { sizes, gap }
++        };
++        let cols = sub.subgrid.columns.then(|| {
++            of(columns, item.column_indexes, sub.subgrid.column_gap, (sub.inset.left, sub.inset.right), tree)
++        });
++        let rows = rows.filter(|_| sub.subgrid.rows).map(|rows| {
++            of(rows, item.row_indexes, sub.subgrid.row_gap, (sub.inset.top, sub.inset.bottom), tree)
++        });
++        tree.set_subgrid_tracks(item.node, cols, rows);
++    }
++}
++
++/// The tracks of a subgridded axis, as the parent sized them
++pub(super) fn fixed_tracks(tracks: &mut Vec<GridTrack>, given: &SubgridTracks) {
++    tracks.clear();
++    tracks.push(GridTrack::gutter(LengthPercentage::ZERO));
++    for (i, size) in given.sizes.iter().enumerate() {
++        if i > 0 {
++            tracks.push(GridTrack::gutter(LengthPercentage::from_length(given.gap)));
++        }
++        let size = LengthPercentage::from_length(*size);
++        tracks.push(GridTrack::new(size.into(), size.into()));
++    }
++    tracks.push(GridTrack::gutter(LengthPercentage::ZERO));
++    tracks.first_mut().unwrap().collapse();
++    tracks.last_mut().unwrap().collapse();
++}
++
++/// The track counts of a subgridded axis: what it was given, and nothing implicit
++pub(super) fn counts(given: &SubgridTracks) -> TrackCounts {
++    TrackCounts::from_raw(0, given.sizes.len() as u16, 0)
++}
+diff -ruN a/vendor/taffy/src/compute/grid/types/grid_item.rs b/vendor/taffy/src/compute/grid/types/grid_item.rs
+--- a/vendor/taffy/src/compute/grid/types/grid_item.rs
++++ b/vendor/taffy/src/compute/grid/types/grid_item.rs
+@@ -715,8 +715,17 @@
+     ) -> Option<f32> {
+         let box_sizing_adjustment =
+             if self.box_sizing == BoxSizing::ContentBox { padding_border_size } else { Size::ZERO };
+-        self.size
+-            .maybe_resolve(grid_area_size, |val, basis| tree.calc(val, basis))
++        let mut preferred = self.size.maybe_resolve(grid_area_size, |val, basis| tree.calc(val, basis));
++        // A size that comes through the aspect ratio comes from the other axis's size after that one was clamped by its
++        // own minimum and maximum (`width: 300px; max-width: 120px; aspect-ratio: 1` is 120 high, not 300).
++        if self.aspect_ratio.is_some() && preferred.get(axis).is_none() {
++            let other = axis.other();
++            let basis = grid_area_size.get(other);
++            let min = self.min_size.get(other).maybe_resolve(basis, |val, basis| tree.calc(val, basis));
++            let max = self.max_size.get(other).maybe_resolve(basis, |val, basis| tree.calc(val, basis));
++            preferred.set(other, preferred.get(other).map(|size| size.maybe_clamp(min, max)));
++        }
++        preferred
+             .maybe_apply_aspect_ratio(self.aspect_ratio)
+             .maybe_add(box_sizing_adjustment)
+             .get(axis)
+diff -ruN a/vendor/taffy/src/compute/mod.rs b/vendor/taffy/src/compute/mod.rs
+--- a/vendor/taffy/src/compute/mod.rs
++++ b/vendor/taffy/src/compute/mod.rs
+@@ -48,6 +48,8 @@
+ 
+ #[cfg(feature = "grid")]
+ pub use self::grid::compute_grid_layout;
++#[cfg(feature = "grid")]
++pub use self::grid::{Subgrid, SubgridTracks};
+ 
+ #[cfg(feature = "grid_lanes")]
+ pub use self::grid::compute_grid_lanes_layout;
+@@ -537,3 +539,22 @@
+         }
+     }
+ }
++
++/// The height a known width gives a box with an `aspect-ratio` and an `auto` height
++#[cfg(any(feature = "flexbox", feature = "grid"))]
++pub(crate) fn ratio_height<S: crate::CoreStyle>(
++    style: &S,
++    inputs: crate::LayoutInput,
++    calc: impl Fn(crate::CalcHandle, f32) -> f32 + Copy,
++) -> Option<f32> {
++    use crate::geometry::Size;
++    use crate::util::{MaybeMath, MaybeResolve};
++    let ratio = style.aspect_ratio();
++    let width = inputs.known_dimensions.width?;
++    if ratio.is_none() || style.size().maybe_resolve(inputs.parent_size, calc).height.is_some() {
++        return None;
++    }
++    let min = style.min_size().maybe_resolve(inputs.parent_size, calc);
++    let max = style.max_size().maybe_resolve(inputs.parent_size, calc);
++    Size { width: Some(width), height: None }.maybe_apply_aspect_ratio(ratio).maybe_clamp(min, max).height
++}
+diff -ruN a/vendor/taffy/src/lib.rs b/vendor/taffy/src/lib.rs
+--- a/vendor/taffy/src/lib.rs
++++ b/vendor/taffy/src/lib.rs
+@@ -106,6 +106,8 @@
+ #[cfg(feature = "grid")]
+ #[doc(inline)]
+ pub use crate::compute::compute_grid_layout;
++#[cfg(feature = "grid")]
++pub use crate::compute::{Subgrid, SubgridTracks};
+ pub use crate::compute::detailed_info::*;
+ #[doc(inline)]
+ pub use crate::compute::{
+diff -ruN a/vendor/taffy/src/style/grid.rs b/vendor/taffy/src/style/grid.rs
+--- a/vendor/taffy/src/style/grid.rs
++++ b/vendor/taffy/src/style/grid.rs
+@@ -216,6 +216,12 @@
+     /// Defines the size of implicitly created rows
+     fn grid_template_row_names(&self) -> Option<Self::TemplateLineNames<'_>>;
+ 
++    /// mnext: which axes take their tracks from the parent grid
++    #[inline(always)]
++    fn subgrid(&self) -> Option<crate::Subgrid> {
++        None
++    }
++
+     /// Controls how items get placed into the grid for auto-placed items
+     #[inline(always)]
+     fn grid_auto_flow(&self) -> GridAutoFlow {
+diff -ruN a/vendor/taffy/src/style/mod.rs b/vendor/taffy/src/style/mod.rs
+--- a/vendor/taffy/src/style/mod.rs
++++ b/vendor/taffy/src/style/mod.rs
+@@ -1582,6 +1582,11 @@
+         (*self).grid_template_row_names()
+     }
+     #[inline(always)]
++    fn subgrid(&self) -> Option<crate::Subgrid> {
++        (*self).subgrid()
++    }
++
++    #[inline(always)]
+     fn grid_auto_flow(&self) -> GridAutoFlow {
+         (*self).grid_auto_flow()
+     }
+diff -ruN a/vendor/taffy/src/tree/traits.rs b/vendor/taffy/src/tree/traits.rs
+--- a/vendor/taffy/src/tree/traits.rs
++++ b/vendor/taffy/src/tree/traits.rs
+@@ -347,6 +347,14 @@
+     /// Interpreted in the container's axes (see [`LayoutPartialTree::get_core_container_style`]).
+     fn get_grid_child_style(&self, child_node_id: NodeId) -> Self::GridItemStyle<'_>;
+ 
++    /// mnext: keeps the tracks a parent grid gave a subgrid (and drops whatever was laid out without them)
++    fn set_subgrid_tracks(&mut self, _node_id: NodeId, _columns: Option<crate::SubgridTracks>, _rows: Option<crate::SubgridTracks>) {}
++
++    /// mnext: the tracks last given to this subgrid
++    fn subgrid_tracks(&self, _node_id: NodeId) -> (Option<crate::SubgridTracks>, Option<crate::SubgridTracks>) {
++        (None, None)
++    }
++
+     /// Set the node's detailed grid information
+     ///
+     /// Implementing this method is optional. Doing so allows you to access details about the the grid such as

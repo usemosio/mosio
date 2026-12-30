@@ -1,0 +1,3517 @@
+diff -ruN a/vendor/blitz-paint/Cargo.toml b/vendor/blitz-paint/Cargo.toml
+--- a/vendor/blitz-paint/Cargo.toml
++++ b/vendor/blitz-paint/Cargo.toml
+@@ -44,6 +44,10 @@
+ name = "blitz_paint"
+ path = "src/lib.rs"
+ 
++[dependencies.resvg]
++version = "0.51"
++default-features = false
++
+ [dependencies.anyrender]
+ version = "0.16.0"
+ 
+diff -ruN a/vendor/blitz-paint/src/blend.rs b/vendor/blitz-paint/src/blend.rs
+--- a/vendor/blitz-paint/src/blend.rs
++++ b/vendor/blitz-paint/src/blend.rs
+@@ -24,3 +24,16 @@
+     }
+     .into()
+ }
++
++/// mnext: a `background-blend-mode` value
++pub(crate) fn convert_background_blend(blend: style::values::specified::effects::Blend) -> BlendMode {
++    use style::values::specified::effects::Blend as B;
++    match blend {
++        B::Normal => Mix::Normal, B::Multiply => Mix::Multiply, B::Screen => Mix::Screen, B::Overlay => Mix::Overlay, B::Darken => Mix::Darken,
++        B::Lighten => Mix::Lighten, B::ColorDodge => Mix::ColorDodge, B::ColorBurn => Mix::ColorBurn, B::HardLight => Mix::HardLight,
++        B::SoftLight => Mix::SoftLight, B::Difference => Mix::Difference, B::Exclusion => Mix::Exclusion, B::Hue => Mix::Hue,
++        B::Saturation => Mix::Saturation, B::Color => Mix::Color, B::Luminosity => Mix::Luminosity,
++        B::PlusLighter => return BlendMode::new(Mix::Normal, Compose::PlusLighter),
++    }
++    .into()
++}
+diff -ruN a/vendor/blitz-paint/src/composited.rs b/vendor/blitz-paint/src/composited.rs
+--- a/vendor/blitz-paint/src/composited.rs
++++ b/vendor/blitz-paint/src/composited.rs
+@@ -0,0 +1,95 @@
++//! mnext: which elements Chromium composites on their own because of a 3D transform (`translate3d`, which GSAP writes
++//! for all that it moves), and which of those it puts on the screen by resampling. The picture of such a layer is made
++//! at its scale from its own corner on; moved by a part of a pixel or turned, it is that picture that is moved or
++//! turned. Only a layer with text in it that is not turned is made again where it lands, so that the text
++//! stays sharp (`draw_raster` in anyrender_skia).
++
++use blitz_dom::{BaseDocument, Node, NodeId};
++use std::collections::HashSet;
++use style::values::generics::transform::{ToMatrix, TransformOperation as T};
++use style::values::specified::box_::WillChangeBits;
++
++/// A transform out of the plane, which is drawn as a projection.
++fn projected(n: &Node) -> bool {
++    n.primary_styles().is_some_and(|s| {
++        s.get_box().transform.0.iter().any(|o| matches!(o, T::RotateX(..) | T::RotateY(..) | T::Rotate3D(..) | T::Matrix3D(..) | T::Perspective(..)))
++    })
++}
++
++fn own_layer(n: &Node) -> bool {
++    n.primary_styles().is_some_and(|s| {
++        let b = s.get_box();
++        b.will_change.bits.contains(WillChangeBits::TRANSFORM) || b.transform.0.iter().any(|o| o.is_3d())
++    })
++}
++
++/// Whether Chromium composites the element for its 3D transform, and it can be drawn so here.
++pub(crate) fn composited(n: &Node, unfit_inside: &HashSet<NodeId>) -> bool {
++    n.primary_styles().is_some_and(|s| s.get_box().transform.0.iter().any(|o| o.is_3d())) && !projected(n) && !unfit_inside.contains(&n.id)
++}
++
++/// Whether Chromium makes a layer of its own of what is in an element with a plain 2D scale, because something in
++/// it is composited (a child GSAP moves, under a camera that rests at `scale(1.04)`): the content cannot be drawn into
++/// the page's layer then, and its picture is resampled where it lands, as that of a 3D transform is. (A turned one
++/// was seen to be drawn into the page's layer all the same.)
++pub(crate) fn holds_composited(doc: &BaseDocument, n: &Node, unfit_inside: &HashSet<NodeId>) -> bool {
++    let Some([a, b, c, d, ..]) = n.transform().as_ref().map(|t| t.as_coeffs()) else { return false };
++    let scaled = (a - 1.0).abs() > 1e-6 || (d - 1.0).abs() > 1e-6;
++    scaled && b.abs() < 1e-6 && c.abs() < 1e-6 && a > 0.0 && d > 0.0
++        && !own_layer(n) && !unfit_inside.contains(&n.id) && n.children.iter().any(|c| has_composited(doc, *c))
++}
++
++/// A box that is drawn and has a layer of its own (one at `opacity: 0` has it too, one without a size has not).
++fn has_composited(doc: &BaseDocument, id: NodeId) -> bool {
++    use style::computed_values::visibility::T as Visibility;
++    let Some(n) = doc.get_node(id) else { return false };
++    let Some(s) = n.primary_styles() else { return false };
++    if s.get_box().display.is_none() { return false; }
++    let size = n.final_layout().size;
++    s.get_inherited_box().visibility == Visibility::Visible && size.width > 0.0 && size.height > 0.0
++        && (own_layer(n) || s.get_box().will_change.bits.contains(WillChangeBits::OPACITY))
++        || n.children.iter().any(|c| has_composited(doc, *c))
++}
++
++/// It cannot be drawn into a picture of its own, nor can what it is in.
++fn unfit(n: &Node) -> bool {
++    projected(n) || n.primary_styles().is_some_and(|s| !s.get_effects().backdrop_filter.0.is_empty())
++}
++
++/// Notes all that `n` is in when `n` is unfit. Asked once for each node of a frame: looking through everything inside
++/// each moved element instead is as many looks as there are nodes times how deep they are.
++pub(crate) fn note_unfit(doc: &BaseDocument, n: &Node, unfit_inside: &mut HashSet<NodeId>) {
++    if !unfit(n) { return; }
++    let (mut id, mut up) = (n.id, n.parent);
++    // (`::before` and `::after` have a parent whose child they are not: they do not count)
++    while let Some(p) = up.and_then(|p| doc.get_node(p)).filter(|p| p.children.contains(&id)) {
++        if !unfit_inside.insert(p.id) { break; }
++        (id, up) = (p.id, p.parent);
++    }
++}
++
++/// Whether there is SVG text in the element's own layer (what is composited in it has a layer of its own), which is
++/// drawn as outlines: other text is seen in the drawing itself.
++pub(crate) fn has_svg_text(doc: &BaseDocument, n: &Node) -> bool {
++    n.children.iter().any(|c| {
++        let Some(c) = doc.get_node(*c) else { return false };
++        c.element_data().is_some_and(|e| &*e.name.local == "text") || !own_layer(c) && has_svg_text(doc, c)
++    })
++}
++
++/// Whether something in the element's own layer is drawn through a clip (2: `overflow`, `clip-path`, round corners, the
++/// element's own too) or as a group (4: an opacity, a blend mode or a filter, of what is in it). Chromium takes the pixels of
++/// a picture for the layer's only when there is nothing in the layer but the picture. (A box cuts only what
++/// it is the containing block of.)
++pub(crate) fn cuts(doc: &BaseDocument, n: &Node, own: bool) -> u8 {
++    use style::values::computed::{Overflow, PositionProperty};
++    let Some(s) = n.primary_styles() else { return 0 };
++    let (b, e) = (s.get_box(), s.get_effects());
++    if b.display.is_none() || !own && own_layer(n) { return 0; }
++    let round = { let r = s.get_border(); [&r.border_top_left_radius, &r.border_top_right_radius, &r.border_bottom_left_radius, &r.border_bottom_right_radius].iter().any(|r| r.0.width.0.to_length().is_none_or(|l| l.px() != 0.0)) };
++    let holds = own || b.position != PositionProperty::Static || !n.children.iter().any(|c| doc.get_node(*c).and_then(|c| c.primary_styles()).is_some_and(|c| c.get_box().position == PositionProperty::Absolute));
++    let clip = round || !matches!(s.get_svg().clip_path, style::values::computed::basic_shape::ClipPath::None)
++        || holds && (b.overflow_x != Overflow::Visible || b.overflow_y != Overflow::Visible) && n.element_data().is_some_and(|e| !matches!(&*e.name.local, "img" | "video" | "canvas"));
++    let group = !own && (e.opacity != 1.0 || e.mix_blend_mode != style::computed_values::mix_blend_mode::T::Normal || !e.filter.0.is_empty());
++    n.children.iter().fold(if clip { 2 } else { 0 } | if group { 4 } else { 0 }, |all, c| all | doc.get_node(*c).map_or(0, |c| cuts(doc, c, false)))
++}
+diff -ruN a/vendor/blitz-paint/src/filters.rs b/vendor/blitz-paint/src/filters.rs
+--- a/vendor/blitz-paint/src/filters.rs
++++ b/vendor/blitz-paint/src/filters.rs
+@@ -2,21 +2,22 @@
+ use style::color::AbsoluteColor;
+ pub(crate) use style::computed_values::filter::single_value::T as StyloFilter;
+ 
+-use anyrender::filters::{Filter, FilterEffect};
++use anyrender::filters::{Filter, FilterColorSpace, FilterEffect, FilterInput, FilterInputs};
+ use kurbo::Rect;
+ 
+-pub(crate) fn convert_filters(filters: &[StyloFilter], bounds: Rect) -> Option<Filter> {
++/// `current` is the element's `color`, which a `drop-shadow` with `currentColor` or no colour is drawn in
++pub(crate) fn convert_filters(filters: &[StyloFilter], bounds: Rect, current: &AbsoluteColor) -> Option<Filter> {
+     if filters.is_empty() {
+         return None;
+     }
+ 
+     Some(Filter::linear_list(
+-        filters.iter().filter_map(convert_single_filter),
++        filters.iter().filter_map(|f| convert_single_filter(f, current)),
+         bounds,
+     ))
+ }
+ 
+-pub(crate) fn convert_single_filter(filter: &StyloFilter) -> Option<FilterEffect> {
++pub(crate) fn convert_single_filter(filter: &StyloFilter, current: &AbsoluteColor) -> Option<FilterEffect> {
+     Some(match filter {
+         StyloFilter::Blur(radius) => FilterEffect::blur(radius.px()),
+         StyloFilter::Brightness(amount) => FilterEffect::brightness(amount.0),
+@@ -31,12 +32,34 @@
+             shadow.horizontal.px(),
+             shadow.vertical.px(),
+             shadow.blur.px(),
+-            // TODO: pass in correct currentColor
+             shadow
+                 .color
+-                .resolve_to_absolute(&AbsoluteColor::BLACK)
++                .resolve_to_absolute(current)
+                 .as_color_color(),
+         ),
+         StyloFilter::Url(_) => return None,
+     })
+ }
++
++/// mnext: `convert_filters` for an element, whose `filter` may name a `<filter>` of the page: that one works on the
++/// border box (its region and the units of `objectBoundingBox`). What cannot be converted is an error (the checker
++/// refuses the page for it) and drawn without.
++pub fn convert_element_filters(doc: &blitz_dom::BaseDocument, filters: &[StyloFilter], border_box: Rect, current: &AbsoluteColor) -> Result<Option<Filter>, &'static str> {
++    let wide = border_box.inflate(1.0e5, 1.0e5);
++    if !filters.iter().any(|f| matches!(f, StyloFilter::Url(_))) { return Ok(convert_filters(filters, wide, current)); }
++    let mut graph = Filter::new(wide);
++    let mut last = None;
++    for f in filters {
++        if let StyloFilter::Url(url) = f {
++            let id = blitz_dom::node::css_url_id(url);
++            // Chromium leaves out the whole list when one of its references is to nothing
++            let Some(svg) = doc.css_url_filter(&id, border_box.width() as f32, border_box.height() as f32)? else { return Ok(None) };
++            last = Some(anyrender_svg::add_filters(&mut graph, &svg, last).ok_or("a primitive that is not drawn")?);
++        } else if let Some(effect) = convert_single_filter(f, current) {
++            graph.set_region(wide);
++            let inputs = FilterInputs { primary: last.map(FilterInput::Result), secondary: None };
++            last = Some(graph.add_with_color_space(effect, inputs, FilterColorSpace::Srgb));
++        }
++    }
++    Ok(last.map(|_| graph))
++}
+diff -ruN a/vendor/blitz-paint/src/gradient.rs b/vendor/blitz-paint/src/gradient.rs
+--- a/vendor/blitz-paint/src/gradient.rs
++++ b/vendor/blitz-paint/src/gradient.rs
+@@ -1,8 +1,9 @@
+ use crate::color::{Color, ToColorColor};
+-use color::DynamicColor;
++use color::{ColorSpaceTag, DynamicColor, HueDirection};
+ use kurbo::{self, Affine, Point, Rect, Vec2};
+ use peniko::{self, ColorStop, Gradient, LinearGradientPosition, SweepGradientPosition};
+-use style::color::AbsoluteColor;
++use style::color::mix::HueInterpolationMethod;
++use style::color::{AbsoluteColor, ColorSpace};
+ use style::{
+     OwnedSlice,
+     values::{
+@@ -52,6 +53,66 @@
+     scale: f64,
+     current_color: &AbsoluteColor,
+ ) -> (peniko::Gradient, Option<Affine>) {
++    let (mut peniko, transform) = gradient_shape(gradient, origin_rect, bounding_box, scale, current_color);
++    set_interpolation(gradient, current_color, &mut peniko);
++    (peniko, transform)
++}
++
++/// mnext: the colour space the colours are mixed in, and the way round the hue circle, as Chromium: what `in ...`
++/// says; without it, Oklab when a stop is not written in an sRGB syntax, else sRGB (CSS Images 4)
++fn set_interpolation(gradient: &StyloGradient, current_color: &AbsoluteColor, out: &mut Gradient) {
++    fn modern<T>(items: &[GradientItem<T>], current_color: &AbsoluteColor) -> bool {
++        items.iter().any(|item| match item {
++            GenericGradientItem::SimpleColorStop(color) | GenericGradientItem::ComplexColorStop { color, .. } => !color.resolve_to_absolute(current_color).is_legacy_syntax(),
++            GenericGradientItem::InterpolationHint(_) => false,
++        })
++    }
++    let (method, flags, modern) = match gradient {
++        GenericGradient::Linear { color_interpolation_method, items, flags, .. } => (color_interpolation_method, flags, modern(items, current_color)),
++        GenericGradient::Radial { color_interpolation_method, items, flags, .. } => (color_interpolation_method, flags, modern(items, current_color)),
++        GenericGradient::Conic { color_interpolation_method, items, flags, .. } => (color_interpolation_method, flags, modern(items, current_color)),
++        _ => return,
++    };
++    let named = !flags.contains(GradientFlags::HAS_DEFAULT_COLOR_INTERPOLATION_METHOD);
++    if !named && !modern { return; }
++    out.interpolation_cs = match if named { method.space } else { ColorSpace::Oklab } {
++        ColorSpace::Srgb => ColorSpaceTag::Srgb,
++        ColorSpace::SrgbLinear => ColorSpaceTag::LinearSrgb,
++        ColorSpace::Hsl => ColorSpaceTag::Hsl,
++        ColorSpace::Hwb => ColorSpaceTag::Hwb,
++        ColorSpace::Lab => ColorSpaceTag::Lab,
++        ColorSpace::Lch => ColorSpaceTag::Lch,
++        ColorSpace::Oklab => ColorSpaceTag::Oklab,
++        ColorSpace::Oklch => ColorSpaceTag::Oklch,
++        ColorSpace::DisplayP3 => ColorSpaceTag::DisplayP3,
++        ColorSpace::A98Rgb => ColorSpaceTag::A98Rgb,
++        ColorSpace::ProphotoRgb => ColorSpaceTag::ProphotoRgb,
++        ColorSpace::Rec2020 => ColorSpaceTag::Rec2020,
++        _ => return,
++    };
++    out.hue_direction = match method.hue {
++        HueInterpolationMethod::Longer => HueDirection::Longer,
++        HueInterpolationMethod::Increasing => HueDirection::Increasing,
++        HueInterpolationMethod::Decreasing => HueDirection::Decreasing,
++        _ => HueDirection::Shorter,
++    };
++    // the long way round between a colour and itself is the whole circle, so the flat ends before the first stop
++    // and after the last are left to the shader, which keeps them flat
++    if out.hue_direction == HueDirection::Longer && !flags.contains(GradientFlags::REPEATING) {
++        let same = |a: &ColorStop, b: &ColorStop| a.color.components == b.color.components && a.offset < b.offset;
++        if out.stops.len() > 2 && same(&out.stops[0], &out.stops[1]) { out.stops.remove(0); }
++        let n = out.stops.len();
++        if n > 2 && same(&out.stops[n - 2], &out.stops[n - 1]) { out.stops.pop(); }
++    }
++}
++
++fn gradient_shape(
++    gradient: &StyloGradient,
++    origin_rect: Rect,
++    bounding_box: Rect,
++    scale: f64,
++    current_color: &AbsoluteColor,
++) -> (peniko::Gradient, Option<Affine>) {
+     match gradient {
+         // https://developer.mozilla.org/en-US/docs/Web/CSS/gradient/linear-gradient
+         GenericGradient::Linear {
+@@ -94,7 +155,10 @@
+ ) -> (peniko::Gradient, Option<Affine>) {
+     let (direction, items, flags) = gradient;
+ 
+-    let center = bounding_box.center();
++    // mnext: the gradient line goes through the middle of the image it fills (one tile of `background-size`),
++    // not through the middle of the element
++    let _ = bounding_box;
++    let center = rect.center();
+     let (start, end) = match direction {
+         LineDirection::Angle(angle) => {
+             let angle = -angle.radians64() + std::f64::consts::PI;
+@@ -120,15 +184,17 @@
+             }
+         }
+         LineDirection::Corner(horizontal, vertical) => {
+-            let (start_x, end_x) = match horizontal {
+-                HorizontalPositionKeyword::Right => (rect.x0, rect.x1),
+-                HorizontalPositionKeyword::Left => (rect.x1, rect.x0),
+-            };
+-            let (start_y, end_y) = match vertical {
+-                VerticalPositionKeyword::Top => (rect.y1, rect.y0),
+-                VerticalPositionKeyword::Bottom => (rect.y0, rect.y1),
+-            };
+-            (Point::new(start_x, start_y), Point::new(end_x, end_y))
++            // mnext: towards a corner the line is at a right angle to the diagonal between the two other
++            // corners, so that those two have the colour of the middle (CSS Images 3)
++            let sx = match horizontal { HorizontalPositionKeyword::Right => 1.0, HorizontalPositionKeyword::Left => -1.0 };
++            let sy = match vertical { VerticalPositionKeyword::Bottom => 1.0, VerticalPositionKeyword::Top => -1.0 };
++            let d = Vec2::new(sx * rect.height(), sy * rect.width());
++            let len = d.hypot();
++            if len == 0.0 { (center, center) } else {
++                let d = d / len;
++                let offset_vec = d * (rect.width() / 2.0 * d.x.abs() + rect.height() / 2.0 * d.y.abs());
++                (center - offset_vec, center + offset_vec)
++            }
+         }
+     };
+ 
+diff -ruN a/vendor/blitz-paint/src/lib.rs b/vendor/blitz-paint/src/lib.rs
+--- a/vendor/blitz-paint/src/lib.rs
++++ b/vendor/blitz-paint/src/lib.rs
+@@ -5,12 +5,14 @@
+ 
+ mod blend;
+ mod color;
++mod composited;
+ mod debug_overlay;
+ mod filters;
+ mod gradient;
+ mod kurbo_css;
+ mod layers;
+ mod render;
++mod scene3d;
+ mod sizing;
+ mod text;
+ mod text_decorations;
+@@ -20,6 +22,8 @@
+ use anyrender::{PaintScene, Scene};
+ use blitz_dom::{BaseDocument, NodeId, util::Color};
+ use render::BlitzDomPainter;
++pub use render::url_clip_path;
++pub use filters::convert_element_filters;
+ 
+ const FONT_EMBOLDEN_ENABLED: bool = cfg!(any(
+     feature = "font-embolden",
+diff -ruN a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src/render/background.rs
+--- a/vendor/blitz-paint/src/render/background.rs
++++ b/vendor/blitz-paint/src/render/background.rs
+@@ -139,6 +139,14 @@
+         let background_clip: BoxModelBox = last_clip.into();
+         let background_clip_path = self.box_path(background_clip);
+ 
++        // mnext: `background-blend-mode`. A layer is blended with the layers under it and the background colour,
++        // and with nothing behind the element: so the whole background is a group of its own.
++        let blends = &bg_styles.background_blend_mode.0;
++        let blended = blends.iter().any(|b| *b != style::values::specified::effects::Blend::Normal);
++        if blended {
++            scene.push_layer(Fill::NonZero, Mix::Normal, 1.0, self.transform, &self.frame.border_box_shape(), None, None);
++        }
++
+         // Draw background color (if any)
+         let mut text_run = last_clip == StyloBackgroundClip::Text;
+         if text_run {
+@@ -167,7 +175,7 @@
+             self.context.layer_manager.maybe_with_layer(
+                 scene,
+                 true,
+-                peniko::BlendMode::default(),
++                if blended { crate::blend::convert_background_blend(*get_cyclic(blends, idx)) } else { peniko::BlendMode::default() },
+                 1.0,
+                 self.transform,
+                 &background_clip_path,
+@@ -181,6 +189,9 @@
+         if text_run {
+             self.end_text_clip_group(scene);
+         }
++        if blended {
++            scene.pop_layer();
++        }
+     }
+ 
+     /// Starts an isolated group for `background-clip: text` layers; layers drawn
+@@ -200,17 +211,22 @@
+     /// Ends the group started by [`begin_text_clip_group`](Self::begin_text_clip_group):
+     /// draws the text mask in a `DestIn` layer, then pops both layers.
+     fn end_text_clip_group(&self, scene: &mut impl PaintScene) {
++        // mnext: wider than the group it cuts, or the edge pixels of a box at a fractional place (an inline one)
++        // would be cut only in part and keep a faint line of the background
++        use kurbo::Shape as _;
+         scene.push_layer(
+             Fill::NonZero,
+             BlendMode::new(Mix::Normal, Compose::DestIn),
+             1.0,
+             self.transform,
+-            &self.frame.border_box_shape(),
++            &self.frame.border_box_shape().bounding_box().inflate(2.0, 2.0),
+             None,
+             None,
+         );
+-        self.context
+-            .draw_text_mask(scene, self.node.id, self.transform, true);
++        match crate::text::INLINE_MASK.get() {
++            Some((root, at)) => self.context.draw_inline_text_mask(scene, root, self.node.id, at),
++            None => self.context.draw_text_mask(scene, self.node.id, self.transform, true),
++        }
+         scene.pop_layer();
+         scene.pop_layer();
+     }
+@@ -240,7 +256,8 @@
+                 // Do nothing
+             }
+             GenericImage::Gradient(gradient) => self.draw_gradient_layer(scene, gradient, layer),
+-            GenericImage::Url(_) => {
++            // mnext: the file of the entry `image-set()` chose is loaded as a `url()` is
++            GenericImage::Url(_) | GenericImage::ImageSet(_) => {
+                 self.draw_raster_image_layer(scene, layer);
+                 #[cfg(feature = "svg")]
+                 self.draw_svg_image_layer(scene, layer);
+@@ -261,10 +278,6 @@
+                 #[cfg(feature = "tracing")]
+                 warn!("Implement image layer drawing for Image::Image")
+             }
+-            GenericImage::ImageSet(_) => {
+-                #[cfg(feature = "tracing")]
+-                warn!("Implement image layer drawing for Image::ImageSet")
+-            }
+         }
+     }
+ 
+@@ -360,6 +373,8 @@
+             let Some(mut rect) = cell_rect(cell.node_id) else {
+                 continue;
+             };
++            // mnext: the row's `opacity` and translation are on its share of the background too
++            let (fade, shift) = self.context.dom.get_node(cell.node_id).map_or((1.0, kurbo::Vec2::ZERO), |n| self.context.row_effects(n));
+             if let Some(bounds) = bounds {
+                 rect = Rect::new(
+                     rect.x0 - before.width,
+@@ -370,12 +385,12 @@
+                 .intersect(bounds);
+             }
+ 
+-            let shape = rect.scale_from_origin(self.scale);
++            let shape = (rect + shift).scale_from_origin(self.scale);
+             for color in colors {
+                 scene.fill(
+                     Fill::NonZero,
+                     self.transform,
+-                    *color,
++                    color.multiply_alpha(fade),
+                     None,
+                     &shape,
+                     AntiAliasing::Enabled,
+@@ -518,7 +533,29 @@
+             ))
+             * viewport;
+ 
+-        self.context.draw_svg_image(scene, &svg.tree, transform);
++        // mnext: an SVG that repeats (a paper grain, a pattern) is one tile recorded once and repeated over the
++        // layer's clip box. Upstream drew it once whatever `background-repeat` said.
++        use BackgroundRepeatKeyword::NoRepeat;
++        let BackgroundRepeat(repeat_x, repeat_y) = layer.repeat;
++        if !(matches!(repeat_x, NoRepeat) && matches!(repeat_y, NoRepeat)) && !self.layer_is_fixed(layer) {
++            let tile_rect = Rect::new(0.0, 0.0, bg_size.width * self.scale, bg_size.height * self.scale);
++            let (x0, y0) = (origin_rect.x0 + bg_pos.x * self.scale, origin_rect.y0 + bg_pos.y * self.scale);
++            let clip = self.box_rect(layer.clip);
++            let area = Rect::new(
++                if matches!(repeat_x, NoRepeat) { x0.max(clip.x0) } else { clip.x0 },
++                if matches!(repeat_y, NoRepeat) { y0.max(clip.y0) } else { clip.y0 },
++                if matches!(repeat_x, NoRepeat) { (x0 + tile_rect.x1).min(clip.x1) } else { clip.x1 },
++                if matches!(repeat_y, NoRepeat) { (y0 + tile_rect.y1).min(clip.y1) } else { clip.y1 },
++            );
++            if area.width() <= 0.0 || area.height() <= 0.0 { return; }
++            let mut tile = anyrender::Scene::new();
++            anyrender_svg::render_svg_tree(&mut tile, &svg.tree, viewport);
++            let pattern = anyrender::Pattern::new(tile, tile_rect);
++            scene.fill(peniko::Fill::NonZero, base_transform, anyrender::Paint::Pattern(&pattern), Some(kurbo::Affine::translate((x0, y0))), &area, AntiAliasing::Enabled);
++            return;
++        }
++
++        self.context.draw_svg_image(scene, &svg.tree, transform, false);
+     }
+ 
+     fn draw_raster_image_layer(&self, scene: &mut impl PaintScene, layer: &ImageLayerStyles) {
+@@ -653,12 +690,14 @@
+             bg_size.height,
+         );
+ 
+-        // FIXME: https://wpt.live/css/css-backgrounds/background-size/background-size-near-zero-gradient.html
+-        if x.count as u64 * y.count as u64 > 500 {
++        let tiles = x.count as u64 * y.count as u64;
++        let tile_rect = Rect::new(0.0, 0.0, x.rect_len, y.rect_len);
++        // mnext: many small tiles (a dot grid, a hatch) are one tile recorded once and repeated as a pattern.
++        // Upstream drew nothing past 500 tiles, in silence.
++        let as_pattern = tiles > 64 && x.stride == x.rect_len && y.stride == y.rect_len && x.rect_len >= 1.0 && y.rect_len >= 1.0;
++        if tiles > 500 && !as_pattern {
+             return;
+         }
+-
+-        let tile_rect = Rect::new(0.0, 0.0, x.rect_len, y.rect_len);
+         let bounding_box = self.frame.border_box.bounding_box();
+         let current_color = self.style.clone_color();
+ 
+@@ -676,6 +715,15 @@
+             y: y.translate,
+         });
+ 
++        if as_pattern {
++            let mut tile = anyrender::Scene::new();
++            tile.fill(peniko::Fill::NonZero, kurbo::Affine::IDENTITY, brush.clone(), gradient_transform, &tile_rect, AntiAliasing::Enabled);
++            let pattern = anyrender::Pattern::new(tile, tile_rect);
++            let area = Rect::new(0.0, 0.0, x.count as f64 * x.stride, y.count as f64 * y.stride);
++            scene.fill(peniko::Fill::NonZero, transform, anyrender::Paint::Pattern(&pattern), None, &area, AntiAliasing::Enabled);
++            return;
++        }
++
+         for hc in 0..y.count {
+             for wc in 0..x.count {
+                 let transform = transform.pre_translate(Vec2 {
+@@ -1016,7 +1064,7 @@
+ fn layer_paints_nothing(layer: &ImageLayerStyles) -> bool {
+     match layer.stylo_image {
+         GenericImage::None => true,
+-        GenericImage::Url(_) => layer.image_data.is_none(),
++        GenericImage::Url(_) | GenericImage::ImageSet(_) => layer.image_data.is_none(),
+         _ => false,
+     }
+ }
+diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/render/border.rs
+--- a/vendor/blitz-paint/src/render/border.rs
++++ b/vendor/blitz-paint/src/render/border.rs
+@@ -4,13 +4,14 @@
+ use kurbo::{BezPath, Cap, Circle, Insets, Join, PathEl, Point, Rect, Shape as _, Stroke, Vec2};
+ use peniko::{Color, Fill};
+ use smallvec::SmallVec;
++use style::values::specified::box_::DisplayInside;
+ use style::{
+     computed_values::border_collapse::T as BorderCollapse,
+     values::computed::{BorderStyle, Color as StyloColor, OutlineStyle},
+ };
+ 
+ use crate::{
+-    color::{ToColorColor as _, contrast_ratio},
++    color::ToColorColor as _,
+     kurbo_css::{CssBox, Edge},
+     render::{ElementCx, PhysicalTracks},
+ };
+@@ -42,40 +43,21 @@
+     Color::new([r * multiplier, g * multiplier, b * multiplier, a])
+ }
+ 
+-/// The colour of a single edge of an `inset`/`outset` border.
+-///
+-/// An `outset` border is raised: the top/left edges use the "lighter" shade and
+-/// the bottom/right edges the "darker" shade (`inset` is the reverse). The exact
+-/// shading matches Chrome's `CalculateInsetOutsetColor`:
+-///
+-/// * The darker edge is always darkened.
+-/// * The lighter edge keeps the base colour unchanged, *except* for colours dark
+-///   enough that the darkened edge wouldn't have enough contrast against the base
+-///   colour, which are lightened instead so the bevel stays visible.
++/// The colour of a single edge of an `inset`/`outset` border: the top and left edges of `outset` are the light
++/// ones, of `inset` the dark ones. Chromium's `CalculateInsetOutsetColor`: `Color::Light` and `Color::Dark`, but a
++/// colour that is almost black is made lighter on both sides, and on the light side one that is almost white is
++/// kept as it is.
+ fn beveled_edge_color(color: Color, edge: Edge, inset: bool) -> Color {
+-    let top_or_left = matches!(edge, Edge::Top | Edge::Left);
+-    let should_darken = top_or_left == inset;
+-
+-    let dark_color = darken(color);
+-    if should_darken {
+-        return dark_color;
+-    }
+-
+-    // Lighter edge. Chrome uses the base colour as-is unless the colour is dark
+-    // enough that the darkened edge lacks contrast against it. The red/green
+-    // shortcut mirrors Chrome: for those colours the contrast is always
+-    // sufficient, so the base colour is used without a contrast check.
+-    let [r, g, _, _] = color.components;
+-    if r >= 150.0 / 255.0 || g >= 92.0 / 255.0 {
+-        return color;
+-    }
+-
+-    // Lighten only when the darkened edge would be too low-contrast to read.
+-    const MIN_CONTRAST_RATIO: f32 = 1.75;
+-    if contrast_ratio(color, dark_color) < MIN_CONTRAST_RATIO {
+-        lighten(color)
+-    } else {
++    let dark_side = matches!(edge, Edge::Top | Edge::Left) == inset;
++    let luminance = color.split().0.relative_luminance();
++    if luminance < 0.014443844 {
++        if dark_side { lighten(color) } else { lighten(lighten(color)) }
++    } else if dark_side {
++        darken(color)
++    } else if luminance > 0.83077 {
+         color
++    } else {
++        lighten(color)
+     }
+ }
+ 
+@@ -105,6 +87,19 @@
+     }
+ }
+ 
++/// The length of a curve as `SkPathMeasure` has it: cut in half while the middle of the curve is more than half a
++/// pixel (along x or y) from the middle of its chord, and then the chords added up.
++fn chord_length(c: kurbo::CubicBez, depth: u32) -> f64 {
++    use kurbo::ParamCurve as _;
++    let off = c.eval(0.5) - c.p0.midpoint(c.p3);
++    if depth < 10 && off.x.abs().max(off.y.abs()) > 0.5 {
++        let (a, b) = c.subdivide();
++        chord_length(a, depth + 1) + chord_length(b, depth + 1)
++    } else {
++        (c.p3 - c.p0).hypot()
++    }
++}
++
+ /// Return `count` points spaced `spacing` apart (by arc length) along `path`,
+ /// starting at its beginning. Used to place dots along a rounded border.
+ fn sample_points_along_path(path: &BezPath, spacing: f64, count: usize) -> Vec<Point> {
+@@ -155,11 +150,22 @@
+ impl ElementCx<'_, '_> {
+     /// Draw all borders for a node
+     pub(crate) fn draw_border(&self, scene: &mut impl PaintScene) {
++        // mnext: the borders of a collapsed table and its cells are the table's lines (`draw_table_borders`)
++        if self.style.clone_border_collapse() == BorderCollapse::Collapse
++            && matches!(self.style.clone_display().inside(), DisplayInside::Table | DisplayInside::TableCell)
++        {
++            return;
++        }
+         let border = self.style.get_border();
+         let current_color = self.style.clone_color();
++        // Chromium draws a 3D style left at `currentcolor` in #eee, not in the text colour
+         let side = |style: BorderStyle, color: &StyloColor| BorderSide {
+             style,
+-            color: color.resolve_to_absolute(&current_color).as_srgb_color(),
++            color: if color.is_currentcolor() && matches!(style, BorderStyle::Inset | BorderStyle::Outset | BorderStyle::Groove | BorderStyle::Ridge) {
++                Color::from_rgb8(0xee, 0xee, 0xee)
++            } else {
++                color.resolve_to_absolute(&current_color).as_srgb_color()
++            },
+         };
+         let sides = [
+             side(border.border_top_style, &border.border_top_color),
+@@ -167,6 +173,38 @@
+             side(border.border_bottom_style, &border.border_bottom_color),
+             side(border.border_left_style, &border.border_left_color),
+         ];
++        // mnext: `border-image` with a gradient. The image is as large as the border box; its four slices cut it
++        // into nine parts, and each part is stretched over its part of the border (the middle only with `fill`).
++        // The border's own lines are not drawn and the corners are not rounded. Tiling (`round`, `repeat`),
++        // an outset and a width other than the border's are left to the checker to refuse.
++        if let style::values::generics::image::GenericImage::Gradient(gradient) = &border.border_image_source {
++            use style::values::computed::NumberOrPercentage;
++            let (bb, pb) = (self.frame.border_box, self.frame.padding_box());
++            let (w, h) = (bb.width(), bb.height());
++            let slice = &border.border_image_slice;
++            let cut = |v: &style::values::computed::NonNegativeNumberOrPercentage, of: f64| match v.0 {
++                NumberOrPercentage::Number(n) => (n as f64 * self.scale).min(of),
++                NumberOrPercentage::Percentage(p) => (p.0 as f64 * of).min(of),
++            };
++            let (top, right, bottom, left) = (cut(&slice.offsets.0, h), cut(&slice.offsets.1, w), cut(&slice.offsets.2, h), cut(&slice.offsets.3, w));
++            let from_x = [0.0, left, w - right, w];
++            let from_y = [0.0, top, h - bottom, h];
++            let to_x = [bb.x0, pb.x0, pb.x1, bb.x1];
++            let to_y = [bb.y0, pb.y0, pb.y1, bb.y1];
++            let (brush, brush_transform) = crate::gradient::to_peniko_gradient(gradient, Rect::new(0.0, 0.0, w, h), bb.bounding_box(), self.scale, &current_color);
++            let brush = anyrender::Paint::Gradient(&brush);
++            for row in 0..3 {
++                for col in 0..3 {
++                    if row == 1 && col == 1 && !slice.fill { continue; }
++                    let from = Rect::new(from_x[col], from_y[row], from_x[col + 1], from_y[row + 1]);
++                    let to = Rect::new(to_x[col], to_y[row], to_x[col + 1], to_y[row + 1]);
++                    if from.width() <= 0.0 || from.height() <= 0.0 || to.width() <= 0.0 || to.height() <= 0.0 { continue; }
++                    let place = kurbo::Affine::translate((to.x0, to.y0)) * kurbo::Affine::scale_non_uniform(to.width() / from.width(), to.height() / from.height()) * kurbo::Affine::translate((-from.x0, -from.y0));
++                    scene.fill(Fill::NonZero, self.transform * place, brush.clone(), brush_transform, &from, AntiAliasing::Enabled);
++                }
++            }
++            return;
++        }
+         self.draw_border_frame(scene, &self.frame, sides);
+     }
+ 
+@@ -212,7 +250,10 @@
+                     // draws a rounded outer edge against a sharp inner corner, which a
+                     // stroke can't represent — leave those to the per-edge fill.
+                     let is_exact = |r: Vec2| r.x == 0.0 || r.x >= width;
+-                    let stroke_is_exact = is_exact(radii.top_left)
++                    // A rounded rectangle's path starts on the left side below the top left corner: with no
++                    // radius there the stroke ends without a join and leaves a small square of the corner out.
++                    let square = !frame.has_border_radius();
++                    let stroke_is_exact = (square || radii.top_left.x > 0.0) && is_exact(radii.top_left)
+                         && is_exact(radii.top_right)
+                         && is_exact(radii.bottom_right)
+                         && is_exact(radii.bottom_left);
+@@ -228,14 +269,11 @@
+                             centerline_radius(radii.bottom_left),
+                         );
+                         let rr = kurbo::RoundedRect::from_rect(centerline_box, radii);
+-                        scene.stroke(
+-                            &stroke,
+-                            self.transform,
+-                            color,
+-                            None,
+-                            &rr,
+-                            AntiAliasing::Enabled,
+-                        );
++                        if square {
++                            scene.stroke(&stroke, self.transform, color, None, &centerline_box, AntiAliasing::Enabled);
++                        } else {
++                            scene.stroke(&stroke, self.transform, color, None, &rr, AntiAliasing::Enabled);
++                        }
+                         return;
+                     }
+                 } else if frame.is_elliptical_border() {
+@@ -256,6 +294,63 @@
+             }
+         }
+ 
++        // mnext: dashes or dots all around a box with rounded corners. Blink strokes the line down the middle of
++        // such a border (or outline) once, as one closed path that starts on the top side after the top left
++        // corner and runs clockwise, with one pattern of dashes whose gap is fitted to the whole length. Drawing
++        // each side with a pattern of its own puts the dashes elsewhere.
++        let style0 = sides[0].style;
++        if matches!(style0, BorderStyle::Dashed | BorderStyle::Dotted) && sides.iter().all(|side| side.style == style0 && side.color == color) && color.components[3] > 0.0 {
++            let bw = frame.border_width;
++            let radii = frame.border_radii;
++            let rounded = [radii.top_left, radii.top_right, radii.bottom_right, radii.bottom_left].iter().any(|r| r.x > 0.0);
++            if bw.x0 == bw.y0 && bw.x0 == bw.x1 && bw.x0 == bw.y1 && bw.x0 > 0.0 && rounded && frame.is_uniform_corner_border() {
++                let bb = frame.border_box;
++                let width = (bb.width() - frame.padding_box().width()) / 2.0;
++                let mid = bb - Insets::uniform(width / 2.0);
++                let r = |v: Vec2| (v.x - width / 2.0).max(0.0);
++                let (tl, tr, br, bl) = (r(radii.top_left), r(radii.top_right), r(radii.bottom_right), r(radii.bottom_left));
++                const K: f64 = 0.5522847498;
++                let mut path = BezPath::new();
++                path.move_to((mid.x0 + tl, mid.y0));
++                path.line_to((mid.x1 - tr, mid.y0));
++                path.curve_to((mid.x1 - tr + K * tr, mid.y0), (mid.x1, mid.y0 + tr - K * tr), (mid.x1, mid.y0 + tr));
++                path.line_to((mid.x1, mid.y1 - br));
++                path.curve_to((mid.x1, mid.y1 - br + K * br), (mid.x1 - br + K * br, mid.y1), (mid.x1 - br, mid.y1));
++                path.line_to((mid.x0 + bl, mid.y1));
++                path.curve_to((mid.x0 + bl - K * bl, mid.y1), (mid.x0, mid.y1 - bl + K * bl), (mid.x0, mid.y1 - bl));
++                path.line_to((mid.x0, mid.y0 + tl));
++                path.curve_to((mid.x0, mid.y0 + tl - K * tl), (mid.x0 + tl - K * tl, mid.y0), (mid.x0 + tl, mid.y0));
++                path.close_path();
++                // Chromium measures with Skia, which adds up chords: a little less than the true length, and that
++                // decides between two numbers of dashes when the length falls halfway between them
++                // (and Blink hands the length on as a whole number)
++                let length: f64 = path.segments().map(|seg| chord_length(seg.to_cubic(), 0)).sum::<f64>().floor();
++                // Blink's SelectBestDashGap for a closed path: as many gaps as dashes
++                let best_gap = |dash: f64, gap: f64| {
++                    let fewer = (length / (dash + gap)).floor();
++                    let more = fewer + 1.0;
++                    let (wide, narrow) = ((length - fewer * dash) / fewer, (length - more * dash) / more);
++                    if narrow <= 0.0 || (wide - gap).abs() < (narrow - gap).abs() { wide } else { narrow }
++                };
++                let stroke = if style0 == BorderStyle::Dashed {
++                    let (dash_ratio, gap_ratio) = dashed_ratios(width, self.scale);
++                    let (dash, gap) = (dash_ratio * width, gap_ratio * width);
++                    if length <= 2.0 * dash { Stroke::new(width).with_caps(kurbo::Cap::Butt) }
++                    else if length <= 2.0 * dash + 2.0 * gap { let m = length / (2.0 * dash + 2.0 * gap); Stroke::new(width).with_caps(kurbo::Cap::Butt).with_dashes(0.0, [dash * m, gap * m]) }
++                    else { Stroke::new(width).with_caps(kurbo::Cap::Butt).with_dashes(0.0, [dash, best_gap(dash, gap)]) }
++                } else if width <= 3.0 * self.scale {
++                    // thin dots are squares
++                    Stroke::new(width).with_caps(kurbo::Cap::Butt).with_dashes(0.0, [width, best_gap(width, width)])
++                } else if length < 2.0 * width {
++                    Stroke::new(width).with_caps(kurbo::Cap::Round).with_dashes(0.0, [0.0, 2.0 * width])
++                } else {
++                    Stroke::new(width).with_caps(kurbo::Cap::Round).with_dashes(0.0, [0.0, width + best_gap(width, width)])
++                };
++                scene.stroke(&stroke, self.transform, color, None, &path, AntiAliasing::Enabled);
++                return;
++            }
++        }
++
+         // (colour, path) pairs to be filled. Several entries may share a colour;
+         // they are grouped before filling so that adjacent same-coloured regions
+         // are drawn together, avoiding anti-aliasing seams between them.
+@@ -265,6 +360,11 @@
+         let mut borders: SmallVec<[(Color, BezPath); 8]> = SmallVec::new();
+ 
+         let edges = [Edge::Top, Edge::Right, Edge::Bottom, Edge::Left];
++        // mnext: where all four sides are the same opaque line, Chromium draws each from corner to corner over its
++        // neighbours; only differing sides are cut along the corners' diagonals
++        let bw = frame.border_width;
++        let mitred = frame.has_border_radius() || color.components[3] < 1.0 || bw.x0 != bw.y0 || bw.x0 != bw.x1 || bw.x0 != bw.y1
++            || sides.iter().any(|s| s.style != style0 || s.color != color);
+         for (edge, side) in edges.into_iter().zip(sides) {
+             let color = side.color;
+             if color.components[3] <= 0.0 {
+@@ -278,8 +378,10 @@
+ 
+                 // Dashed and dotted edges are drawn immediately as their own
+                 // (clipped) shapes rather than being batched with the solid edges.
+-                BorderStyle::Dotted => self.draw_dotted_border_edge(scene, frame, edge, color),
+-                BorderStyle::Dashed => self.draw_dashed_border_edge(scene, frame, edge, color),
++                // mnext: thin dots are squares in Chromium, drawn as dashes as long as the line is thick
++                BorderStyle::Dotted if frame.edge_width(edge) <= 3.0 * self.scale => self.draw_dashed_border_edge(scene, frame, edge, color, (1.0, 1.0), mitred),
++                BorderStyle::Dotted => self.draw_dotted_border_edge(scene, frame, edge, color, mitred),
++                BorderStyle::Dashed => self.draw_dashed_border_edge(scene, frame, edge, color, dashed_ratios(frame.edge_width(edge), self.scale), mitred),
+ 
+                 // A double border is two solid lines separated by a gap, splitting
+                 // the border width into three equal parts (outer line / gap / inner
+@@ -370,14 +472,16 @@
+         frame: &CssBox,
+         edge: Edge,
+         color: Color,
++        // the `(dash, gap)` lengths as multiples of the thickness
++        (dash_ratio, gap_ratio): (f64, f64),
++        // cut the line along the diagonals at its corners
++        mitred: bool,
+     ) {
+         let thickness = frame.edge_width(edge);
+         if thickness <= 0.0 {
+             return;
+         }
+ 
+-        let (dash_ratio, gap_ratio) = dashed_ratios(thickness, self.scale);
+-
+         // Work out the centre line to stroke and the dash/gap lengths along it.
+         let (centerline, dash, gap) = if frame.has_border_radius() {
+             // Rounded corners: stroke the rounded centre line running through the
+@@ -429,22 +533,29 @@
+             }
+             let dash0 = dash_ratio * thickness;
+             let gap0 = gap_ratio * thickness;
+-            // `count` dashes with `count - 1` gaps between them.
+-            let count = ((length + gap0) / (dash0 + gap0)).round().max(1.0);
+-            let r = dash_ratio / gap_ratio;
+-            let gap = length / (count * r + count - 1.0);
++            // Blink keeps the dash and fits the gap (SelectBestDashGap): `count` dashes, one gap less
++            let (dash, gap) = if length <= 2.0 * dash0 {
++                (length, 0.0)
++            } else if length <= 2.0 * dash0 + gap0 {
++                let m = length / (2.0 * dash0 + gap0);
++                (dash0 * m, gap0 * m)
++            } else {
++                let fewer = ((length + gap0) / (dash0 + gap0)).floor();
++                let (wide, narrow) = ((length - fewer * dash0) / (fewer - 1.0), (length - (fewer + 1.0) * dash0) / fewer);
++                (dash0, if narrow <= 0.0 || (wide - gap0).abs() < (narrow - gap0).abs() { wide } else { narrow })
++            };
+ 
+             let mut line = BezPath::new();
+             line.move_to(start);
+             line.line_to(end);
+-            (line, r * gap, gap)
++            (line, dash, gap)
+         };
+ 
+         let stroke = Stroke::new(thickness)
+             .with_caps(Cap::Butt)
+             .with_dashes(0.0, [dash, gap]);
+         let clip = frame.border_edge_shape(edge);
+-        scene.push_clip_layer(Fill::NonZero, self.transform, &clip);
++        if mitred { scene.push_clip_layer(Fill::NonZero, self.transform, &clip); }
+         scene.stroke(
+             &stroke,
+             self.transform,
+@@ -453,7 +564,7 @@
+             &centerline,
+             AntiAliasing::Enabled,
+         );
+-        scene.pop_layer();
++        if mitred { scene.pop_layer(); }
+     }
+ 
+     /// Draw a single `dotted` border edge.
+@@ -469,6 +580,7 @@
+         frame: &CssBox,
+         edge: Edge,
+         color: Color,
++        mitred: bool,
+     ) {
+         let thickness = frame.edge_width(edge);
+         if thickness <= 0.0 {
+@@ -530,7 +642,7 @@
+         }
+ 
+         let clip = frame.border_edge_shape(edge);
+-        scene.push_clip_layer(Fill::NonZero, self.transform, &clip);
++        if mitred { scene.push_clip_layer(Fill::NonZero, self.transform, &clip); }
+         scene.fill(
+             Fill::NonZero,
+             self.transform,
+@@ -539,7 +651,7 @@
+             &path,
+             AntiAliasing::Enabled,
+         );
+-        scene.pop_layer();
++        if mitred { scene.pop_layer(); }
+     }
+ 
+     pub(crate) fn draw_table_borders(&self, scene: &mut impl PaintScene) {
+@@ -547,84 +659,59 @@
+             return;
+         };
+         // Borders are only handled at the table level when BorderCollapse::Collapse
+-        if table.border_collapse != BorderCollapse::Collapse {
++        let Some(lines) = &table.collapsed else {
+             return;
+-        }
++        };
+ 
+         let Some(grid_info) = &mut *table.computed_grid_info.borrow_mut() else {
+             return;
+         };
+-        let Some(border_style) = table.border_style.as_deref() else {
+-            return;
+-        };
+-
+-        let outer_border_style = self.style.get_border();
+ 
+-        let cols = PhysicalTracks::from_tracks(&grid_info.columns);
+-        let rows = PhysicalTracks::from_tracks(&grid_info.rows);
+-
+-        // TODO: support different colors for different borders
+-        let current_color = self.style.clone_color();
+-        let border_color = border_style
+-            .border_top_color
+-            .resolve_to_absolute(&current_color)
+-            .as_srgb_color();
+-
+-        // No need to draw transparent borders (as they won't be visible anyway)
+-        if border_color == Color::TRANSPARENT {
+-            return;
+-        }
+-
+-        // Border widths are not adjusted for border-style in computed styles,
+-        // so a border with `none`/`hidden` style must be treated as zero-width.
+-        if border_style.border_top_style.none_or_hidden() {
++        // mnext: the lines of the grid, where the tracks meet (from the table's border box)
++        let at = |tracks: PhysicalTracks, n: usize| -> Option<Vec<f64>> {
++            let t: Vec<_> = tracks.iter().collect();
++            (t.len() == n && n > 0).then(|| t.iter().map(|l| l.start as f64).chain([t[n - 1].end as f64]).collect())
++        };
++        let (rows, cols) = (lines.rows, lines.columns);
++        let (Some(x), Some(y)) = (at(PhysicalTracks::from_tracks(&grid_info.columns), cols), at(PhysicalTracks::from_tracks(&grid_info.rows), rows)) else {
+             return;
+-        }
+-
+-        // The borders are laid out as the gutters between the tracks, and as the border
+-        // of the table around them. Track positions are relative to the table's border box.
+-        let border_width = table.style.gap.map(|gap| gap.into_raw().value() as f64);
+-        let left = cols.origin() as f64 - border_width.width;
+-        let right = (cols.origin() + cols.span()) as f64 + border_width.width;
+-        let top = rows.origin() as f64 - border_width.height;
+-        let bottom = (rows.origin() + rows.span()) as f64 + border_width.height;
+-
+-        let mut fill = |x0: f64, y0: f64, x1: f64, y1: f64| {
+-            let shape = Rect::new(x0, y0, x1, y1).scale_from_origin(self.scale);
+-            scene.fill(
+-                Fill::NonZero,
+-                self.transform,
+-                border_color,
+-                None,
+-                &shape,
+-                AntiAliasing::Enabled,
+-            );
+         };
+ 
+-        // Horizontal borders: the outer edges, then the gutters between adjacent row tracks.
+-        // The vertical borders are drawn between them so that no corner is painted twice.
+-        if outer_border_style.border_top_style != BorderStyle::Hidden {
+-            fill(left, top, right, top + border_width.height);
+-        }
+-        if outer_border_style.border_bottom_style != BorderStyle::Hidden {
+-            fill(left, bottom - border_width.height, right, bottom);
+-        }
+-        for (prev, next) in rows.iter().zip(rows.iter().skip(1)) {
+-            fill(left, prev.end as f64, right, next.start as f64);
+-        }
+-
+-        // Vertical borders, one segment per row
+-        for row in rows.iter() {
+-            let (y0, y1) = (row.start as f64, row.end as f64);
+-            if outer_border_style.border_left_style != BorderStyle::Hidden {
+-                fill(left, y0, left + border_width.width, y1);
+-            }
+-            if outer_border_style.border_right_style != BorderStyle::Hidden {
+-                fill(right - border_width.width, y0, right, y1);
++        // half a width, in whole px, before and after a line
++        let after = |w: f32| (w as f64 / 2.0).ceil();
++        let before = |w: f32| w as f64 - after(w);
++        // the widest of the two pieces that run across a corner
++        let across_h = |r: usize, b: usize| lines.vertical_width(r.saturating_sub(1)..r + 1, b);
++        let across_v = |r: usize, b: usize| lines.horizontal_width(r, b.saturating_sub(1)..b + 1);
++        let mut pieces = Vec::new();
++        for r in 0..=rows {
++            for c in 0..cols {
++                let Some(e) = lines.horizontal[r * cols + c] else { continue };
++                let top = y[r] - before(e.width);
++                pieces.push((e, Rect::new(x[c] - before(across_h(r, c)), top, x[c + 1] + after(across_h(r, c + 1)), top + e.width as f64)));
++            }
++        }
++        for r in 0..rows {
++            for b in 0..=cols {
++                let Some(e) = lines.vertical[r * (cols + 1) + b] else { continue };
++                let left = x[b] - before(e.width);
++                pieces.push((e, Rect::new(left, y[r] - before(across_v(r, b)), left + e.width as f64, y[r + 1] + after(across_v(r + 1, b)))));
++            }
++        }
++        // where two cross, the one that would win over the other is on top
++        pieces.sort_by_key(|p| p.0.rank);
++        for (edge, rect) in pieces {
++            let color = edge.color.as_srgb_color();
++            if edge.width <= 0.0 || color == Color::TRANSPARENT {
++                continue;
+             }
+-            for (prev, next) in cols.iter().zip(cols.iter().skip(1)) {
+-                fill(prev.end as f64, y0, next.start as f64, y1);
++            let (mut rect, mut transform) = (rect.scale_from_origin(self.scale), self.transform);
++            // mnext: Chromium puts the edges of a line on whole device pixels where nothing turns or scales the table
++            if let [1.0, 0.0, 0.0, 1.0, tx, ty] = transform.as_coeffs() {
++                rect = Rect::new((rect.x0 + tx).round(), (rect.y0 + ty).round(), (rect.x1 + tx).round(), (rect.y1 + ty).round());
++                transform = kurbo::Affine::IDENTITY;
+             }
++            scene.fill(Fill::NonZero, transform, color, None, &rect, AntiAliasing::Enabled);
+         }
+     }
+ 
+diff -ruN a/vendor/blitz-paint/src/render/clip_path.rs b/vendor/blitz-paint/src/render/clip_path.rs
+--- a/vendor/blitz-paint/src/render/clip_path.rs
++++ b/vendor/blitz-paint/src/render/clip_path.rs
+@@ -1,4 +1,5 @@
+ use super::ElementCx;
++use blitz_dom::{BaseDocument, ElementData};
+ use kurbo::{BezPath, Circle, Ellipse, Point, Rect, Shape, SvgArc, Vec2};
+ use style::values::computed::basic_shape::{BasicShape, ClipPath};
+ use style::values::computed::{Angle, CSSPixelLength, LengthPercentage};
+@@ -9,6 +10,50 @@
+ };
+ use style::values::generics::position::{GenericPosition, GenericPositionOrAuto};
+ 
++/// mnext: the path `clip-path: url(#id)` clips an HTML box of `w` by `h` CSS px to: the union of the shapes of that
++/// `<clipPath>`, from the box's top left corner, or as fractions of the box with `clipPathUnits="objectBoundingBox"`.
++/// `None` is no clip (nothing has the id); an error names what in it is not drawn.
++pub fn url_clip_path(dom: &BaseDocument, id: &str, w: f64, h: f64) -> Result<Option<BezPath>, &'static str> {
++    let Some(found) = dom.query_selector_all(&format!("[id=\"{id}\"]")).ok().and_then(|v| v.first().copied()).filter(|n| dom.get_node(*n).and_then(|n| n.element_data()).is_some_and(|e| &*e.name.local == "clipPath")) else { return Ok(None) };
++    let Some(clip) = dom.get_node(found) else { return Ok(None) };
++    let attr = |e: &ElementData, name: &str| e.attrs().iter().find(|a| &*a.name.local == name).map(|a| a.value.trim().to_string());
++    let Some(clip_el) = clip.element_data() else { return Ok(None) };
++    let fraction = attr(clip_el, "clipPathUnits").as_deref() == Some("objectBoundingBox");
++    if ["transform", "clip-path", "clip-rule"].iter().any(|a| attr(clip_el, a).is_some()) { return Err("an attribute of the <clipPath>"); }
++    let mut path = BezPath::new();
++    for child in clip.children.iter().filter_map(|c| dom.get_node(*c)) {
++        let Some(e) = child.element_data() else { continue };
++        if matches!(&*e.name.local, "title" | "desc" | "animate" | "animateTransform") { continue; }
++        if ["transform", "clip-path", "clip-rule", "display"].iter().any(|a| attr(e, a).is_some()) { return Err("a transformed or clipped shape"); }
++        if attr(e, "style").is_some_and(|s| !s.is_empty()) { return Err("a styled shape"); }
++        let n = |name: &str| match attr(e, name) { None => Ok(None), Some(v) => v.trim_end_matches("px").parse::<f64>().map(Some).map_err(|_| "a length in a unit or per cent") };
++        let v = |name: &str| n(name).map(|v| v.unwrap_or(0.0));
++        match &*e.name.local {
++            "rect" => {
++                let (x, y, rw, rh) = (v("x")?, v("y")?, v("width")?, v("height")?);
++                if rw <= 0.0 || rh <= 0.0 { continue; }
++                let rx = n("rx")?.or(n("ry")?).unwrap_or(0.0).min(rw / 2.0);
++                let ry = n("ry")?.unwrap_or(rx).min(rh / 2.0);
++                if (rx - ry).abs() > 1e-6 { return Err("a rect with elliptical corners"); }
++                path.extend(kurbo::RoundedRect::new(x, y, x + rw, y + rh, rx).path_elements(0.01));
++            }
++            "circle" => { let r = v("r")?; if r > 0.0 { path.extend(Circle::new((v("cx")?, v("cy")?), r).path_elements(0.01)); } }
++            "ellipse" => { let (rx, ry) = (v("rx")?, v("ry")?); if rx > 0.0 && ry > 0.0 { path.extend(Ellipse::new((v("cx")?, v("cy")?), (rx, ry), 0.0).path_elements(0.01)); } }
++            "path" => match attr(e, "d").map(|d| BezPath::from_svg(&d)) { Some(Ok(p)) => path.extend(p), Some(Err(_)) => return Err("path data"), None => {} },
++            "polygon" | "polyline" => {
++                let p: Vec<f64> = attr(e, "points").unwrap_or_default().split([' ', ',', '\n', '\t']).filter_map(|x| x.parse().ok()).collect();
++                for (i, xy) in p.chunks_exact(2).enumerate() { if i == 0 { path.move_to((xy[0], xy[1])); } else { path.line_to((xy[0], xy[1])); } }
++                if p.len() >= 2 { path.close_path(); }
++            }
++            _ => return Err("text, <use> or a group in the <clipPath>"),
++        }
++    }
++    if fraction { path.apply_affine(kurbo::Affine::scale_non_uniform(w, h)); }
++    // a clip path with no shapes clips everything away
++    if path.elements().is_empty() { path = Rect::ZERO.into_path(0.1); }
++    Ok(Some(path))
++}
++
+ impl ElementCx<'_, '_> {
+     /// Compute the rectangle (in scaled pixels, relative to the border box origin) described by
+     /// the CSS 2 `clip` property, if it applies. `clip` only applies to absolutely positioned
+@@ -46,9 +91,11 @@
+     pub(super) fn clip_path_shape(&self) -> Option<BezPath> {
+         match self.style.get_clip_path() {
+             ClipPath::None => None,
+-            ClipPath::Url(_) => {
+-                // URL references (e.g. `clip-path: url(#myClip)`) are not yet supported
+-                None
++            // mnext: the shapes of a `<clipPath>` of the page; what it cannot be is refused by the checker
++            ClipPath::Url(url) => {
++                let id = url.url().and_then(|u| u.fragment())?;
++                let b = self.frame.border_box;
++                url_clip_path(self.context.dom, id, b.width() / self.scale, b.height() / self.scale).ok().flatten()
+             }
+             ClipPath::Shape(basic_shape, geometry_box) => {
+                 let reference_box = self.resolve_geometry_box(geometry_box);
+@@ -120,7 +167,11 @@
+         match shape {
+             GenericBasicShape::Circle(circle) => {
+                 let (cx, cy) = resolve_position(&circle.position, w, h, ox, oy);
+-                let r = resolve_shape_radius(&circle.radius, w, h, cx - ox, cy - oy);
++                // a percentage of a circle's radius is of the box's diagonal over the square root of two
++                let r = match &circle.radius {
++                    GenericShapeRadius::Length(lp) => resolve_lp(&lp.0, w.hypot(h) / std::f64::consts::SQRT_2),
++                    other => resolve_shape_radius(other, w, h, cx - ox, cy - oy),
++                };
+                 Some(Circle::new(Point::new(cx, cy), r).into_path(0.1))
+             }
+             GenericBasicShape::Ellipse(ellipse) => {
+@@ -165,8 +216,12 @@
+                 let x1 = (ox + w - right).max(x0);
+                 let y1 = (oy + h - bottom).max(y0);
+ 
+-                // TODO: Support border-radius on inset()
+-                Some(kurbo::Rect::new(x0, y0, x1, y1).into_path(0.1))
++                // `round`: one radius a corner (its horizontal one), no larger than the rectangle allows
++                let (rw, rh) = (x1 - x0, y1 - y0);
++                let corner = |c: &style::values::generics::border::GenericBorderCornerRadius<style::values::generics::NonNegative<LengthPercentage>>| resolve_lp(&c.0.width.0, rw).min(rw / 2.0).min(rh / 2.0).max(0.0);
++                let r = &inset_rect.round;
++                let radii = kurbo::RoundedRectRadii::new(corner(&r.top_left), corner(&r.top_right), corner(&r.bottom_right), corner(&r.bottom_left));
++                Some(kurbo::RoundedRect::from_rect(kurbo::Rect::new(x0, y0, x1, y1), radii).into_path(0.1))
+             }
+             GenericBasicShape::PathOrShape(path_or_shape) => match path_or_shape {
+                 GenericPathOrShapeFunction::Path(path) => svg_path_to_bezpath(
+diff -ruN a/vendor/blitz-paint/src/render/form_controls.rs b/vendor/blitz-paint/src/render/form_controls.rs
+--- a/vendor/blitz-paint/src/render/form_controls.rs
++++ b/vendor/blitz-paint/src/render/form_controls.rs
+@@ -8,6 +8,14 @@
+ 
+ impl ElementCx<'_, '_> {
+     pub(super) fn draw_input(&self, scene: &mut impl PaintScene) {
++        if self.native_button() {
++            self.draw_native_button(scene);
++            return;
++        }
++        if self.element.name.local == local_name!("progress") || self.element.name.local == local_name!("meter") {
++            self.draw_bar(scene);
++            return;
++        }
+         if self.element.name.local != local_name!("input") {
+             return;
+         }
+@@ -43,6 +51,101 @@
+             _ => {}
+         }
+     }
++
++    /// Whether this is a <button> whose border and background the page left as Chromium's own sheet has them:
++    /// Chromium then draws its native look (a 1px rounded line on light gray) and not the `outset` border.
++    pub(super) fn native_button(&self) -> bool {
++        use style::values::specified::BorderStyle;
++        if self.element.name.local != local_name!("button") {
++            return false;
++        }
++        let border = self.style.get_border();
++        let color = self.style.clone_color();
++        let is = |c: &style::values::computed::Color, rgb: u8, a: f32| {
++            let c = c.resolve_to_absolute(&color).as_srgb_color().to_rgba8();
++            c.r == rgb && c.g == rgb && c.b == rgb && c.a == (a * 255.0).round() as u8
++        };
++        let disabled = self.node.attr(local_name!("disabled")).is_some();
++        let (line, fill, a) = if disabled { (118, 239, 0.3) } else { (0, 239, 1.0) };
++        [(border.border_top_style, border.border_top_width.0.to_f32_px(), &border.border_top_color),
++            (border.border_right_style, border.border_right_width.0.to_f32_px(), &border.border_right_color),
++            (border.border_bottom_style, border.border_bottom_width.0.to_f32_px(), &border.border_bottom_color),
++            (border.border_left_style, border.border_left_width.0.to_f32_px(), &border.border_left_color)]
++            .iter()
++            .all(|(s, w, c)| *s == BorderStyle::Outset && *w == 2.0 && is(c, line, a))
++            && border.border_top_left_radius.0.width.0.to_length().is_some_and(|l| l.px() == 0.0)
++            && is(&self.style.get_background().background_color, fill, a)
++            && self.style.get_background().background_image.0.iter().all(|i| matches!(i, style::values::computed::image::Image::None))
++    }
++
++    fn draw_native_button(&self, scene: &mut impl PaintScene) {
++        // a disabled one: the colours measured over a dark ground in Chromium
++        let (fill, line) = if self.node.attr(local_name!("disabled")).is_some() {
++            (Color::from_rgba8(215, 215, 215, 112), Color::from_rgba8(152, 152, 152, 117))
++        } else {
++            (Color::from_rgba8(239, 239, 239, 255), Color::from_rgba8(118, 118, 118, 255))
++        };
++        let b = self.frame.border_box;
++        let s = self.scale;
++        scene.fill(Fill::NonZero, self.transform, fill, None, &RoundedRect::from_rect(b, 3.0 * s), AntiAliasing::Enabled);
++        scene.stroke(&Stroke::new(s), self.transform, line, None, &RoundedRect::from_rect(b.inset(-0.5 * s), 2.5 * s), AntiAliasing::Enabled);
++    }
++
++    /// <progress> and <meter> as Chromium draws them: a pill half as high as the box, in its middle.
++    fn draw_bar(&self, scene: &mut impl PaintScene) {
++        let meter = self.element.name.local == local_name!("meter");
++        let num = |name: &str| self.element.attrs().iter().find(|a| &*a.name.local == name).and_then(|a| a.value.trim().parse::<f64>().ok()).filter(|v| v.is_finite());
++        let min = if meter { num("min").unwrap_or(0.0) } else { 0.0 };
++        let max = num("max").filter(|&m| meter || m > 0.0).unwrap_or(1.0).max(min);
++        let value = num("value").unwrap_or(0.0).clamp(min, max);
++        let part = if max > min { (value - min) / (max - min) } else { 0.0 };
++        let color = if meter {
++            let low = num("low").unwrap_or(min).clamp(min, max);
++            let high = num("high").unwrap_or(max).clamp(low, max);
++            let best = num("optimum").unwrap_or((min + max) / 2.0).clamp(min, max);
++            // the HTML rule: how far the value is from the part the optimum is in
++            let off = if best < low { if value <= low { 0 } else if value <= high { 1 } else { 2 } }
++                else if best > high { if value >= high { 0 } else if value >= low { 1 } else { 2 } }
++                else if value >= low && value <= high { 0 } else { 1 };
++            [Color::from_rgba8(16, 124, 16, 255), Color::from_rgba8(255, 185, 0, 255), Color::from_rgba8(216, 59, 1, 255)][off]
++        } else {
++            match &self.style.get_inherited_ui().accent_color {
++                style::values::generics::color::ColorOrAuto::Color(c) => c.resolve_to_absolute(&self.style.clone_color()).as_srgb_color(),
++                style::values::generics::color::ColorOrAuto::Auto => Color::from_rgba8(0, 117, 255, 255),
++            }
++        };
++        let s = self.scale;
++        let b = self.frame.border_box;
++        let mut track = kurbo::Rect::new(b.x0, b.y0 + b.height() / 4.0, b.x1, b.y1 - b.height() / 4.0);
++        // Chromium places a meter's track on whole pixels (a progress bar's where it falls)
++        let c = self.transform.as_coeffs();
++        if meter && c[0] == 1.0 && c[1] == 0.0 && c[2] == 0.0 && c[3] == 1.0 {
++            let top = (c[5] + b.y0).round() - c[5] + ((b.height() - track.height()) / 2.0).floor();
++            track = kurbo::Rect::new(track.x0, top, track.x1, top + track.height().floor());
++        }
++        let r = track.height() / 2.0;
++        let pill = RoundedRect::from_rect(track, r);
++        let line = |scene: &mut dyn FnMut(&RoundedRect)| scene(&RoundedRect::from_rect(track.inset(-0.5 * s), r - 0.5 * s));
++        scene.fill(Fill::NonZero, self.transform, Color::from_rgba8(239, 239, 239, 255), None, &pill, AntiAliasing::Enabled);
++        let gray = Color::from_rgba8(118, 118, 118, 255).multiply_alpha(if meter { 0.3 } else { 0.5 });
++        let width = track.width() * part;
++        // the value: a meter's lies inside the track's line, a progress bar's under it
++        let inset = if meter { s } else { 0.0 };
++        if meter {
++            line(&mut |p| scene.stroke(&Stroke::new(s), self.transform, gray, None, p, AntiAliasing::Enabled));
++        }
++        if width > inset {
++            // square at its end, and cut to the pill
++            let cut = track.inset(-inset);
++            scene.push_clip_layer(Fill::NonZero, self.transform, &RoundedRect::from_rect(cut, cut.height() / 2.0));
++            let bar = kurbo::Rect::new(cut.x0, cut.y0, track.x0 + width, cut.y1);
++            scene.fill(Fill::NonZero, self.transform, color, None, &bar, AntiAliasing::Enabled);
++            scene.pop_layer();
++        }
++        if !meter {
++            line(&mut |p| scene.stroke(&Stroke::new(s), self.transform, gray, None, p, AntiAliasing::Enabled));
++        }
++    }
+ }
+ 
+ fn draw_checkbox(
+diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
+--- a/vendor/blitz-paint/src/render.rs
++++ b/vendor/blitz-paint/src/render.rs
+@@ -2,6 +2,7 @@
+ mod border;
+ mod box_shadow;
+ mod clip_path;
++pub use clip_path::url_clip_path;
+ mod form_controls;
+ mod mask;
+ 
+@@ -43,6 +44,60 @@
+ };
+ 
+ use kurbo::{self, Affine, Insets, Point, Rect, Shape, Size, Stroke, Vec2};
++
++/// mnext: the mark of a layer that carries a projection instead of a clip. Such a layer is pushed with a path of two
++/// points whose last number is this; its transform and the other three numbers are the 3x3 matrix. anyrender_skia has the
++/// same number.
++pub const PROJECTION: f64 = -9.876543212345e250;
++/// The same for a child of a `preserve-3d` element: its projection takes the place of its parent's.
++pub const PROJECTION_OVER: f64 = -9.876543212346e250;
++/// The mark of a clip whose edge is not smoothed (a plane cut in two): the path starts with a move to (0, this).
++pub const CRISP: f64 = -9.876543212347e250;
++/// mnext: what is in this layer is a picture rasterized at the scale in the path's first point, and drawn with the
++/// layer's transform (see `replay_bounded` in anyrender_skia)
++pub const RASTER: f64 = -9.876543212348e250;
++
++thread_local! {
++    /// mnext: the `preserve-3d` elements that are being drawn: the node, its matrix down to the plane its scene is
++    /// flattened into, the transform of that plane on the screen, and whether its own paint is a hidden back.
++    static SCENES_3D: RefCell<Vec<(NodeId, [f64; 16], Affine, bool)>> = const { RefCell::new(Vec::new()) };
++    /// mnext: what of the scene is being drawn.
++    static PASS: RefCell<Pass> = const { RefCell::new(Pass::All) };
++}
++
++/// mnext: a 3D scene is gone through once to find its planes, then once for each piece of them (see `scene3d`).
++enum Pass {
++    All,
++    Find(Vec<Plane>),
++    Only(NodeId),
++}
++
++/// mnext: whether an element keeps the depth of what is in it. Chromium flattens `preserve-3d` on an element that is
++/// drawn as one group: opacity, a filter, a clip, a mask, blending or clipped overflow.
++fn keeps_3d(styles: &ComputedValues) -> bool {
++    let (b, e) = (styles.get_box(), styles.get_effects());
++    let grouped = styles.get_box().will_change.bits.contains(style::values::specified::box_::WillChangeBits::OPACITY)
++        || e.opacity < 1.0 || !e.filter.0.is_empty() || !e.backdrop_filter.0.is_empty() || e.mix_blend_mode != style::computed_values::mix_blend_mode::T::Normal
++        || b.isolation == Isolation::Isolate || b.overflow_x != Overflow::Visible || b.overflow_y != Overflow::Visible
++        || !matches!(styles.get_svg().clip_path, style::values::computed::basic_shape::ClipPath::None)
++        || styles.get_svg().mask_image.0.iter().any(|i| !matches!(i, style::values::computed::Image::None));
++    b.transform_style == style::computed_values::transform_style::T::Preserve3d && !grouped
++}
++
++/// 3x3 product, row-major.
++fn mul3(a: [f64; 9], b: [f64; 9]) -> [f64; 9] {
++    let mut o = [0.0; 9];
++    for r in 0..3 { for c in 0..3 { o[r * 3 + c] = (0..3).map(|k| a[r * 3 + k] * b[k * 3 + c]).sum(); } }
++    o
++}
++
++/// 4x4 product of matrices that row vectors are multiplied into: `a`, then `b`.
++fn mul4(a: [f64; 16], b: [f64; 16]) -> [f64; 16] {
++    let mut o = [0.0; 16];
++    for r in 0..4 { for c in 0..4 { o[r * 4 + c] = (0..4).map(|k| a[r * 4 + k] * b[k * 4 + c]).sum(); } }
++    o
++}
++use crate::scene3d::{self, Plane};
+ use peniko::{self, BlendMode, Fill, ImageData, ImageSampler};
+ use style::computed_values::direction::T as Direction;
+ use style::computed_values::isolation::T as Isolation;
+@@ -134,10 +189,18 @@
+     #[cfg(feature = "scrollbars")]
+     pub(crate) scrollbar_drag_target: Option<blitz_dom::node::ScrollbarRef>,
+     pub(crate) layer_manager: LayerManager,
++    /// mnext: inside a layer that is shown at another scale than it was rasterized at
++    pub(crate) stretched: std::cell::Cell<bool>,
++    /// What is drawn now goes through a projection.
++    pub(crate) projected: std::cell::Cell<bool>,
+     /// Reusable scratch allocations shared by all text layouts painted for this document.
+     pub(crate) draw_text_context: RefCell<DrawTextContext>,
+     /// Cached selection ranges for O(1) lookup: node_id -> (start_offset, end_offset)
+     pub(crate) selection_ranges: HashMap<NodeId, (usize, usize)>,
++    /// mnext: every node with something in it that has a `mix-blend-mode`
++    blends_inside: std::collections::HashSet<NodeId>,
++    /// Every node with something in it that cannot be drawn into a picture of its own (composited.rs).
++    unfit_inside: std::collections::HashSet<NodeId>,
+ 
+     // Pre-computed `Scene`s for each CustomWidget
+     pub(crate) custom_widget_scenes: &'a CustomWidgetSceneMap,
+@@ -162,6 +225,7 @@
+             .collect();
+ 
+         let layer_manager = LayerManager::default();
++        let stretched = Default::default();
+         let root_element_id = dom.try_root_element().map(|el| el.id);
+         let canvas_background_node_id = dom.try_root_element().and_then(|root| {
+             let styles = root.primary_styles();
+@@ -181,7 +245,21 @@
+             }
+         });
+ 
++        let mut blends_inside = std::collections::HashSet::new();
++        let mut unfit_inside = std::collections::HashSet::new();
++        for (_, node) in dom.tree().iter() {
++            crate::composited::note_unfit(dom, node, &mut unfit_inside);
++            if node.primary_styles().is_none_or(|s| s.get_effects().mix_blend_mode == style::computed_values::mix_blend_mode::T::Normal) { continue; }
++            let mut up = node.parent;
++            while let Some(id) = up {
++                if !blends_inside.insert(id) { break; }
++                up = dom.get_node(id).and_then(|n| n.parent);
++            }
++        }
++
+         Self {
++            blends_inside,
++            unfit_inside,
+             dom,
+             scale,
+             visual_zoom,
+@@ -196,6 +274,8 @@
+             #[cfg(feature = "scrollbars")]
+             scrollbar_drag_target: dom.scrollbar_drag_target(),
+             layer_manager,
++            stretched,
++            projected: Default::default(),
+             draw_text_context: RefCell::new(DrawTextContext::default()),
+             selection_ranges,
+             custom_widget_scenes,
+@@ -306,10 +386,35 @@
+         }
+     }
+ 
++    /// mnext: what the rows around a table cell do to it. Rows and row groups are not boxes of the layout, so their
++    /// `opacity` and translation are put on each of their cells: how opaque, and how far moved in CSS px.
++    pub(crate) fn row_effects(&self, cell: &Node) -> (f32, Vec2) {
++        use style::values::specified::box_::{DisplayInside, DisplayOutside as Outside};
++        let (mut opacity, mut shift) = (1.0, Vec2::ZERO);
++        if !cell.primary_styles().is_some_and(|s| s.clone_display().inside() == DisplayInside::TableCell) {
++            return (opacity, shift);
++        }
++        let size = cell.final_layout().size;
++        let mut at = cell.parent;
++        while let Some(node) = at.and_then(|id| self.dom.as_ref().tree().get(id)) {
++            let Some(styles) = node.primary_styles() else { break };
++            let display = styles.clone_display();
++            if !(display.outside() == Outside::InternalTable && matches!(display.inside(), DisplayInside::TableRow | DisplayInside::TableRowGroup | DisplayInside::TableHeaderGroup | DisplayInside::TableFooterGroup)) {
++                break;
++            }
++            opacity *= styles.get_effects().opacity;
++            if let Some(t) = blitz_dom::resolve_2d_transform_of_size(styles.get_box(), size.width, size.height) {
++                shift += t.translation();
++            }
++            at = node.parent;
++        }
++        (opacity, shift)
++    }
++
+     fn node_transform(&self, node: &Node, parent: Affine) -> Affine {
+         let location = node.final_layout().location;
+         parent
+-            * Affine::translate(Vec2::new(location.x as f64, location.y as f64) * self.scale)
++            * Affine::translate((Vec2::new(location.x as f64, location.y as f64) + self.row_effects(node).1) * self.scale)
+             * node.transform().as_deref().copied().unwrap_or_default()
+     }
+ 
+@@ -320,6 +425,13 @@
+         })
+     }
+ 
++    /// What a group that cuts nothing off has to hold: the screen, and in a projected plane, whose places are not the
++    /// screen's, also where its content is.
++    fn group_clip(&self, content: Rect) -> Rect {
++        let screen = Rect::new(self.initial_x, self.initial_y, self.initial_x + self.width as f64, self.initial_y + self.height as f64);
++        if self.projected.get() && content.is_finite() { screen.union(content) } else { screen }
++    }
++
+     /// Paint an SVG image as its own isolated group, so blend modes inside the image
+     /// composite with the image's own content rather than the page behind it.
+     #[cfg(feature = "svg")]
+@@ -328,20 +440,19 @@
+         scene: &mut impl PaintScene,
+         tree: &anyrender_svg::usvg::Tree,
+         transform: Affine,
++        inline: bool,
+     ) {
++        // mnext: an `<svg>` element in the page is not such a group in Chromium: what blends in it blends with the
++        // page behind it too
++        let own_group = !(inline && blends(tree.root()));
+         // `1.0 - EPSILON` stops the layer from being demoted to a non-isolating clip layer.
+         self.layer_manager.maybe_with_layer(
+             scene,
+-            true,
++            own_group,
+             BlendMode::default(),
+             1.0 - f32::EPSILON,
+             Affine::IDENTITY,
+-            &Rect::new(
+-                self.initial_x,
+-                self.initial_y,
+-                self.initial_x + self.width as f64,
+-                self.initial_y + self.height as f64,
+-            ),
++            &self.group_clip(transform.transform_rect_bbox(Rect::new(0.0, 0.0, tree.size().width() as f64, tree.size().height() as f64))),
+             None,
+             None,
+             |scene| anyrender_svg::render_svg_tree(scene, tree, transform),
+@@ -379,6 +490,18 @@
+         }
+     }
+ 
++    /// mnext: the text of one inline element, in black, as the mask of its `background-clip: text`
++    pub(crate) fn draw_inline_text_mask(&self, scene: &mut impl PaintScene, root: NodeId, under: NodeId, at: Affine) {
++        let node = &self.dom.as_ref().tree()[root];
++        let Some(layout) = node.element_data().and_then(|e| e.inline_layout_data.as_ref()) else { return };
++        let layer = crate::text::TEXT_LAYER.replace(0);
++        crate::text::MASK_UNDER.set(Some(under));
++        crate::text::stroke_text(scene, layout.layout.lines(), self.dom, at,
++            TextPaintOptions { scale: self.scale, brush_override: Some(Color::BLACK), hint: self.visual_zoom == 1.0 }, root, &mut self.draw_text_context.borrow_mut());
++        crate::text::MASK_UNDER.set(None);
++        crate::text::TEXT_LAYER.set(layer);
++    }
++
+     fn draw_text_mask(
+         &self,
+         scene: &mut impl PaintScene,
+@@ -463,6 +586,12 @@
+     ///
+     /// Approaching rendering this way guarantees we have all the styles we need when rendering text with not having
+     /// to traverse back to the parent for its styles, or needing to pass down styles
++    /// mnext: an element whose transform leaves the plane is drawn as it would be without that transform, inside a
++    /// layer that tells the renderer the projection to put on everything until the layer is popped (see
++    /// `PROJECTION` in anyrender_skia). Children of an element with `transform-style: preserve-3d` are not flattened
++    /// into its plane: their matrix is multiplied into their parent's and they get a projection of their own, in
++    /// place of the parent's (`PROJECTION_OVER`). The planes of one scene are drawn from the farthest to the nearest,
++    /// cut where they go through each other (`render_scene_3d`).
+     fn render_element(
+         &self,
+         scene: &mut impl PaintScene,
+@@ -471,6 +600,175 @@
+         clip_rect: Rect,
+     ) {
+         let node = &self.dom.as_ref().tree()[node_id];
++        let three_d = self.three_d(node, parent_style_transform);
++        let Some((acc, root, over, preserve, hidden)) = three_d else {
++            return self.render_element_flat(scene, node_id, parent_style_transform, clip_rect);
++        };
++        // mnext: the hidden back of a scene's element hides what that element paints itself, not the planes in it
++        if hidden && !preserve {
++            return;
++        }
++        if preserve && !over && PASS.with(|p| matches!(&*p.borrow(), Pass::All)) {
++            return self.render_scene_3d(scene, node_id, parent_style_transform, clip_rect);
++        }
++        let of = |t: Affine| { let c = t.as_coeffs(); [c[0], c[2], c[4], c[1], c[3], c[5], 0.0, 0.0, 1.0] };
++        let s = self.scale;
++        // the plane of the element to the plane the 3D scene is flattened into, in device pixels, then to the screen
++        let h = [acc[0], acc[4], acc[12], acc[1], acc[5], acc[13], acc[3], acc[7], acc[15]];
++        let h_dev = mul3(mul3([s, 0.0, 0.0, 0.0, s, 0.0, 0.0, 0.0, 1.0], h), [1.0 / s, 0.0, 0.0, 0.0, 1.0 / s, 0.0, 0.0, 0.0, 1.0]);
++        let on_screen = mul3(of(root), h_dev);
++        // everything below is drawn with the transform the element has without its 3D part; take that back out
++        let flat = self.node_transform(node, parent_style_transform);
++        let c = mul3(on_screen, of(flat.inverse()));
++        if c.iter().any(|v| !v.is_finite()) {
++            return;
++        }
++        // the last row and the mark travel as the two points of a path, which a recorded scene keeps as they are
++        let mut mark = kurbo::BezPath::new();
++        mark.move_to((c[6], c[7]));
++        mark.line_to((c[8], if over { PROJECTION_OVER } else { PROJECTION }));
++        scene.push_layer(
++            Fill::NonZero,
++            BlendMode::default(),
++            1.0,
++            Affine::new([c[0], c[3], c[1], c[4], c[2], c[5]]),
++            &mark,
++            None,
++            None,
++        );
++        if preserve {
++            SCENES_3D.with(|l| l.borrow_mut().push((node_id, acc, root, hidden)));
++            // its own background, border and content are a plane of the scene too
++            let size = node.final_layout().size;
++            PASS.with(|p| if let Pass::Find(planes) = &mut *p.borrow_mut() {
++                planes.push(Plane::new(node_id, &acc, [0.0, 0.0, size.width as f64, size.height as f64]));
++            });
++        }
++        // what is on screen is no longer where the flat transform says: nothing is culled against the viewport
++        let all = Rect::new(-1e9, -1e9, 1e9, 1e9);
++        let outer = self.projected.replace(true);
++        self.render_element_flat(scene, node_id, parent_style_transform, all);
++        self.projected.set(outer);
++        if preserve {
++            SCENES_3D.with(|l| l.borrow_mut().pop());
++        }
++        scene.pop_layer();
++    }
++
++    /// For an element that is drawn through a projection: its matrix down to the plane its 3D scene is flattened
++    /// into, the transform of that plane on the screen, whether it is a child inside a `preserve-3d` parent, whether
++    /// it is such a parent itself, and whether its back is turned and hidden.
++    #[allow(clippy::type_complexity)]
++    fn three_d(&self, node: &Node, parent_style_transform: Affine) -> Option<([f64; 16], Affine, bool, bool, bool)> {
++        use style::computed_values::backface_visibility::T as Backface;
++        let styles = node.primary_styles()?;
++        let parent = node.parent.map(|p| &self.dom.as_ref().tree()[p]);
++        let parent_styles = parent.and_then(|p| p.primary_styles());
++        let parent_box = parent_styles.as_ref().zip(parent).map(|(s, p)| (s.get_box(), p.final_layout()));
++        let (full, out_of_plane, z_shift) = blitz_dom::resolve_transform_4x4(styles.get_box(), node.final_layout(), parent_box)?;
++        let inside = SCENES_3D.with(|l| l.borrow().last().filter(|e| Some(e.0) == node.parent).copied());
++        let preserve = keeps_3d(&styles);
++        let hides_back = styles.get_box().backface_visibility == Backface::Hidden;
++        // a flat turn (`rotateY(180deg)` with no perspective) stays in its plane, and still shows its back
++        let turned = hides_back && inside.is_none() && !out_of_plane && !preserve && full[0] * full[5] - full[1] * full[4] < 0.0;
++        if !(out_of_plane || preserve || turned || (inside.is_some() && (z_shift || hides_back))) {
++            return None;
++        }
++        let (acc, root) = match inside {
++            Some((_, parent_acc, root, _)) => (mul4(full, parent_acc), root),
++            None => (full, parent_style_transform),
++        };
++        // which way the plane faces: the turn of its two axes on the screen, at its centre
++        let l = node.final_layout();
++        let (cx, cy) = (l.size.width as f64 / 2.0, l.size.height as f64 / 2.0);
++        let at = |x: f64, y: f64| { let w = x * acc[3] + y * acc[7] + acc[15]; ((x * acc[0] + y * acc[4] + acc[12]) / w, (x * acc[1] + y * acc[5] + acc[13]) / w) };
++        let (c, ax, ay) = (at(cx, cy), at(cx + 1.0, cy), at(cx, cy + 1.0));
++        let back = (ax.0 - c.0) * (ay.1 - c.1) - (ax.1 - c.1) * (ay.0 - c.0) < 0.0;
++        Some((acc, root, inside.is_some(), preserve, back && hides_back))
++    }
++
++    /// Draws the 3D scene that starts at `node_id`: finds its planes, sorts and cuts them, and draws each piece by
++    /// going through the scene again with everything else of it left out.
++    fn render_scene_3d(&self, scene: &mut impl PaintScene, node_id: NodeId, at: Affine, clip_rect: Rect) {
++        PASS.set(Pass::Find(Vec::new()));
++        self.render_element(&mut anyrender::Scene::new(), node_id, at, clip_rect);
++        let Pass::Find(planes) = PASS.replace(Pass::All) else { return };
++        for piece in scene3d::sort(&planes) {
++            if let Some(within) = &piece.within {
++                let mut path = kurbo::BezPath::new();
++                path.move_to((0.0, CRISP));
++                for part in within.iter().filter(|p| p.len() >= 3) {
++                    path.move_to(part[0]);
++                    part[1..].iter().for_each(|v| path.line_to(*v));
++                    path.close_path();
++                }
++                scene.push_clip_layer(Fill::NonZero, at * Affine::scale(self.scale), &path);
++            }
++            PASS.set(Pass::Only(piece.node));
++            self.render_element(scene, node_id, at, clip_rect);
++            PASS.set(Pass::All);
++            if piece.within.is_some() {
++                scene.pop_layer();
++            }
++        }
++    }
++
++    /// One child of the `preserve-3d` element that is being drawn: a plane of the scene, or a scene inside it.
++    fn render_in_scene(&self, scene: &mut impl PaintScene, id: NodeId, at: Affine, clip_rect: Rect) {
++        let Some((parent_id, acc, ..)) = SCENES_3D.with(|l| l.borrow().last().copied()) else { return };
++        let tree = self.dom.as_ref().tree();
++        let (child, parent) = (&tree[id], &tree[parent_id]);
++        let scene_in_scene = child.parent == Some(parent_id) && child.primary_styles().is_some_and(|s| keeps_3d(&s));
++        match PASS.replace(Pass::All) {
++            Pass::All => self.render_node(scene, id, at, clip_rect),
++            Pass::Only(only) => {
++                if scene_in_scene {
++                    PASS.set(Pass::Only(only));
++                    self.render_node(scene, id, at, clip_rect);
++                } else if id == only {
++                    // (a scene further down, inside a flat element, is a scene of its own)
++                    self.render_node(scene, id, at, clip_rect);
++                }
++                PASS.set(Pass::Only(only));
++            }
++            Pass::Find(mut planes) => {
++                if scene_in_scene {
++                    PASS.set(Pass::Find(planes));
++                    self.render_node(scene, id, at, clip_rect);
++                    return;
++                }
++                let l = child.final_layout();
++                let drawn = child.scrollable_overflow();
++                let (w, h) = (l.size.width as f64, l.size.height as f64);
++                let extent = [drawn.x0.min(0.0) / self.scale, drawn.y0.min(0.0) / self.scale, w.max(drawn.x1 / self.scale), h.max(drawn.y1 / self.scale)];
++                let own = (child.parent == Some(parent_id))
++                    .then(|| {
++                        let (c, p) = (child.primary_styles()?, parent.primary_styles()?);
++                        blitz_dom::resolve_transform_4x4(c.get_box(), l, Some((p.get_box(), parent.final_layout())))
++                    })
++                    .flatten();
++                // a box that is not the parent's child (or a text block without style) lies in the parent's plane
++                let (m, extent) = match own {
++                    Some((full, _, _)) => (mul4(full, acc), extent),
++                    None => {
++                        let (x, y) = (l.location.x as f64, l.location.y as f64);
++                        (acc, [extent[0] + x, extent[1] + y, extent[2] + x, extent[3] + y])
++                    }
++                };
++                planes.push(Plane::new(id, &m, extent));
++                PASS.set(Pass::Find(planes));
++            }
++        }
++    }
++
++    fn render_element_flat(
++        &self,
++        scene: &mut impl PaintScene,
++        node_id: NodeId,
++        parent_style_transform: Affine,
++        clip_rect: Rect,
++    ) {
++        let node = &self.dom.as_ref().tree()[node_id];
+ 
+         // Only draw elements with a style
+         let Some(styles) = node.primary_styles() else {
+@@ -496,7 +794,7 @@
+         }
+ 
+         let effects = styles.get_effects();
+-        let opacity = effects.opacity;
++        let opacity = effects.opacity * self.row_effects(node).0;
+         if opacity == 0.0 {
+             return;
+         }
+@@ -543,10 +841,16 @@
+         // Cull elements that fall entirely outside the current clip rectangle. In addition to
+         // the viewport, `clip_rect` is narrowed by any ancestor scrollport (see below), so this
+         // also culls elements scrolled out of view inside a clipping/scrolling container.
+-        if screen_bbox.x1 < clip_rect.x0
+-            || screen_bbox.x0 > clip_rect.x1
+-            || screen_bbox.y1 < clip_rect.y0
+-            || screen_bbox.y0 > clip_rect.y1
++        // mnext: what is in an `<svg>` with `overflow: visible` is drawn wherever it is, and no box here says where
++        let spills = !should_clip && node.data.is_element_with_tag_name(&local_name!("svg"));
++        // mnext: nor do they for a group (opacity, a filter) that is not positioned: what is placed in it belongs to a
++        // box further out, whose overflow it is, and is drawn here (it is culled by itself)
++        let spills = spills || node.stacking_context.is_some() && styles.get_box().position == Position::Static;
++        if !spills
++            && (screen_bbox.x1 < clip_rect.x0
++                || screen_bbox.x0 > clip_rect.x1
++                || screen_bbox.y1 < clip_rect.y0
++                || screen_bbox.y0 > clip_rect.y1)
+         {
+             return;
+         }
+@@ -627,29 +931,57 @@
+         // Use the viewport in scene coordinates so outlines, shadows and overflowing
+         // descendants are not clipped to the element's border box.
+         let blend = convert_blend_mode(effects.mix_blend_mode);
+-        let isolate = styles.get_box().isolation == Isolation::Isolate;
++        // mnext: as in Chromium, every stacking context is a group of its own: what blends inside it blends with what
++        // the group holds, not with what lies under the group
++        let isolate = styles.get_box().isolation == Isolation::Isolate
++            || (self.blends_inside.contains(&node_id) && Some(node_id) != self.root_element_id && {
++                let flex = node.parent.and_then(|p| self.dom.get_node(p)).and_then(|p| p.primary_styles()).is_some_and(|s| matches!(s.get_box().display.inside(), style::values::specified::box_::DisplayInside::Flex | style::values::specified::box_::DisplayInside::Grid));
++                node.is_stacking_context_root(flex) || styles.get_box().will_change.bits.intersects(style::values::specified::box_::WillChangeBits::STACKING_CONTEXT_UNCONDITIONAL | style::values::specified::box_::WillChangeBits::TRANSFORM | style::values::specified::box_::WillChangeBits::OPACITY)
++            });
+         let blend_layer_pushed = self.layer_manager.maybe_push_layer(
+             scene,
+             isolate || blend != BlendMode::default(),
+             blend,
+             if isolate { 1.0 - f32::EPSILON } else { 1.0 },
+             Affine::IDENTITY,
+-            &Rect::new(
+-                self.initial_x,
+-                self.initial_y,
+-                self.initial_x + self.width as f64,
+-                self.initial_y + self.height as f64,
+-            ),
++            &self.group_clip(screen_bbox),
+             None,
+             None,
+         );
+ 
+-        let paints_own_box = !node.is_inline_with_only_block_children();
++        // mnext: Chromium stretches the picture it made of a `will-change: transform` layer when the layer's scale
++        // changes. A layer inside one that is stretched is marked too, as it has a scale of its own.
++        // So it does with the picture of any composited layer that is turned or lands between pixels (composited.rs).
++        let raster = {
++            let c = cx.transform.as_coeffs();
++            let own = self.dom.raster_layers.get(&node_id).copied()
++                .or_else(|| (crate::composited::composited(node, &self.unfit_inside) || crate::composited::holds_composited(self.dom, node, &self.unfit_inside)).then(|| (c[0].hypot(c[1]), c[2].hypot(c[3]))).filter(|r| r.0 > 1e-6 && r.1 > 1e-6));
++            own.and_then(|(rx, ry)| {
++                let stretched = (c[0].hypot(c[1]) / rx - 1.0).abs() > 1e-4 || (c[2].hypot(c[3]) / ry - 1.0).abs() > 1e-4;
++                let turned = c[1].abs() > 1e-4 || c[2].abs() > 1e-4;
++                let between = (c[4] - c[4].round()).abs() > 1e-3 || (c[5] - c[5].round()).abs() > 1e-3;
++                let outer = self.stretched.get();
++                (stretched || turned || between || outer).then(|| {
++                    let mut mark = kurbo::BezPath::new();
++                    mark.move_to((rx, ry));
++                    mark.line_to((if crate::composited::has_svg_text(self.dom, node) { 1.0 } else { 0.0 } + f64::from(crate::composited::cuts(self.dom, node, true)), RASTER));
++                    scene.push_layer(Fill::NonZero, BlendMode::default(), 1.0, cx.transform, &mark, None, None);
++                    self.stretched.set(true);
++                    outer
++                })
++            })
++        };
+ 
+-        cx.draw_outline(scene);
+-        if paints_own_box {
+-            cx.draw_outset_box_shadow(scene);
+-        }
++        // mnext: the element of a 3D scene paints itself only when it is its own plane's turn
++        let own_turn = !SCENES_3D.with(|l| l.borrow().last().is_some_and(|e| e.0 == node_id))
++            || !SCENES_3D.with(|l| l.borrow().last().is_some_and(|e| e.3))
++                && PASS.with(|p| match &*p.borrow() { Pass::All => true, Pass::Find(_) => false, Pass::Only(id) => *id == node_id });
++        let paints_own_box = own_turn && !node.is_inline_with_only_block_children();
++        // a button that has Chromium's own look gets its face and border from draw_input; its shadows are drawn as any box's
++        let native = cx.native_button();
++
++        // mnext: the outline and the outer shadow are part of the element: they are drawn inside its `clip-path`
++        // and inside its opacity layer (see below), not before them
+ 
+         // clip-path clip ayer
+         self.layer_manager.maybe_with_layer(
+@@ -670,9 +1002,10 @@
+                 let unscrolled_transform = cx.transform;
+ 
+                 let border_box = cx.frame.border_box_path().bounding_box();
+-                let filter = convert_filters(&effects.filter.0, border_box).map(Arc::new);
++                // mnext: a CSS filter works on all that the element draws, its shadow and what reaches out of its box too
++                let filter = crate::filters::convert_element_filters(cx.context.dom, &effects.filter.0, border_box, &styles.clone_color()).ok().flatten().map(Arc::new);
+                 let backdrop_filter =
+-                    convert_filters(&effects.backdrop_filter.0, border_box).map(Arc::new);
++                    convert_filters(&effects.backdrop_filter.0, border_box, &styles.clone_color()).map(Arc::new);
+ 
+                 // Adjust effect layer clip by filter expansion area
+                 //
+@@ -693,6 +1026,36 @@
+                 effect_layer_clip.x1 += filter_expansion_area.x1;
+                 effect_layer_clip.y1 += filter_expansion_area.y1;
+ 
++                // mnext: what is behind the element shows through its border box only, corners included. With a
++                // `backdrop-filter` alone the layer is that shape. With a `filter` as well the layer has to be
++                // wider (a blur or a shadow goes past the box), so the part of it outside the box is emptied
++                // again before the element is drawn.
++                let has_backdrop = backdrop_filter.is_some();
++                let border_path = cx.frame.border_box_path();
++                // mnext: without a `backdrop-filter` the layer has no shape of its own: the shadow, the outline
++                // and descendants that reach out of the box belong to it, and fade with it
++                let layer_clip: kurbo::BezPath = if has_backdrop && filter.is_none() { border_path.clone() }
++                    else if has_backdrop { effect_layer_clip.to_path(0.1) }
++                    else {
++                        // twice as far out says that Chromium composites the element, which rounds its
++                        // opacity otherwise (src/fold.rs)
++                        use style::values::{generics::transform::ToMatrix, specified::box_::WillChangeBits as W};
++                        let b = cx.style.get_box();
++                        let own = b.will_change.bits.intersects(W::TRANSFORM | W::OPACITY) || b.transform.0.iter().any(|o| o.is_3d());
++                        let far = if own { 2.0e5 } else { 1.0e5 };
++                        effect_layer_clip.inflate(far, far).to_path(0.1)
++                    };
++                if has_backdrop && own_turn {
++                    cx.draw_outline(scene);
++                    if paints_own_box { cx.draw_outset_box_shadow(scene); }
++                }
++                let outside: Option<kurbo::BezPath> = (has_backdrop && filter.is_some()).then(|| {
++                    let mut o = effect_layer_clip.to_path(0.1);
++                    o.extend(border_path.elements().iter().copied());
++                    o
++                });
++                let layer_transform = cx.transform;
++
+                 // Opacity/Filter layer if box has opacity or a filter.
+                 // Clipped to border-box as it needs to include the background and borders.
+                 self.layer_manager.maybe_with_layer(
+@@ -701,19 +1064,33 @@
+                     BlendMode::default(),
+                     opacity,
+                     cx.transform,
+-                    &effect_layer_clip,
++                    &layer_clip,
+                     filter,
+                     backdrop_filter,
+                     |scene| {
++                        if let Some(outside) = &outside {
++                            scene.push_layer(peniko::Fill::EvenOdd, BlendMode::new(peniko::Mix::Normal, peniko::Compose::Clear), 1.0, layer_transform, outside, None, None);
++                            scene.pop_layer();
++                        }
++                        // mnext: an outline pulled inside the box (`outline-offset` below zero) is over its
++                        // background and border, as in Chromium
++                        let inner_outline = cx.style.get_outline().outline_offset.to_f64_px() < 0.0;
++                        if !has_backdrop && own_turn {
++                            if !inner_outline { cx.draw_outline(scene); }
++                            if paints_own_box { cx.draw_outset_box_shadow(scene); }
++                        }
+                         if paints_own_box {
+-                            cx.draw_background(scene);
++                            if !native { cx.draw_background(scene); }
+                             cx.draw_inset_box_shadow(scene);
+                         }
+-                        cx.draw_table_row_backgrounds(scene);
+-                        cx.draw_table_borders(scene);
++                        if own_turn {
++                            cx.draw_table_row_backgrounds(scene);
++                            cx.draw_table_borders(scene);
++                        }
+                         if paints_own_box {
+-                            cx.draw_border(scene);
++                            if !native { cx.draw_border(scene); }
+                         }
++                        if inner_outline && !has_backdrop && own_turn { cx.draw_outline(scene); }
+                         cx.stroke_devtools(scene);
+ 
+                         // TODO: allow layers with opacity to be unclipped (overflow: visible)
+@@ -741,17 +1118,29 @@
+                                 };
+ 
+                                 cx.transform = self.scrolled_transform(node, cx.transform);
+-                                cx.draw_image(scene);
+-                                #[cfg(feature = "svg")]
+-                                cx.draw_svg(scene);
+-                                #[cfg(feature = "custom-widget")]
+-                                cx.draw_custom_widget(scene);
+-                                cx.draw_sub_document(scene);
+-                                cx.draw_input(scene);
+-                                cx.draw_text_input_text(scene, content_position);
+-                                cx.draw_inline_layout(scene, content_position);
+-                                cx.draw_marker(scene, content_position);
++                                // mnext: text in a positioned inline element goes over the positioned boxes
++                                let layered = own_turn && cx.node.flags.is_inline_root() && cx.element.inline_layout_data.as_ref()
++                                    .is_some_and(|t| crate::text::has_positioned_inline(t.layout.lines(), cx.context.dom, cx.node.id));
++                                if own_turn {
++                                    cx.draw_image(scene);
++                                    #[cfg(feature = "svg")]
++                                    cx.draw_svg(scene);
++                                    #[cfg(feature = "custom-widget")]
++                                    cx.draw_custom_widget(scene);
++                                    cx.draw_sub_document(scene);
++                                    cx.draw_input(scene);
++                                    cx.draw_text_input_text(scene, content_position);
++                                    if layered { crate::text::TEXT_LAYER.set(1); }
++                                    cx.draw_inline_layout(scene, content_position);
++                                    crate::text::TEXT_LAYER.set(0);
++                                    cx.draw_marker(scene, content_position);
++                                }
+                                 cx.draw_children(scene, cx.transform, child_clip_rect);
++                                if layered {
++                                    crate::text::TEXT_LAYER.set(2);
++                                    cx.draw_inline_layout(scene, content_position);
++                                    crate::text::TEXT_LAYER.set(0);
++                                }
+                             },
+                         );
+ 
+@@ -771,6 +1160,10 @@
+             },
+         );
+ 
++        if let Some(outer) = raster {
++            self.stretched.set(outer);
++            scene.pop_layer();
++        }
+         self.layer_manager
+             .maybe_pop_layer(scene, blend_layer_pushed);
+         self.layer_manager
+@@ -785,6 +1178,8 @@
+         clip_rect: Rect,
+     ) {
+         let node = &self.dom.as_ref().tree()[node_id];
++        let shift = self.sticky_shift(node);
++        let parent_style_transform = if shift == Vec2::ZERO { parent_style_transform } else { parent_style_transform.pre_translate(shift * self.scale) };
+ 
+         match &node.data {
+             NodeData::Element(_) | NodeData::AnonymousBlock(_) => {
+@@ -801,6 +1196,72 @@
+         }
+     }
+ 
++    /// mnext: how far a `position: sticky` box is moved from where layout put it. The box stays `top` (and so on)
++    /// inside the padding box of the nearest ancestor that scrolls, or of the viewport, as far as its own parent's
++    /// content box lets it: the border edge is what sticks, the margin box is what has to stay in the parent.
++    fn sticky_shift(&self, node: &Node) -> Vec2 {
++        use style::values::generics::position::GenericInset;
++        let Some(styles) = node.primary_styles() else { return Vec2::ZERO };
++        if styles.get_box().position != Position::Sticky { return Vec2::ZERO; }
++        let Some(parent) = node.parent.map(|p| &self.dom.as_ref().tree()[p]) else { return Vec2::ZERO };
++        let l = node.final_layout();
++        // where the box is from the border box of the scroller, before any scrolling
++        let (mut x, mut y) = (l.location.x as f64, l.location.y as f64);
++        let mut at = parent;
++        let scroller = loop {
++            let scrolls = at.primary_styles().is_some_and(|s| {
++                let c = self.clipped_axes(at, &s);
++                c.x || c.y
++            });
++            if scrolls || at.parent.is_none() || self.root_element_id == Some(at.id) { break at; }
++            let Some(up) = at.parent.map(|p| &self.dom.as_ref().tree()[p]) else { break at };
++            x += at.final_layout().location.x as f64;
++            y += at.final_layout().location.y as f64;
++            at = up;
++        };
++        // the parent's content box, from the same origin
++        let pl = parent.final_layout();
++        let (px, py) = if std::ptr::eq(parent, scroller) { (0.0, 0.0) } else { (x - l.location.x as f64, y - l.location.y as f64) };
++        let content = Rect::new(
++            px + (pl.border.left + pl.padding.left) as f64,
++            py + (pl.border.top + pl.padding.top) as f64,
++            px + (pl.size.width + pl.scroll_width() - pl.border.right - pl.padding.right) as f64,
++            py + (pl.size.height + pl.scroll_height() - pl.border.bottom - pl.padding.bottom) as f64,
++        );
++        let sl = scroller.final_layout();
++        let is_root = self.root_element_id == Some(scroller.id) || scroller.parent.is_none();
++        let scroll = if is_root { kurbo::Point::ZERO } else { kurbo::Point::new(scroller.scroll_offset().x, scroller.scroll_offset().y) };
++        let (vw, vh) = if is_root { (self.width as f64 / self.scale, self.height as f64 / self.scale) } else { ((sl.size.width - sl.border.left - sl.border.right - sl.scrollbar_size.width) as f64, (sl.size.height - sl.border.top - sl.border.bottom - sl.scrollbar_size.height) as f64) };
++        let (bl, bt) = if is_root { (0.0, 0.0) } else { (sl.border.left as f64, sl.border.top as f64) };
++        // the scrollport, in the coordinates the box is in
++        let port = Rect::new(scroll.x + bl, scroll.y + bt, scroll.x + bl + vw, scroll.y + bt + vh);
++        let pos = styles.get_position();
++        let inset = |v: &style::values::computed::Inset, basis: f64| match v {
++            GenericInset::LengthPercentage(lp) => Some(lp.resolve(style::values::computed::CSSPixelLength::new(basis as f32)).px() as f64),
++            _ => None,
++        };
++        let (w, h) = (l.size.width as f64, l.size.height as f64);
++        let (ml, mr, mt, mb) = (l.margin.left as f64, l.margin.right as f64, l.margin.top as f64, l.margin.bottom as f64);
++        let mut shift = Vec2::ZERO;
++        if let Some(bottom) = inset(&pos.bottom, vh) {
++            let over = (y + h) - (port.y1 - bottom);
++            if over > 0.0 { shift.y = -over.min((y - mt - content.y0).max(0.0)); }
++        }
++        if let Some(top) = inset(&pos.top, vh) {
++            let under = (port.y0 + top) - (y + shift.y);
++            if under > 0.0 { shift.y += under.min((content.y1 - (y + h + mb) - shift.y).max(0.0)); }
++        }
++        if let Some(right) = inset(&pos.right, vw) {
++            let over = (x + w) - (port.x1 - right);
++            if over > 0.0 { shift.x = -over.min((x - ml - content.x0).max(0.0)); }
++        }
++        if let Some(left) = inset(&pos.left, vw) {
++            let under = (port.x0 + left) - (x + shift.x);
++            if under > 0.0 { shift.x += under.min((content.x1 - (x + w + mr) - shift.x).max(0.0)); }
++        }
++        shift
++    }
++
+     fn element_cx(
+         &'dom self,
+         node: &'dom Node,
+@@ -870,7 +1331,7 @@
+             format: peniko::ImageFormat::Rgba8,
+             width: image.width,
+             height: image.height,
+-            alpha_type: peniko::ImageAlphaType::Alpha,
++            alpha_type: if image.premultiplied { peniko::ImageAlphaType::AlphaPremultiplied } else { peniko::ImageAlphaType::Alpha },
+         },
+         sampler: ImageSampler {
+             x_extend: peniko::Extend::Repeat,
+@@ -1051,15 +1512,49 @@
+             let transform =
+                 self.transform * Affine::translate((pos.x * self.scale, pos.y * self.scale));
+ 
+-            // Render inline element backgrounds (e.g. `<span style="background: ...">`)
+-            // behind the text and selection highlight.
+-            crate::text::draw_inline_backgrounds(
+-                scene,
+-                text_layout.layout.lines(),
+-                self.context.dom,
+-                transform,
+-                self.node.id,
+-            );
++            // mnext: the boxes of inline elements (a `<span>` with a background, a border, rounded corners, a
++            // shadow), behind the text. Each piece is drawn as the element's own box would be. A box cut by line
++            // breaks is one long strip (`box-decoration-break: slice`): every piece shows its own stretch of it, so
++            // that a gradient, a `background-size` in percent and the corners go by the length of all of it.
++            let pieces = crate::text::inline_box_pieces(text_layout.layout.lines(), self.context.dom, self.node.id, self.scale);
++            for piece in &pieces {
++                let Some(node) = self.context.dom.get_node(piece.node) else { continue };
++                if node.element_data().is_none() { continue; }
++                match crate::text::TEXT_LAYER.get() { 0 => {} layer => if crate::text::in_positioned_inline(self.context.dom, piece.node, self.node.id) != (layer == 2) { continue; } }
++                let (fade, hidden) = crate::text::inline_fade(self.context.dom, piece.node, self.node.id);
++                if hidden || fade <= 0.0 { continue; }
++                let Some(style) = node.primary_styles() else { continue };
++                let (pad, bor) = blitz_dom::util::inline_box_edges(&style);
++                let more = 4096.0_f64;
++                let (mut before, mut whole) = (0.0, 0.0);
++                for other in pieces.iter().filter(|o| if piece.whole { std::ptr::eq(*o, piece) } else { o.node == piece.node }) {
++                    // (the pieces of a box come in the order of its lines)
++                    if std::ptr::eq(other, piece) { before = whole; }
++                    whole += other.rect.width();
++                }
++                let rect = Rect::new(piece.rect.x0 - before, piece.rect.y0, piece.rect.x0 - before + whole, piece.rect.y1);
++                let layout = taffy::Layout {
++                    size: taffy::Size { width: (rect.width() / self.scale) as f32, height: (rect.height() / self.scale) as f32 },
++                    border: taffy::Rect { left: bor[0], top: bor[1], right: bor[2], bottom: bor[3] },
++                    padding: taffy::Rect { left: pad[0], top: pad[1], right: pad[2], bottom: pad[3] },
++                    ..taffy::Layout::new()
++                };
++                let cx = self.context.element_cx(node, layout, transform * Affine::translate((rect.x0, rect.y0)), None);
++                let cut = !(piece.first && piece.last) && !piece.whole;
++                if cut {
++                    let clip = Rect::new(if piece.first { -more } else { piece.rect.x0 }, piece.rect.y0 - more, if piece.last { piece.rect.x1 + more } else { piece.rect.x1 }, piece.rect.y1 + more);
++                    scene.push_clip_layer(peniko::Fill::NonZero, transform, &clip);
++                }
++                if fade < 1.0 { scene.push_layer(peniko::Fill::NonZero, BlendMode::default(), fade, transform, &rect.inflate(more, more), None, None); }
++                cx.draw_outset_box_shadow(scene);
++                crate::text::INLINE_MASK.set(Some((self.node.id, transform)));
++                cx.draw_background(scene);
++                crate::text::INLINE_MASK.set(None);
++                cx.draw_inset_box_shadow(scene);
++                cx.draw_border(scene);
++                if fade < 1.0 { scene.pop_layer(); }
++                if cut { scene.pop_layer(); }
++            }
+ 
+             // Render text selection highlight (if any) using cached selection ranges
+             if let Some(&(sel_start, sel_end)) = self.context.selection_ranges.get(&self.node.id) {
+@@ -1165,11 +1660,98 @@
+         }
+     }
+ 
++    /// mnext: a list symbol as Blink draws it, a shape sized from the font's ascent (disc, circle, square) or from
++    /// the font size (the triangle of `<summary>`), in the text's colour.
++    fn draw_symbol_marker(&self, scene: &mut impl PaintScene, pos: Point, symbol: char, item: &ListItemLayout) {
++        let first_line = self.element.inline_layout_data.as_ref().and_then(|t| Some((t, t.layout.lines().next()?)));
++        fn ascent_of<B: parley::Brush>(line: &parley::Line<'_, B>) -> f32 {
++            line.items().filter_map(|i| match i { parley::PositionedLayoutItem::GlyphRun(r) => Some(r.run().font_metrics().ascent), _ => None }).fold(0.0, f32::max)
++        }
++        // the ascent of the font and where the baseline of the marker's line is, from the top of the content box
++        let (ascent, baseline, line_x) = match (&item.position, &first_line) {
++            (ListItemLayoutPosition::Outside(layout), text) => {
++                let Some(own) = layout.lines().next() else { return };
++                let ascent = ascent_of(&own) / layout.scale();
++                let _ = text;
++                (ascent, self.first_baseline().unwrap_or_else(|| own.metrics().baseline / layout.scale()), 0.0)
++            }
++            (ListItemLayoutPosition::Inside, Some((t, line))) => {
++                let scale = t.layout.scale();
++                let x = line.items().find_map(|i| match i { parley::PositionedLayoutItem::GlyphRun(r) => Some(r.offset() / scale), _ => None }).unwrap_or(0.0);
++                (ascent_of(line) / scale, line.metrics().baseline / scale + t.block_offset, x)
++            }
++            _ => return,
++        };
++        let ascent = ascent.round() as i32;
++        let style = item.style.as_deref().unwrap_or(&self.style);
++        let font_size = style.get_font().font_size.computed_size().px();
++        let disclosure = matches!(symbol, '▾' | '▸');
++        // Blink's box of the symbol, from the start of the marker's own box and the top of its line
++        let (bx, by, size) = if disclosure { let s = 0.66 * font_size; (0.0, ascent as f32 - s, s) } else { (1.0, (3 * (ascent - ascent * 2 / 3) / 2) as f32, ((ascent * 2 / 3 + 1) / 2) as f32) };
++        // where the marker's box starts: inside, a pixel before the line (not for a triangle); outside, 2/3 of the
++        // ascent and eight pixels before the content
++        let start = match item.position {
++            ListItemLayoutPosition::Inside => line_x - if disclosure { 0.0 } else { 1.0 },
++            ListItemLayoutPosition::Outside(_) if disclosure => -1.06 * font_size,
++            ListItemLayoutPosition::Outside(_) => -((ascent * 2 / 3) as f32 + 8.0),
++        };
++        let size_px = size;
++        // a right-to-left item has the marker's box mirrored past its right edge
++        let start = if matches!(item.position, ListItemLayoutPosition::Outside(_)) && self.style.clone_direction() == Direction::Rtl {
++            let layout = self.node.final_layout();
++            let edge = layout.size.width - layout.padding.left - layout.border.left;
++            edge - start - 2.0 * bx - size_px
++        } else { start };
++        let x = (pos.x + (item.content_box_subpixel_offset.x + start + bx) as f64) * self.scale;
++        let y = (pos.y + (item.content_box_subpixel_offset.y + baseline - ascent as f32 + by) as f64) * self.scale;
++        let size = size as f64 * self.scale;
++        let rect = if disclosure { Rect::new(x, y, x + size, y + size) } else { Rect::new(x.round(), y.round(), (x + size).round(), (y + size).round()) };
++        let color = style.clone_color().as_srgb_color();
++        match symbol {
++            '•' => scene.fill(Fill::NonZero, self.transform, color, None, &kurbo::Ellipse::from_rect(rect), AntiAliasing::Enabled),
++            '◦' => scene.stroke(&kurbo::Stroke::new(self.scale), self.transform, color, None, &kurbo::Ellipse::from_rect(rect.inset(-0.5 * self.scale)), AntiAliasing::Enabled),
++            '▪' => scene.fill(Fill::NonZero, self.transform, color, None, &rect, AntiAliasing::Enabled),
++            _ => {
++                let points: [(f64, f64); 3] = if symbol == '▾' { [(0.0, 0.07), (0.5, 0.93), (1.0, 0.07)] } else { [(0.0, 0.0), (0.86, 0.5), (0.0, 1.0)] };
++                let mut path = kurbo::BezPath::new();
++                for (i, p) in points.iter().enumerate() {
++                    let at = (rect.x0 + p.0 * rect.width(), rect.y0 + p.1 * rect.height());
++                    if i == 0 { path.move_to(at) } else { path.line_to(at) }
++                }
++                path.close_path();
++                scene.fill(Fill::NonZero, self.transform, color, None, &path, AntiAliasing::Enabled);
++            }
++        }
++    }
++
++    /// mnext: how far below the list item's content box its first line of text has its baseline, in CSS px. Where
++    /// the item holds blocks (a nested list) the line is in the first of them.
++    fn first_baseline(&self) -> Option<f32> {
++        let top = |l: &taffy::Layout| l.border.top + l.padding.top;
++        let (mut node, mut y) = (self.node, 0.0);
++        loop {
++            if let Some(text) = node.element_data().and_then(|e| e.inline_layout_data.as_ref()) {
++                if let Some(line) = text.layout.lines().next() {
++                    return Some(y + line.metrics().baseline / text.layout.scale() + text.block_offset);
++                }
++            }
++            let child = node.layout_children.borrow().as_ref()?.iter().filter_map(|id| self.context.dom.get_node(*id))
++                .find(|c| !c.is_out_of_flow() && c.final_layout().size.height > 0.0)?;
++            y += child.final_layout().location.y + top(child.final_layout()) - top(node.final_layout());
++            node = child;
++        }
++    }
++
+     fn draw_marker(&self, scene: &mut impl PaintScene, pos: Point) {
++        if let Some(item @ ListItemLayout { marker: Marker::Char(symbol), .. }) = self.list_item {
++            self.draw_symbol_marker(scene, pos, *symbol, item);
++            return;
++        }
+         if let Some(ListItemLayout {
+             marker,
+             position: ListItemLayoutPosition::Outside(layout),
+             content_box_subpixel_offset,
++            style: marker_style,
+         }) = self.list_item
+         {
+             let x_padding = match marker {
+@@ -1186,22 +1768,11 @@
+             };
+ 
+             // Align the marker with the baseline of the first line of text in the list item
+-            let y_offset = if let Some((text_layout, first_text_line)) = &self
+-                .element
+-                .inline_layout_data
+-                .as_ref()
+-                .and_then(|text_layout| Some((text_layout, text_layout.layout.lines().next()?)))
+-            {
+-                (first_text_line.metrics().baseline
+-                    - layout.lines().next().unwrap().metrics().baseline)
+-                    / layout.scale()
+-                    + text_layout.block_offset
+-            } else {
+-                0.0
+-            };
++            let own = layout.lines().next().map_or(0.0, |l| l.metrics().baseline / layout.scale());
++            let y_offset = self.first_baseline().map_or(0.0, |b| b - own);
+ 
+             let pos = Point {
+-                x: pos.x + (content_box_subpixel_offset.x + x_offset) as f64,
++                x: (pos.x + (content_box_subpixel_offset.x + x_offset) as f64),
+                 y: pos.y + (content_box_subpixel_offset.y + y_offset) as f64,
+             };
+ 
+@@ -1216,7 +1787,7 @@
+                 transform,
+                 TextPaintOptions {
+                     scale: self.scale,
+-                    brush_override: None,
++                    brush_override: marker_style.as_deref().map(|s| s.clone_color().as_srgb_color()),
+                     hint: self.visual_zoom == 1.0,
+                 },
+                 self.node.id,
+@@ -1231,6 +1802,16 @@
+         parent_style_transform: Affine,
+         clip_rect: Rect,
+     ) {
++        // mnext: each child of a `preserve-3d` element is a plane of the scene, drawn or passed over piece by piece
++        let in_scene = SCENES_3D.with(|l| l.borrow().last().is_some_and(|e| e.0 == self.node.id));
++        let draw = |this: &Self, scene: &mut _, id: NodeId, transform: Affine| {
++            if in_scene {
++                this.context.render_in_scene(scene, id, transform, clip_rect);
++            } else {
++                this.render_node(scene, id, transform, clip_rect);
++            }
++        };
++
+         // Negative z_index hoisted nodes
+ 
+         if let Some(hoisted) = &self.node.stacking_context {
+@@ -1240,12 +1821,9 @@
+                     x: position.x as f64 * self.scale,
+                     y: position.y as f64 * self.scale,
+                 };
+-                self.render_node(
+-                    scene,
+-                    hoisted_child.node_id,
+-                    parent_style_transform.pre_translate(pos),
+-                    clip_rect,
+-                );
++                let clips = self.push_clips_between(scene, hoisted_child.node_id, parent_style_transform);
++                draw(self, scene, hoisted_child.node_id, parent_style_transform.pre_translate(pos));
++                (0..clips).for_each(|_| scene.pop_layer());
+             }
+         }
+ 
+@@ -1273,7 +1851,7 @@
+                 } else {
+                     parent_style_transform
+                 };
+-                self.render_node(scene, *child_id, child_transform, clip_rect);
++                draw(self, scene, *child_id, child_transform);
+             }
+         }
+ 
+@@ -1285,16 +1863,41 @@
+                     x: position.x as f64 * self.scale,
+                     y: position.y as f64 * self.scale,
+                 };
+-                self.render_node(
+-                    scene,
+-                    hoisted_child.node_id,
+-                    parent_style_transform.pre_translate(pos),
+-                    clip_rect,
+-                );
++                let clips = self.push_clips_between(scene, hoisted_child.node_id, parent_style_transform);
++                draw(self, scene, hoisted_child.node_id, parent_style_transform.pre_translate(pos));
++                (0..clips).for_each(|_| scene.pop_layer());
+             }
+         }
+     }
+ 
++    /// mnext: a box with a z-index is ordered in its stacking context but is still clipped by every box with
++    /// `overflow` other than `visible` on the way of containing blocks down to it. Pushes those clips and returns
++    /// how many there are.
++    fn push_clips_between(&self, scene: &mut impl PaintScene, child: NodeId, at: Affine) -> usize {
++        let tree = self.context.dom.as_ref().tree();
++        let mut current = tree[child].containing_block();
++        let mut clips = 0;
++        while let Some(id) = current.filter(|id| *id != self.node.id) {
++            let Some(node) = tree.get(id) else { break };
++            current = node.containing_block();
++            let Some(style) = node.primary_styles() else { continue };
++            let axes = self.context.clipped_axes(node, &style);
++            if !(axes.x && axes.y) {
++                continue;
++            }
++            let layout = node.final_layout();
++            let offset = blitz_dom::hoisted_child_position(tree, self.node.id, id);
++            let origin = at.pre_translate(kurbo::Vec2 {
++                x: (offset.x + layout.location.x) as f64 * self.scale,
++                y: (offset.y + layout.location.y) as f64 * self.scale,
++            });
++            let frame = create_css_rect(&style, layout, self.scale);
++            scene.push_clip_layer(peniko::Fill::NonZero, origin, &frame.padding_box_path());
++            clips += 1;
++        }
++        clips
++    }
++
+     #[cfg(feature = "svg")]
+     fn draw_svg(&self, scene: &mut impl PaintScene) {
+         use style::properties::generated::longhands::object_fit::computed_value::T as ObjectFit;
+@@ -1306,7 +1909,7 @@
+         let content_box = self.frame.content_box();
+         let width = content_box.width() as f32;
+         let height = content_box.height() as f32;
+-        let svg_size = svg.tree.size();
++        let svg_size = svg.drawn().size();
+ 
+         let x = content_box.origin().x;
+         let y = content_box.origin().y;
+@@ -1356,7 +1959,19 @@
+                 x_offset.px(),
+                 y_offset.px(),
+                 |scene| {
+-                    self.draw_svg_image(scene, &svg.tree, transform);
++                    // prototype: a static inline SVG (marked by the host) is rastered once and then drawn as an image
++                    // mnext: strokes that keep their width whatever the SVG is scaled by
++                    let k = match svg.intrinsic_dimensions.view_box {
++                        // the view box is scaled inside the tree when the SVG has a size of its own
++                        Some(vb) => (paint_size.width / vb.width()).min(paint_size.height / vb.height()) as f64 / self.scale,
++                        None => { let c = viewport.as_coeffs(); (c[0].hypot(c[1]) * c[2].hypot(c[3])).sqrt() / self.scale }
++                    };
++                    let rescaled = self.context.dom.svg_for_scale(self.node.id, k as f32);
++                    let tree = rescaled.as_ref().map(|r| &r.tree).unwrap_or(svg.drawn());
++                    match self.node.attr(blitz_dom::LocalName::from("data-static")).filter(|_| !blends(tree.root())) {
++                        Some(key) => draw_svg_cached(scene, key, tree, transform),
++                        None => self.draw_svg_image(scene, tree, transform, true),
++                    }
+                 },
+             );
+             return;
+@@ -1382,7 +1997,7 @@
+             None,
+             None,
+             |scene| {
+-                self.draw_svg_image(scene, &svg.tree, transform);
++                self.draw_svg_image(scene, &svg.tree, transform, false);
+             },
+         );
+     }
+@@ -1434,9 +2049,11 @@
+                 width: content_box.width() as f32,
+                 height: content_box.height() as f32,
+             };
++            // mnext: the natural size of a `srcset` picture is its own over its density
++            let density = self.element.image_density;
+             let object_size = taffy::Size {
+-                width: image.width as f32,
+-                height: image.height as f32,
++                width: image.width as f32 / density,
++                height: image.height as f32 / density,
+             };
+             let paint_size = compute_object_fit(container_size, Some(object_size), object_fit);
+ 
+@@ -1450,8 +2067,14 @@
+             let x = x + x_offset.px() as f64;
+             let y = y + y_offset.px() as f64;
+ 
+-            let x_scale = paint_size.width as f64 / object_size.width as f64;
+-            let y_scale = paint_size.height as f64 / object_size.height as f64;
++            // Chromium snaps the rectangle a whole picture is drawn in to whole pixels (from its own units of 1/64 px,
++            // halves upwards); one the content box cuts is mapped from the exact rectangle
++            let inside = paint_size.width <= container_size.width + 0.01 && paint_size.height <= container_size.height + 0.01;
++            let snap = |v: f64| if inside { ((v * 64.0).trunc() / 64.0 + 0.5).floor() } else { v };
++            let (right, bottom) = (snap(x + paint_size.width as f64), snap(y + paint_size.height as f64));
++            let (x, y) = (snap(x), snap(y));
++            let x_scale = (right - x) / image.width as f64;
++            let y_scale = (bottom - y) / image.height as f64;
+             let transform = self
+                 .transform
+                 .pre_translate(Vec2 { x, y })
+@@ -1464,7 +2087,10 @@
+                 x_offset.px(),
+                 y_offset.px(),
+                 |scene| {
+-                    scene.draw_image(to_peniko_image(image, quality).as_ref(), transform);
++                    // Chromium holds a picture's own edge when it scales it (only a background repeats)
++                    let mut brush = to_peniko_image(image, quality);
++                    (brush.sampler.x_extend, brush.sampler.y_extend) = (peniko::Extend::Pad, peniko::Extend::Pad);
++                    scene.draw_image(brush.as_ref(), transform);
+                 },
+             );
+         }
+@@ -1618,3 +2244,38 @@
+         _ => frame.padding_box_shape(),
+     }
+ }
++
++
++thread_local! {
++    static SVG_CACHE: RefCell<HashMap<String, (f64, peniko::ImageBrush)>> = RefCell::new(HashMap::new());
++}
++
++fn blends(group: &anyrender_svg::usvg::Group) -> bool {
++    use anyrender_svg::usvg;
++    group.blend_mode() != usvg::BlendMode::Normal || group.children().iter().any(|c| matches!(c, usvg::Node::Group(g) if blends(g)))
++}
++
++fn draw_svg_cached(scene: &mut impl PaintScene, key: &str, tree: &anyrender_svg::usvg::Tree, transform: Affine) {
++    let c = transform.as_coeffs();
++    let need = (c[0] * c[0] + c[1] * c[1]).sqrt().max((c[2] * c[2] + c[3] * c[3]).sqrt()).max(0.01);
++    SVG_CACHE.with(|cache| {
++        let mut cache = cache.borrow_mut();
++        let stale = cache.get(key).is_none_or(|(have, _)| *have < need * 0.999);
++        if stale {
++            let size = tree.size();
++            let mut rs = need * 1.15;
++            let cap = 6000.0 / (size.width().max(size.height()) as f64);
++            if rs > cap { rs = cap; }
++            let (w, h) = ((size.width() as f64 * rs).ceil().max(1.0) as u32, (size.height() as f64 * rs).ceil().max(1.0) as u32);
++            let mut pm = resvg::tiny_skia::Pixmap::new(w, h).unwrap();
++            resvg::render(tree, resvg::tiny_skia::Transform::from_scale(rs as f32, rs as f32), &mut pm.as_mut());
++            let img = peniko::ImageBrush {
++                image: ImageData { data: peniko::Blob::new(Arc::new(pm.take())), format: peniko::ImageFormat::Rgba8, alpha_type: peniko::ImageAlphaType::AlphaPremultiplied, width: w, height: h },
++                sampler: ImageSampler { x_extend: peniko::Extend::Pad, y_extend: peniko::Extend::Pad, quality: peniko::ImageQuality::Medium, alpha: 1.0 },
++            };
++            cache.insert(key.to_string(), (rs, img));
++        }
++        let (rs, img) = cache.get(key).unwrap();
++        scene.draw_image(img.as_ref(), transform * Affine::scale(1.0 / *rs));
++    });
++}
+diff -ruN a/vendor/blitz-paint/src/scene3d.rs b/vendor/blitz-paint/src/scene3d.rs
+--- a/vendor/blitz-paint/src/scene3d.rs
++++ b/vendor/blitz-paint/src/scene3d.rs
+@@ -0,0 +1,159 @@
++//! mnext: the planes of one 3D rendering context (`transform-style: preserve-3d`). Chromium puts them all in a BSP
++//! tree, whatever their nesting: a plane that goes through another's is cut along the line where they meet, and the
++//! pieces are drawn from the farthest to the nearest. Planes less than a twentieth of a px apart are one plane,
++//! drawn in document order.
++
++use blitz_dom::NodeId;
++
++/// The plane of one element of the scene, in the coordinates of the plane the scene is flattened into (CSS px, z
++/// towards the viewer).
++pub(crate) struct Plane {
++    pub(crate) node: NodeId,
++    /// `a x + b y + c z + d = 0`, with `c >= 0`
++    eq: [f64; 4],
++    /// where the element's box falls, seen from the front of the scene
++    outline: Vec<(f64, f64)>,
++}
++
++/// A part of a plane, in the order it is drawn.
++pub(crate) struct Piece {
++    pub(crate) node: NodeId,
++    /// the parts of the scene's flat plane the piece is inside of; all of it where the plane was not cut
++    pub(crate) within: Option<Vec<Vec<(f64, f64)>>>,
++    /// the box around what it shows there
++    area: [f64; 4],
++}
++
++impl Plane {
++    /// `m` takes a point of the element's box (row vectors) to the scene; `x0, y0, x1, y1` is what it draws.
++    pub(crate) fn new(node: NodeId, m: &[f64; 16], [x0, y0, x1, y1]: [f64; 4]) -> Self {
++        let row = |i: usize| [m[i * 4], m[i * 4 + 1], m[i * 4 + 2], m[i * 4 + 3]];
++        let (u, v, o) = (row(0), row(1), row(3));
++        // the plane through the three homogeneous points: the cofactors of their 3x4 matrix
++        let det = |i: usize, j: usize, k: usize| u[i] * (v[j] * o[k] - v[k] * o[j]) - u[j] * (v[i] * o[k] - v[k] * o[i]) + u[k] * (v[i] * o[j] - v[j] * o[i]);
++        let mut eq = [det(1, 2, 3), -det(0, 2, 3), det(0, 1, 3), -det(0, 1, 2)];
++        let len = (eq[0] * eq[0] + eq[1] * eq[1] + eq[2] * eq[2]).sqrt();
++        if len > 0.0 {
++            let sign = if eq[2] < 0.0 { -1.0 } else { 1.0 };
++            eq = eq.map(|c| c * sign / len);
++        }
++        // the corners, cut off where they go behind the eye, then divided
++        let corners: Vec<[f64; 3]> = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
++            .map(|(x, y)| [0, 1, 3].map(|k| x * u[k] + y * v[k] + o[k]))
++            .to_vec();
++        let outline = if x1 > x0 && y1 > y0 {
++            clip(&corners, |p| p[2] - 0.05, |p, q, t| [0, 1, 2].map(|k| p[k] + t * (q[k] - p[k])))
++                .iter().map(|p| (p[0] / p[2], p[1] / p[2])).collect()
++        } else {
++            Vec::new()
++        };
++        Plane { node, eq, outline }
++    }
++
++    /// Seen edge-on, a plane shows nothing and has no near and far side.
++    fn edge_on(&self) -> bool {
++        self.eq[2] < 1e-6
++    }
++}
++
++/// The part of a convex polygon where `side` is not negative.
++fn clip<P: Copy>(poly: &[P], side: impl Fn(P) -> f64, mix: impl Fn(P, P, f64) -> P) -> Vec<P> {
++    let mut out = Vec::new();
++    for i in 0..poly.len() {
++        let (p, q) = (poly[i], poly[(i + 1) % poly.len()]);
++        let (a, b) = (side(p), side(q));
++        if a >= 0.0 { out.push(p); }
++        if (a >= 0.0) != (b >= 0.0) { out.push(mix(p, q, a / (a - b))); }
++    }
++    out
++}
++
++struct Part<'a> {
++    plane: &'a Plane,
++    within: Option<Vec<(f64, f64)>>,
++    outline: Vec<(f64, f64)>,
++}
++
++/// The pieces of the planes, given in document order, from the farthest to the nearest.
++pub(crate) fn sort(planes: &[Plane]) -> Vec<Piece> {
++    let mut out = Vec::new();
++    walk(planes.iter().map(|plane| Part { plane, within: None, outline: plane.outline.clone() }).collect(), &mut out);
++    gather(out)
++}
++
++/// Each piece costs a pass over the scene and a drawing of its element, so the pieces of one plane are drawn
++/// together wherever that changes no pixel: a piece joins an earlier one of the same element when nothing drawn
++/// between the two is where it is.
++fn gather(pieces: Vec<Piece>) -> Vec<Piece> {
++    let apart = |a: &[f64; 4], b: &[f64; 4]| a[2] < b[0] - 1.0 || b[2] < a[0] - 1.0 || a[3] < b[1] - 1.0 || b[3] < a[1] - 1.0;
++    let mut out: Vec<Piece> = Vec::new();
++    let mut last: std::collections::HashMap<NodeId, usize> = Default::default();
++    for piece in pieces {
++        let into = piece.within.as_ref().and_then(|_| last.get(&piece.node).copied())
++            .filter(|&i| out[i].within.is_some() && out[i + 1..].iter().all(|o| apart(&o.area, &piece.area)));
++        match into {
++            Some(i) => {
++                let area = &mut out[i].area;
++                *area = [area[0].min(piece.area[0]), area[1].min(piece.area[1]), area[2].max(piece.area[2]), area[3].max(piece.area[3])];
++                out[i].within.as_mut().unwrap().extend(piece.within.into_iter().flatten());
++            }
++            None => {
++                last.insert(piece.node, out.len());
++                out.push(piece);
++            }
++        }
++    }
++    out
++}
++
++fn walk(mut parts: Vec<Part>, out: &mut Vec<Piece>) {
++    let piece = |p: Part| {
++        let area = p.outline.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |a, v| [a[0].min(v.0), a[1].min(v.1), a[2].max(v.0), a[3].max(v.1)]);
++        Piece { node: p.plane.node, within: p.within.map(|w| vec![w]), area }
++    };
++    // nearly every level puts almost everything on one side: go on with that side here rather than recurse twice
++    if parts.len() <= 1 {
++        out.extend(parts.into_iter().map(piece));
++        return;
++    }
++    let first = parts.remove(0);
++    let s = first.plane.eq;
++    if first.plane.edge_on() {
++        out.push(piece(first));
++        return walk(parts, out);
++    }
++    let (mut back, mut on, mut front) = (Vec::new(), vec![first], Vec::new());
++    for p in parts {
++        let q = p.plane.eq;
++        if p.plane.edge_on() || p.outline.is_empty() {
++            on.push(p);
++            continue;
++        }
++        // how far in front of the splitting plane the point of this one is that shows at (x, y): linear in x and y
++        let (a, b, c) = (s[0] - s[2] * q[0] / q[2], s[1] - s[2] * q[1] / q[2], s[3] - s[2] * q[3] / q[2]);
++        let f = |(x, y): (f64, f64)| a * x + b * y + c;
++        let (lo, hi) = p.outline.iter().fold((f64::MAX, f64::MIN), |(lo, hi), &v| (lo.min(f(v)), hi.max(f(v))));
++        const ONE: f64 = 0.05;
++        if lo >= -ONE && hi <= ONE {
++            on.push(p);
++        } else if lo >= -ONE {
++            front.push(p);
++        } else if hi <= ONE {
++            back.push(p);
++        } else {
++            let mix = |p: (f64, f64), q: (f64, f64), t: f64| (p.0 + t * (q.0 - p.0), p.1 + t * (q.1 - p.1));
++            const ALL: f64 = 1e5;
++            let within = p.within.clone().unwrap_or_else(|| vec![(-ALL, -ALL), (ALL, -ALL), (ALL, ALL), (-ALL, ALL)]);
++            for (sign, list) in [(1.0, &mut front), (-1.0, &mut back)] {
++                let outline = clip(&p.outline, |v| sign * f(v), mix);
++                if outline.len() < 3 {
++                    continue;
++                }
++                list.push(Part { plane: p.plane, within: Some(clip(&within, |v| sign * f(v), mix)), outline });
++            }
++        }
++    }
++    walk(back, out);
++    out.extend(on.into_iter().map(piece));
++    walk(front, out);
++}
+diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/parley.rs
+--- a/vendor/blitz-paint/src/text/parley.rs
++++ b/vendor/blitz-paint/src/text/parley.rs
+@@ -14,65 +14,198 @@
+ };
+ use crate::{FONT_EMBOLDEN_ENABLED, SELECTION_COLOR};
+ 
+-/// Draw the backgrounds of inline elements (e.g. `<span style="background: ...">`).
+-///
+-/// Each glyph run carries the node id of the innermost inline element it belongs to
+-/// (via its brush). We look up that node's `background-color` and, if non-transparent,
+-/// fill a rectangle covering the run's advance and its font's ascent/descent so that the
+-/// background sits behind the text.
++thread_local! {
++    /// mnext: which of an inline layout's text is being drawn: 0 all of it, 1 what is not inside a positioned
++    /// inline element, 2 only what is. Text in a `position: relative` span is drawn with the positioned boxes,
++    /// after the ones before it, and not under them with the rest of the line.
++    pub(crate) static TEXT_LAYER: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
++}
++
++/// mnext: whether an inline element, or one around it up to the inline root, is positioned
++/// mnext: the element a walk up from a line's text stops at: the line's block. For the anonymous block that holds a
++/// run of inline content beside block siblings, that is the element the block is in, which is what the text's
++/// parents lead to.
++fn line_block(doc: &BaseDocument, inline_root_id: NodeId) -> NodeId {
++    let Some(node) = doc.get_node(inline_root_id) else { return inline_root_id };
++    match (&node.data, node.parent.and_then(|p| doc.get_node(p))) {
++        // (`::before` and `::after` are nodes of the same kind, and elements of their own)
++        (blitz_dom::NodeData::AnonymousBlock(_), Some(parent)) if parent.before() != Some(inline_root_id) && parent.after() != Some(inline_root_id) => parent.id,
++        _ => inline_root_id,
++    }
++}
++
++pub(crate) fn in_positioned_inline(doc: &BaseDocument, id: NodeId, inline_root_id: NodeId) -> bool {
++    let inline_root_id = line_block(doc, inline_root_id);
++    let (mut cur, mut steps) = (Some(id), 0);
++    while let Some(id) = cur {
++        if id == inline_root_id || steps > 64 { return false; }
++        let Some(node) = doc.get_node(id) else { return false };
++        if node.element_data().is_some() && node.position() != style::computed_values::position::T::Static { return true; }
++        cur = node.parent;
++        steps += 1;
++    }
++    false
++}
++
++thread_local! {
++    /// mnext: while the background of an inline element is drawn, the block its line is in and where that block's
++    /// text starts: `background-clip: text` there is cut to the element's own text
++    pub(crate) static INLINE_MASK: std::cell::Cell<Option<(NodeId, Affine)>> = const { std::cell::Cell::new(None) };
++    /// mnext: draw only the text inside this element
++    pub(crate) static MASK_UNDER: std::cell::Cell<Option<NodeId>> = const { std::cell::Cell::new(None) };
++}
++
++/// mnext: how see-through an inline element's own boxes and text are, from the `opacity` of the inline elements
++/// from it up to the line's block (that block's own opacity is a layer already), and whether it is hidden
++pub(crate) fn inline_fade(doc: &BaseDocument, id: NodeId, inline_root_id: NodeId) -> (f32, bool) {
++    let inline_root_id = line_block(doc, inline_root_id);
++    let (mut cur, mut steps, mut alpha) = (Some(id), 0, 1.0_f32);
++    let hidden = doc.get_node(id).and_then(|n| if n.element_data().is_some() { n.primary_styles() } else { n.parent.and_then(|p| doc.get_node(p)).and_then(|p| p.primary_styles()) })
++        .is_some_and(|s| s.get_inherited_box().visibility != style::computed_values::visibility::T::Visible);
++    while let Some(id) = cur {
++        if id == inline_root_id || steps > 64 { break; }
++        let Some(node) = doc.get_node(id) else { break };
++        if node.element_data().is_some() && let Some(s) = node.primary_styles() { alpha *= s.get_effects().opacity; }
++        cur = node.parent;
++        steps += 1;
++    }
++    (alpha, hidden)
++}
++
++/// mnext: whether the layout has text in a positioned inline element
++pub(crate) fn has_positioned_inline<'a>(lines: impl Iterator<Item = Line<'a, TextBrush>>, doc: &BaseDocument, inline_root_id: NodeId) -> bool {
++    let mut last = None;
++    for line in lines {
++        for run in glyph_runs(&line) {
++            let id = run.style().brush.id;
++            if last == Some(id) { continue; }
++            last = Some(id);
++            if in_positioned_inline(doc, id, inline_root_id) { return true; }
++        }
++    }
++    false
++}
++
++/// mnext: one piece of an inline box (a `<span>` with a background, a border, a shadow) on one line: the element,
++/// its border box in the layout's units, and whether the piece is the first and the last of the box.
++pub(crate) struct InlineBoxPiece {
++    pub(crate) node: NodeId,
++    pub(crate) rect: Rect,
++    pub(crate) first: bool,
++    pub(crate) last: bool,
++    /// `box-decoration-break: clone`: a box of its own, with all its sides
++    pub(crate) whole: bool,
++}
++
++/// mnext: the pieces of every decorated inline box in the layout, outer boxes before the ones inside them.
+ ///
+-/// The inline root's own background is painted separately (as a normal block box), so
+-/// runs belonging to the root are skipped to avoid drawing it twice.
+-pub(crate) fn draw_inline_backgrounds<'a>(
+-    scene: &mut impl PaintScene,
++/// A glyph run carries the innermost inline element it belongs to; the run and every inline element around it, up
++/// to the inline root, are on the run's line from the run's left to its right. The room that the padding and the
++/// border take at the two ends of a box is in the line already (see the inline builder), so the pieces only
++/// have to grow up and down: from the box's own font ascent plus padding and border above the baseline to its
++/// descent plus padding and border below it, as Blink does.
++pub(crate) fn inline_box_pieces<'a>(
+     lines: impl Iterator<Item = Line<'a, TextBrush>>,
+     doc: &BaseDocument,
+-    transform: Affine,
+     inline_root_id: NodeId,
+-) {
+-    for line in lines {
++    scale: f64,
++) -> Vec<InlineBoxPiece> {
++    struct Acc { node: NodeId, depth: usize, line: usize, x0: f64, x1: f64, baseline: f64, own: Option<(f64, f64)>, any: (f64, f64) }
++    let mut acc: Vec<Acc> = Vec::new();
++    let block = line_block(doc, inline_root_id);
++    let mut decorated: Vec<(NodeId, bool)> = Vec::new();
++    let mut is_decorated = |id: NodeId| -> bool {
++        if let Some(&(_, d)) = decorated.iter().find(|(n, _)| *n == id) { return d; }
++        let d = doc.get_node(id).and_then(|n| n.primary_styles()).is_some_and(|s| {
++            if s.clone_display().is_contents() { return false; }
++            let bg = s.get_background();
++            let (_, border) = blitz_dom::util::inline_box_edges(&s);
++            bg.background_color.resolve_to_absolute(&s.clone_color()).as_srgb_color() != Color::TRANSPARENT
++                || bg.background_image.0.iter().any(|i| !matches!(i, style::values::computed::image::Image::None))
++                || border.iter().any(|w| *w > 0.0)
++                || !s.get_effects().box_shadow.0.is_empty()
++        });
++        decorated.push((id, d));
++        d
++    };
++    for (line_index, line) in lines.enumerate() {
++        // the white space a line ends in hangs past its end and is not part of a box, as in Blink
++        let line_end = line.items().filter_map(|i| match i { PositionedLayoutItem::GlyphRun(r) => Some(r.offset() + r.advance()), _ => None }).fold(f32::MIN, f32::max) as f64
++            - line.metrics().hanging_advance as f64;
+         for item in line.items() {
+-            let PositionedLayoutItem::GlyphRun(glyph_run) = item else {
+-                continue;
++            let is_run = matches!(item, PositionedLayoutItem::GlyphRun(_));
++            let (start, x0, x1, baseline, metrics) = match item {
++                PositionedLayoutItem::GlyphRun(run) => {
++                    let m = run.run().font_metrics();
++                    let real = run.run().font_size() > 0.01;
++                    (Some(run.style().brush.id), run.offset() as f64, (run.offset() + run.advance()) as f64, run.baseline() as f64, // Chromium rounds a font's ascent and descent to whole pixels, and a box is as high as their sum
++                    real.then_some(((m.ascent as f64 / scale).round() * scale, (m.descent as f64 / scale).round() * scale)))
++                }
++                PositionedLayoutItem::InlineBox(b) => (
++                    doc.get_node(NodeId::from_u64(b.id)).and_then(|n| n.parent), b.x as f64, (b.x + b.width) as f64, (b.y + b.baseline.unwrap_or(b.height)) as f64, None,
++                ),
+             };
+-
+-            let node_id = glyph_run.style().brush.id;
+-            if node_id == inline_root_id {
+-                continue;
++            let x1 = if is_run { x1.min(line_end).max(x0) } else { x1 };
++            let (mut cur, mut innermost, mut chain) = (start, true, Vec::new());
++            while let Some(id) = cur {
++                if id == block || id == inline_root_id || chain.len() > 64 { break; }
++                chain.push((id, innermost));
++                innermost = false;
++                cur = doc.get_node(id).and_then(|n| n.parent);
+             }
+-
+-            let Some(styles) = doc.get_node(node_id).and_then(|node| node.primary_styles()) else {
+-                continue;
+-            };
+-
+-            let current_color = styles.clone_color();
+-            let bg_color = styles
+-                .get_background()
+-                .background_color
+-                .resolve_to_absolute(&current_color)
+-                .as_srgb_color();
+-            if bg_color == Color::TRANSPARENT {
+-                continue;
++            if cur != Some(block) && cur != Some(inline_root_id) { continue; }
++            let depth_of = |i: usize| chain.len() - i;
++            for (i, (id, innermost)) in chain.iter().copied().enumerate() {
++                if !is_decorated(id) { continue; }
++                let at = match acc.iter().position(|a| a.node == id && a.line == line_index) {
++                    Some(at) => at,
++                    None => { acc.push(Acc { node: id, depth: depth_of(i), line: line_index, x0, x1, baseline, own: None, any: (0.0, 0.0) }); acc.len() - 1 }
++                };
++                let a = &mut acc[at];
++                a.x0 = a.x0.min(x0);
++                a.x1 = a.x1.max(x1);
++                if let Some((asc, desc)) = metrics {
++                    if innermost && a.own.is_none() { a.own = Some((asc, desc)); a.baseline = baseline; }
++                    a.any = (a.any.0.max(asc), a.any.1.max(desc));
++                }
+             }
+-
+-            let metrics = glyph_run.run().font_metrics();
+-            let x = glyph_run.offset() as f64;
+-            let w = glyph_run.advance() as f64;
+-            let baseline = glyph_run.baseline() as f64;
+-            let y0 = baseline - metrics.ascent as f64;
+-            let y1 = baseline + metrics.descent as f64;
+-            let rect = Rect::new(x, y0, x + w, y1);
+-
+-            scene.fill(
+-                Fill::NonZero,
+-                transform,
+-                bg_color,
+-                None,
+-                &rect,
+-                AntiAliasing::Enabled,
+-            );
+         }
+     }
++    acc.sort_by_key(|a| (a.depth, a.line));
++    let mut out = Vec::with_capacity(acc.len());
++    // with `box-decoration-break: clone` a piece has the padding and the border of an end that is on another line (the
++    // line has the room for them, see `CloneEnds` in blitz-dom), and so have the pieces in it
++    let clone_ends = |a: &Acc| -> Option<[f64; 2]> {
++        let style = doc.get_node(a.node)?.primary_styles()?;
++        if style.get_border().box_decoration_break != style::computed_values::box_decoration_break::T::Clone { return None; }
++        let (pad, bor) = blitz_dom::util::inline_box_edges(&style);
++        Some([(pad[0] + bor[0]) as f64 * scale, (pad[2] + bor[2]) as f64 * scale])
++    };
++    let inside = |id: NodeId, of: NodeId| std::iter::successors(Some(id), |id| doc.get_node(*id).and_then(|n| n.parent)).take(64).any(|id| id == of);
++    for a in &acc {
++        let Some(style) = doc.get_node(a.node).and_then(|n| n.primary_styles()) else { continue };
++        let (pad, bor) = blitz_dom::util::inline_box_edges(&style);
++        // the box's own font decides its height; a box with no text of its own on any line takes what is inside it
++        let (asc, desc) = a.own.or_else(|| acc.iter().find(|o| o.node == a.node && o.own.is_some()).and_then(|o| o.own)).unwrap_or(a.any);
++        let (first, last) = (
++            !acc.iter().any(|o| o.node == a.node && o.line < a.line),
++            !acc.iter().any(|o| o.node == a.node && o.line > a.line),
++        );
++        let (mut x0, mut x1) = (a.x0, a.x1);
++        for o in acc.iter().filter(|o| o.line == a.line && inside(o.node, a.node)) {
++            let Some(ends) = clone_ends(o) else { continue };
++            if acc.iter().any(|p| p.node == o.node && p.line < o.line) { x0 -= ends[0]; }
++            if acc.iter().any(|p| p.node == o.node && p.line > o.line) { x1 += ends[1]; }
++        }
++        out.push(InlineBoxPiece {
++            whole: clone_ends(a).is_some(),
++            node: a.node,
++            rect: Rect::new(x0, a.baseline - asc - (pad[1] + bor[1]) as f64 * scale, x1, a.baseline + desc + (pad[3] + bor[3]) as f64 * scale),
++            first,
++            last,
++        });
++    }
++    out
+ }
+ 
+ /// Per glyph run values recorded while walking a line, so the line can be painted in
+@@ -80,6 +213,20 @@
+ pub(crate) struct RunRecord {
+     pub(crate) fill_color: Color,
+     pub(crate) shadows: Option<Arc<[ResolvedTextShadow]>>,
++    pub(crate) stroke: Option<(f64, Color, bool)>,
++    /// mnext: the run is not of the layer being drawn (see `TEXT_LAYER`)
++    pub(crate) skip: bool,
++    /// mnext: what `font-synthesis` lets be made up
++    pub(crate) synth: Synth,
++}
++
++/// mnext: whether a bold and a slant may be made for a face that has none (`font-synthesis`), and the weight this
++/// piece of text asks for. (A shaped run can hold text of two weights that take the same file, `<b>` in italic
++/// text: the weight of the run is that of its first piece.)
++pub(crate) type Synth = (bool, bool, f32);
++pub(crate) fn synth(doc: &BaseDocument, node: NodeId) -> Synth {
++    use style::values::specified::font::{FontSynthesis as W, FontSynthesisStyle as S};
++    doc.get_node(node).and_then(|n| n.primary_styles()).map_or((true, true, 400.0), |s| (s.get_font().font_synthesis_weight != W::None, s.get_font().font_synthesis_style != S::None, s.get_font().font_weight.value()))
+ }
+ 
+ /// Reusable scratch storage for drawing text across all inline formatting contexts in a
+@@ -102,12 +249,32 @@
+ 
+ pub(crate) fn stroke_text<'a>(
+     scene: &mut impl PaintScene,
++    lines: impl Iterator<Item = Line<'a, TextBrush>> + Clone,
++    doc: &BaseDocument,
++    transform: Affine,
++    options: TextPaintOptions,
++    inline_root_id: NodeId,
++    context: &mut DrawTextContext,
++) {
++    // mnext: upright vertical text is a line for each letter here and one line in Chromium: what lies under the text
++    // of a line lies under all the letters
++    let upright = doc.get_node(inline_root_id).and_then(|n| n.element_data()).and_then(|e| e.inline_layout_data.as_ref()).is_some_and(|l| l.upright.is_some());
++    for pass in if upright { 1..=3 } else { 0..=0 } {
++        stroke_text_pass(scene, lines.clone(), doc, transform, options, inline_root_id, context, pass);
++    }
++}
++
++/// `pass`: 0 all there is, 1 the strokes under the shadows, 2 the shadows, 3 the rest
++#[allow(clippy::too_many_arguments)]
++fn stroke_text_pass<'a>(
++    scene: &mut impl PaintScene,
+     lines: impl Iterator<Item = Line<'a, TextBrush>>,
+     doc: &BaseDocument,
+     transform: Affine,
+     options: TextPaintOptions,
+     inline_root_id: NodeId,
+     context: &mut DrawTextContext,
++    pass: u8,
+ ) {
+     let TextPaintOptions {
+         scale,
+@@ -133,7 +300,45 @@
+     // ancestor chain on every run, we cache each node's resolved values here and,
+     // for each run, only resolve styles for the nodes newly descended into (popping
+     // as we ascend). `path_scratch` is a reusable buffer for the run's node path.
+-    for line in lines {
++    // mnext: `line-clamp` (lines after the last one are not drawn, the last one ends in an ellipsis) and
++    // `text-overflow: ellipsis` (a line wider than the box it is clipped by ends in one)
++    let (max_lines, ellipsis_at) = doc
++        .get_node(inline_root_id)
++        .and_then(|node| {
++            let styles = node.primary_styles()?;
++            let l = node.final_layout();
++            let width = (l.size.width - l.padding.left - l.padding.right - l.border.left - l.border.right) as f64 * scale;
++            let max_lines = styles.get_box().line_clamp.max_lines.lines.as_ref().map(|n| n.0 as usize);
++            let clipped = styles.get_box().overflow_x != style::values::computed::Overflow::Visible;
++            let ellipsis = clipped
++                && matches!(styles.get_text().text_overflow.second, style::values::specified::text::TextOverflowSide::Ellipsis);
++            Some((max_lines, (ellipsis || max_lines.is_some()).then_some((width, ellipsis))))
++        })
++        .unwrap_or((None, None));
++    // mnext: Blink puts the top of each line on a whole pixel before the transform (`PhysicalBoxRect` of its
++    // TextFragmentPainter) and keeps the place of the text in the line, fraction included
++    let inline = doc.get_node(inline_root_id).and_then(|n| n.element_data()).and_then(|e| e.inline_layout_data.as_ref());
++    let block_start = inline.map_or(0.0, |t| (t.content_box_subpixel_offset.y + t.block_offset) as f64 * scale);
++    let unshifted = transform;
++    let mut lines = lines.enumerate().peekable();
++    while let Some((line_index, line)) = lines.next() {
++        // (in Blink's units of 1/64 px)
++        let top = ((block_start + line.metrics().block_min_coord as f64) * 64.0).round() / 64.0;
++        let transform = unshifted.pre_translate(kurbo::Vec2::new(0.0, (top + 0.5).floor() - top));
++        if max_lines.is_some_and(|n| line_index >= n) {
++            break;
++        }
++        let cut_at: Option<f64> = ellipsis_at.and_then(|(width, overflow)| {
++            let last_of_clamp = max_lines == Some(line_index + 1)
++                && lines.peek().is_some_and(|(_, next)| next.items().next().is_some());
++            (last_of_clamp || (overflow && line.metrics().advance as f64 > width + 0.5)).then_some(width)
++        });
++        // The last line of a clamp ends in an ellipsis even when all of it fits: after its last letter, not after
++        // the white space it wraps at.
++        let clamp_end: Option<f32> = (max_lines == Some(line_index + 1) && cut_at.is_some()).then(|| {
++            glyph_runs(&line).map(|r| r.offset() + r.advance()).fold(0.0, f32::max) - line.metrics().hanging_advance
++        });
++        let line_end = glyph_runs(&line).map(|r| r.offset() + r.advance()).fold(0.0, f32::max) as f64 - line.metrics().hanging_advance as f64;
+         // Decorations accumulated for this line, keyed by decorating box, so each box is
+         // painted once (spanning all its runs) using its own font — matching Firefox, which
+         // draws one decoration per box rather than one stepped segment per differently-sized
+@@ -195,10 +400,21 @@
+             let fill_color = brush_override.unwrap_or(fill_color);
+             let shadows = shadows.filter(|_| brush_override.is_none());
+             line_has_shadows |= shadows.is_some();
++            let skip = match TEXT_LAYER.get() { 0 => false, layer => in_positioned_inline(doc, style.brush.id, inline_root_id) != (layer == 2) };
++            // mnext: `opacity` and `visibility` of the inline elements the text is in
++            let (fade, hidden) = inline_fade(doc, style.brush.id, inline_root_id);
++            let skip = skip || hidden || fade <= 0.0;
++            let skip = skip || MASK_UNDER.get().is_some_and(|n| !path_scratch.contains(&n));
++            let fill_color = if fade < 1.0 { fill_color.multiply_alpha(fade) } else { fill_color };
++            let shadows = if fade < 1.0 { None } else { shadows };
+             run_records.push(RunRecord {
+                 fill_color,
+-                shadows,
++                shadows: shadows.filter(|_| !skip),
++                stroke: stack.last().and_then(|e| e.stroke),
++                skip,
++                synth: synth(doc, style.brush.id),
+             });
++            if skip { continue; }
+ 
+             // Accumulate this run's contribution to each decorating box on its ancestor
+             // path. The decoration is drawn once per box after the whole line has been
+@@ -223,6 +439,8 @@
+                 if entry.decoration.is_none() {
+                     continue;
+                 }
++                // Chromium does not draw the line under the white space a line wraps at
++                let run_x1 = run_x1.min(line_end).max(run_x0);
+                 let idx = match deco_boxes.iter().position(|d| d.node_id == entry.node_id) {
+                     Some(idx) => idx,
+                     None => {
+@@ -267,7 +485,30 @@
+         }
+ 
+         // Pass 2: text shadows, beneath all of the line's text and decorations.
+-        if line_has_shadows {
++        // mnext: the glyphs of this line, for the decorations that skip ink
++        crate::text_decorations::LINE_INK.with(|ink| {
++            let mut ink = ink.borrow_mut();
++            ink.clear();
++            if !deco_boxes.is_empty() {
++                let text = doc.get_node(inline_root_id).and_then(|n| n.element_data()).and_then(|e| e.inline_layout_data.as_ref()).map_or("", |t| t.text.as_str());
++                for glyph_run in glyph_runs(&line) {
++                    let run = glyph_run.run();
++                    // Chromium does not skip around Chinese, Japanese or Korean characters: the line runs through them
++                    let cjk: Vec<u32> = run.visual_clusters().filter(|c| text.get(c.text_range()).and_then(|t| t.chars().next()).is_some_and(is_cjk))
++                        .flat_map(|c| c.glyphs().map(|g| g.id as u32).collect::<Vec<_>>()).collect();
++                    ink.push(crate::text_decorations::InkRun { font: run.font().clone(), size: run.font_size(), coords: bytemuck::cast_slice::<_, i16>(run.normalized_coords()).to_vec(),
++                        glyphs: glyph_run.positioned_glyphs().filter(|g| !cjk.contains(&(g.id as u32))).map(|g| (g.id as u32, g.x, g.y)).collect() });
++                }
++            }
++        });
++        // mnext: with `paint-order: stroke` Chromium shadows the fill only, and the shadow lies on the stroke
++        let stroke_first = |r: &RunRecord| cut_at.is_none() && r.shadows.is_some() && !r.skip && brush_override.is_none() && r.stroke.is_some_and(|s| s.2);
++        for (glyph_run, record) in glyph_runs(&line).zip(run_records.iter()).filter(|(_, r)| pass < 2 && stroke_first(r)) {
++            if let Some((w, c, _)) = record.stroke {
++                draw_glyph_run_styled(scene, &glyph_run, c, transform, hint, Some(w), None, &doc.bold_faces, record.synth);
++            }
++        }
++        if line_has_shadows && matches!(pass, 0 | 2) {
+             draw_line_text_shadows(
+                 scene,
+                 &line,
+@@ -277,12 +518,31 @@
+                 transform,
+                 options,
+                 inline_root_id,
++                &doc.bold_faces,
+             );
+         }
+ 
++        if matches!(pass, 1 | 2) { continue; }
+         // Pass 3: the glyphs themselves.
+-        for (glyph_run, record) in glyph_runs(&line).zip(run_records.iter()) {
+-            draw_glyph_run(scene, &glyph_run, record.fill_color, transform, hint);
++        let mut cut_done = false;
++        let runs = glyph_runs(&line).count();
++        for (run_index, (glyph_run, record)) in glyph_runs(&line).zip(run_records.iter()).enumerate() {
++            if record.skip { continue; }
++            // mnext: -webkit-text-stroke, over the fill unless paint-order puts it under
++            let stroke = record.stroke.filter(|_| brush_override.is_none());
++            // what of this run is left of the ellipsis, and the ellipsis after it when the run is the one cut
++            let cut = cut_at.map(|width| cut_run(&glyph_run, width, clamp_end.filter(|_| run_index + 1 == runs)));
++            if cut_done {
++                continue;
++            }
++            let cut = cut.map(|(keep, dots)| { cut_done = dots.is_some(); (keep, dots) });
++            if let Some((w, c, true)) = stroke.filter(|_| !stroke_first(record)) {
++                draw_glyph_run_styled(scene, &glyph_run, c, transform, hint, Some(w), cut, &doc.bold_faces, record.synth);
++            }
++            draw_glyph_run_styled(scene, &glyph_run, record.fill_color, transform, hint, None, cut, &doc.bold_faces, record.synth);
++            if let Some((w, c, false)) = stroke {
++                draw_glyph_run_styled(scene, &glyph_run, c, transform, hint, Some(w), cut, &doc.bold_faces, record.synth);
++            }
+         }
+ 
+         // Pass 4: decorations, on top of the glyphs.
+@@ -311,6 +571,10 @@
+     }
+ }
+ 
++fn is_cjk(c: char) -> bool {
++    matches!(c as u32, 0x1100..=0x11ff | 0x2e80..=0xa4cf | 0xac00..=0xd7af | 0xf900..=0xfaff | 0xff00..=0xff60 | 0x20000..=0x3ffff)
++}
++
+ /// The glyph runs of a line, in order (matching the order of the recorded `RunRecord`s).
+ pub(crate) fn glyph_runs<'a, 'b>(
+     line: &'b Line<'a, TextBrush>,
+@@ -328,6 +592,51 @@
+     color: Color,
+     transform: Affine,
+     hint: bool,
++    bold_faces: &std::collections::HashMap<u64, bool>,
++    synth: Synth,
++) {
++    draw_glyph_run_styled(scene, glyph_run, color, transform, hint, None, None, bold_faces, synth)
++}
++
++/// mnext: for a line that ends in an ellipsis at `width`: how many glyphs of this run are kept, and, when the run is
++/// the one the line is cut in, the ellipsis (its glyph in the run's font and where it goes).
++pub(crate) fn cut_run(glyph_run: &GlyphRun<'_, TextBrush>, width: f64, clamp_end: Option<f32>) -> (usize, Option<(u32, f32, f32)>) {
++    use skrifa::MetadataProvider as _;
++    let run = glyph_run.run();
++    let font = run.font();
++    let dots = skrifa::FontRef::from_index(font.data.as_ref(), font.index).ok().and_then(|f| {
++        let id = f.charmap().map('\u{2026}')?;
++        let coords: &[skrifa::instance::NormalizedCoord] = bytemuck::cast_slice(run.normalized_coords());
++        let advance = f.glyph_metrics(skrifa::instance::Size::new(run.font_size()), coords).advance_width(id)?;
++        Some((id.to_u32(), advance))
++    });
++    let (dots_id, dots_width) = dots.unwrap_or((0, 0.0));
++    let limit = width as f32 - dots_width;
++    let mut keep = 0;
++    let mut x = glyph_run.offset();
++    for g in glyph_run.positioned_glyphs() {
++        if g.x + g.advance > limit + 0.01 || clamp_end.is_some_and(|end| g.x >= end - 0.01) {
++            return (keep, dots.map(|_| (dots_id, x, g.y)));
++        }
++        keep += 1;
++        x = g.x + g.advance;
++    }
++    let after = clamp_end.and_then(|_| glyph_run.positioned_glyphs().last()).and_then(|g| dots.map(|_| (dots_id, x, g.y)));
++    (keep, after)
++}
++
++/// Draw a glyph run's glyphs in a single colour, filled, or stroked with a line of the given width.
++pub(crate) fn draw_glyph_run_styled(
++    scene: &mut impl PaintScene,
++    glyph_run: &GlyphRun<'_, TextBrush>,
++    color: Color,
++    transform: Affine,
++    hint: bool,
++    stroke: Option<f64>,
++    cut: Option<(usize, Option<(u32, f32, f32)>)>,
++    // the `@font-face` files that are never thickened (`BaseDocument::bold_faces`)
++    bold_faces: &std::collections::HashMap<u64, bool>,
++    synth: Synth,
+ ) {
+     let run = glyph_run.run();
+     let font_size = run.font_size();
+@@ -339,10 +648,15 @@
+     let glyph_xform = run
+         .synthesis()
+         .skew()
++        .filter(|_| synth.1)
+         .map(|angle| Affine::skew(-angle.to_radians().tan() as f64, 0.0));
+ 
+     let embolden = if FONT_EMBOLDEN_ENABLED {
+         font_embolden(font_size as f64, color, transform)
++    } else if synth.0 && bold_faces.get(&run.font().data.id()).map_or_else(|| run.synthesis().embolden(), |&reaches| !reaches && synth.2 >= 600.0) {
++        // mnext: a bold asked of a family that has none. The number tells the Skia backend to use its own
++        // fake bold, which is what Chromium does.
++        kurbo::Vec2::new(FAKE_BOLD, 0.0)
+     } else {
+         kurbo::Vec2::default()
+     };
+@@ -356,22 +670,23 @@
+     };
+ 
+     let normalized_coords: &[i16] = bytemuck::cast_slice(run.normalized_coords());
++    let line_style = stroke.map(|w| kurbo::Stroke::new(w).with_join(kurbo::Join::Miter).with_miter_limit(4.0));
+     scene.draw_glyphs(
+         run.font(),
+         font_size,
+         pixel_snap,
+         normalized_coords,
+-        embolden,
+-        Fill::NonZero,
++        if stroke.is_some() { kurbo::Vec2::default() } else { embolden },
++        match &line_style { Some(l) => peniko::StyleRef::Stroke(l), None => peniko::StyleRef::Fill(Fill::NonZero) },
+         &anyrender::Paint::from(color),
+         1.0,
+         transform,
+         glyph_xform,
+-        glyph_run.positioned_glyphs().map(|glyph| anyrender::Glyph {
+-            id: glyph.id as _,
+-            x: glyph.x,
+-            y: glyph.y,
+-        }),
++        glyph_run
++            .positioned_glyphs()
++            .take(cut.map_or(usize::MAX, |c| c.0))
++            .map(|glyph| anyrender::Glyph { id: glyph.id as _, x: glyph.x, y: glyph.y })
++            .chain(cut.and_then(|c| c.1).map(|(id, x, y)| anyrender::Glyph { id: id as _, x, y })),
+         AntiAliasing::Enabled,
+     );
+ }
+@@ -436,6 +751,8 @@
+ /// Scales Pathfinder's stem-darkening factors by the text's relative luminance. CoreText
+ /// dilates light text more than dark text; the points are fitted to Safari's ink for text
+ /// colours from black to white on black and white backgrounds.
++pub const FAKE_BOLD: f64 = -9.876543212347e250;
++
+ fn embolden_scale(color: Color) -> f64 {
+     const POINTS: [(f64, f64); 4] = [(0.1, 0.5), (0.125, 0.72), (0.35, 0.72), (1.0, 1.3)];
+     let lum = color.discard_alpha().relative_luminance() as f64;
+diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/text_decorations.rs
+--- a/vendor/blitz-paint/src/text_decorations.rs
++++ b/vendor/blitz-paint/src/text_decorations.rs
+@@ -2,14 +2,14 @@
+ use anyrender::{AntiAliasing, PaintScene};
+ use blitz_dom::CopyStyleGetters;
+ use blitz_dom::{BaseDocument, NodeId, node::TextBrush, util::ToColorColor};
+-use kurbo::{Affine, BezPath, Cap, Circle, Rect, Stroke, Vec2};
++use kurbo::{Affine, BezPath, Cap, Circle, Rect, Shape as _, Stroke, Vec2};
+ use parley::Line;
+ use peniko::{Fill, Mix};
+ use std::collections::HashMap;
+ use std::sync::Arc;
+ use style::properties::generated::longhands::text_decoration_style::computed_value::T as TextDecorationStyle;
+ use style::values::computed::{
+-    Length, LengthPercentage, TextDecorationLength, TextDecorationLine, TextUnderlinePosition,
++    Length, LengthPercentage, TextDecorationLength, TextDecorationLine, TextDecorationSkipInk, TextUnderlinePosition,
+ };
+ use style::values::generics::text::{GenericTextDecorationInset, GenericTextDecorationLength};
+ 
+@@ -43,6 +43,68 @@
+     Some(win_ascent as f32 / units_per_em as f32)
+ }
+ 
++// mnext: skip-ink. Chromium leaves an underline or overline out where a glyph crosses it
++// (`text-decoration-skip-ink: auto`, the initial value). The glyphs of the line being painted are put here by the
++// text painter; a decoration line asks for the stretches to leave out.
++thread_local! { pub(crate) static LINE_INK: std::cell::RefCell<Vec<InkRun>> = const { std::cell::RefCell::new(Vec::new()) }; }
++pub(crate) struct InkRun { pub font: parley::FontData, pub size: f32, pub coords: Vec<i16>, pub glyphs: Vec<(u32, f32, f32)> }
++
++struct FlatPen { path: BezPath }
++impl skrifa::outline::OutlinePen for FlatPen {
++    fn move_to(&mut self, x: f32, y: f32) { self.path.move_to((x as f64, -y as f64)); }
++    fn line_to(&mut self, x: f32, y: f32) { self.path.line_to((x as f64, -y as f64)); }
++    fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) { self.path.quad_to((cx as f64, -cy as f64), (x as f64, -y as f64)); }
++    fn curve_to(&mut self, ax: f32, ay: f32, bx: f32, by: f32, x: f32, y: f32) { self.path.curve_to((ax as f64, -ay as f64), (bx as f64, -by as f64), (x as f64, -y as f64)); }
++    fn close(&mut self) { self.path.close_path(); }
++}
++
++/// For every glyph of the line with ink between `top` and `bottom`: from where to where, as Skia's text intercepts
++/// give it (one stretch per glyph), widened by `dilation` and joined where they touch.
++fn ink_cuts(top: f64, bottom: f64, dilation: f64) -> Vec<(f64, f64)> {
++    use skrifa::MetadataProvider as _;
++    let mut cuts: Vec<(f64, f64)> = Vec::new();
++    LINE_INK.with(|ink| {
++        for run in ink.borrow().iter() {
++            let Ok(font) = skrifa::FontRef::from_index(run.font.data.as_ref(), run.font.index) else { continue };
++            let outlines = font.outline_glyphs();
++            let coords: &[skrifa::instance::NormalizedCoord] = bytemuck::cast_slice(&run.coords);
++            for &(id, gx, gy) in &run.glyphs {
++                let Some(glyph) = outlines.get(skrifa::GlyphId::new(id)) else { continue };
++                let mut pen = FlatPen { path: BezPath::new() };
++                let settings = skrifa::outline::DrawSettings::unhinted(skrifa::instance::Size::new(run.size), skrifa::instance::LocationRef::new(coords));
++                if glyph.draw(settings, &mut pen).is_err() { continue; }
++                let (t, b) = (top - gy as f64, bottom - gy as f64);
++                let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
++                let (mut first, mut last) = (kurbo::Point::ZERO, kurbo::Point::ZERO);
++                let mut seg = |p: kurbo::Point, q: kurbo::Point| {
++                    let (y0, y1) = (p.y.min(q.y), p.y.max(q.y));
++                    if y1 < t || y0 > b { return; }
++                    let at = |y: f64| if (q.y - p.y).abs() < 1e-9 { p.x } else { p.x + (q.x - p.x) * ((y - p.y) / (q.y - p.y)).clamp(0.0, 1.0) };
++                    for x in [at(t.max(y0)), at(b.min(y1))] { lo = lo.min(x); hi = hi.max(x); }
++                    if (q.y - p.y).abs() < 1e-9 { lo = lo.min(q.x); hi = hi.max(q.x); }
++                };
++                kurbo::flatten(pen.path.elements().iter().copied(), 0.05, |el| match el {
++                    kurbo::PathEl::MoveTo(p) => { first = p; last = p; }
++                    kurbo::PathEl::LineTo(p) => { seg(last, p); last = p; }
++                    kurbo::PathEl::ClosePath => { seg(last, first); last = first; }
++                    _ => {}
++                });
++                if lo <= hi { cuts.push((gx as f64 + lo - dilation, gx as f64 + hi + dilation)); }
++            }
++        }
++    });
++    cuts.sort_by(|a, b| a.0.total_cmp(&b.0));
++    let mut joined: Vec<(f64, f64)> = Vec::new();
++    for c in cuts { match joined.last_mut() { Some(l) if c.0 <= l.1 => l.1 = l.1.max(c.1), _ => joined.push(c) } }
++    joined
++}
++
++/// Blink's wavy line for a thickness: (wavelength, distance of the control points from the middle).
++fn wave(thickness: f64) -> (f64, f64) {
++    let t = thickness.max(1.0);
++    (1.0 + 2.0 * (2.0 * t + 0.5).round(), 0.5 + (3.0 * t + 0.5).round())
++}
++
+ /// Mirrors Blink's `SelectBestDashGap`: choose the gap length (as close as possible to
+ /// `gap_length`) that fits a whole number of `dash_length` dashes across `stroke_length`,
+ /// so dashes are evenly distributed and a dash lands at each end of the line.
+@@ -85,6 +147,8 @@
+     underline_under: bool,
+     /// Whether `text-underline-position: from-font` is in effect.
+     underline_from_font: bool,
++    /// mnext: whether `text-decoration-skip-ink` breaks the line at the glyphs it crosses (all but `none`)
++    skip_ink: bool,
+     /// `text-decoration-inset`. Resolved per run.
+     inset: GenericTextDecorationInset<LengthPercentage>,
+ }
+@@ -101,6 +165,7 @@
+             underline_offset: None,
+             underline_under: false,
+             underline_from_font: false,
++            skip_ink: true,
+             inset: GenericTextDecorationInset::Auto,
+         }
+     }
+@@ -120,6 +185,8 @@
+     /// Shared (via `Arc`) with the per-run records and decorating boxes so that
+     /// consecutive runs with the same shadow can be batched by pointer equality.
+     pub(crate) text_shadows: Option<Arc<[ResolvedTextShadow]>>,
++    /// mnext: `-webkit-text-stroke` as (width in device pixels, colour, drawn under the fill)
++    pub(crate) stroke: Option<(f64, Color, bool)>,
+ }
+ 
+ /// One `text-shadow` layer with all lengths resolved to device pixels.
+@@ -150,6 +217,7 @@
+             fill_color: Color::BLACK,
+             decoration: None,
+             text_shadows: None,
++            stroke: None,
+         };
+     };
+ 
+@@ -161,6 +229,17 @@
+         .resolve_to_absolute(&itext.color)
+         .as_srgb_color();
+ 
++    let stroke_width = itext._webkit_text_stroke_width.to_f64_px() * scale;
++    let stroke = (stroke_width > 0.0).then(|| {
++        use style::values::specified::svg::PaintOrder;
++        // paint-order: the stroke is under the fill when it comes before it in the list (normal is fill first)
++        let order = styles.get_inherited_svg().paint_order;
++        let at = |what: PaintOrder| (0..3).position(|i| order.order_at(i) == what);
++        let under = matches!((at(PaintOrder::Stroke), at(PaintOrder::Fill)), (Some(s), Some(f)) if s < f)
++            || matches!((at(PaintOrder::Stroke), at(PaintOrder::Fill)), (Some(_), None));
++        (stroke_width, itext._webkit_text_stroke_color.resolve_to_absolute(&itext.color).as_srgb_color(), under)
++    });
++
+     // `text-shadow` inherits, so the run's innermost node carries the effective list.
+     // Lengths are in CSS pixels; glyph runs are laid out in device pixels, so scale here.
+     let text_shadows = (!itext.text_shadow.0.is_empty()).then(|| {
+@@ -219,6 +298,7 @@
+             underline_from_font: itext
+                 .text_underline_position
+                 .contains(TextUnderlinePosition::FROM_FONT),
++            skip_ink: itext.text_decoration_skip_ink != TextDecorationSkipInk::None,
+             inset: text.text_decoration_inset.clone(),
+         }
+     });
+@@ -228,6 +308,7 @@
+         fill_color,
+         decoration,
+         text_shadows,
++        stroke,
+     }
+ }
+ 
+@@ -280,16 +361,18 @@
+     metric_size: f32,
+     css_font_size: f64,
+     scale: f64,
++    whole: bool,
+ ) -> f32 {
+-    (match thickness {
++    let size = match thickness {
+         GenericTextDecorationLength::LengthPercentage(lp) => {
+             lp.resolve(Length::new(css_font_size as f32)).px() as f64 * scale
+         }
+         GenericTextDecorationLength::FromFont => metric_size as f64,
+         GenericTextDecorationLength::Auto => (css_font_size / 10.0).max(1.0) * scale,
+-    })
+-    .floor()
+-    .max(1.0) as f32
++    };
++    // mnext: a wavy line keeps the fraction of its thickness in Blink (a 26px font gives it 2.6px, and the wave is
++    // measured from that); the other lines are whole pixels
++    if whole { size.floor().max(1.0) as f32 } else { size.max(1.0) as f32 }
+ }
+ 
+ /// Draws a single decoration line of the given `text-decoration-style` spanning
+@@ -310,11 +393,15 @@
+     baseline: f32,
+     offset: f32,
+     size: f32,
++    // the thickness before it is cut to whole pixels: the second line of a `double` is placed by it
++    full: f32,
+     brush: &anyrender::Paint,
+     double_dir: f64,
+     deco_style: TextDecorationStyle,
+     inset_start: f64,
+     inset_end: f64,
++    // None for a line-through, else whether `text-decoration-skip-ink` lets glyphs break the line
++    skip_ink: Option<bool>,
+ ) {
+     // Inset the line from the box's start/end edges (assumes LTR: start is the left edge).
+     // Negative insets extend the line past the text.
+@@ -327,6 +414,25 @@
+     let size = size as f64;
+     let y = y_top + size / 2.0;
+ 
++    // mnext: skip-ink. The band is the line's own, or for a wavy line all the wave reaches; a stretch a glyph is in
++    // is left out with the line's thickness (13px at most) to both sides, as Blink has it.
++    let (wavelength, cp) = { let (l, c) = wave(size / scale); (l * scale, c * scale) };
++    // (a wavy line through the text is not moved: only an underline or overline, which are the ones that skip ink)
++    let wavy_y = y_top + if skip_ink.is_some() { double_dir * (size + scale) } else { 0.0 };
++    let band = match deco_style {
++        TextDecorationStyle::Wavy => { let reach = 0.2887 * cp + size / 2.0; (wavy_y - reach, wavy_y + reach) }
++        TextDecorationStyle::Double => if double_dir < 0.0 { (y_top - size - scale, y_top + size) } else { (y_top, y_top + 2.0 * size + scale) },
++        _ => (y_top, y_top + size),
++    };
++    let cuts = if skip_ink == Some(true) { ink_cuts(band.0, band.1, size.min(13.0 * scale)) } else { Vec::new() };
++    let cuts: Vec<(f64, f64)> = cuts.into_iter().filter(|c| c.1 > x && c.0 < x + w).collect();
++    let inked = !cuts.is_empty();
++    if inked {
++        let mut keep = Rect::new(x - 1e4, band.0 - 1e4, x + w + 1e4, band.1 + 1e4).to_path(0.1);
++        for c in &cuts { keep.extend(Rect::new(c.0.floor(), band.0 - 1e3, c.1.ceil(), band.1 + 1e3).to_path(0.1).elements().iter().copied()); }
++        scene.push_clip_layer(Fill::EvenOdd, transform, &keep);
++    }
++
+     let [_, b, c, d, _, f] = transform.as_coeffs();
+     let axis_aligned = b == 0.0 && c == 0.0 && d != 0.0;
+     let draw_solid_line = |scene: &mut S, line_y_top: f64| {
+@@ -376,7 +482,8 @@
+                 scale
+             };
+             draw_solid_line(scene, y_top);
+-            draw_solid_line(scene, y_top + double_dir * (size + gap));
++            // Blink places it the unrounded thickness and a pixel further
++            draw_solid_line(scene, y_top + double_dir * (full as f64 + gap));
+         }
+         // Round dots (diameter = line thickness) spaced one dot apart.
+         TextDecorationStyle::Dotted => {
+@@ -424,38 +531,24 @@
+                 dx += dash + gap;
+             }
+         }
+-        // A squiggle built from alternating quadratic Béziers.
++        // mnext: Blink's wave. One cubic a wavelength, its two control points over and under the middle of it; the
++        // wave starts in the middle of its height where the text starts and is cut off square where the text ends.
+         TextDecorationStyle::Wavy => {
+-            let amplitude = size;
+-            let half_wave = (2.0 * size).max(1.0);
+             let mut path = BezPath::new();
+-            path.move_to((x, y));
++            path.move_to((x, wavy_y));
+             let mut px = x;
+-            let mut up = true;
+             while px < x + w {
+-                let nx = (px + half_wave).min(x + w);
+-                // A quad Bézier reaches half the control-point offset at its
+-                // midpoint, so use `2 * amplitude` to hit the target peak.
+-                let ctrl_y = if up {
+-                    y - 2.0 * amplitude
+-                } else {
+-                    y + 2.0 * amplitude
+-                };
+-                path.quad_to(((px + nx) / 2.0, ctrl_y), (nx, y));
+-                px = nx;
+-                up = !up;
++                path.curve_to((px + wavelength / 2.0, wavy_y + cp), (px + wavelength / 2.0, wavy_y - cp), (px + wavelength, wavy_y));
++                px += wavelength;
+             }
+-            let stroke = Stroke::new(size).with_caps(Cap::Round);
+-            scene.stroke(
+-                &stroke,
+-                transform,
+-                brush,
+-                None,
+-                &path,
+-                AntiAliasing::Enabled,
+-            );
++            scene.push_clip_layer(Fill::NonZero, transform, &Rect::new(x, wavy_y - cp - size, x + w, wavy_y + cp + size));
++            scene.stroke(&Stroke::new(size), transform, brush, None, &path, AntiAliasing::Enabled);
++            scene.pop_layer();
+         }
+     }
++    if inked {
++        scene.pop_layer();
++    }
+ }
+ 
+ /// Paint the decorations accumulated for one line, one line per decorating box.
+@@ -545,8 +638,11 @@
+                 geom.underline_size,
+                 geom.css_font_size,
+                 scale,
++                deco.style != TextDecorationStyle::Wavy,
+             );
+ 
++            let full = decoration_size(&deco.thickness, geom.underline_size, geom.css_font_size, scale, false);
++
+             // `text-underline-offset` moves the underline away from the text. `auto` keeps
+             // the font's suggested position; otherwise it resolves against the font size
+             // (percentages relative to 1em).
+@@ -569,7 +665,13 @@
+             } else {
+                 geom.underline_offset
+             };
+-            let offset = base_offset - extra_underline_offset as f32;
++            let mut offset = base_offset - extra_underline_offset as f32;
++            // mnext: Blink does not take the font's underline position unless asked (`from-font`). Its line starts
++            // a gap under the baseline, the gap being half the thickness (a pixel at least), or the offset asked under it.
++            if !deco.underline_under && !deco.underline_from_font {
++                let gap = if deco.underline_offset.is_some() { 0.0 } else { ((full as f64 / scale / 2.0).ceil().max(1.0) * scale) as f32 };
++                offset = geom.baseline - geom.baseline.round() - gap - (extra_underline_offset / scale).round() as f32 * scale as f32;
++            }
+ 
+             // A `double` underline extends downward, away from the text.
+             draw_decoration_line(
+@@ -581,11 +683,13 @@
+                 geom.baseline,
+                 offset,
+                 size,
++                full,
+                 &brush,
+                 1.0,
+                 deco.style,
+                 inset_start,
+                 inset_end,
++                Some(deco.skip_ink),
+             );
+         }
+         if deco.line.contains(TextDecorationLine::OVERLINE) {
+@@ -602,6 +706,7 @@
+                 geom.underline_size,
+                 geom.css_font_size,
+                 scale,
++                deco.style != TextDecorationStyle::Wavy,
+             );
+             let ascent =
+                 win_ascent(win_ascent_ratios, &geom.font, geom.font_size).unwrap_or(geom.ascent);
+@@ -617,11 +722,13 @@
+                 geom.baseline,
+                 offset,
+                 size,
++                size,
+                 &brush,
+                 -1.0,
+                 deco.style,
+                 inset_start,
+                 inset_end,
++                Some(deco.skip_ink),
+             );
+         }
+         if deco.line.contains(TextDecorationLine::LINE_THROUGH) {
+@@ -630,6 +737,7 @@
+                 geom.strikethrough_size,
+                 geom.css_font_size,
+                 scale,
++                deco.style != TextDecorationStyle::Wavy,
+             );
+ 
+             // Centre the line-through a third of the ascent above the baseline, matching
+@@ -649,11 +757,13 @@
+                 geom.baseline,
+                 offset,
+                 size,
++                size,
+                 &brush,
+                 1.0,
+                 deco.style,
+                 inset_start,
+                 inset_end,
++                None,
+             );
+         }
+         if clip.is_some() {
+@@ -680,6 +790,7 @@
+     transform: Affine,
+     options: TextPaintOptions,
+     inline_root_id: NodeId,
++    bold_faces: &std::collections::HashMap<u64, bool>,
+ ) {
+     let line_metrics = line.metrics();
+     let line_baseline = line_metrics.baseline;
+@@ -750,8 +861,8 @@
+             }
+ 
+             let shadow_transform = transform * Affine::translate(shadow.offset);
+-            for run in batch() {
+-                draw_glyph_run(scene, &run, shadow.color, shadow_transform, options.hint);
++            for (run, synth) in batch().zip(run_records[start..end].iter().map(|r| r.synth)) {
++                draw_glyph_run(scene, &run, shadow.color, shadow_transform, options.hint, bold_faces, synth);
+             }
+             if has_decorations {
+                 flush_line_decorations(

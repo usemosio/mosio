@@ -4,7 +4,7 @@ This is a prototype, not part of the Mosio workspace, its CI or its releases. It
 Chromium, and how fast, can a scene be rendered when the browser is replaced by parts put together in Rust?
 
 - **V8** runs the page's own scripts (GSAP as shipped) against a small DOM (`src/shim.js`) that lives in the document.
-- **Blitz** (Stylo for CSS, Taffy for layout, Parley for text) holds the document; `engine-fixes.patch` is what it
+- **Blitz** (Stylo for CSS, Taffy for layout, Parley for text) holds the document; the patches in `engine-fixes/` are what it
   took to make it agree with Chromium on the test scenes.
 - **Skia** draws each frame; raw frames go to FFmpeg with the encoder settings Mosio uses.
 - **Canvas 2D** is the same Skia: the page's context (`src/canvas2d.js`) writes its calls into a buffer that
@@ -96,7 +96,7 @@ Chromium stays the judge: a scene counts as rendered when every frame matches a 
 Linux only (it forks). Needs `curl`, `patch`, FFmpeg on `PATH`, and the Rust toolchain.
 
 ```sh
-scripts/vendor.sh                      # fetch the seven engine crates into vendor/ and patch them
+scripts/vendor.sh                      # fetch the eight engine crates into vendor/ and patch them
 cargo build --release
 
 target/release/mnext scenes/moderncss.html \
