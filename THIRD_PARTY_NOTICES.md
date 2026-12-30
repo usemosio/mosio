@@ -76,7 +76,7 @@ ICU's, under the Unicode licence, Copyright Unicode, Inc.
 The 2D graphics library, milestone 157, in the prebuilt library of the `skia-bindings` and `skia-safe` crates 0.157.0
 (MIT, rust-skia). Skia: BSD-3-Clause, Copyright Google Inc. Compiled into that library: libpng (PNG Reference Library
 licence), libjpeg-turbo (IJG, BSD-3-Clause and zlib licences; this software is based in part on the work of the
-Independent JPEG Group), zlib (zlib licence), Expat (MIT), Wuffs (Apache-2.0) and skcms (part of Skia). FreeType and
+Independent JPEG Group), zlib (zlib licence), Expat (MIT), Wuffs (Apache-2.0) and skcms (BSD-3-Clause, with its own notice). FreeType and
 Fontconfig are the system's shared libraries and are not bundled.
 
 ### Blitz and the other modified engine crates
