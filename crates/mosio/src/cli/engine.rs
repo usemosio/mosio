@@ -215,9 +215,13 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     // mnext gives a worker 15 frames or more
     let per_worker = export::scene_worker_mb(j.p.width, j.p.height);
     let units = usize::try_from(total / 15).unwrap_or(usize::MAX);
-    let (workers, _) = match j.workers {
-        Some(n) => (n.max(1), String::new()),
-        None => export::scene_workers(None, units, cpus, export::available_mb().map(|m| m as u64), per_worker),
+    // asked for, that many; else mnext finds out how many are worth starting, up to what the machine has room for
+    let count = match j.workers {
+        Some(n) => vec!["--workers".to_string(), n.max(1).to_string()],
+        None => {
+            let (most, _) = export::scene_workers(None, units, cpus, export::available_mb().map(|m| m as u64), per_worker);
+            vec!["--workers".into(), "auto".into(), "--max-workers".into(), most.to_string()]
+        }
     };
     // what each scene's page may read: the list Chromium's pages are held to
     let mut reads = serde_json::Map::new();
@@ -231,7 +235,7 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     // only the allowlisted environment: the page's scripts run in this program
     let mut cmd = childenv::command(j.bin);
     cmd.arg("project").arg(std::path::absolute(j.dir)?).arg("--out").arg(&video).arg("--reads").arg(&reads_file);
-    cmd.arg("--lib").arg(lib_dir(j.lock)?).arg("--workers").arg(workers.to_string());
+    cmd.arg("--lib").arg(lib_dir(j.lock)?).args(count);
     if j.preset.name != "default" {
         cmd.arg("--output").arg(&j.preset.name);
     }
@@ -269,6 +273,9 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
         let _ = std::fs::remove_file(side);
     }
     staged.publish_or_keep(j.out)?;
+    // the most any scene was drawn by (a scene drawn by one does not say so)
+    let scenes = stats["scene_stats"].as_array().into_iter().flatten();
+    let workers = scenes.filter_map(|s| s["workers"].as_u64()).max().unwrap_or(1);
     if let Some(o) = stats.as_object_mut() {
         o.retain(|k, _| !matches!(k.as_str(), "engine" | "rendered" | "unsupported" | "scene_stats"));
     }
