@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/shared/fonts.css">
+  <link rel="stylesheet" href="/shared/film.css">
+  <script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+  <script src="/shared/film.js"></script>
+</head>
+<body>
+<div class="film s-hook" data-mosio-id="hook/stage">
+  <div class="sheet sheet-a" data-mosio-id="hook/sheet-a"><svg viewBox="0 0 76 78"><path d="M4 27C4 23 6 20 10 18L39 5C44 3 49 6 49 12V44C49 48 46 51 42 53L13 65C8 67 4 64 4 59V27Z" fill="#7394fb"/></svg></div>
+  <div class="sheet sheet-b" data-mosio-id="hook/sheet-b"><svg viewBox="0 0 76 78"><path d="M27 35C27 31 29 28 33 26L62 13C67 11 72 14 72 20V52C72 56 69 59 65 61L36 73C31 75 27 72 27 67V35Z" fill="#3f63e2"/></svg></div>
+  <div class="one">
+    <div class="tag tag-open mono" data-mosio-id="hook/tag-open">&lt;h1&gt;</div>
+    <div class="big l1" data-mosio-id="hook/l1">Video from</div>
+    <div class="big l2" data-mosio-id="hook/l2">HTML.</div>
+    <div class="tag tag-close mono" data-mosio-id="hook/tag-close">&lt;/h1&gt;</div>
+  </div>
+  <div class="mo q1"><svg viewBox="0 0 1920 1080"><path/></svg></div>
+  <div class="two">
+    <i style="left:612px"></i><i style="left:652px"></i><i style="left:692px"></i>
+    <div class="big n1" data-mosio-id="hook/n1">No</div>
+    <div class="big n2" data-mosio-id="hook/n2">browser</div>
+    <div class="big n3" data-mosio-id="hook/n3">inside</div>
+    <div class="own" data-mosio-id="hook/own">Mosio draws it with its own engine, on Linux, macOS and Windows.</div>
+  </div>
+  <div class="mo q2"><svg viewBox="0 0 1920 1080"><path/></svg></div>
+</div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    Film.build("hook", document.querySelector(".film"), tl, { onFrame: (fn) => __mosio.onSeek((t) => fn(t)) });
+    __mosio.timeline(tl);
+  </script>
+</body>
+</html>

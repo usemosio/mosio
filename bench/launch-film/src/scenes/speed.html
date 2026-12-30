@@ -1,0 +1,25 @@
+<div class="film s-speed" data-mosio-id="speed/stage">
+  <div class="big h" data-mosio-id="speed/title">Same film. Go.</div>
+  <div class="sub" data-mosio-id="speed/sub">{{speed.sub}}</div>
+  <div class="stat stat-a" data-mosio-id="speed/stat-a">
+    <div class="who"><i class="is-a"></i><b data-mosio-id="speed/who-a">Mosio</b><small data-mosio-id="speed/ver-a">{{speed.verA}}</small></div>
+    <div class="num"><span data-to="{{speed.a}}" data-mosio-id="speed/num-a">{{speed.a}}</span><em data-mosio-id="speed/unit-a">seconds</em></div>
+  </div>
+  <div class="stat stat-b" data-mosio-id="speed/stat-b">
+    <div class="who"><i class="is-b"></i><b data-mosio-id="speed/who-b">Hyperframes</b><small data-mosio-id="speed/ver-b">{{speed.verB}}</small></div>
+    <div class="num"><span data-to="{{speed.b}}" data-mosio-id="speed/num-b">{{speed.b}}</span><em data-mosio-id="speed/unit-b">seconds</em></div>
+  </div>
+  <div class="state sa run" data-mosio-id="speed/run-a">Rendering</div><div class="state sa done" data-mosio-id="speed/done-a">Done</div><div class="pct sa" data-mosio-id="speed/pct-a">100%</div>
+  <div class="state sb run" data-mosio-id="speed/run-b">Rendering</div><div class="state sb done" data-mosio-id="speed/done-b">Done</div><div class="pct sb" data-mosio-id="speed/pct-b">100%</div>
+  <div class="mo q1"><svg viewBox="0 0 1920 1080"><path stroke-width="2"/></svg></div>
+  <div class="mo q2"><svg viewBox="0 0 1920 1080"><path/></svg></div>
+  <div class="mo r-a"><svg viewBox="0 0 1920 1080"><path/></svg></div>
+  <div class="mo r-b"><svg viewBox="0 0 1920 1080"><path/></svg></div>
+  <div class="panel" data-mosio-id="speed/panel">
+    <div class="ptitle" data-mosio-id="speed/chart-title">Seconds to render each scene</div>
+    <div class="leg" data-mosio-id="speed/legend"><i class="is-a"></i><b>Mosio</b><i class="is-b"></i><b>Hyperframes</b></div>
+    <div class="base"></div>
+{{speed.bars}}
+  </div>
+  <div class="foot" data-mosio-id="speed/foot">{{speed.foot}}</div>
+</div>

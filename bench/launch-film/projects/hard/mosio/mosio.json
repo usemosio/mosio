@@ -1,0 +1,39 @@
+{
+  "mosio": 1,
+  "name": "hard-case",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "seed": 1,
+  "background": "#0b1026",
+  "libraries": [
+    "gsap@3.15.1"
+  ],
+  "shared": [
+    "shared/fonts.css",
+    "shared/hard.css",
+    "shared/hard.js"
+  ],
+  "assets": [
+    "assets/fonts/Gabarito-500.ttf",
+    "assets/fonts/Gabarito-900.ttf"
+  ],
+  "scenes": [
+    {
+      "id": "hard",
+      "src": "scenes/01-hard.html",
+      "frames": 150
+    }
+  ],
+  "transitions": [],
+  "audio": [],
+  "output": {
+    "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "fast",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+    }
+  }
+}

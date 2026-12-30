@@ -1,0 +1,426 @@
+{
+  "mosio": 1,
+  "name": "launch-film",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "seed": 1,
+  "background": "#4f76f3",
+  "libraries": [
+    "gsap@3.15.1"
+  ],
+  "shared": [
+    "shared/fonts.css",
+    "shared/film.css",
+    "shared/film.js",
+    "shared/mosio-prims.js"
+  ],
+  "assets": [
+    "assets/fonts/Gabarito-500.ttf",
+    "assets/fonts/Gabarito-700.ttf",
+    "assets/fonts/Gabarito-900.ttf",
+    "assets/fonts/JetBrainsMono-500.ttf",
+    "assets/fonts/Inter-500.otf",
+    "assets/fonts/Inter-600.otf",
+    "assets/fonts/Fraunces-500.ttf",
+    "assets/audio/bed.flac",
+    "assets/audio/pop-small.flac",
+    "assets/audio/pop-round.flac",
+    "assets/audio/swish-flick.flac",
+    "assets/audio/whoosh-crisp.flac",
+    "assets/audio/impact-short.flac",
+    "assets/audio/whoosh-tight.flac",
+    "assets/audio/swish-soft.flac",
+    "assets/audio/ticks-counter.flac",
+    "assets/audio/confirm-pluck.flac",
+    "assets/audio/whoosh-short.flac",
+    "assets/audio/swish-blade.flac",
+    "assets/audio/typing-command.flac",
+    "assets/audio/click-thock.flac",
+    "assets/audio/swish-bright.flac",
+    "assets/audio/typing-note.flac",
+    "assets/audio/confirm-soft.flac",
+    "assets/audio/whoosh-big-swell.flac",
+    "assets/audio/impact-deep.flac",
+    "assets/audio/pop-plop.flac",
+    "assets/audio/typing-import.flac",
+    "assets/audio/whoosh-big-deep.flac",
+    "assets/audio/impact-punch.flac",
+    "assets/audio/chime-m3.flac"
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "src": "scenes/01-hook.html",
+      "frames": 195
+    },
+    {
+      "id": "speed",
+      "src": "scenes/02-speed.html",
+      "frames": 300
+    },
+    {
+      "id": "edit",
+      "src": "scenes/03-edit.html",
+      "frames": 300
+    },
+    {
+      "id": "agents",
+      "src": "scenes/04-agents.html",
+      "frames": 450
+    },
+    {
+      "id": "engine",
+      "src": "scenes/05-engine.html",
+      "frames": 330
+    },
+    {
+      "id": "outro",
+      "src": "scenes/06-outro.html",
+      "frames": 300
+    }
+  ],
+  "transitions": [
+    {
+      "from": "hook",
+      "to": "speed",
+      "kind": "crossfade",
+      "frames": 15
+    },
+    {
+      "from": "speed",
+      "to": "edit",
+      "kind": "crossfade",
+      "frames": 15
+    },
+    {
+      "from": "edit",
+      "to": "agents",
+      "kind": "crossfade",
+      "frames": 15
+    },
+    {
+      "from": "agents",
+      "to": "engine",
+      "kind": "crossfade",
+      "frames": 15
+    },
+    {
+      "from": "engine",
+      "to": "outro",
+      "kind": "crossfade",
+      "frames": 15
+    }
+  ],
+  "audio": [
+    {
+      "id": "music",
+      "src": "assets/audio/bed.flac",
+      "start_frame": 0,
+      "gain_db": -3
+    },
+    {
+      "id": "s00-pop-small",
+      "src": "assets/audio/pop-small.flac",
+      "start_frame": 8,
+      "gain_db": -14
+    },
+    {
+      "id": "s01-pop-round",
+      "src": "assets/audio/pop-round.flac",
+      "start_frame": 24,
+      "gain_db": -10
+    },
+    {
+      "id": "s02-swish-flick",
+      "src": "assets/audio/swish-flick.flac",
+      "start_frame": 40,
+      "gain_db": -10
+    },
+    {
+      "id": "s03-whoosh-crisp",
+      "src": "assets/audio/whoosh-crisp.flac",
+      "start_frame": 74,
+      "gain_db": -8
+    },
+    {
+      "id": "s04-impact-short",
+      "src": "assets/audio/impact-short.flac",
+      "start_frame": 120,
+      "gain_db": -8
+    },
+    {
+      "id": "s05-whoosh-tight",
+      "src": "assets/audio/whoosh-tight.flac",
+      "start_frame": 166,
+      "gain_db": -7
+    },
+    {
+      "id": "s06-swish-soft",
+      "src": "assets/audio/swish-soft.flac",
+      "start_frame": 194,
+      "gain_db": -13
+    },
+    {
+      "id": "s07-ticks-counter",
+      "src": "assets/audio/ticks-counter.flac",
+      "start_frame": 220,
+      "gain_db": -11
+    },
+    {
+      "id": "s08-confirm-pluck",
+      "src": "assets/audio/confirm-pluck.flac",
+      "start_frame": 318,
+      "gain_db": -8
+    },
+    {
+      "id": "s09-whoosh-short",
+      "src": "assets/audio/whoosh-short.flac",
+      "start_frame": 337,
+      "gain_db": -10
+    },
+    {
+      "id": "s10-pop-round",
+      "src": "assets/audio/pop-round.flac",
+      "start_frame": 318,
+      "gain_db": -6
+    },
+    {
+      "id": "s11-whoosh-tight",
+      "src": "assets/audio/whoosh-tight.flac",
+      "start_frame": 447,
+      "gain_db": -8
+    },
+    {
+      "id": "s12-swish-soft",
+      "src": "assets/audio/swish-soft.flac",
+      "start_frame": 486,
+      "gain_db": -12
+    },
+    {
+      "id": "s13-swish-blade",
+      "src": "assets/audio/swish-blade.flac",
+      "start_frame": 503,
+      "gain_db": -11
+    },
+    {
+      "id": "s14-pop-round",
+      "src": "assets/audio/pop-round.flac",
+      "start_frame": 524,
+      "gain_db": -9
+    },
+    {
+      "id": "s15-typing-command",
+      "src": "assets/audio/typing-command.flac",
+      "start_frame": 532,
+      "gain_db": -11
+    },
+    {
+      "id": "s16-click-thock",
+      "src": "assets/audio/click-thock.flac",
+      "start_frame": 569,
+      "gain_db": -4
+    },
+    {
+      "id": "s17-swish-bright",
+      "src": "assets/audio/swish-bright.flac",
+      "start_frame": 582,
+      "gain_db": -12
+    },
+    {
+      "id": "s18-confirm-pluck",
+      "src": "assets/audio/confirm-pluck.flac",
+      "start_frame": 669,
+      "gain_db": -9
+    },
+    {
+      "id": "s19-pop-round",
+      "src": "assets/audio/pop-round.flac",
+      "start_frame": 669,
+      "gain_db": -7
+    },
+    {
+      "id": "s20-whoosh-crisp",
+      "src": "assets/audio/whoosh-crisp.flac",
+      "start_frame": 731,
+      "gain_db": -7
+    },
+    {
+      "id": "s21-swish-flick",
+      "src": "assets/audio/swish-flick.flac",
+      "start_frame": 782,
+      "gain_db": -12
+    },
+    {
+      "id": "s22-typing-note",
+      "src": "assets/audio/typing-note.flac",
+      "start_frame": 796,
+      "gain_db": -11
+    },
+    {
+      "id": "s23-click-thock",
+      "src": "assets/audio/click-thock.flac",
+      "start_frame": 824,
+      "gain_db": -5
+    },
+    {
+      "id": "s24-pop-round",
+      "src": "assets/audio/pop-round.flac",
+      "start_frame": 834,
+      "gain_db": -9
+    },
+    {
+      "id": "s25-whoosh-short",
+      "src": "assets/audio/whoosh-short.flac",
+      "start_frame": 902,
+      "gain_db": -10
+    },
+    {
+      "id": "s26-impact-short",
+      "src": "assets/audio/impact-short.flac",
+      "start_frame": 915,
+      "gain_db": -10
+    },
+    {
+      "id": "s27-confirm-soft",
+      "src": "assets/audio/confirm-soft.flac",
+      "start_frame": 946,
+      "gain_db": -9
+    },
+    {
+      "id": "s28-swish-flick",
+      "src": "assets/audio/swish-flick.flac",
+      "start_frame": 980,
+      "gain_db": -11
+    },
+    {
+      "id": "s29-click-thock",
+      "src": "assets/audio/click-thock.flac",
+      "start_frame": 1049,
+      "gain_db": -4
+    },
+    {
+      "id": "s30-whoosh-short",
+      "src": "assets/audio/whoosh-short.flac",
+      "start_frame": 1071,
+      "gain_db": -8
+    },
+    {
+      "id": "s31-pop-small",
+      "src": "assets/audio/pop-small.flac",
+      "start_frame": 1092,
+      "gain_db": -12
+    },
+    {
+      "id": "s32-pop-small",
+      "src": "assets/audio/pop-small.flac",
+      "start_frame": 1099,
+      "gain_db": -11
+    },
+    {
+      "id": "s33-pop-small",
+      "src": "assets/audio/pop-small.flac",
+      "start_frame": 1112,
+      "gain_db": -10
+    },
+    {
+      "id": "s34-pop-round",
+      "src": "assets/audio/pop-round.flac",
+      "start_frame": 1124,
+      "gain_db": -7
+    },
+    {
+      "id": "s35-whoosh-tight",
+      "src": "assets/audio/whoosh-tight.flac",
+      "start_frame": 1167,
+      "gain_db": -7
+    },
+    {
+      "id": "s36-pop-small",
+      "src": "assets/audio/pop-small.flac",
+      "start_frame": 1210,
+      "gain_db": -12
+    },
+    {
+      "id": "s37-whoosh-big-swell",
+      "src": "assets/audio/whoosh-big-swell.flac",
+      "start_frame": 1298,
+      "gain_db": -8
+    },
+    {
+      "id": "s38-impact-deep",
+      "src": "assets/audio/impact-deep.flac",
+      "start_frame": 1319,
+      "gain_db": -3
+    },
+    {
+      "id": "s39-pop-plop",
+      "src": "assets/audio/pop-plop.flac",
+      "start_frame": 1379,
+      "gain_db": -6
+    },
+    {
+      "id": "s40-swish-bright",
+      "src": "assets/audio/swish-bright.flac",
+      "start_frame": 1379,
+      "gain_db": -9
+    },
+    {
+      "id": "s41-whoosh-tight",
+      "src": "assets/audio/whoosh-tight.flac",
+      "start_frame": 1483,
+      "gain_db": -7
+    },
+    {
+      "id": "s42-typing-import",
+      "src": "assets/audio/typing-import.flac",
+      "start_frame": 1526,
+      "gain_db": -11
+    },
+    {
+      "id": "s43-click-thock",
+      "src": "assets/audio/click-thock.flac",
+      "start_frame": 1566,
+      "gain_db": -6
+    },
+    {
+      "id": "s44-pop-round",
+      "src": "assets/audio/pop-round.flac",
+      "start_frame": 1584,
+      "gain_db": -9
+    },
+    {
+      "id": "s45-whoosh-big-deep",
+      "src": "assets/audio/whoosh-big-deep.flac",
+      "start_frame": 1643,
+      "gain_db": -5
+    },
+    {
+      "id": "s46-impact-punch",
+      "src": "assets/audio/impact-punch.flac",
+      "start_frame": 1680,
+      "gain_db": -1
+    },
+    {
+      "id": "s47-pop-small",
+      "src": "assets/audio/pop-small.flac",
+      "start_frame": 1712,
+      "gain_db": -13
+    },
+    {
+      "id": "s48-chime-m3",
+      "src": "assets/audio/chime-m3.flac",
+      "start_frame": 1710,
+      "gain_db": -15
+    }
+  ],
+  "output": {
+    "default": {
+      "codec": "h264",
+      "crf": 18,
+      "preset": "fast",
+      "pix_fmt": "yuv420p",
+      "gop_frames": 60
+    }
+  }
+}

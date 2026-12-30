@@ -1,0 +1,13 @@
+{
+  "name": "launch-film",
+  "width": 1920, "height": 1080, "fps": 30,
+  "transition_frames": 15,
+  "scenes": [
+    { "id": "hook",   "frames": 195, "background": "#4f76f3" },
+    { "id": "speed",  "frames": 300, "background": "#f6f8ff", "in": "crossfade" },
+    { "id": "edit",   "frames": 300, "background": "#111a3d", "in": "crossfade" },
+    { "id": "agents", "frames": 450, "background": "#e6edff", "in": "crossfade" },
+    { "id": "engine", "frames": 330, "background": "#111a3d", "in": "crossfade" },
+    { "id": "outro",  "frames": 300, "background": "#f6f8ff", "in": "crossfade" }
+  ]
+}

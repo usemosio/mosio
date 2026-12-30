@@ -1,0 +1,21 @@
+<div class="film s-edit" data-mosio-id="edit/stage">
+  <div class="big h" data-mosio-id="edit/line">Change one</div>
+  <div class="slot">
+    <div class="big old" data-mosio-id="edit/old">thing.</div>
+    <div class="strike" data-mosio-id="edit/strike"></div>
+    <div class="big new" data-mosio-id="edit/new">word.</div>
+  </div>
+  <div class="cmd mono" data-mosio-id="edit/cmd"><span class="p">$ </span><span class="ty">mosio render --engine chromium</span></div>
+  <div class="cmdnote" data-mosio-id="edit/cmdnote">The scene cache works with the Chromium engine.</div>
+  <div class="mo q1"><svg viewBox="0 0 1920 1080"><path stroke-width="2"/></svg></div>
+  <div class="tl" data-mosio-id="edit/timeline">
+{{edit.clips}}
+  </div>
+  <div class="end" data-mosio-id="edit/end">Only what changed is rendered again.</div>
+  <div class="re re-a" data-mosio-id="edit/time-a"><div class="who"><i class="is-a"></i><b data-mosio-id="edit/who-a">Mosio</b></div><div class="num"><span data-to="{{edit.a}}" data-mosio-id="edit/num-a">{{edit.a}}</span><em data-mosio-id="edit/unit-a">seconds</em></div></div>
+  <div class="re re-b" data-mosio-id="edit/time-b"><div class="who"><i class="is-b"></i><b data-mosio-id="edit/who-b">Hyperframes</b></div><div class="num"><span data-to="{{edit.b}}" data-mosio-id="edit/num-b">{{edit.b}}</span><em data-mosio-id="edit/unit-b">seconds</em></div></div>
+  <div class="mo z-bg" data-from="{{edit.z-bg}}"><svg viewBox="0 0 1920 1080"><path/></svg></div>
+  <div class="mo z-stage" data-from="{{edit.z-stage}}"><svg viewBox="0 0 1920 1080"><path/></svg></div>
+  <div class="mo z-notes" data-from="{{edit.z-notes}}"><svg viewBox="0 0 1920 1080"><path/></svg></div>
+  <div class="mo z-frame" data-from="{{edit.z-frame}}"><svg viewBox="0 0 1920 1080"><path/></svg></div>
+</div>

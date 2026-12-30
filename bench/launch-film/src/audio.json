@@ -1,0 +1,360 @@
+[
+ {
+  "id": "music",
+  "src": "bed.flac",
+  "frame": 0,
+  "gain_db": -3,
+  "seconds": 60
+ },
+ {
+  "id": "s00-pop-small",
+  "src": "pop-small.flac",
+  "frame": 8,
+  "gain_db": -14,
+  "seconds": 0.166667
+ },
+ {
+  "id": "s01-pop-round",
+  "src": "pop-round.flac",
+  "frame": 24,
+  "gain_db": -10,
+  "seconds": 0.2
+ },
+ {
+  "id": "s02-swish-flick",
+  "src": "swish-flick.flac",
+  "frame": 40,
+  "gain_db": -10,
+  "seconds": 0.366667
+ },
+ {
+  "id": "s03-whoosh-crisp",
+  "src": "whoosh-crisp.flac",
+  "frame": 74,
+  "gain_db": -8,
+  "seconds": 1.066667
+ },
+ {
+  "id": "s04-impact-short",
+  "src": "impact-short.flac",
+  "frame": 120,
+  "gain_db": -8,
+  "seconds": 0.7
+ },
+ {
+  "id": "s05-whoosh-tight",
+  "src": "whoosh-tight.flac",
+  "frame": 166,
+  "gain_db": -7,
+  "seconds": 0.566667
+ },
+ {
+  "id": "s06-swish-soft",
+  "src": "swish-soft.flac",
+  "frame": 194,
+  "gain_db": -13,
+  "seconds": 0.933333
+ },
+ {
+  "id": "s07-ticks-counter",
+  "src": "ticks-counter.flac",
+  "frame": 220,
+  "gain_db": -11,
+  "seconds": 3.466667
+ },
+ {
+  "id": "s08-confirm-pluck",
+  "src": "confirm-pluck.flac",
+  "frame": 318,
+  "gain_db": -8,
+  "seconds": 0.1
+ },
+ {
+  "id": "s09-whoosh-short",
+  "src": "whoosh-short.flac",
+  "frame": 337,
+  "gain_db": -10,
+  "seconds": 0.5
+ },
+ {
+  "id": "s10-pop-round",
+  "src": "pop-round.flac",
+  "frame": 220,
+  "gain_db": -6,
+  "seconds": 0.2,
+  "race": [
+   "full",
+   98
+  ]
+ },
+ {
+  "id": "s11-whoosh-tight",
+  "src": "whoosh-tight.flac",
+  "frame": 447,
+  "gain_db": -8,
+  "seconds": 0.566667
+ },
+ {
+  "id": "s12-swish-soft",
+  "src": "swish-soft.flac",
+  "frame": 486,
+  "gain_db": -12,
+  "seconds": 0.933333
+ },
+ {
+  "id": "s13-swish-blade",
+  "src": "swish-blade.flac",
+  "frame": 503,
+  "gain_db": -11,
+  "seconds": 0.4
+ },
+ {
+  "id": "s14-pop-round",
+  "src": "pop-round.flac",
+  "frame": 524,
+  "gain_db": -9,
+  "seconds": 0.2
+ },
+ {
+  "id": "s15-typing-command",
+  "src": "typing-command.flac",
+  "frame": 532,
+  "gain_db": -11,
+  "seconds": 1.4
+ },
+ {
+  "id": "s16-click-thock",
+  "src": "click-thock.flac",
+  "frame": 569,
+  "gain_db": -4,
+  "seconds": 0.166667
+ },
+ {
+  "id": "s17-swish-bright",
+  "src": "swish-bright.flac",
+  "frame": 582,
+  "gain_db": -12,
+  "seconds": 0.366667
+ },
+ {
+  "id": "s18-confirm-pluck",
+  "src": "confirm-pluck.flac",
+  "frame": 669,
+  "gain_db": -9,
+  "seconds": 0.1
+ },
+ {
+  "id": "s19-pop-round",
+  "src": "pop-round.flac",
+  "frame": 621,
+  "gain_db": -7,
+  "seconds": 0.2,
+  "race": [
+   "edit",
+   48
+  ]
+ },
+ {
+  "id": "s20-whoosh-crisp",
+  "src": "whoosh-crisp.flac",
+  "frame": 731,
+  "gain_db": -7,
+  "seconds": 1.066667
+ },
+ {
+  "id": "s21-swish-flick",
+  "src": "swish-flick.flac",
+  "frame": 782,
+  "gain_db": -12,
+  "seconds": 0.366667
+ },
+ {
+  "id": "s22-typing-note",
+  "src": "typing-note.flac",
+  "frame": 796,
+  "gain_db": -11,
+  "seconds": 1.1
+ },
+ {
+  "id": "s23-click-thock",
+  "src": "click-thock.flac",
+  "frame": 824,
+  "gain_db": -5,
+  "seconds": 0.166667
+ },
+ {
+  "id": "s24-pop-round",
+  "src": "pop-round.flac",
+  "frame": 834,
+  "gain_db": -9,
+  "seconds": 0.2
+ },
+ {
+  "id": "s25-whoosh-short",
+  "src": "whoosh-short.flac",
+  "frame": 902,
+  "gain_db": -10,
+  "seconds": 0.5
+ },
+ {
+  "id": "s26-impact-short",
+  "src": "impact-short.flac",
+  "frame": 915,
+  "gain_db": -10,
+  "seconds": 0.7
+ },
+ {
+  "id": "s27-confirm-soft",
+  "src": "confirm-soft.flac",
+  "frame": 946,
+  "gain_db": -9,
+  "seconds": 0.3
+ },
+ {
+  "id": "s28-swish-flick",
+  "src": "swish-flick.flac",
+  "frame": 980,
+  "gain_db": -11,
+  "seconds": 0.366667
+ },
+ {
+  "id": "s29-click-thock",
+  "src": "click-thock.flac",
+  "frame": 1049,
+  "gain_db": -4,
+  "seconds": 0.166667
+ },
+ {
+  "id": "s30-whoosh-short",
+  "src": "whoosh-short.flac",
+  "frame": 1071,
+  "gain_db": -8,
+  "seconds": 0.5
+ },
+ {
+  "id": "s31-pop-small",
+  "src": "pop-small.flac",
+  "frame": 1092,
+  "gain_db": -12,
+  "seconds": 0.166667
+ },
+ {
+  "id": "s32-pop-small",
+  "src": "pop-small.flac",
+  "frame": 1099,
+  "gain_db": -11,
+  "seconds": 0.166667
+ },
+ {
+  "id": "s33-pop-small",
+  "src": "pop-small.flac",
+  "frame": 1112,
+  "gain_db": -10,
+  "seconds": 0.166667
+ },
+ {
+  "id": "s34-pop-round",
+  "src": "pop-round.flac",
+  "frame": 1124,
+  "gain_db": -7,
+  "seconds": 0.2
+ },
+ {
+  "id": "s35-whoosh-tight",
+  "src": "whoosh-tight.flac",
+  "frame": 1167,
+  "gain_db": -7,
+  "seconds": 0.566667
+ },
+ {
+  "id": "s36-pop-small",
+  "src": "pop-small.flac",
+  "frame": 1210,
+  "gain_db": -12,
+  "seconds": 0.166667
+ },
+ {
+  "id": "s37-whoosh-big-swell",
+  "src": "whoosh-big-swell.flac",
+  "frame": 1298,
+  "gain_db": -8,
+  "seconds": 1.4
+ },
+ {
+  "id": "s38-impact-deep",
+  "src": "impact-deep.flac",
+  "frame": 1319,
+  "gain_db": -3,
+  "seconds": 1.366667
+ },
+ {
+  "id": "s39-pop-plop",
+  "src": "pop-plop.flac",
+  "frame": 1379,
+  "gain_db": -6,
+  "seconds": 0.333333
+ },
+ {
+  "id": "s40-swish-bright",
+  "src": "swish-bright.flac",
+  "frame": 1379,
+  "gain_db": -9,
+  "seconds": 0.366667
+ },
+ {
+  "id": "s41-whoosh-tight",
+  "src": "whoosh-tight.flac",
+  "frame": 1483,
+  "gain_db": -7,
+  "seconds": 0.566667
+ },
+ {
+  "id": "s42-typing-import",
+  "src": "typing-import.flac",
+  "frame": 1526,
+  "gain_db": -11,
+  "seconds": 1.6
+ },
+ {
+  "id": "s43-click-thock",
+  "src": "click-thock.flac",
+  "frame": 1566,
+  "gain_db": -6,
+  "seconds": 0.166667
+ },
+ {
+  "id": "s44-pop-round",
+  "src": "pop-round.flac",
+  "frame": 1584,
+  "gain_db": -9,
+  "seconds": 0.2
+ },
+ {
+  "id": "s45-whoosh-big-deep",
+  "src": "whoosh-big-deep.flac",
+  "frame": 1643,
+  "gain_db": -5,
+  "seconds": 2.066667
+ },
+ {
+  "id": "s46-impact-punch",
+  "src": "impact-punch.flac",
+  "frame": 1680,
+  "gain_db": -1,
+  "seconds": 2.866667
+ },
+ {
+  "id": "s47-pop-small",
+  "src": "pop-small.flac",
+  "frame": 1712,
+  "gain_db": -13,
+  "seconds": 0.166667
+ },
+ {
+  "id": "s48-chime-m3",
+  "src": "chime-m3.flac",
+  "frame": 1710,
+  "gain_db": -15,
+  "seconds": 3.6
+ }
+]

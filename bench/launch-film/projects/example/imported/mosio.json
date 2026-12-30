@@ -1,0 +1,50 @@
+{
+  "assets": [
+    ".hyperframes/history-id",
+    ".hyperframes/video-state.json",
+    ".hyperframes/video-state.json.bak",
+    "LICENSE",
+    "assets/figma-cursors.svg",
+    "assets/figma-logo-pieces.svg",
+    "assets/figma-logo-pills.svg",
+    "assets/fonts/Inter-400.otf",
+    "assets/fonts/Inter-500.otf",
+    "assets/fonts/Inter-600.otf",
+    "assets/fonts/Inter-800.otf",
+    "assets/fonts/OFL-Inter.txt",
+    "assets/js/gsap.min.js",
+    "compositions/scene1-logo-intro.html",
+    "compositions/scene2-4-canvas.html",
+    "compositions/scene5-logo-outro.html",
+    "registry-item.json"
+  ],
+  "audio": [],
+  "background": "#000000",
+  "description": "Imported from HyperFrames project /home/user/mosio/bench/launch-film/projects/example/hyperframes",
+  "fps": 30,
+  "height": 1080,
+  "libraries": [],
+  "mosio": 1,
+  "name": "hyperframes",
+  "scenes": [
+    {
+      "frames": 45,
+      "id": "scene-1",
+      "src": "scenes/01-scene-1.html"
+    },
+    {
+      "frames": 375,
+      "id": "scene-2-4",
+      "src": "scenes/02-scene-2-4.html"
+    },
+    {
+      "frames": 180,
+      "id": "scene-5",
+      "src": "scenes/03-scene-5.html"
+    }
+  ],
+  "seed": 1,
+  "shared": [],
+  "transitions": [],
+  "width": 1920
+}

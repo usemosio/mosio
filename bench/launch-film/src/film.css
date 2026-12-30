@@ -1,0 +1,228 @@
+/* The film's whole design, once. Both projects load this file unchanged. 1920x1080 stage, 30 fps, 120 bpm (15 frames a beat).
+   Yellow means one thing in this film: the part that changed. */
+:root {
+  --blue: #4a70f0; --blue-2: #6b8efb; --blue-3: #4266e6; --sky: #a9d4ff; --sky-2: #7fb8f8;
+  --ink: #111a3d; --ink-2: #1e2a5a; --slate: #566084; --paper: #f6f8ff; --ice: #e6edff; --line: #cfdaf6;
+  --change: #ffd76e; --white: #ffffff; --rival: #de7246;
+  --wash: linear-gradient(145deg, #6b8efb 0%, #4f76f3 52%, #4266e6 100%);
+  /* theme tokens the particle primitives read */
+  --bg: #111a3d; --text: #ffffff; --accent: #ffd76e; --main: #81d4ff; --brand: #5b80f8;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+.film { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; font-family: "Gabarito"; font-weight: 700; color: var(--ink); }
+.film .abs { position: absolute; }
+.film .mono { font-family: "JetBrains Mono"; font-weight: 500; letter-spacing: -0.01em; }
+.film .w { display: inline-block; white-space: nowrap; }
+.film .c { display: inline-block; white-space: pre; }
+/* a word that is also a mask: room above and below for tall letters and a small overshoot, without moving the line */
+.film .m.w { overflow: hidden; vertical-align: top; padding: 0.14em 0.08em 0.22em; margin: -0.14em -0.08em -0.22em; }
+/* a shape that changes: one path over the whole picture */
+.film .mo { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+.film .mo svg { width: 1920px; height: 1080px; }
+.film svg { display: block; overflow: visible; }
+.film .big { font-weight: 900; letter-spacing: -0.03em; line-height: 0.96; white-space: nowrap; }
+
+/* ---------- 1 hook ---------- */
+.s-hook { background: var(--wash); color: var(--white); }
+.s-hook .sheet { position: absolute; width: 1500px; height: 1540px; }
+.s-hook .sheet svg { width: 100%; height: 100%; }
+.s-hook .sheet-a { left: 900px; top: -560px; }
+.s-hook .sheet-b { left: 1240px; top: -60px; }
+.s-hook .one, .s-hook .two { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+.s-hook .tag { position: absolute; font-size: 52px; color: #e4edff; }
+.s-hook .tag-open { left: 140px; top: 128px; }
+.s-hook .tag-close { left: 1140px; top: 846px; }
+.s-hook .l1, .s-hook .l2 { letter-spacing: -0.018em; }
+.s-hook .l1 { position: absolute; left: 124px; top: 218px; font-size: 340px; }
+.s-hook .l2 { position: absolute; left: 124px; top: 540px; font-size: 340px; }
+.s-hook .n1 { position: absolute; left: 124px; top: 178px; font-size: 300px; }
+.s-hook .n2 { position: absolute; left: 632px; top: 178px; font-size: 300px; }
+.s-hook .n3 { position: absolute; left: 124px; top: 512px; font-size: 300px; }
+.s-hook .two i { position: absolute; top: 146px; width: 24px; height: 24px; border-radius: 50%; background: #b9c8f5; }
+.s-hook .own { position: absolute; left: 132px; top: 884px; font-size: 54px; font-weight: 500; white-space: nowrap; }
+
+/* ---------- 2 speed ---------- */
+.s-speed { background: var(--paper); }
+.s-speed .h { position: absolute; left: 120px; top: 100px; font-size: 112px; }
+.s-speed .sub { position: absolute; left: 126px; top: 232px; font-size: 40px; font-weight: 500; color: var(--slate); white-space: nowrap; }
+.s-speed .stat { position: absolute; left: 120px; width: 760px; }
+.s-speed .stat-a { top: 350px; }
+.s-speed .stat-b { top: 640px; }
+.s-speed .who { display: flex; align-items: center; gap: 18px; font-size: 40px; }
+.s-speed .who i, .s-speed .leg i { display: block; width: 28px; height: 28px; border-radius: 8px; }
+.s-speed .who small { font-size: 32px; font-weight: 500; color: var(--slate); }
+.s-speed .num { display: flex; align-items: baseline; font-size: 220px; font-weight: 900; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.s-speed .num em { font-style: normal; font-size: 72px; font-weight: 700; margin-left: 20px; letter-spacing: 0; color: var(--slate); }
+.s-speed .is-a { background: var(--blue); }
+.s-speed .is-b { background: var(--rival); }
+.s-speed .state, .s-speed .pct { position: absolute; top: 392px; font-size: 40px; line-height: 52px; font-weight: 700; white-space: nowrap; }
+.s-speed .state { left: 958px; color: var(--slate); }
+.s-speed .done { color: var(--ink); }
+.s-speed .pct { left: 1592px; width: 200px; text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+.s-speed .sb { top: 682px; }
+.s-speed .panel { position: absolute; left: 950px; top: 92px; width: 850px; height: 800px; }
+.s-speed .ptitle { position: absolute; left: 48px; top: 38px; font-size: 40px; white-space: nowrap; }
+.s-speed .leg { position: absolute; left: 48px; top: 100px; display: flex; align-items: center; gap: 14px; font-size: 30px; font-weight: 500; color: var(--slate); }
+.s-speed .leg i { width: 22px; height: 22px; border-radius: 6px; }
+.s-speed .leg b { font-weight: 500; margin-right: 26px; }
+.s-speed .base { position: absolute; left: 190px; top: 164px; width: 3px; height: 604px; background: var(--line); transform-origin: 50% 0; }
+.s-speed .bar { position: absolute; left: 193px; height: 38px; border-radius: 0 9px 9px 0; transform-origin: 0 50%; }
+.s-speed .val { position: absolute; height: 38px; line-height: 38px; font-size: 30px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.s-speed .cat { position: absolute; left: 48px; height: 78px; line-height: 78px; font-size: 34px; font-weight: 500; color: var(--slate); }
+.s-speed .foot { position: absolute; left: 126px; top: 956px; width: 1680px; font-size: 32px; font-weight: 500; color: var(--slate); white-space: nowrap; }
+
+/* ---------- 3 edit ---------- */
+.s-edit { background: var(--ink); color: var(--white); }
+.s-edit .h { position: absolute; left: 120px; top: 120px; font-size: 196px; }
+.s-edit .slot { position: absolute; left: 1148px; top: 120px; width: 700px; height: 220px; }
+.s-edit .slot .big { position: absolute; left: 0; top: 0; font-size: 196px; }
+.s-edit .new { color: var(--change); }
+.s-edit .strike { position: absolute; left: -10px; top: 112px; width: 520px; height: 18px; border-radius: 9px; background: var(--change); transform-origin: 0 50%; }
+.s-edit .cmd { position: absolute; left: 120px; top: 412px; height: 92px; padding: 0 36px; display: flex; align-items: center; border-radius: 24px; background: var(--ink-2); font-size: 40px; color: var(--white); white-space: pre; }
+.s-edit .cmd .p { color: var(--sky-2); }
+.s-edit .cmdnote { position: absolute; left: 1080px; top: 437px; font-size: 32px; font-weight: 500; color: #a9b9ea; white-space: nowrap; }
+/* the scene lane of Mosio Studio, close up */
+.s-edit .tl { position: absolute; left: 120px; top: 552px; width: 1680px; height: 316px; border: 2px solid transparent; }
+.s-edit .rul { position: absolute; top: 18px; font-size: 22px; color: #8b8f9b; }
+.s-edit .clip { position: absolute; top: 60px; height: 184px; border-radius: 14px; background: #131c36; }
+.s-edit .inn { position: absolute; left: 0; top: 0; width: 100%; height: 184px; border-radius: 14px; overflow: hidden; }
+.s-edit .inn .name { position: absolute; left: 18px; top: 6px; font-family: "Inter"; font-weight: 600; font-size: 24px; line-height: 32px; color: #fafafa; }
+.s-edit .art { position: absolute; left: 0; top: 43px; width: 100%; height: 141px; }
+.s-edit .ring { position: absolute; left: -7px; top: -7px; right: -7px; bottom: -7px; border-radius: 20px; border: 6px solid var(--change); }
+.s-edit .sweep { position: absolute; left: 0; top: 43px; width: 100%; height: 141px; background: var(--change); transform-origin: 100% 50%; }
+.s-edit .st { position: absolute; left: 4px; top: 200px; display: flex; align-items: center; gap: 10px; font-size: 30px; font-weight: 500; white-space: nowrap; }
+.s-edit .st svg { width: 26px; height: 26px; }
+.s-edit .reused { color: #a9b9ea; }
+.s-edit .again { color: var(--change); }
+.s-edit .joint { position: absolute; top: 141px; width: 22px; height: 22px; }
+.s-edit .joint u, .s-edit .joint b { position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 5px; background: #4a4a55; transform: rotate(45deg); }
+.s-edit .joint div { position: absolute; left: 0; top: 0; width: 22px; height: 22px; }
+.s-edit .joint b { background: var(--change); }
+.s-edit .end { position: absolute; left: 120px; top: 890px; width: 800px; font-size: 64px; line-height: 1.12; }
+.s-edit .re { position: absolute; top: 886px; width: 420px; height: 150px; }
+.s-edit .re-a { left: 960px; }
+.s-edit .re-b { left: 1390px; }
+.s-edit .re .who { display: flex; align-items: center; gap: 14px; font-size: 34px; line-height: 44px; font-weight: 700; color: #c4d1ff; }
+.s-edit .re i { display: block; width: 24px; height: 24px; border-radius: 7px; }
+.s-edit .is-a { background: #7f9dff; }
+.s-edit .is-b { background: var(--rival); }
+.s-edit .re .num { display: flex; align-items: baseline; font-size: 104px; font-weight: 900; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.s-edit .re em { font-style: normal; font-size: 42px; font-weight: 700; margin-left: 14px; letter-spacing: 0; color: #a9b9ea; }
+.art i, .art b, .art u { position: absolute; display: block; border-radius: 5px; }
+
+/* ---------- 4 agents: pieces of Mosio Studio, close up, in Studio's own colours and type ---------- */
+.s-agents { background: var(--ice); }
+.s-agents .card { position: absolute; border-radius: 32px; background: #101116; color: #fafafa; font-family: "Inter"; font-weight: 500; box-shadow: 0 26px 70px rgba(38, 58, 130, 0.22); }
+.s-agents .card b { font-weight: 600; }
+.s-agents .stage { left: 110px; top: 64px; width: 1100px; height: 752px; }
+.s-agents .notes { left: 1250px; top: 64px; width: 560px; height: 452px; }
+.s-agents .vers { left: 1250px; top: 548px; width: 560px; height: 268px; }
+.s-agents .tb { position: absolute; left: 34px; top: 0; width: 1032px; height: 78px; display: flex; align-items: center; font-size: 30px; white-space: nowrap; }
+.s-agents .tb svg { width: 140px; height: 42px; }
+.s-agents .sep { display: block; width: 2px; height: 34px; margin: 0 24px 0 26px; background: #35353c; }
+.s-agents .chip { position: absolute; right: 0; top: 14px; width: 96px; height: 50px; border-radius: 25px; background: #1d1d22; border: 2px solid #35353c; font-size: 28px; font-weight: 600; }
+.s-agents .chip .v { position: absolute; left: 0; top: 0; width: 92px; height: 46px; line-height: 46px; text-align: center; }
+.s-agents .chip .v2 { color: #63d99b; }
+.s-agents .frame { position: absolute; left: 32px; top: 78px; width: 1036px; height: 583px; border-radius: 16px; overflow: hidden; background: var(--blue); color: var(--white); font-family: "Gabarito"; }
+.s-agents .fsheet { position: absolute; left: 620px; top: -120px; width: 570px; height: 585px; }
+.s-agents .fsheet svg { width: 570px; height: 585px; }
+.s-agents .ftitle-in { position: absolute; left: 66px; top: 236px; width: 900px; height: 114px; }
+.s-agents .ftitle { position: absolute; left: 0; top: 0; font-size: 118px; transform-origin: 0 50%; }
+.s-agents .mark { position: absolute; left: 46px; top: 240px; width: 414px; height: 106px; }
+.s-agents .mark svg { width: 414px; height: 106px; }
+.s-agents .lane { position: absolute; left: 32px; top: 684px; width: 1036px; height: 46px; }
+.s-agents .cl { position: absolute; top: 0; height: 46px; line-height: 43px; padding-left: 16px; border-radius: 10px; background: #131c36; border: 2px solid #26345f; font-size: 24px; color: #c9d3f3; }
+.s-agents .cl.on { background: #2b417f; border-color: #6f8fff; color: #ffffff; }
+.s-agents .pin { position: absolute; left: 34px; top: -30px; width: 40px; height: 40px; border-radius: 50% 50% 50% 6px; background: var(--change); border: 4px solid #101116; }
+.s-agents .serif { position: absolute; left: 34px; top: 24px; font-family: "Fraunces"; font-weight: 500; font-size: 40px; line-height: 48px; }
+.s-agents .note { position: absolute; left: 34px; top: 92px; width: 492px; height: 100px; }
+.s-agents .reply { top: 218px; }
+.s-agents .av { position: absolute; left: 0; top: 4px; width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 28px; }
+.s-agents .you { background: #3a2d5c; color: #cdb6ff; }
+.s-agents .ai { background: #1b2a57; }
+.s-agents .ai svg { width: 34px; height: 35px; }
+.s-agents .who { position: absolute; left: 76px; top: 0; display: flex; align-items: baseline; gap: 16px; font-size: 28px; line-height: 38px; white-space: nowrap; }
+.s-agents .who .mono { font-size: 25px; color: #8aa4ff; }
+.s-agents .ok { font-size: 26px; font-weight: 600; color: #63d99b; }
+.s-agents .say { position: absolute; left: 76px; top: 42px; font-size: 32px; line-height: 42px; white-space: nowrap; }
+.s-agents .box { position: absolute; left: 28px; top: 348px; width: 504px; height: 76px; border-radius: 20px; background: #1a1a1f; border: 2px solid #35353c; font-size: 29px; }
+.s-agents .ph, .s-agents .ty { position: absolute; left: 22px; top: 0; height: 72px; line-height: 72px; white-space: pre; }
+.s-agents .ph { color: #8b8f9b; }
+.s-agents .send { position: absolute; right: 12px; top: 10px; width: 52px; height: 52px; border-radius: 50%; background: #2f6bff; display: flex; align-items: center; justify-content: center; }
+.s-agents .send svg { width: 28px; height: 28px; }
+.s-agents .row { position: absolute; left: 28px; width: 504px; height: 74px; border-radius: 18px; border: 2px solid #35353c; background: #1a1a1f; font-size: 28px; line-height: 70px; white-space: nowrap; }
+.s-agents .r2 { top: 86px; border-color: #3d7a5a; }
+.s-agents .r1 { top: 172px; }
+.s-agents .row b { position: absolute; left: 22px; top: 0; }
+.s-agents .row span { position: absolute; left: 76px; top: 0; color: #d6d8df; }
+.s-agents .row em { position: absolute; right: 24px; top: 0; font-style: normal; color: #63d99b; }
+.s-agents .undo { position: absolute; right: 10px; top: 9px; height: 52px; line-height: 52px; padding: 0 20px 0 16px; border-radius: 26px; background: #293553; color: #a9bcff; display: flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 600; }
+.s-agents .undo svg { width: 26px; height: 26px; }
+.s-agents .undo span { position: static; color: #a9bcff; }
+.s-agents .graph { left: 110px; top: 64px; width: 1700px; height: 752px; }
+.s-agents .graph .serif { left: 60px; top: 40px; font-size: 54px; line-height: 64px; }
+.s-agents .exp { position: absolute; right: 60px; top: 46px; height: 54px; line-height: 50px; padding: 0 24px; border-radius: 27px; border: 2px solid #4a4c57; font-size: 28px; color: #b9bcc8; }
+.s-agents .wire, .s-agents .wire svg { position: absolute; left: 0; top: 0; width: 1700px; height: 752px; }
+.s-agents .tag-main, .s-agents .tag-take { position: absolute; height: 60px; line-height: 60px; padding: 0 22px; border-radius: 16px; font-size: 34px; white-space: nowrap; }
+.s-agents .tag-main { left: 60px; top: 410px; background: #22336e; color: #c4d1ff; }
+.s-agents .tag-take { left: 1141px; top: 126px; background: #453a1c; color: #ffe39a; }
+.s-agents .nd { position: absolute; display: block; width: 44px; height: 44px; border-radius: 50%; background: #8fa8ff; }
+.s-agents .nd-t { background: #ffd76e; }
+.s-agents .nd-m { width: 68px; height: 68px; background: #2251ff; }
+.s-agents .lb { position: absolute; top: 492px; width: 300px; text-align: center; font-size: 34px; line-height: 44px; white-space: nowrap; }
+.s-agents .lb b { margin-right: 14px; }
+.s-agents .lb span { color: #c9ccd6; }
+.s-agents .cmd { position: absolute; left: 60px; top: 624px; height: 80px; line-height: 80px; padding: 0 32px; border-radius: 20px; background: #1d1e26; font-size: 38px; color: #ffffff; white-space: pre; }
+.s-agents .cmd i { font-style: normal; color: #81d4ff; }
+.s-agents .cap { position: absolute; left: 0; top: 890px; width: 1920px; text-align: center; font-size: 88px; font-weight: 900; letter-spacing: -0.02em; line-height: 1; white-space: nowrap; }
+.s-agents .cap .w { margin: 0 0.02em; }
+
+/* ---------- 5 engine ---------- */
+.s-engine { background: var(--ink); color: var(--white); }
+.s-engine .mp-fx, .s-engine .fx { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: block; }
+.s-engine .glow { position: absolute; left: 700px; top: -100px; width: 1280px; height: 1280px; border-radius: 50%; background: radial-gradient(closest-side, #3a56c4 0%, #22326f 45%, rgba(17, 26, 61, 0) 100%); }
+.s-engine .demo { position: absolute; left: 850px; top: 190px; width: 950px; height: 700px; border-radius: 36px; background: #151f4a; border: 3px solid #33447f; }
+.s-engine .ln { position: absolute; display: block; border-radius: 12px; background: #31417f; }
+.s-engine .kept { position: absolute; top: 540px; width: 270px; height: 112px; border-radius: 22px; background: #22306a; display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 38px; font-weight: 500; color: #a9b9ea; }
+.s-engine .kept svg { width: 30px; height: 30px; }
+.s-engine .k1 { left: 48px; }
+.s-engine .k2 { left: 337px; }
+.s-engine .k3 { left: 626px; }
+.s-engine .mover { position: absolute; left: 923px; top: 383px; width: 273.6px; height: 280.8px; }
+.s-engine .half { position: absolute; left: 0; top: 0; width: 273.6px; height: 280.8px; }
+.s-engine .half svg { width: 273.6px; height: 280.8px; }
+.s-engine .rect { position: absolute; left: -16px; top: -14px; width: 302px; height: 305px; border: 6px solid var(--change); border-radius: 10px; }
+.s-engine .lab { position: absolute; left: -16px; top: -64px; height: 50px; line-height: 48px; padding: 0 20px; border-radius: 10px 10px 0 0; background: var(--change); color: var(--ink); font-size: 34px; }
+.s-engine .say-1 { position: absolute; left: 0; top: 0; width: 840px; height: 1080px; }
+.s-engine .a1, .s-engine .a2, .s-engine .a3 { position: absolute; left: 118px; font-size: 156px; }
+.s-engine .a1 { top: 236px; }
+.s-engine .a2 { top: 388px; }
+.s-engine .a3 { top: 540px; }
+.s-engine .t1 { position: absolute; left: 120px; top: 350px; font-size: 168px; }
+.s-engine .t2 { position: absolute; left: 120px; top: 512px; font-size: 168px; }
+.s-engine .t3 { position: absolute; left: 128px; top: 728px; font-size: 40px; line-height: 1.3; font-weight: 500; color: #b9c8f5; }
+.s-engine .say-1 .t3 { width: 620px; }
+
+/* ---------- 6 outro ---------- */
+.s-outro { background: var(--paper); }
+.s-outro .h { position: absolute; left: 120px; top: 116px; font-size: 176px; }
+.s-outro .term { position: absolute; left: 120px; top: 356px; width: 1680px; height: 132px; color: var(--white); display: flex; align-items: center; padding: 0 48px; font-size: 46px; white-space: pre; }
+.s-outro .term .p { color: var(--sky-2); }
+.s-outro .file { position: absolute; top: 580px; height: 330px; }
+.s-outro .file-a { left: 120px; width: 620px; }
+.s-outro .file-b { left: 1000px; width: 800px; }
+.s-outro .ft { position: absolute; left: 42px; top: 34px; font-size: 38px; }
+.s-outro .fl { position: absolute; left: 42px; display: flex; align-items: center; gap: 18px; font-size: 38px; color: var(--slate); white-space: nowrap; }
+.s-outro .fl svg { width: 38px; height: 38px; }
+.s-outro .imp { position: absolute; left: 126px; top: 958px; font-size: 32px; font-weight: 500; color: var(--slate); white-space: nowrap; }
+.s-outro .arrow { position: absolute; left: 790px; top: 710px; width: 160px; height: 70px; }
+.s-outro .panel, .s-outro .tint { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; color: var(--white); }
+.s-outro .panel { background: var(--blue); }
+.s-outro .tint { background: var(--wash); }
+.s-outro .sheets { position: absolute; left: 0; top: 0; width: 1140px; height: 342px; }
+.s-outro .logo { position: absolute; left: 422px; top: 270px; width: 1140px; height: 342px; }
+.s-outro .lg { position: absolute; left: 0; top: 0; width: 1140px; height: 342px; }
+.s-outro .lg svg { width: 1140px; height: 342px; }
+.s-outro .tagl { position: absolute; left: 0; top: 676px; width: 1920px; text-align: center; font-size: 84px; }
+.s-outro .npm { position: absolute; left: 610px; top: 818px; width: 700px; height: 92px; border-radius: 46px; background: var(--white); color: var(--blue); display: flex; align-items: center; justify-content: center; font-size: 40px; }
+.s-outro .fine { position: absolute; left: 0; top: 950px; width: 1920px; text-align: center; font-size: 34px; font-weight: 500; color: #eef3ff; }

@@ -1,0 +1,16 @@
+{
+  "placeholder": true,
+  "verA": "0.2.1", "verB": "0.10.82",
+  "a": "88.8", "b": "88.8",
+  "scenes": [
+    { "cat": "Title",  "a": "8.8", "b": "8.8" },
+    { "cat": "Speed",  "a": "8.8", "b": "8.8" },
+    { "cat": "Edit",   "a": "8.8", "b": "8.8" },
+    { "cat": "Agents", "a": "8.8", "b": "8.8" },
+    { "cat": "Engine", "a": "8.8", "b": "8.8" },
+    { "cat": "Outro",  "a": "8.8", "b": "8.8" }
+  ],
+  "edit": { "a": "88.8", "b": "88.8" },
+  "sub": "Full render: 1,800 frames, 1920 × 1080",
+  "foot": "Placeholder numbers. The final cut shows the medians from results.json."
+}

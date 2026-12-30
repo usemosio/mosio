@@ -1,0 +1,11 @@
+/* The hard case: 5 s in which every pixel is under an animated blur. Not part of the film. */
+.hard, .hard * { box-sizing: border-box; margin: 0; }
+.hard { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0b1026; color: #ffffff; font-family: "Gabarito"; }
+.hard .cloud { position: absolute; left: -200px; top: -200px; width: 2320px; height: 1480px; }
+.hard .cloud i { position: absolute; display: block; border-radius: 50%; }
+.hard .a { left: 180px; top: 160px; width: 1000px; height: 1000px; background: #2251ff; }
+.hard .b { left: 980px; top: 60px; width: 900px; height: 900px; background: #81d4ff; }
+.hard .c { left: 760px; top: 640px; width: 760px; height: 760px; background: #ffd23f; }
+.hard .panel { position: absolute; left: 410px; top: 330px; width: 1100px; height: 420px; border-radius: 48px; border: 2px solid rgba(255, 255, 255, 0.5); background: rgba(11, 16, 38, 0.28); backdrop-filter: blur(28px); }
+.hard .t { position: absolute; left: 80px; top: 104px; font-size: 132px; font-weight: 900; line-height: 1; white-space: nowrap; }
+.hard .s { position: absolute; left: 84px; top: 268px; font-size: 48px; font-weight: 500; white-space: nowrap; }

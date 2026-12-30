@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>launch-film</title>
+    <script src="assets/js/gsap.min.js"></script>
+    <script src="assets/js/mosio-prims.js"></script>
+    <script src="assets/js/film.js"></script>
+    <script src="assets/js/hf-host.js"></script>
+    <link rel="stylesheet" href="assets/film.css" />
+    <style>
+@font-face { font-family: "Gabarito"; font-weight: 500; font-style: normal; font-display: block; src: url("assets/fonts/Gabarito-500.ttf") format("truetype"); }
+@font-face { font-family: "Gabarito"; font-weight: 700; font-style: normal; font-display: block; src: url("assets/fonts/Gabarito-700.ttf") format("truetype"); }
+@font-face { font-family: "Gabarito"; font-weight: 900; font-style: normal; font-display: block; src: url("assets/fonts/Gabarito-900.ttf") format("truetype"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 500; font-style: normal; font-display: block; src: url("assets/fonts/JetBrainsMono-500.ttf") format("truetype"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-style: normal; font-display: block; src: url("assets/fonts/Inter-500.otf") format("opentype"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-style: normal; font-display: block; src: url("assets/fonts/Inter-600.otf") format("opentype"); }
+@font-face { font-family: "Fraunces"; font-weight: 500; font-style: normal; font-display: block; src: url("assets/fonts/Fraunces-500.ttf") format("truetype"); }
+      html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #4f76f3; }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+      .host { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="60" data-width="1920" data-height="1080">
+      <div id="hook" class="host" data-composition-id="hook" data-composition-src="compositions/hook.html" data-start="0" data-duration="6.5" data-track-index="1" data-width="1920" data-height="1080"></div>
+      <div id="speed" class="host" data-composition-id="speed" data-composition-src="compositions/speed.html" data-start="6" data-duration="10" data-track-index="2" data-width="1920" data-height="1080"></div>
+      <div id="edit" class="host" data-composition-id="edit" data-composition-src="compositions/edit.html" data-start="15.5" data-duration="10" data-track-index="1" data-width="1920" data-height="1080"></div>
+      <div id="agents" class="host" data-composition-id="agents" data-composition-src="compositions/agents.html" data-start="25" data-duration="15" data-track-index="2" data-width="1920" data-height="1080"></div>
+      <div id="engine" class="host" data-composition-id="engine" data-composition-src="compositions/engine.html" data-start="39.5" data-duration="11" data-track-index="1" data-width="1920" data-height="1080"></div>
+      <div id="outro" class="host" data-composition-id="outro" data-composition-src="compositions/outro.html" data-start="50" data-duration="10" data-track-index="2" data-width="1920" data-height="1080"></div>
+      <audio id="music" class="clip" data-start="0" data-duration="60" data-track-index="10" data-volume="0.7079" src="assets/audio/bed.flac"></audio>
+      <audio id="s00-pop-small" class="clip" data-start="0.266667" data-duration="0.166667" data-track-index="11" data-volume="0.1995" src="assets/audio/pop-small.flac"></audio>
+      <audio id="s01-pop-round" class="clip" data-start="0.8" data-duration="0.2" data-track-index="12" data-volume="0.3162" src="assets/audio/pop-round.flac"></audio>
+      <audio id="s02-swish-flick" class="clip" data-start="1.333333" data-duration="0.366667" data-track-index="13" data-volume="0.3162" src="assets/audio/swish-flick.flac"></audio>
+      <audio id="s03-whoosh-crisp" class="clip" data-start="2.466667" data-duration="1.066667" data-track-index="14" data-volume="0.3981" src="assets/audio/whoosh-crisp.flac"></audio>
+      <audio id="s04-impact-short" class="clip" data-start="4" data-duration="0.7" data-track-index="15" data-volume="0.3981" src="assets/audio/impact-short.flac"></audio>
+      <audio id="s05-whoosh-tight" class="clip" data-start="5.533333" data-duration="0.566667" data-track-index="16" data-volume="0.4467" src="assets/audio/whoosh-tight.flac"></audio>
+      <audio id="s06-swish-soft" class="clip" data-start="6.466667" data-duration="0.933333" data-track-index="17" data-volume="0.2239" src="assets/audio/swish-soft.flac"></audio>
+      <audio id="s07-ticks-counter" class="clip" data-start="7.333333" data-duration="3.466667" data-track-index="18" data-volume="0.2818" src="assets/audio/ticks-counter.flac"></audio>
+      <audio id="s08-confirm-pluck" class="clip" data-start="10.6" data-duration="0.1" data-track-index="19" data-volume="0.3981" src="assets/audio/confirm-pluck.flac"></audio>
+      <audio id="s09-whoosh-short" class="clip" data-start="11.233333" data-duration="0.5" data-track-index="20" data-volume="0.3162" src="assets/audio/whoosh-short.flac"></audio>
+      <audio id="s10-pop-round" class="clip" data-start="10.6" data-duration="0.2" data-track-index="21" data-volume="0.5012" src="assets/audio/pop-round.flac"></audio>
+      <audio id="s11-whoosh-tight" class="clip" data-start="14.9" data-duration="0.566667" data-track-index="22" data-volume="0.3981" src="assets/audio/whoosh-tight.flac"></audio>
+      <audio id="s12-swish-soft" class="clip" data-start="16.2" data-duration="0.933333" data-track-index="23" data-volume="0.2512" src="assets/audio/swish-soft.flac"></audio>
+      <audio id="s13-swish-blade" class="clip" data-start="16.766667" data-duration="0.4" data-track-index="24" data-volume="0.2818" src="assets/audio/swish-blade.flac"></audio>
+      <audio id="s14-pop-round" class="clip" data-start="17.466667" data-duration="0.2" data-track-index="25" data-volume="0.3548" src="assets/audio/pop-round.flac"></audio>
+      <audio id="s15-typing-command" class="clip" data-start="17.733333" data-duration="1.4" data-track-index="26" data-volume="0.2818" src="assets/audio/typing-command.flac"></audio>
+      <audio id="s16-click-thock" class="clip" data-start="18.966667" data-duration="0.166667" data-track-index="27" data-volume="0.6310" src="assets/audio/click-thock.flac"></audio>
+      <audio id="s17-swish-bright" class="clip" data-start="19.4" data-duration="0.366667" data-track-index="28" data-volume="0.2512" src="assets/audio/swish-bright.flac"></audio>
+      <audio id="s18-confirm-pluck" class="clip" data-start="22.3" data-duration="0.1" data-track-index="29" data-volume="0.3548" src="assets/audio/confirm-pluck.flac"></audio>
+      <audio id="s19-pop-round" class="clip" data-start="22.3" data-duration="0.2" data-track-index="30" data-volume="0.4467" src="assets/audio/pop-round.flac"></audio>
+      <audio id="s20-whoosh-crisp" class="clip" data-start="24.366667" data-duration="1.066667" data-track-index="31" data-volume="0.4467" src="assets/audio/whoosh-crisp.flac"></audio>
+      <audio id="s21-swish-flick" class="clip" data-start="26.066667" data-duration="0.366667" data-track-index="32" data-volume="0.2512" src="assets/audio/swish-flick.flac"></audio>
+      <audio id="s22-typing-note" class="clip" data-start="26.533333" data-duration="1.1" data-track-index="33" data-volume="0.2818" src="assets/audio/typing-note.flac"></audio>
+      <audio id="s23-click-thock" class="clip" data-start="27.466667" data-duration="0.166667" data-track-index="34" data-volume="0.5623" src="assets/audio/click-thock.flac"></audio>
+      <audio id="s24-pop-round" class="clip" data-start="27.8" data-duration="0.2" data-track-index="35" data-volume="0.3548" src="assets/audio/pop-round.flac"></audio>
+      <audio id="s25-whoosh-short" class="clip" data-start="30.066667" data-duration="0.5" data-track-index="36" data-volume="0.3162" src="assets/audio/whoosh-short.flac"></audio>
+      <audio id="s26-impact-short" class="clip" data-start="30.5" data-duration="0.7" data-track-index="37" data-volume="0.3162" src="assets/audio/impact-short.flac"></audio>
+      <audio id="s27-confirm-soft" class="clip" data-start="31.533333" data-duration="0.3" data-track-index="38" data-volume="0.3548" src="assets/audio/confirm-soft.flac"></audio>
+      <audio id="s28-swish-flick" class="clip" data-start="32.666667" data-duration="0.366667" data-track-index="39" data-volume="0.2818" src="assets/audio/swish-flick.flac"></audio>
+      <audio id="s29-click-thock" class="clip" data-start="34.966667" data-duration="0.166667" data-track-index="40" data-volume="0.6310" src="assets/audio/click-thock.flac"></audio>
+      <audio id="s30-whoosh-short" class="clip" data-start="35.7" data-duration="0.5" data-track-index="41" data-volume="0.3981" src="assets/audio/whoosh-short.flac"></audio>
+      <audio id="s31-pop-small" class="clip" data-start="36.4" data-duration="0.166667" data-track-index="42" data-volume="0.2512" src="assets/audio/pop-small.flac"></audio>
+      <audio id="s32-pop-small" class="clip" data-start="36.633333" data-duration="0.166667" data-track-index="43" data-volume="0.2818" src="assets/audio/pop-small.flac"></audio>
+      <audio id="s33-pop-small" class="clip" data-start="37.066667" data-duration="0.166667" data-track-index="44" data-volume="0.3162" src="assets/audio/pop-small.flac"></audio>
+      <audio id="s34-pop-round" class="clip" data-start="37.466667" data-duration="0.2" data-track-index="45" data-volume="0.4467" src="assets/audio/pop-round.flac"></audio>
+      <audio id="s35-whoosh-tight" class="clip" data-start="38.9" data-duration="0.566667" data-track-index="46" data-volume="0.4467" src="assets/audio/whoosh-tight.flac"></audio>
+      <audio id="s36-pop-small" class="clip" data-start="40.333333" data-duration="0.166667" data-track-index="47" data-volume="0.2512" src="assets/audio/pop-small.flac"></audio>
+      <audio id="s37-whoosh-big-swell" class="clip" data-start="43.266667" data-duration="1.4" data-track-index="48" data-volume="0.3981" src="assets/audio/whoosh-big-swell.flac"></audio>
+      <audio id="s38-impact-deep" class="clip" data-start="43.966667" data-duration="1.366667" data-track-index="49" data-volume="0.7079" src="assets/audio/impact-deep.flac"></audio>
+      <audio id="s39-pop-plop" class="clip" data-start="45.966667" data-duration="0.333333" data-track-index="50" data-volume="0.5012" src="assets/audio/pop-plop.flac"></audio>
+      <audio id="s40-swish-bright" class="clip" data-start="45.966667" data-duration="0.366667" data-track-index="51" data-volume="0.3548" src="assets/audio/swish-bright.flac"></audio>
+      <audio id="s41-whoosh-tight" class="clip" data-start="49.433333" data-duration="0.566667" data-track-index="52" data-volume="0.4467" src="assets/audio/whoosh-tight.flac"></audio>
+      <audio id="s42-typing-import" class="clip" data-start="50.866667" data-duration="1.6" data-track-index="53" data-volume="0.2818" src="assets/audio/typing-import.flac"></audio>
+      <audio id="s43-click-thock" class="clip" data-start="52.2" data-duration="0.166667" data-track-index="54" data-volume="0.5012" src="assets/audio/click-thock.flac"></audio>
+      <audio id="s44-pop-round" class="clip" data-start="52.8" data-duration="0.2" data-track-index="55" data-volume="0.3548" src="assets/audio/pop-round.flac"></audio>
+      <audio id="s45-whoosh-big-deep" class="clip" data-start="54.766667" data-duration="2.066667" data-track-index="56" data-volume="0.5623" src="assets/audio/whoosh-big-deep.flac"></audio>
+      <audio id="s46-impact-punch" class="clip" data-start="56" data-duration="2.866667" data-track-index="57" data-volume="0.8913" src="assets/audio/impact-punch.flac"></audio>
+      <audio id="s47-pop-small" class="clip" data-start="57.066667" data-duration="0.166667" data-track-index="58" data-volume="0.2239" src="assets/audio/pop-small.flac"></audio>
+      <audio id="s48-chime-m3" class="clip" data-start="57" data-duration="3.6" data-track-index="59" data-volume="0.1778" src="assets/audio/chime-m3.flac"></audio>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#speed", { opacity: 0 }, { opacity: 1, duration: 16 / 30, ease: "none", immediateRender: false }, 6 - 1 / 30);
+      tl.fromTo("#edit", { opacity: 0 }, { opacity: 1, duration: 16 / 30, ease: "none", immediateRender: false }, 15.5 - 1 / 30);
+      tl.fromTo("#agents", { opacity: 0 }, { opacity: 1, duration: 16 / 30, ease: "none", immediateRender: false }, 25 - 1 / 30);
+      tl.fromTo("#engine", { opacity: 0 }, { opacity: 1, duration: 16 / 30, ease: "none", immediateRender: false }, 39.5 - 1 / 30);
+      tl.fromTo("#outro", { opacity: 0 }, { opacity: 1, duration: 16 / 30, ease: "none", immediateRender: false }, 50 - 1 / 30);
+      tl.to({}, { duration: 60 }, 0);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>
