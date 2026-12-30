@@ -14,6 +14,9 @@ use std::sync::Arc;
 use std::time::Instant;
 use style::properties::{PropertyDeclarationId, PropertyId};
 
+#[path = "markup.rs"]
+mod markup;
+
 pub(crate) struct State { pub(crate) queries: Queries, pub(crate) css_waiting: Vec<(String, String)>, pub(crate) gpu: Option<gpu::Gpu>, pub(crate) real_gpu: bool, pub(crate) baselined: bool, pub(crate) check: check::Checker, pub(crate) page_fonts: check::PageFonts, pub(crate) allow: Vec<String>, pub(crate) media: media::Media, pub(crate) files: Files, pub(crate) media_ms: f64, pub(crate) skia_with_webgl: bool, pub(crate) gr: Option<gl::SkiaGl>, pub(crate) canvas_scale: f32, pub(crate) scale: f64, pub(crate) layers: bool, pub(crate) gl_dir: PathBuf, pub(crate) driver: Option<gl::Driver>, pub(crate) gls: HashMap<u32, gl::Gl>, pub(crate) gl_nodes: HashMap<u32, u64>, pub(crate) canvases: HashMap<u32, canvas2d::Canvas2D>, pub(crate) canvas_nodes: HashMap<u32, u64>, pub(crate) fonts: canvas2d::Fonts, pub(crate) canvas_ms: f64, pub(crate) doc: BaseDocument, pub(crate) containers: Vec<(u64, u32, u32)>, pub(crate) w: u32, pub(crate) h: u32, pub(crate) dirty: bool, pub(crate) redraw: bool, pub(crate) resolves: u32, pub(crate) resolve_ms: f64, pub(crate) unsup: Vec<String>, pub(crate) calls: u64 }
 pub(crate) static mut ST: *mut State = std::ptr::null_mut();
 /// The page's state. `main` sets it once, before the first script runs; a call before that is a bug and stops loudly.
@@ -422,6 +425,7 @@ impl State {
         let id = || nid(a);
         match cmd {
             "info" => self.info(id()),
+            "markup" => markup::read(a, b),
             "root" => self.doc.root_element().id.as_u64().to_string(),
             "win" => format!("{},{}", self.w, self.h),
             // the length of an SVG path, all its pieces together, and the point at a distance along it

@@ -11,6 +11,7 @@
   const H = (cmd, a, b) => host(cmd, a == null ? '' : String(a), b == null ? '' : String(b), pend());
   // the web fonts held back while the first scripts run come in (only while loading: a frame has them)
   g.__fontsIn = () => { if (g.__loading) H('fontsin'); };
+  g.__markup = (kind, text) => host('markup', kind, String(text), '');
   g.__imgsrc = (el) => (el.__id >= 0 ? H('imgsrc', el.__id) : '');
   const kebab = (s) => (s[0] === '-' ? s : s.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase()).replace(/^(webkit|moz|ms)-/, '-$1-'));
   const propOk = new Map();
@@ -43,7 +44,7 @@
       removeProperty(k) { k = kebab(k); const o = map.get(k) ?? ''; map.delete(k); write(); return o; },
     };
     return new Proxy(api, {
-      get(t, k) { if (typeof k !== 'string') return undefined; if (k in t) return t[k]; if (k === 'cssText') return el.__attrs.style || ''; if (k === 'length') return map.size; return map.get(kebab(k)) ?? ''; },
+      get(t, k) { if (typeof k !== 'string') return undefined; if (k in t) return t[k]; if (k === 'cssText') return el.__attrs.style || ''; if (k === 'length') return map.size; if (/^\d+$/.test(k)) return [...map.keys()][k] ?? ''; return map.get(kebab(k)) ?? ''; },
       set(t, k, v) { if (k === 'cssText') { map.clear(); for (const [a, b] of decls(String(v))) map.set(a, b); write(); } else t.setProperty(k, v); return true; },
       has(t, k) { return typeof k === 'string' && (k in t || k === 'cssText' || isProp(kebab(k))); },
     });
@@ -99,7 +100,9 @@
   const picks = (e, text, scope) => { text = String(text); let l = selectors.get(text);
     if (!l) { try { l = selector(text); } catch (x) { if (!(x instanceof SyntaxError)) throw x; unsup('selector ' + text + ', on nodes that are not in the page'); l = []; } selectors.set(text, l); }
     return l.some((c) => hit(e, c, c.length - 1, scope)); };
-  class Node { addEventListener(t) { g.__unfired(t); } removeEventListener() {} dispatchEvent() { return true; } get ownerDocument() { return document; }
+  class Node { addEventListener(t) { g.__unfired(t); } removeEventListener() {} dispatchEvent() { return true; }
+    // the page's, or the parsed document (see DOMParser in browser.js) the node is in
+    get ownerDocument() { if (this.__id >= 0) return document; let n = this; while (n.__pobj) n = n.__pobj; return n.nodeType === 9 ? n : document; }
     get nextSibling() { const p = this.parentNode; if (!p) return null; const c = p.childNodes; return c[c.indexOf(this) + 1] || null; }
     get previousSibling() { const p = this.parentNode; if (!p) return null; const c = p.childNodes; return c[c.indexOf(this) - 1] || null; }
     get parentElement() { const p = this.parentNode; return p && p.nodeType === 1 ? p : null; }
@@ -127,10 +130,20 @@
     after(...n) { const p = this.parentNode; if (!p) return; const next = this.nextSibling; for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, next); }
     replaceWith(...n) { const p = this.parentNode; if (!p) return; for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, this); p.removeChild(this); }
   }
+  // What a parsed document has beside elements and text: 4 CDATA, 7 a processing instruction, 8 a comment, 10 the doctype.
+  // The page has none of them: one that is put in it is left out.
+  class Leaf extends Text {
+    constructor(type, name, text) { super(-1, { text }); this.nodeType = type; this.nodeName = name; if (type === 10) this.name = name; if (type === 7) this.target = name; }
+    cloneNode() { return new Leaf(this.nodeType, this.nodeName, this.__text); }
+  }
+  g.__leaf = (...a) => new Leaf(...a);
+  // not taken into the page: these, and in an <svg> the elements of other namespaces (an editor's own data)
+  const leftOut = (parent, c) => c.nodeType > 3 || (c.nodeType === 1 && parent.__svg && parent.__tag !== 'foreignObject' && c.__ns !== undefined);
   class Element extends Node {
-    constructor(id, i) { super(); this.__id = id; this.nodeType = 1; this.__tag = i.tag; this.__svg = !!i.svg; this.__attrs = i.attrs || {}; this.__kids = i.kids || []; this.__p = i.p; this.__style = null; this.__content = i.content; }
-    get tagName() { return this.__svg ? this.__tag : this.__tag.toUpperCase(); } get nodeName() { return this.tagName; } get localName() { return this.__tag; }
-    get namespaceURI() { return this.__svg ? 'http://www.w3.org/2000/svg' : 'http://www.w3.org/1999/xhtml'; }
+    constructor(id, i) { super(); this.__id = id; this.nodeType = 1; this.__tag = i.tag; this.__svg = !!i.svg; this.__attrs = i.attrs || {}; this.__kids = i.kids || []; this.__p = i.p; this.__style = null; this.__content = i.content; this.__prefix = i.prefix || ''; this.__ns = i.ns; }
+    // `__ns`: a namespace that is neither SVG's nor HTML's (null: none)
+    get tagName() { const t = this.__prefix ? this.__prefix + ':' + this.__tag : this.__tag; return this.__svg || this.__ns !== undefined || this.ownerDocument.__xml ? t : t.toUpperCase(); } get nodeName() { return this.tagName; } get localName() { return this.__tag; } get prefix() { return this.__prefix || null; }
+    get namespaceURI() { return this.__ns !== undefined ? this.__ns : this.__svg ? 'http://www.w3.org/2000/svg' : 'http://www.w3.org/1999/xhtml'; }
     get style() { return this.__style || (this.__style = mkStyle(this)); } set style(v) { this.style.cssText = v; }
     getAttribute(k) { return k in this.__attrs ? this.__attrs[k] : null; } hasAttribute(k) { return k in this.__attrs; }
     setAttribute(k, v) { v = String(v); this.__attrs[k] = v; if (k === 'style') { this.__style = null; dirty.delete(this); } if (this.__id >= 0) ops.push([this.__id, wire(this, k), v]); }
@@ -167,13 +180,13 @@
       if (this.__id >= 0) H('scroll', this.__id, (o.left ?? at[0]) + ',' + (o.top ?? at[1])); }
     scroll(x, y) { this.scrollTo(x, y); } scrollBy(x, y) { const o = typeof x === 'object' && x ? x : { left: x, top: y }, at = this.__scrolled(); this.scrollTo({ left: at[0] + (o.left || 0), top: at[1] + (o.top || 0), behavior: o.behavior }); }
     scrollIntoView() { unsup('scroll: scrollIntoView'); }
-    get isConnected() { return this.__id >= 0 && !this.__inert; } hasChildNodes() { return this.__kids.length > 0; } getAttributeNames() { return Object.keys(this.__attrs); }
+    get isConnected() { return this.__id >= 0 ? !this.__inert : this.ownerDocument !== document; } hasChildNodes() { return this.__kids.length > 0; } getAttributeNames() { return Object.keys(this.__attrs); }
     toggleAttribute(k, on) { const has = k in this.__attrs; if (on ?? !has) { if (!has) this.setAttribute(k, ''); return true; } this.removeAttribute(k); return false; }
     replaceChild(n, old) { this.insertBefore(n, old); this.removeChild(old); return old; } replaceWith(...n) { const p = this.parentNode; if (!p) return; for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, this); p.removeChild(this); }
     before(...n) { const p = this.parentNode; if (p) for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, this); } after(...n) { const p = this.parentNode, ref = this.nextSibling; if (p) for (const c of n) p.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, ref); }
     replaceChildren(...n) { while (this.firstChild) this.removeChild(this.firstChild); this.append(...n); } get childElementCount() { return this.children.length; }
     get ownerSVGElement() { if (!this.__svg || this.__tag === 'svg') return null; let p = this.parentNode; while (p && p.__tag !== 'svg') p = p.parentNode; return p || null; }
-    get textContent() { return this.__id >= 0 ? H('text', this.__id) : this.childNodes.map((n) => n.textContent).join(''); }
+    get textContent() { return this.__id >= 0 ? H('text', this.__id) : this.childNodes.map((n) => (n.nodeType > 4 ? '' : n.textContent)).join(''); }
     set textContent(v) { v = String(v); if (this.__id >= 0) { const r = H('settext', this.__id, v); this.__kids = r ? [Number(r)] : []; for (const k of this.__kids) els.delete(k); } else { const t = new Text(-1, { text: v }); t.__pobj = this; this.__kids = [t]; } }
     get innerText() { return this.textContent; } set innerText(v) { this.textContent = v; }
     // a <template>'s own children are in its `content`, which is never drawn; one made by the script holds them itself.
@@ -280,18 +293,22 @@
       // a fragment gives its children and stays behind, empty
       if (c.__tag === '#fragment' || c.__tag === '#document-fragment') { for (const n of c.childNodes) this.insertBefore(n, ref); return c; }
       if (!this.__inert) wake(c);
+      if (this.__id >= 0 && leftOut(this, c)) { if (c.parentNode) c.parentNode.removeChild(c); return c; }
+      // a picture of a parsed document is loaded once it is taken out of it
+      const pictures = c.nodeType === 1 && c.ownerDocument !== document && this.ownerDocument === document ? [c, ...under(c)].filter((e) => 'src' in e.__attrs) : [];
       if (c.parentNode) c.parentNode.removeChild(c);
       const at = ref ? this.__kids.findIndex((k) => (typeof k === 'number' ? node(k) : k) === ref) : -1;
       if (this.__id >= 0) { attach(c, this.__id, ref && ref.__id >= 0 ? ref.__id : -1); c.__p = this.__id; c.__pobj = null; if (at < 0) this.__kids.push(c.__id); else this.__kids.splice(at, 0, c.__id); }
       else { c.__pobj = this; if (at < 0) this.__kids.push(c); else this.__kids.splice(at, 0, c); }
+      for (const e of pictures) e.setAttribute('src', e.__attrs.src);
       return c;
     }
     append(...n) { for (const c of n) this.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); } prepend(...n) { for (const c of n.reverse()) this.insertBefore(typeof c === 'string' ? document.createTextNode(c) : c, this.firstChild); }
     removeChild(c) { const i = this.__kids.findIndex((k) => (typeof k === 'number' ? node(k) : k) === c); if (i >= 0) this.__kids.splice(i, 1); if (c.__id >= 0 && this.__id >= 0) { H('remove', c.__id); els.delete(c.__id); detach(c); } c.__p = null; c.__pobj = null; return c; }
     remove() { const p = this.parentNode; if (p) p.removeChild(this); }
     cloneNode(deep) { if (this.__inert && deep && this.__id >= 0) { const c = node(Number(H('clone', this.__id))); c.__inert = true; return c; }
-      const c = new Element(-1, { tag: this.__tag, svg: this.__svg, attrs: {}, kids: [] }); for (const k in this.__attrs) c.setAttribute(k, this.__attrs[k]); c.__xl = this.__xl;
-      if (deep) for (const n of this.childNodes) c.appendChild(n.nodeType === 1 ? n.cloneNode(true) : new Text(-1, { text: n.textContent })); return c; }
+      const c = new Element(-1, { tag: this.__tag, svg: this.__svg, ns: this.__ns, prefix: this.__prefix, attrs: {}, kids: [] }); for (const k in this.__attrs) c.setAttribute(k, this.__attrs[k]); c.__xl = this.__xl;
+      if (deep) for (const n of this.childNodes) c.appendChild(n.cloneNode(true)); return c; }
     focus() {} blur() {} animate(frames, o) { const a = new Animation(new KeyframeEffect(this, frames, o)); if (o && o.id) a.id = o.id; a.play(); return a; }
     getAnimations() { return running.filter((a) => a.effect.target === this); }
   }
@@ -376,7 +393,7 @@
     middot: '\u00b7', bull: '\u2022', laquo: '\u00ab', raquo: '\u00bb', lsquo: '\u2018', rsquo: '\u2019', ldquo: '\u201c', rdquo: '\u201d', deg: '\u00b0', euro: '\u20ac', check: '\u2713' };
   const decode = (t) => t.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e) => (e[0] === '#' ? String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : e in ENT ? ENT[e] : (unsup('innerHTML: the entity ' + m), m)));
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const serialize = (n) => (n.nodeType !== 1 ? esc(n.textContent) : '<' + n.__tag + Object.keys(n.__attrs).map((k) => ' ' + k + '="' + esc(n.__attrs[k]).replace(/"/g, '&quot;') + '"').join('') + '>' + (VOID.has(n.__tag) ? '' : n.childNodes.map(serialize).join('') + '</' + n.__tag + '>'));
+  const serialize = (n) => (n.nodeType === 8 ? '<!--' + n.data + '-->' : n.nodeType > 4 ? '' : n.nodeType !== 1 ? esc(n.textContent) : '<' + n.__tag + Object.keys(n.__attrs).map((k) => ' ' + k + '="' + esc(n.__attrs[k]).replace(/"/g, '&quot;') + '"').join('') + '>' + (VOID.has(n.__tag) ? '' : n.childNodes.map(serialize).join('') + '</' + n.__tag + '>'));
   const parseHTML = (html, svg) => {
     const out = [], open = [];
     const put = (n) => { if (open.length) open[open.length - 1].appendChild(n); else out.push(n); };
@@ -400,10 +417,10 @@
   // a subtree made by the script and never in the document gets its nodes when it is put in
   const attach = (c, parent, before) => {
     if (c.__id >= 0) { H('move', c.__id, parent + ',' + before); return; }
-    if (c.nodeType === 3) { c.__id = Number(H('newtext', parent + ',' + before, c.__text)); els.set(c.__id, c); return; }
+    if (c.nodeType !== 1) { c.__id = Number(H('newtext', parent + ',' + before, c.__text)); els.set(c.__id, c); return; }
     c.__id = Number(H('new', parent + ',' + before, JSON.stringify({ tag: c.__tag, svg: c.__svg, attrs: c.__xl ? Object.fromEntries(Object.entries(c.__attrs).map(([k, v]) => [wire(c, k), v])) : c.__attrs }))); els.set(c.__id, c); dirty.delete(c);
     const kids = c.__kids; c.__kids = [];
-    for (const k of kids) { attach(k, c.__id, -1); k.__p = c.__id; k.__pobj = null; c.__kids.push(k.__id); }
+    for (const k of kids) { if (leftOut(c, k)) { k.__pobj = null; continue; } attach(k, c.__id, -1); k.__p = c.__id; k.__pobj = null; c.__kids.push(k.__id); }
   };
   const detach = (c) => { c.__id = -1; if (c.nodeType === 1) c.__kids = c.childNodes.map((k) => (detach(k), k.__pobj = c, k)); };
   const earlyScroll = new Set(); const unsupSeen = new Set(); const unsup = (w) => { if (!unsupSeen.has(w)) { unsupSeen.add(w); host('unsup', w, '', ''); } };
@@ -416,8 +433,8 @@
     get documentElement() { return root(); }, get body() { return root().querySelector('body'); }, get head() { return root().querySelector('head'); },
     get images() { return root().querySelectorAll('img'); },
     createElement(t) { return new Element(-1, { tag: String(t).toLowerCase(), attrs: {}, kids: [] }); },
-    createElementNS(ns, t) { return new Element(-1, { tag: String(t), svg: /svg/.test(ns), attrs: {}, kids: [] }); },
-    createTextNode(t) { return new Text(-1, { text: String(t) }); }, importNode(n, deep) { return n.cloneNode(deep); }, adoptNode(n) { return n; }, createDocumentFragment() { return new Element(-1, { tag: '#fragment', attrs: {}, kids: [] }); },
+    createElementNS(ns, t) { const [, prefix, tag] = /^(?:([^:]*):)?([^]*)$/.exec(String(t)), svg = /svg/.test(ns); return new Element(-1, { tag, prefix, svg, ns: svg || /xhtml/.test(ns) ? undefined : ns || null, attrs: {}, kids: [] }); },
+    createTextNode(t) { return new Text(-1, { text: String(t) }); }, importNode(n, deep) { return n.cloneNode(deep); }, adoptNode(n) { if (n.parentNode) n.parentNode.removeChild(n); return n; }, createDocumentFragment() { return new Element(-1, { tag: '#fragment', attrs: {}, kids: [] }); },
     getElementById(id) { return root().querySelector('[id="' + String(id).replace(/[\\"]/g, '\\$&') + '"]'); },
     querySelector(s) { return root().querySelector(s); }, querySelectorAll(s) { const r = root(); return (r.matches(s) ? [r] : []).concat(r.querySelectorAll(s)); },
     getElementsByTagName(t) { return root().querySelectorAll(t); }, getElementsByClassName(c) { return root().getElementsByClassName(c); },

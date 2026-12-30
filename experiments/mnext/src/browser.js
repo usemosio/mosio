@@ -12,6 +12,74 @@
   // the page of a video is the focused one, as in the headless Chromium that records it
   if (!document.hasFocus) document.hasFocus = () => true;
 
+  // DOMParser: a document of its own, never drawn and with no part in the page, made of the shim's nodes, none of which
+  // the engine knows. What is taken out of it and put in the page is a node like any other.
+  const SVG = 'http://www.w3.org/2000/svg', XHTML = 'http://www.w3.org/1999/xhtml', markup = g.__markup, leaf = g.__leaf; delete g.__markup; delete g.__leaf;
+  const added = (k, get) => Object.defineProperty(E, k, { configurable: true, get });
+  const byId = function (id) { return this.querySelector('[id="' + String(id).replace(/[\\"]/g, '\\$&') + '"]'); };
+  class Doc extends g.Element {
+    constructor(type) { super(-1, { tag: '#document', attrs: {}, kids: [] }); this.nodeType = 9; this.contentType = type; this.__xml = type !== 'text/html'; this.readyState = 'complete'; this.defaultView = null; this.characterSet = 'UTF-8'; this.URL = this.baseURI = g.location.href; this.compatMode = 'CSS1Compat'; }
+    get nodeName() { return '#document'; } get tagName() { return undefined; } get namespaceURI() { return undefined; } get ownerDocument() { return null; } get textContent() { return null; } set textContent(v) {}
+    get documentElement() { return this.children[0] || null; } get doctype() { return this.childNodes.find((n) => n.nodeType === 10) || null; } get implementation() { return document.implementation; }
+    __part(t) { const r = this.documentElement; return (r && r.children.find((e) => e.__tag === t)) || null; } get head() { return this.__part('head'); } get body() { return this.__part('body'); }
+    get title() { const t = this.querySelector('title'); return t ? t.textContent.trim().replace(/\s+/g, ' ') : ''; } set title(v) { let t = this.querySelector('title'); if (!t) { t = this.createElement('title'); if (this.head) this.head.append(t); } t.textContent = v; }
+    createElement(t) { return this.__xml ? document.createElementNS(null, t) : document.createElement(t); } createElementNS(ns, t) { return document.createElementNS(ns, t); } createTextNode(t) { return document.createTextNode(t); } createDocumentFragment() { return document.createDocumentFragment(); }
+    createComment(t) { return leaf(8, '#comment', String(t)); } createCDATASection(t) { return leaf(4, '#cdata-section', String(t)); }
+    importNode(n, deep) { return n.cloneNode(deep); } adoptNode(n) { return document.adoptNode(n); }
+    cloneNode(deep) { const d = new Doc(this.contentType); if (deep) for (const n of this.childNodes) d.appendChild(n.cloneNode(true)); return d; }
+  }
+  g.Document = class Document {}; Object.defineProperty(g.Document, Symbol.hasInstance, { value: (o) => !!o && o.nodeType === 9 }); g.Document.prototype = Doc.prototype;
+  const parse = (text, type) => {
+    let nodes = JSON.parse(markup(type === 'text/html' ? 'html' : 'xml', text));
+    // the document a browser gives for XML it cannot read
+    if (typeof nodes === 'string') nodes = [[9], [1, 0, 'html', XHTML, []], [1, 1, 'body', XHTML, []], [1, 2, 'parsererror', XHTML, [['style', 'display: block; white-space: pre; border: 2px solid #c77; padding: 0 1em 0 1em; margin: 1em; background-color: #fdd; color: black']]],
+      [1, 3, 'h3', XHTML, []], [3, 4, '', null, 'This page contains the following errors:'], [1, 3, 'div', XHTML, [['style', 'font-family:monospace;font-size:12px']]], [3, 6, '', null, 'error: ' + nodes + '\n'], [1, 3, 'h3', XHTML, []], [3, 8, '', null, 'Below is a rendering of the page up to the first error.']];
+    const doc = new Doc(type), made = [doc];
+    for (const [t, parent, name, ns, x] of nodes.slice(1)) {
+      let n;
+      if (t === 1) {
+        const at = type === 'text/html' ? -1 : name.indexOf(':');
+        n = new g.Element(-1, { tag: name.slice(at + 1), prefix: at > 0 ? name.slice(0, at) : '', svg: ns === SVG, ns: ns === SVG || ns === XHTML ? undefined : ns, attrs: Object.fromEntries(x), kids: [] });
+        n.__xl = true;
+      } else n = t === 3 ? document.createTextNode(x) : leaf(t, t === 8 ? '#comment' : t === 4 ? '#cdata-section' : name, x);
+      n.__pobj = made[parent]; made[parent].__kids.push(n); made.push(n);
+    }
+    return doc;
+  };
+  const TYPES = ['text/html', 'text/xml', 'application/xml', 'application/xhtml+xml', 'image/svg+xml'];
+  g.DOMParser = class DOMParser {
+    parseFromString(text, type) {
+      if (!TYPES.includes(type)) throw new TypeError(`Failed to execute 'parseFromString' on 'DOMParser': The provided value '${type}' is not a valid enum value of type SupportedType.`);
+      return parse(text, type);
+    }
+  };
+  // what the readers of such documents ask of an element besides (an SVG loader: the <svg> round it, and its style sheet)
+  added('getElementById', function () { return this.nodeType === 9 || this.__tag === 'svg' || this.__tag[0] === '#' ? byId : undefined; });
+  added('viewportElement', function () { if (!this.__svg) return undefined; let p = this.parentNode; while (p && !(p.__svg && p.__tag === 'svg')) p = p.parentNode; return p || null; });
+  E.getElementsByTagNameNS = function (ns, t) { return [...this.querySelectorAll('*')].filter((e) => (t === '*' || e.localName === t) && (ns === '*' || (e.namespaceURI || null) === (ns || null))); };
+  added('attributes', function () {
+    const el = this, one = (k) => ({ nodeType: 2, name: k, nodeName: k, localName: k.slice(k.indexOf(':') + 1), prefix: k.includes(':') ? k.slice(0, k.indexOf(':')) : null, specified: true, ownerElement: el,
+      get namespaceURI() { return k === 'xmlns' || k.startsWith('xmlns:') ? 'http://www.w3.org/2000/xmlns/' : k.startsWith('xlink:') ? 'http://www.w3.org/1999/xlink' : k.includes(':') ? el.lookupNamespaceURI(k.slice(0, k.indexOf(':'))) : null; },
+      get value() { return el.getAttribute(k) ?? ''; }, set value(v) { el.setAttribute(k, v); }, get nodeValue() { return this.value; }, set nodeValue(v) { this.value = v; }, get textContent() { return this.value; } });
+    const list = Object.keys(el.__attrs).map(one);
+    list.item = (i) => list[i] || null; list.getNamedItem = (k) => list.find((a) => a.name === k) || null; list.getNamedItemNS = (ns, k) => list.find((a) => a.localName === k && a.namespaceURI === (ns || null)) || null;
+    return list;
+  });
+  // the rules of a <style> of a parsed document; one of the page has none here
+  const KINDS = { charset: 2, import: 3, media: 4, 'font-face': 5, page: 6, keyframes: 7, '-webkit-keyframes': 7, namespace: 10, 'counter-style': 11, supports: 12 };
+  added('sheet', function () {
+    if (this.nodeType !== 1 || this.__tag !== 'style' || this.ownerDocument === document) return undefined;
+    const css = this.textContent.replace(/\/\*[^]*?\*\/|<!--|-->/g, ''), cssRules = [];
+    for (let at = 0, open; (open = css.indexOf('{', at)) >= 0;) {
+      let end = open + 1, depth = 1; while (end < css.length && depth) { if (css[end] === '{') depth++; else if (css[end] === '}') depth--; end++; }
+      const head = css.slice(css.lastIndexOf(';', open) >= at ? css.lastIndexOf(';', open) + 1 : at, open).trim(), body = css.slice(open + 1, depth ? end : end - 1);
+      if (head[0] === '@') cssRules.push({ type: KINDS[/^@([\w-]*)/.exec(head)[1].toLowerCase()] || 0, cssText: head + ' {' + body + '}' });
+      else { const style = new g.Element(-1, { tag: 'style', attrs: { style: body }, kids: [] }).style, selectorText = head.replace(/\s*,\s*/g, ', '); cssRules.push({ type: 1, selectorText, style, get cssText() { return selectorText + ' { ' + style.cssText.trim() + ' }'; } }); }
+      at = end;
+    }
+    cssRules.item = (i) => cssRules[i] || null; return { cssRules, rules: cssRules, type: 'text/css', disabled: false, ownerNode: this };
+  });
+
   // V8 alone has no TextDecoder, TextEncoder, atob or btoa; fetch(...).json() and many libraries need them.
   if (!g.TextDecoder) g.TextDecoder = class TextDecoder {
     constructor(label = 'utf-8', o = {}) {
