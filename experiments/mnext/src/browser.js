@@ -80,6 +80,50 @@
     cssRules.item = (i) => cssRules[i] || null; return { cssRules, rules: cssRules, type: 'text/css', disabled: false, ownerNode: this };
   });
 
+  // XMLSerializer: a node as XML, with the namespaces it needs declared where they are not yet
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), quoted = (t) => esc(t).replace(/"/g, '&quot;').replace(/\t/g, '&#9;').replace(/\n/g, '&#10;').replace(/\r/g, '&#13;');
+  const EMPTY = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+  const toXML = (n, known) => {
+    const inside = (names) => n.childNodes.map((c) => toXML(c, names)).join('');
+    switch (n.nodeType) {
+      case 1: break; case 4: return '<![CDATA[' + n.data + ']]>'; case 7: return '<?' + n.target + ' ' + n.data + '?>'; case 8: return '<!--' + n.data + '-->'; case 9: return inside(known); case 10: return '<!DOCTYPE ' + n.name + '>';
+      default: return esc(n.data);
+    }
+    if (n.__tag[0] === '#') return inside(known);
+    const ns = n.namespaceURI || '', p = n.__prefix || '', name = (p && p + ':') + n.__tag, a = n.__attrs, here = { ...known };
+    for (const k in a) if (k.startsWith('xmlns:')) here[k.slice(6)] = a[k];
+    let out = '<' + name; const own = 'xmlns' in a && (p || a.xmlns === ns);
+    if (own) here[''] = a.xmlns;
+    if ((here[p] || '') !== ns) { here[p] = ns; out += ' xmlns' + (p && ':' + p) + '="' + quoted(ns) + '"'; }
+    for (const k in a) { if (k === 'xmlns' && !own) continue; if (k.startsWith('xlink:') && !here.xlink) { here.xlink = 'http://www.w3.org/1999/xlink'; out += ' xmlns:xlink="' + here.xlink + '"'; } out += ' ' + k + '="' + quoted(a[k]) + '"'; }
+    const html = ns === XHTML; if (html && EMPTY.has(n.__tag)) return out + ' />';
+    return n.childNodes.length || html ? out + '>' + inside(here) + '</' + name + '>' : out + '/>';
+  };
+  g.XMLSerializer = class XMLSerializer { serializeToString(n) { if (!n || !n.nodeType) throw new TypeError("Failed to execute 'serializeToString' on 'XMLSerializer': parameter 1 is not of type 'Node'."); return toXML(n, { xml: 'http://www.w3.org/XML/1998/namespace' }); } };
+  // the markup of a node of an XML document is XML
+  for (const [k, write] of [['outerHTML', (e) => toXML(e, {})], ['innerHTML', (e) => e.childNodes.map((n) => toXML(n, {})).join('')]]) {
+    const old = Object.getOwnPropertyDescriptor(E, k);
+    Object.defineProperty(E, k, { configurable: true, get() { return this.__id < 0 && (this.ownerDocument || this).__xml ? write(this) : old.get.call(this); },
+      set: old.set && function (v) { if (this.__ns !== undefined) unsup('innerHTML of an element that is neither HTML nor SVG'); old.set.call(this, v); } });
+  }
+  document.implementation = {
+    createHTMLDocument(title) { const d = parse('<!DOCTYPE html><html><head></head><body></body></html>', 'text/html'); if (title !== undefined) d.title = String(title); return d; },
+    createDocument(ns, name) { const d = new Doc(ns === SVG ? 'image/svg+xml' : ns === XHTML ? 'application/xhtml+xml' : 'application/xml'); if (name) d.appendChild(d.createElementNS(ns, name)); return d; },
+    hasFeature: () => true,
+  };
+  // A range is there to turn markup into nodes; what else one can do (where text is, moving parts of it) is not.
+  g.Range = class Range {
+    constructor() { this.startContainer = this.endContainer = this.commonAncestorContainer = document; this.collapsed = true; this.startOffset = this.endOffset = 0; }
+    selectNode(n) { this.__in(n.parentNode || document); } selectNodeContents(n) { this.__in(n); } setStart(n) { this.__in(n); } setEnd() {} setStartBefore(n) { this.selectNode(n); } setStartAfter(n) { this.selectNode(n); } setEndBefore() {} setEndAfter() {} collapse() {} detach() {}
+    __in(n) { this.startContainer = this.endContainer = this.commonAncestorContainer = n; }
+    createContextualFragment(text) {
+      const at = this.startContainer, el = at.nodeType === 3 ? at.parentNode : at, box = el && el.__svg && el.__tag !== 'foreignObject' ? document.createElementNS(SVG, 'g') : document.createElement('div'), f = document.createDocumentFragment();
+      box.innerHTML = text; if (box.querySelector('script')) unsup('Range.createContextualFragment with a script'); f.append(...box.childNodes); return f;
+    }
+  };
+  for (const k of ['getBoundingClientRect', 'getClientRects', 'cloneContents', 'cloneRange', 'extractContents', 'deleteContents', 'insertNode', 'surroundContents', 'compareBoundaryPoints', 'toString']) g.Range.prototype[k] = () => { unsup('Range.' + k); throw new DOMException('Range.' + k + ' is not supported', 'NotSupportedError'); };
+  document.createRange = () => new g.Range();
+
   // V8 alone has no TextDecoder, TextEncoder, atob or btoa; fetch(...).json() and many libraries need them.
   if (!g.TextDecoder) g.TextDecoder = class TextDecoder {
     constructor(label = 'utf-8', o = {}) {
