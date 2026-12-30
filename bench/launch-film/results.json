@@ -1,0 +1,7495 @@
+{
+ "machines": {
+  "linux-intel-r-xeon-r-processor-2-10ghz-4cores": {
+   "machine": {
+    "os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.18.44-fc-v5796",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4,
+    "ram_gib": 15.7,
+    "virtual": "docker",
+    "gpu": "none"
+   },
+   "runs": {
+    "tune": [
+     {
+      "wall_s": 25.559,
+      "exit": 0,
+      "busy_before_pct": 0.6,
+      "steal_pct": 0.34,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.42,
+       "scenes": 23.55,
+       "join": 1.47
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 7417060,
+       "seconds": 60.0
+      },
+      "tool": "mosio",
+      "asked": "auto",
+      "env": null,
+      "round": 1
+     },
+     {
+      "wall_s": 26.337,
+      "exit": 0,
+      "busy_before_pct": 0.6,
+      "steal_pct": 0.31,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 2,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.58,
+       "scenes": 24.18,
+       "join": 1.45
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 7398600,
+       "seconds": 60.0
+      },
+      "tool": "mosio",
+      "asked": 2,
+      "env": null,
+      "round": 1
+     },
+     {
+      "wall_s": 24.579,
+      "exit": 0,
+      "busy_before_pct": 4.4,
+      "steal_pct": 0.45,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.47,
+       "scenes": 22.78,
+       "join": 1.22
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 7417060,
+       "seconds": 60.0
+      },
+      "tool": "mosio",
+      "asked": 3,
+      "env": null,
+      "round": 1
+     },
+     {
+      "wall_s": 26.546,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 0.42,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 4,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.49,
+       "scenes": 24.63,
+       "join": 1.28
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 7487852,
+       "seconds": 60.0
+      },
+      "tool": "mosio",
+      "asked": 4,
+      "env": null,
+      "round": 1
+     },
+     {
+      "wall_s": 25.428,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 0.3,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 5,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.4,
+       "scenes": 23.48,
+       "join": 1.39
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 7496553,
+       "seconds": 60.0
+      },
+      "tool": "mosio",
+      "asked": 5,
+      "env": null,
+      "round": 1
+     },
+     {
+      "wall_s": 25.329,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 0.18,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 6,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.53,
+       "scenes": 23.21,
+       "join": 1.46
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 7578692,
+       "seconds": 60.0
+      },
+      "tool": "mosio",
+      "asked": 6,
+      "env": null,
+      "round": 1
+     },
+     {
+      "wall_s": 84.874,
+      "exit": 0,
+      "busy_before_pct": 0.6,
+      "steal_pct": 1.98,
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 8667652,
+       "seconds": 60.0
+      },
+      "tool": "hyperframes",
+      "asked": "auto",
+      "env": null,
+      "round": 1
+     },
+     {
+      "wall_s": 53.537,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.9,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.3,
+       "audio": 0.0,
+       "capture": 50.8
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 8692259,
+       "seconds": 60.0
+      },
+      "tool": "hyperframes",
+      "asked": 2,
+      "env": null,
+      "round": 1
+     },
+     {
+      "wall_s": 60.172,
+      "exit": 0,
+      "busy_before_pct": 0.6,
+      "steal_pct": 1.92,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.3,
+       "audio": 0.0,
+       "capture": 57.4
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 8676061,
+       "seconds": 60.0
+      },
+      "tool": "hyperframes",
+      "asked": 3,
+      "env": null,
+      "round": 1
+     },
+     {
+      "wall_s": 59.021,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 1.47,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.3,
+       "audio": 0.0,
+       "capture": 56.2
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 8673591,
+       "seconds": 60.0
+      },
+      "tool": "hyperframes",
+      "asked": 4,
+      "env": null,
+      "round": 1
+     },
+     {
+      "wall_s": 55.622,
+      "exit": 0,
+      "busy_before_pct": 0.6,
+      "steal_pct": 0.89,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.4,
+       "audio": 0.0,
+       "capture": 53.0
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 8678087,
+       "seconds": 60.0
+      },
+      "tool": "hyperframes",
+      "asked": 5,
+      "env": null,
+      "round": 1
+     },
+     {
+      "wall_s": 57.043,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.64,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.3,
+       "audio": 0.0,
+       "capture": 54.4
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 8674849,
+       "seconds": 60.0
+      },
+      "tool": "hyperframes",
+      "asked": 6,
+      "env": null,
+      "round": 1
+     },
+     {
+      "wall_s": 143.522,
+      "exit": 0,
+      "busy_before_pct": 0.6,
+      "steal_pct": 2.19,
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 8669790,
+       "seconds": 60.0
+      },
+      "tool": "hyperframes",
+      "asked": "auto",
+      "env": {
+       "HYPERFRAMES_BROWSER_PATH": "/usr/bin/google-chrome"
+      },
+      "round": 1
+     },
+     {
+      "wall_s": 28.185,
+      "exit": 0,
+      "busy_before_pct": 0.6,
+      "steal_pct": 0.24,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.58,
+       "scenes": 26.21,
+       "join": 1.25
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 7417060,
+       "seconds": 60.0
+      },
+      "tool": "mosio",
+      "asked": "auto",
+      "env": null,
+      "round": 2
+     },
+     {
+      "wall_s": 28.782,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.42,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 2,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.49,
+       "scenes": 26.65,
+       "join": 1.51
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 7398600,
+       "seconds": 60.0
+      },
+      "tool": "mosio",
+      "asked": 2,
+      "env": null,
+      "round": 2
+     },
+     {
+      "wall_s": 28.502,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 0.52,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.52,
+       "scenes": 26.27,
+       "join": 1.57
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 7417060,
+       "seconds": 60.0
+      },
+      "tool": "mosio",
+      "asked": 3,
+      "env": null,
+      "round": 2
+     },
+     {
+      "wall_s": 27.999,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.45,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 4,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.59,
+       "scenes": 25.86,
+       "join": 1.41
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 7487852,
+       "seconds": 60.0
+      },
+      "tool": "mosio",
+      "asked": 4,
+      "env": null,
+      "round": 2
+     },
+     {
+      "wall_s": 28.998,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 0.31,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 5,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.6,
+       "scenes": 26.55,
+       "join": 1.72
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 7496553,
+       "seconds": 60.0
+      },
+      "tool": "mosio",
+      "asked": 5,
+      "env": null,
+      "round": 2
+     },
+     {
+      "wall_s": 29.246,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 0.43,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 6,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.49,
+       "scenes": 27.35,
+       "join": 1.28
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 7578692,
+       "seconds": 60.0
+      },
+      "tool": "mosio",
+      "asked": 6,
+      "env": null,
+      "round": 2
+     },
+     {
+      "wall_s": 84.325,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 2.01,
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 8678190,
+       "seconds": 60.0
+      },
+      "tool": "hyperframes",
+      "asked": "auto",
+      "env": null,
+      "round": 2
+     },
+     {
+      "wall_s": 50.425,
+      "exit": 0,
+      "busy_before_pct": 0.6,
+      "steal_pct": 0.3,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.3,
+       "audio": 0.0,
+       "capture": 48.1
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 8682148,
+       "seconds": 60.0
+      },
+      "tool": "hyperframes",
+      "asked": 2,
+      "env": null,
+      "round": 2
+     },
+     {
+      "wall_s": 47.444,
+      "exit": 0,
+      "busy_before_pct": 0.3,
+      "steal_pct": 0.12,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.3,
+       "audio": 0.0,
+       "capture": 45.1
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 8681359,
+       "seconds": 60.0
+      },
+      "tool": "hyperframes",
+      "asked": 3,
+      "env": null,
+      "round": 2
+     },
+     {
+      "wall_s": 46.365,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.03,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.3,
+       "audio": 0.0,
+       "capture": 44.2
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 8694773,
+       "seconds": 60.0
+      },
+      "tool": "hyperframes",
+      "asked": 4,
+      "env": null,
+      "round": 2
+     },
+     {
+      "wall_s": 47.051,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.03,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.3,
+       "audio": 0.0,
+       "capture": 44.8
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 8676524,
+       "seconds": 60.0
+      },
+      "tool": "hyperframes",
+      "asked": 5,
+      "env": null,
+      "round": 2
+     },
+     {
+      "wall_s": 47.271,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.07,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.3,
+       "audio": 0.0,
+       "capture": 45.0
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 8683641,
+       "seconds": 60.0
+      },
+      "tool": "hyperframes",
+      "asked": 6,
+      "env": null,
+      "round": 2
+     }
+    ],
+    "full.mosio": [
+     {
+      "wall_s": 31.22,
+      "exit": 0,
+      "busy_before_pct": 2.4,
+      "steal_pct": 0.16,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 1.07,
+       "scenes": 21.88,
+       "join": 1.54,
+       "audio": 5.95
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 9016098,
+       "seconds": 60.0
+      },
+      "kind": "cold",
+      "cleared": [
+       "~/.cache/hyperframes",
+       "~/.cache/mosio",
+       "/tmp/hyperframes-extract-cache-0",
+       "file cache of the system"
+      ]
+     },
+     {
+      "wall_s": 28.879,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.15,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.58,
+       "scenes": 21.02,
+       "join": 1.21,
+       "audio": 5.83
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 9016098,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 30.252,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.32,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.41,
+       "scenes": 22.35,
+       "join": 1.42,
+       "audio": 5.94
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 9016098,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 31.243,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.39,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.43,
+       "scenes": 23.18,
+       "join": 1.37,
+       "audio": 6.14
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 9016098,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 34.035,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.98,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.55,
+       "scenes": 25.39,
+       "join": 1.45,
+       "audio": 6.52
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 9016098,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 34.157,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 1.0,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.57,
+       "scenes": 25.61,
+       "join": 1.49,
+       "audio": 6.35
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 9016098,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     }
+    ],
+    "full.hyperframes": [
+     {
+      "wall_s": 62.114,
+      "exit": 0,
+      "busy_before_pct": 0.7,
+      "steal_pct": 0.42,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 3.1,
+       "audio": 17.5,
+       "capture": 53.6
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 10281308,
+       "seconds": 60.0
+      },
+      "kind": "cold",
+      "cleared": [
+       "file cache of the system"
+      ]
+     },
+     {
+      "wall_s": 57.066,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.17,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 3.2,
+       "audio": 19.0,
+       "capture": 51.7
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 10291917,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 57.988,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.29,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 3.1,
+       "audio": 18.5,
+       "capture": 52.7
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 10287874,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 69.079,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 1.09,
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 10293657,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 70.683,
+      "exit": 0,
+      "busy_before_pct": 0.6,
+      "steal_pct": 1.49,
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 10297136,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 68.052,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 1.13,
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 10282190,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     }
+    ],
+    "video.mosio": [
+     {
+      "wall_s": 26.079,
+      "exit": 0,
+      "busy_before_pct": 2.7,
+      "steal_pct": 0.52,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.51,
+       "scenes": 24.26,
+       "join": 1.16
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 7417060,
+       "seconds": 60.0
+      },
+      "kind": "warm-up"
+     },
+     {
+      "wall_s": 25.525,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.51,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.5,
+       "scenes": 23.46,
+       "join": 1.44
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 7417060,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 24.804,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.76,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.46,
+       "scenes": 22.98,
+       "join": 1.24
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 7417060,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 24.938,
+      "exit": 0,
+      "busy_before_pct": 0.0,
+      "steal_pct": 0.51,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.44,
+       "scenes": 22.86,
+       "join": 1.5
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 7417060,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 22.055,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.08,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.43,
+       "scenes": 20.2,
+       "join": 1.3
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 7417060,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 26.454,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 0.44,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.64,
+       "scenes": 24.19,
+       "join": 1.51
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 7417060,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     }
+    ],
+    "video.hyperframes": [
+     {
+      "wall_s": 53.163,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 0.65,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.3,
+       "audio": 0.0,
+       "capture": 50.8
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 8676496,
+       "seconds": 60.0
+      },
+      "kind": "warm-up"
+     },
+     {
+      "wall_s": 54.702,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 1.14,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.3,
+       "audio": 0.0,
+       "capture": 52.1
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 8684341,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 51.435,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.51,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.3,
+       "audio": 0.0,
+       "capture": 48.9
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 8676242,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 52.767,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.64,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.3,
+       "audio": 0.0,
+       "capture": 50.1
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 8683464,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 55.641,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 1.13,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.3,
+       "audio": 0.0,
+       "capture": 53.3
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 8682433,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 53.924,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.8,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.4,
+       "audio": 0.0,
+       "capture": 51.3
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": null,
+       "bytes": 8679172,
+       "seconds": 60.0
+      },
+      "kind": "warm"
+     }
+    ],
+    "chromium.mosio": [
+     {
+      "wall_s": 56.387,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 1.1,
+      "engine": "chromium",
+      "warnings": [
+       "W_NO_SANDBOX"
+      ],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "units": {
+       "body:hook": "miss",
+       "transition:hook>speed": "miss",
+       "body:speed": "miss",
+       "transition:speed>edit": "miss",
+       "body:edit": "miss",
+       "transition:edit>agents": "miss",
+       "body:agents": "miss",
+       "transition:agents>engine": "miss",
+       "body:engine": "miss",
+       "transition:engine>outro": "miss",
+       "body:outro": "miss"
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 9244866,
+       "seconds": 60.0
+      },
+      "kind": "single"
+     }
+    ],
+    "edit.mosio_incremental": [
+     {
+      "wall_s": 10.497,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 2.78,
+      "engine": "chromium",
+      "warnings": [
+       "W_NO_SANDBOX"
+      ],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 1500,
+      "units": {
+       "body:hook": "hit",
+       "transition:hook>speed": "hit",
+       "body:speed": "hit",
+       "transition:speed>edit": "miss",
+       "body:edit": "miss",
+       "transition:edit>agents": "miss",
+       "body:agents": "hit",
+       "transition:agents>engine": "hit",
+       "body:engine": "hit",
+       "transition:engine>outro": "hit",
+       "body:outro": "hit"
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 9240212,
+       "seconds": 60.0
+      },
+      "kind": "warm",
+      "word": "drawn"
+     },
+     {
+      "wall_s": 11.272,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 4.33,
+      "engine": "chromium",
+      "warnings": [
+       "W_NO_SANDBOX"
+      ],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 1500,
+      "units": {
+       "body:hook": "hit",
+       "transition:hook>speed": "hit",
+       "body:speed": "hit",
+       "transition:speed>edit": "miss",
+       "body:edit": "miss",
+       "transition:edit>agents": "miss",
+       "body:agents": "hit",
+       "transition:agents>engine": "hit",
+       "body:engine": "hit",
+       "transition:engine>outro": "hit",
+       "body:outro": "hit"
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 9242407,
+       "seconds": 60.0
+      },
+      "kind": "warm",
+      "word": "redrawn"
+     },
+     {
+      "wall_s": 9.123,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.5,
+      "engine": "chromium",
+      "warnings": [
+       "W_NO_SANDBOX"
+      ],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 1500,
+      "units": {
+       "body:hook": "hit",
+       "transition:hook>speed": "hit",
+       "body:speed": "hit",
+       "transition:speed>edit": "miss",
+       "body:edit": "miss",
+       "transition:edit>agents": "miss",
+       "body:agents": "hit",
+       "transition:agents>engine": "hit",
+       "body:engine": "hit",
+       "transition:engine>outro": "hit",
+       "body:outro": "hit"
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 9244005,
+       "seconds": 60.0
+      },
+      "kind": "warm",
+      "word": "painted"
+     },
+     {
+      "wall_s": 9.953,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 1.09,
+      "engine": "chromium",
+      "warnings": [
+       "W_NO_SANDBOX"
+      ],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 1500,
+      "units": {
+       "body:hook": "hit",
+       "transition:hook>speed": "hit",
+       "body:speed": "hit",
+       "transition:speed>edit": "miss",
+       "body:edit": "miss",
+       "transition:edit>agents": "miss",
+       "body:agents": "hit",
+       "transition:agents>engine": "hit",
+       "body:engine": "hit",
+       "transition:engine>outro": "hit",
+       "body:outro": "hit"
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 9244945,
+       "seconds": 60.0
+      },
+      "kind": "warm",
+      "word": "encoded"
+     },
+     {
+      "wall_s": 9.866,
+      "exit": 0,
+      "busy_before_pct": 0.7,
+      "steal_pct": 1.28,
+      "engine": "chromium",
+      "warnings": [
+       "W_NO_SANDBOX"
+      ],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 1500,
+      "units": {
+       "body:hook": "hit",
+       "transition:hook>speed": "hit",
+       "body:speed": "hit",
+       "transition:speed>edit": "miss",
+       "body:edit": "miss",
+       "transition:edit>agents": "miss",
+       "body:agents": "hit",
+       "transition:agents>engine": "hit",
+       "body:engine": "hit",
+       "transition:engine>outro": "hit",
+       "body:outro": "hit"
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 9234192,
+       "seconds": 60.0
+      },
+      "kind": "warm",
+      "word": "built"
+     }
+    ],
+    "edit.mosio_full": [
+     {
+      "wall_s": 38.082,
+      "exit": 0,
+      "busy_before_pct": 2.0,
+      "steal_pct": 1.84,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.51,
+       "scenes": 28.71,
+       "join": 1.69,
+       "audio": 7.01
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 9010864,
+       "seconds": 60.0
+      },
+      "kind": "warm",
+      "word": "drawn"
+     },
+     {
+      "wall_s": 33.547,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 0.78,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.54,
+       "scenes": 25.65,
+       "join": 1.29,
+       "audio": 5.91
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 9013584,
+       "seconds": 60.0
+      },
+      "kind": "warm",
+      "word": "redrawn"
+     },
+     {
+      "wall_s": 31.148,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.35,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.5,
+       "scenes": 23.03,
+       "join": 1.43,
+       "audio": 6.06
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 9014081,
+       "seconds": 60.0
+      },
+      "kind": "warm",
+      "word": "painted"
+     },
+     {
+      "wall_s": 32.157,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.55,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.48,
+       "scenes": 23.62,
+       "join": 1.5,
+       "audio": 6.42
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 9014564,
+       "seconds": 60.0
+      },
+      "kind": "warm",
+      "word": "encoded"
+     },
+     {
+      "wall_s": 33.792,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.77,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.5,
+       "scenes": 25.62,
+       "join": 1.3,
+       "audio": 6.26
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 9005282,
+       "seconds": 60.0
+      },
+      "kind": "warm",
+      "word": "built"
+     }
+    ],
+    "edit.hyperframes": [
+     {
+      "wall_s": 74.89,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 2.5,
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 10285194,
+       "seconds": 60.0
+      },
+      "kind": "warm",
+      "word": "drawn"
+     },
+     {
+      "wall_s": 65.09,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 0.84,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 3.6,
+       "audio": 22.5,
+       "capture": 58.8
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 10274393,
+       "seconds": 60.0
+      },
+      "kind": "warm",
+      "word": "redrawn"
+     },
+     {
+      "wall_s": 59.147,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.27,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 3.1,
+       "audio": 17.2,
+       "capture": 53.7
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 10286178,
+       "seconds": 60.0
+      },
+      "kind": "warm",
+      "word": "painted"
+     },
+     {
+      "wall_s": 69.86,
+      "exit": 0,
+      "busy_before_pct": 0.7,
+      "steal_pct": 1.4,
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 10283652,
+       "seconds": 60.0
+      },
+      "kind": "warm",
+      "word": "encoded"
+     },
+     {
+      "wall_s": 70.373,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 1.52,
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 10277426,
+       "seconds": 60.0
+      },
+      "kind": "warm",
+      "word": "built"
+     }
+    ],
+    "example.imported": [
+     {
+      "wall_s": 3.501,
+      "exit": 0,
+      "busy_before_pct": 2.4,
+      "steal_pct": 0.79,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 600,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.17,
+       "scenes": 3.14,
+       "join": 0.04
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 600,
+       "audio": null,
+       "bytes": 181252,
+       "seconds": 20.0
+      },
+      "kind": "single"
+     }
+    ],
+    "example.mosio": [
+     {
+      "wall_s": 6.011,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.67,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 600,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.29,
+       "scenes": 5.31,
+       "join": 0.08
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 600,
+       "audio": null,
+       "bytes": 1102410,
+       "seconds": 20.0
+      },
+      "kind": "cold",
+      "cleared": [
+       "~/.cache/hyperframes",
+       "~/.cache/mosio",
+       "/tmp/hyperframes-extract-cache-0",
+       "file cache of the system"
+      ]
+     },
+     {
+      "wall_s": 5.56,
+      "exit": 0,
+      "busy_before_pct": 3.1,
+      "steal_pct": 0.82,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 600,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.27,
+       "scenes": 5.06,
+       "join": 0.06
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 600,
+       "audio": null,
+       "bytes": 1102410,
+       "seconds": 20.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 5.879,
+      "exit": 0,
+      "busy_before_pct": 2.1,
+      "steal_pct": 0.43,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 600,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.19,
+       "scenes": 5.54,
+       "join": 0.04
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 600,
+       "audio": null,
+       "bytes": 1102410,
+       "seconds": 20.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 6.331,
+      "exit": 0,
+      "busy_before_pct": 0.0,
+      "steal_pct": 0.63,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 600,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.17,
+       "scenes": 6.01,
+       "join": 0.05
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 600,
+       "audio": null,
+       "bytes": 1102410,
+       "seconds": 20.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 5.741,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 1.05,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 600,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.19,
+       "scenes": 5.42,
+       "join": 0.05
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 600,
+       "audio": null,
+       "bytes": 1102410,
+       "seconds": 20.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 5.946,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.8,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 600,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.16,
+       "scenes": 5.64,
+       "join": 0.05
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 600,
+       "audio": null,
+       "bytes": 1102410,
+       "seconds": 20.0
+      },
+      "kind": "warm"
+     }
+    ],
+    "example.hyperframes": [
+     {
+      "wall_s": 20.269,
+      "exit": 0,
+      "busy_before_pct": 3.2,
+      "steal_pct": 1.19,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.2,
+       "audio": 0.0,
+       "capture": 17.2
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 600,
+       "audio": null,
+       "bytes": 950667,
+       "seconds": 20.0
+      },
+      "kind": "cold",
+      "cleared": [
+       "file cache of the system"
+      ]
+     },
+     {
+      "wall_s": 19.366,
+      "exit": 0,
+      "busy_before_pct": 0.3,
+      "steal_pct": 0.92,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.2,
+       "audio": 0.0,
+       "capture": 17.4
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 600,
+       "audio": null,
+       "bytes": 950370,
+       "seconds": 20.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 20.246,
+      "exit": 0,
+      "busy_before_pct": 4.3,
+      "steal_pct": 1.51,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.2,
+       "audio": 0.0,
+       "capture": 18.2
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 600,
+       "audio": null,
+       "bytes": 950970,
+       "seconds": 20.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 20.042,
+      "exit": 0,
+      "busy_before_pct": 0.9,
+      "steal_pct": 1.38,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.2,
+       "audio": 0.0,
+       "capture": 17.9
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 600,
+       "audio": null,
+       "bytes": 951026,
+       "seconds": 20.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 19.599,
+      "exit": 0,
+      "busy_before_pct": 0.3,
+      "steal_pct": 1.17,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.2,
+       "audio": 0.0,
+       "capture": 17.3
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 600,
+       "audio": null,
+       "bytes": 950518,
+       "seconds": 20.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 19.523,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 1.17,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.2,
+       "audio": 0.0,
+       "capture": 17.3
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 600,
+       "audio": null,
+       "bytes": 950210,
+       "seconds": 20.0
+      },
+      "kind": "warm"
+     }
+    ],
+    "hard.mosio": [
+     {
+      "wall_s": 9.476,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 0.56,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 150,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.24
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 150,
+       "audio": null,
+       "bytes": 1160531,
+       "seconds": 5.0
+      },
+      "kind": "cold",
+      "cleared": [
+       "~/.cache/hyperframes",
+       "/tmp/hyperframes-extract-cache-0",
+       "file cache of the system"
+      ]
+     },
+     {
+      "wall_s": 9.138,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 0.63,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 150,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.22
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 150,
+       "audio": null,
+       "bytes": 1160531,
+       "seconds": 5.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 8.889,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 0.56,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 150,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.13
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 150,
+       "audio": null,
+       "bytes": 1160531,
+       "seconds": 5.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 8.549,
+      "exit": 0,
+      "busy_before_pct": 0.6,
+      "steal_pct": 0.38,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 150,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.13
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 150,
+       "audio": null,
+       "bytes": 1160531,
+       "seconds": 5.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 8.014,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.5,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 150,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.16
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 150,
+       "audio": null,
+       "bytes": 1160531,
+       "seconds": 5.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 8.947,
+      "exit": 0,
+      "busy_before_pct": 0.6,
+      "steal_pct": 0.67,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 150,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.13
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 150,
+       "audio": null,
+       "bytes": 1160531,
+       "seconds": 5.0
+      },
+      "kind": "warm"
+     }
+    ],
+    "hard.hyperframes": [
+     {
+      "wall_s": 14.038,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.75,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 11.4
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 150,
+       "audio": null,
+       "bytes": 1370993,
+       "seconds": 5.0
+      },
+      "kind": "cold",
+      "cleared": [
+       "file cache of the system"
+      ]
+     },
+     {
+      "wall_s": 12.361,
+      "exit": 0,
+      "busy_before_pct": 0.7,
+      "steal_pct": 0.37,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 10.7
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 150,
+       "audio": null,
+       "bytes": 1370993,
+       "seconds": 5.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 13.027,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.6,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 11.3
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 150,
+       "audio": null,
+       "bytes": 1370993,
+       "seconds": 5.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 12.57,
+      "exit": 0,
+      "busy_before_pct": 0.0,
+      "steal_pct": 1.12,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 10.9
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 150,
+       "audio": null,
+       "bytes": 1370993,
+       "seconds": 5.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 13.311,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.79,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 11.6
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 150,
+       "audio": null,
+       "bytes": 1370993,
+       "seconds": 5.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 13.904,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.9,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 12.0
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 150,
+       "audio": null,
+       "bytes": 1370993,
+       "seconds": 5.0
+      },
+      "kind": "warm"
+     }
+    ],
+    "memory.full.mosio": [
+     {
+      "wall_s": 36.066,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 1.07,
+      "max_rss_mib": 441,
+      "tree_peak_mib": 2567,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 1800,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.61,
+       "scenes": 27.14,
+       "join": 1.62,
+       "audio": 6.53
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 9016098,
+       "seconds": 60.0
+      },
+      "kind": "memory"
+     }
+    ],
+    "memory.full.hyperframes": [
+     {
+      "wall_s": 79.115,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 2.61,
+      "max_rss_mib": 387,
+      "tree_peak_mib": 1878,
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 10297667,
+       "seconds": 60.0
+      },
+      "kind": "memory"
+     }
+    ],
+    "memory.hard.mosio": [
+     {
+      "wall_s": 10.504,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 1.62,
+      "max_rss_mib": 361,
+      "tree_peak_mib": 1570,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 150,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.15
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 150,
+       "audio": null,
+       "bytes": 1160531,
+       "seconds": 5.0
+      },
+      "kind": "memory"
+     }
+    ],
+    "memory.hard.hyperframes": [
+     {
+      "wall_s": 15.658,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 2.65,
+      "max_rss_mib": 381,
+      "tree_peak_mib": 1448,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 13.8
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 150,
+       "audio": null,
+       "bytes": 1370993,
+       "seconds": 5.0
+      },
+      "kind": "memory"
+     }
+    ],
+    "memory.example.mosio": [
+     {
+      "wall_s": 6.841,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 2.27,
+      "max_rss_mib": 368,
+      "tree_peak_mib": 1358,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 600,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.22,
+       "scenes": 6.38,
+       "join": 0.05
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 600,
+       "audio": null,
+       "bytes": 1102410,
+       "seconds": 20.0
+      },
+      "kind": "memory"
+     }
+    ],
+    "memory.example.hyperframes": [
+     {
+      "wall_s": 22.423,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 3.53,
+      "max_rss_mib": 389,
+      "tree_peak_mib": 1414,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.2,
+       "audio": 0.0,
+       "capture": 20.1
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 600,
+       "audio": null,
+       "bytes": 950495,
+       "seconds": 20.0
+      },
+      "kind": "memory"
+     }
+    ],
+    "edit.hyperframes_segments": [
+     {
+      "wall_s": 64.572,
+      "exit": 0,
+      "busy_before_pct": 0.6,
+      "steal_pct": 1.15,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 3.6,
+       "audio": 34.7,
+       "capture": 58.3
+      },
+      "segments_drawn": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ],
+      "segments": 6,
+      "log": [
+       "◆  Rendering hyperframes → /home/user/mosio/bench/launch-film/out/edit-hyperframes-segments.mp4",
+       "██████░░░░░░░░░░░░░░░░░░░  25%  Streaming frame 1/1800 (segment 1/6)",
+       "██████████████░░░░░░░░░░░  58%  Streaming frame 3/1800 (segment 1/6)",
+       "██████████████░░░░░░░░░░░  58%  Streaming frame 608/1800 (segment 3/6)",
+       "██████████████░░░░░░░░░░░  58%  Streaming frame 611/1800 (segment 3/6)",
+       "██████████████░░░░░░░░░░░  58%  Streaming frame 11/1800 (segment 1/6)",
+       "██████████████░░░░░░░░░░░  58%  Streaming frame 316/1800 (segment 2/6)",
+       "██████████████░░░░░░░░░░░  58%  Streaming frame 319/1800 (segment 2/6)",
+       "██████████████░░░░░░░░░░░  58%  Streaming frame 323/1800 (segment 2/6)",
+       "██████████████░░░░░░░░░░░  58%  Streaming frame 920/1800 (segment 4/6)",
+       "██████████████░░░░░░░░░░░  58%  Streaming frame 924/1800 (segment 4/6)",
+       "██████████████░░░░░░░░░░░  58%  Streaming frame 324/1800 (segment 2/6)"
+      ],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 10218688,
+       "seconds": 60.0
+      },
+      "kind": "single",
+      "step": "first"
+     },
+     {
+      "wall_s": 21.787,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 1.77,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 3.5,
+       "audio": 16.2,
+       "capture": 2.6
+      },
+      "log": [
+       "◆  Rendering hyperframes → /home/user/mosio/bench/launch-film/out/edit-hyperframes-segments.mp4",
+       "◇  /home/user/mosio/bench/launch-film/out/edit-hyperframes-segments.mp4"
+      ],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 10218688,
+       "seconds": 60.0
+      },
+      "kind": "single",
+      "step": "same film again"
+     },
+     {
+      "wall_s": 63.875,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.59,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 3.4,
+       "audio": 36.5,
+       "capture": 58.0
+      },
+      "segments_drawn": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ],
+      "segments": 6,
+      "log": [
+       "◆  Rendering hyperframes → /home/user/mosio/bench/launch-film/out/edit-hyperframes-segments.mp4",
+       "█████████░░░░░░░░░░░░░░░░  36%  Streaming frame 301/1800 (segment 2/6)",
+       "██████████████░░░░░░░░░░░  58%  Streaming frame 903/1800 (segment 4/6)",
+       "██████████████░░░░░░░░░░░  58%  Streaming frame 6/1800 (segment 1/6)",
+       "██████████████░░░░░░░░░░░  58%  Streaming frame 610/1800 (segment 3/6)",
+       "██████████████░░░░░░░░░░░  58%  Streaming frame 12/1800 (segment 1/6)",
+       "██████████████░░░░░░░░░░░  58%  Streaming frame 15/1800 (segment 1/6)",
+       "██████████████░░░░░░░░░░░  58%  Streaming frame 320/1800 (segment 2/6)",
+       "██████████████░░░░░░░░░░░  58%  Streaming frame 619/1800 (segment 3/6)",
+       "██████████████░░░░░░░░░░░  58%  Streaming frame 921/1800 (segment 4/6)",
+       "██████████████░░░░░░░░░░░  58%  Streaming frame 627/1800 (segment 3/6)",
+       "██████████████░░░░░░░░░░░  59%  Streaming frame 928/1800 (segment 4/6)"
+      ],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 1800,
+       "audio": "aac",
+       "bytes": 10216319,
+       "seconds": 60.0
+      },
+      "kind": "single",
+      "step": "one word changed"
+     }
+    ],
+    "scene.hook.mosio": [
+     {
+      "wall_s": 3.586,
+      "exit": 0,
+      "busy_before_pct": 2.0,
+      "steal_pct": 0.7,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 195,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.16
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 195,
+       "audio": null,
+       "bytes": 675284,
+       "seconds": 6.5
+      },
+      "kind": "warm-up"
+     },
+     {
+      "wall_s": 4.024,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 1.06,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 195,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.18
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 195,
+       "audio": null,
+       "bytes": 675284,
+       "seconds": 6.5
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 3.449,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.36,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 195,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.19
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 195,
+       "audio": null,
+       "bytes": 675284,
+       "seconds": 6.5
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 3.229,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.46,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 195,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.17
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 195,
+       "audio": null,
+       "bytes": 675284,
+       "seconds": 6.5
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 3.596,
+      "exit": 0,
+      "busy_before_pct": 0.3,
+      "steal_pct": 0.21,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 195,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.19
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 195,
+       "audio": null,
+       "bytes": 675284,
+       "seconds": 6.5
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 3.476,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.43,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 195,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.18
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 195,
+       "audio": null,
+       "bytes": 675284,
+       "seconds": 6.5
+      },
+      "kind": "warm"
+     }
+    ],
+    "scene.hook.hyperframes": [
+     {
+      "wall_s": 10.034,
+      "exit": 0,
+      "busy_before_pct": 1.6,
+      "steal_pct": 1.6,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 7.9
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 195,
+       "audio": null,
+       "bytes": 1034370,
+       "seconds": 6.5
+      },
+      "kind": "warm-up"
+     },
+     {
+      "wall_s": 9.416,
+      "exit": 0,
+      "busy_before_pct": 0.6,
+      "steal_pct": 0.92,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 7.5
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 195,
+       "audio": null,
+       "bytes": 1034947,
+       "seconds": 6.5
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 9.086,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.31,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 7.2
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 195,
+       "audio": null,
+       "bytes": 1034055,
+       "seconds": 6.5
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 9.613,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.98,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 7.7
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 195,
+       "audio": null,
+       "bytes": 1033941,
+       "seconds": 6.5
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 8.91,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.65,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 7.0
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 195,
+       "audio": null,
+       "bytes": 1033317,
+       "seconds": 6.5
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 9.423,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 1.69,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 7.4
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 195,
+       "audio": null,
+       "bytes": 1033364,
+       "seconds": 6.5
+      },
+      "kind": "warm"
+     }
+    ],
+    "scene.speed.mosio": [
+     {
+      "wall_s": 3.671,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.27,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.2
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 930095,
+       "seconds": 10.0
+      },
+      "kind": "warm-up"
+     },
+     {
+      "wall_s": 3.285,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.23,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.2
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 930095,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 3.309,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.0,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.2
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 930095,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 3.777,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 0.26,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.21
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 930095,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 3.587,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.35,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.2
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 930095,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 3.415,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.07,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.2
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 930095,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     }
+    ],
+    "scene.speed.hyperframes": [
+     {
+      "wall_s": 10.216,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.8,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 8.3
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 1129951,
+       "seconds": 10.0
+      },
+      "kind": "warm-up"
+     },
+     {
+      "wall_s": 9.42,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.05,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 7.6
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 1130302,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 10.596,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.84,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.2,
+       "audio": 0.0,
+       "capture": 8.6
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 1129783,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 9.965,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.77,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 8.0
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 1129899,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 9.798,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.29,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 7.9
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 1130921,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 10.076,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.73,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 8.3
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 1130431,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     }
+    ],
+    "scene.edit.mosio": [
+     {
+      "wall_s": 3.092,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.41,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.22
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 777656,
+       "seconds": 10.0
+      },
+      "kind": "warm-up"
+     },
+     {
+      "wall_s": 2.965,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.08,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.19
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 777656,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 3.418,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.51,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.22
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 777656,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 3.335,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.08,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.22
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 777656,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 3.546,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.21,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.23
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 777656,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 3.635,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.21,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.22
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 777656,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     }
+    ],
+    "scene.edit.hyperframes": [
+     {
+      "wall_s": 9.989,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.51,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 8.0
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 792519,
+       "seconds": 10.0
+      },
+      "kind": "warm-up"
+     },
+     {
+      "wall_s": 9.669,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.18,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 7.8
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 790594,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 10.566,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 1.18,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.2,
+       "audio": 0.0,
+       "capture": 8.5
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 792677,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 11.493,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 2.2,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.2,
+       "audio": 0.0,
+       "capture": 9.3
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 790591,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 10.142,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.48,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 8.2
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 793061,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 10.539,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.87,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.2,
+       "audio": 0.0,
+       "capture": 8.5
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 791367,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     }
+    ],
+    "scene.agents.mosio": [
+     {
+      "wall_s": 7.037,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.6,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 450,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.26
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 450,
+       "audio": null,
+       "bytes": 1034112,
+       "seconds": 15.0
+      },
+      "kind": "warm-up"
+     },
+     {
+      "wall_s": 5.493,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.18,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 450,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.27
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 450,
+       "audio": null,
+       "bytes": 1034112,
+       "seconds": 15.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 5.03,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.55,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 450,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.26
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 450,
+       "audio": null,
+       "bytes": 1034112,
+       "seconds": 15.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 4.46,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.34,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 450,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.28
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 450,
+       "audio": null,
+       "bytes": 1034112,
+       "seconds": 15.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 4.761,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.53,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 450,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.26
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 450,
+       "audio": null,
+       "bytes": 1034112,
+       "seconds": 15.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 4.904,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.36,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 450,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.25
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 450,
+       "audio": null,
+       "bytes": 1034112,
+       "seconds": 15.0
+      },
+      "kind": "warm"
+     }
+    ],
+    "scene.agents.hyperframes": [
+     {
+      "wall_s": 17.981,
+      "exit": 0,
+      "busy_before_pct": 0.6,
+      "steal_pct": 2.58,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.2,
+       "audio": 0.0,
+       "capture": 15.4
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 450,
+       "audio": null,
+       "bytes": 1372480,
+       "seconds": 15.0
+      },
+      "kind": "warm-up"
+     },
+     {
+      "wall_s": 14.452,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.81,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.2,
+       "audio": 0.0,
+       "capture": 12.4
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 450,
+       "audio": null,
+       "bytes": 1373316,
+       "seconds": 15.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 13.398,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 0.25,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 11.5
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 450,
+       "audio": null,
+       "bytes": 1373826,
+       "seconds": 15.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 14.147,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.6,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 12.2
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 450,
+       "audio": null,
+       "bytes": 1371992,
+       "seconds": 15.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 15.962,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 1.76,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 13.9
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 450,
+       "audio": null,
+       "bytes": 1371303,
+       "seconds": 15.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 16.055,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 2.72,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.2,
+       "audio": 0.0,
+       "capture": 13.9
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 450,
+       "audio": null,
+       "bytes": 1373043,
+       "seconds": 15.0
+      },
+      "kind": "warm"
+     }
+    ],
+    "scene.engine.mosio": [
+     {
+      "wall_s": 6.863,
+      "exit": 0,
+      "busy_before_pct": 0.6,
+      "steal_pct": 0.91,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 330,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.36
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 330,
+       "audio": null,
+       "bytes": 3190130,
+       "seconds": 11.0
+      },
+      "kind": "warm-up"
+     },
+     {
+      "wall_s": 7.408,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 0.37,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 330,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.36
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 330,
+       "audio": null,
+       "bytes": 3190130,
+       "seconds": 11.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 8.312,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 0.57,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 330,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.38
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 330,
+       "audio": null,
+       "bytes": 3190130,
+       "seconds": 11.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 8.165,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 1.62,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 330,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.39
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 330,
+       "audio": null,
+       "bytes": 3190130,
+       "seconds": 11.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 7.724,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 0.91,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 330,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.35
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 330,
+       "audio": null,
+       "bytes": 3190130,
+       "seconds": 11.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 8.014,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.53,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 330,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.36
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 330,
+       "audio": null,
+       "bytes": 3190130,
+       "seconds": 11.0
+      },
+      "kind": "warm"
+     }
+    ],
+    "scene.engine.hyperframes": [
+     {
+      "wall_s": 13.761,
+      "exit": 0,
+      "busy_before_pct": 0.0,
+      "steal_pct": 1.28,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 11.8
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 330,
+       "audio": null,
+       "bytes": 3393900,
+       "seconds": 11.0
+      },
+      "kind": "warm-up"
+     },
+     {
+      "wall_s": 14.188,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 1.91,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 12.0
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 330,
+       "audio": null,
+       "bytes": 3393855,
+       "seconds": 11.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 16.105,
+      "exit": 0,
+      "busy_before_pct": 0.3,
+      "steal_pct": 4.2,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 13.6
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 330,
+       "audio": null,
+       "bytes": 3392877,
+       "seconds": 11.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 14.847,
+      "exit": 0,
+      "busy_before_pct": 0.7,
+      "steal_pct": 2.71,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 12.7
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 330,
+       "audio": null,
+       "bytes": 3394080,
+       "seconds": 11.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 14.842,
+      "exit": 0,
+      "busy_before_pct": 0.2,
+      "steal_pct": 2.59,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 12.7
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 330,
+       "audio": null,
+       "bytes": 3395165,
+       "seconds": 11.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 15.848,
+      "exit": 0,
+      "busy_before_pct": 0.6,
+      "steal_pct": 3.7,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 13.7
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 330,
+       "audio": null,
+       "bytes": 3393824,
+       "seconds": 11.0
+      },
+      "kind": "warm"
+     }
+    ],
+    "scene.outro.mosio": [
+     {
+      "wall_s": 4.441,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 1.46,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.2
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 705220,
+       "seconds": 10.0
+      },
+      "kind": "warm-up"
+     },
+     {
+      "wall_s": 4.561,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 0.82,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.21
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 705220,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 4.667,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 2.15,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.21
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 705220,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 4.511,
+      "exit": 0,
+      "busy_before_pct": 0.4,
+      "steal_pct": 0.89,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.2
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 705220,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 4.258,
+      "exit": 0,
+      "busy_before_pct": 0.1,
+      "steal_pct": 0.35,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.21
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 705220,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 4.571,
+      "exit": 0,
+      "busy_before_pct": 1.0,
+      "steal_pct": 0.88,
+      "engine": "mnext",
+      "warnings": [],
+      "workers": 3,
+      "frames_rendered": 300,
+      "frames_reused": 0,
+      "parts_s": {
+       "check": 0.19
+      },
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 705220,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     }
+    ],
+    "scene.outro.hyperframes": [
+     {
+      "wall_s": 13.65,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 7.03,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.2,
+       "audio": 0.0,
+       "capture": 11.2
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 863888,
+       "seconds": 10.0
+      },
+      "kind": "warm-up"
+     },
+     {
+      "wall_s": 13.236,
+      "exit": 0,
+      "busy_before_pct": 0.6,
+      "steal_pct": 5.4,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.2,
+       "audio": 0.0,
+       "capture": 10.8
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 862883,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 12.59,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 4.0,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 10.5
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 863158,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 12.615,
+      "exit": 0,
+      "busy_before_pct": 0.6,
+      "steal_pct": 4.41,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 10.5
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 868471,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 12.296,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 3.58,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 10.1
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 868471,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     },
+     {
+      "wall_s": 12.269,
+      "exit": 0,
+      "busy_before_pct": 0.5,
+      "steal_pct": 3.02,
+      "parts_s": {
+       "mode": "beginframe",
+       "gpu": "software gpu",
+       "compile": 0.1,
+       "audio": 0.0,
+       "capture": 10.2
+      },
+      "log": [],
+      "output": {
+       "codec": "h264",
+       "pix_fmt": "yuv420p",
+       "size": "1920x1080",
+       "rate": "30/1",
+       "frames": 300,
+       "audio": null,
+       "bytes": 867639,
+       "seconds": 10.0
+      },
+      "kind": "warm"
+     }
+    ]
+   },
+   "summary": {
+    "tune": {
+     "mosio": {
+      "workers": 3,
+      "env": null,
+      "tried": [
+       {
+        "workers": "auto",
+        "browser": null,
+        "best_of_2_s": 25.56
+       },
+       {
+        "workers": 2,
+        "browser": null,
+        "best_of_2_s": 26.34
+       },
+       {
+        "workers": 3,
+        "browser": null,
+        "best_of_2_s": 24.58
+       },
+       {
+        "workers": 4,
+        "browser": null,
+        "best_of_2_s": 26.55
+       },
+       {
+        "workers": 5,
+        "browser": null,
+        "best_of_2_s": 25.43
+       },
+       {
+        "workers": 6,
+        "browser": null,
+        "best_of_2_s": 25.33
+       }
+      ]
+     },
+     "hyperframes": {
+      "workers": 4,
+      "env": null,
+      "tried": [
+       {
+        "workers": "auto",
+        "browser": null,
+        "best_of_2_s": 84.33
+       },
+       {
+        "workers": 2,
+        "browser": null,
+        "best_of_2_s": 50.42
+       },
+       {
+        "workers": 3,
+        "browser": null,
+        "best_of_2_s": 47.44
+       },
+       {
+        "workers": 4,
+        "browser": null,
+        "best_of_2_s": 46.37
+       },
+       {
+        "workers": 5,
+        "browser": null,
+        "best_of_2_s": 47.05
+       },
+       {
+        "workers": 6,
+        "browser": null,
+        "best_of_2_s": 47.27
+       },
+       {
+        "workers": "auto",
+        "browser": "system Chrome",
+        "best_of_2_s": 143.52
+       }
+      ]
+     }
+    },
+    "full": {
+     "frames": 1800,
+     "mosio": {
+      "cold_s": 31.22,
+      "median_s": 31.24,
+      "min_s": 28.88,
+      "max_s": 34.16,
+      "runs": 5,
+      "fps": 57.6,
+      "output_mib": 8.6
+     },
+     "hyperframes": {
+      "cold_s": 62.11,
+      "median_s": 68.05,
+      "min_s": 57.07,
+      "max_s": 70.68,
+      "runs": 5,
+      "fps": 26.5,
+      "output_mib": 9.81
+     }
+    },
+    "video": {
+     "frames": 1800,
+     "mosio": {
+      "cold_s": null,
+      "median_s": 24.94,
+      "min_s": 22.05,
+      "max_s": 26.45,
+      "runs": 5,
+      "fps": 72.2,
+      "output_mib": 7.07
+     },
+     "hyperframes": {
+      "cold_s": null,
+      "median_s": 53.92,
+      "min_s": 51.44,
+      "max_s": 55.64,
+      "runs": 5,
+      "fps": 33.4,
+      "output_mib": 8.28
+     }
+    },
+    "chromium": {
+     "frames": 1800,
+     "wall_s": 56.39,
+     "fps": 31.9,
+     "workers": 3,
+     "output_mib": 8.82
+    },
+    "edit": {
+     "frames": 1800,
+     "mosio_full": {
+      "cold_s": null,
+      "median_s": 33.55,
+      "min_s": 31.15,
+      "max_s": 38.08,
+      "runs": 5,
+      "fps": 53.7,
+      "output_mib": 8.59
+     },
+     "mosio_incremental": {
+      "cold_s": null,
+      "median_s": 9.95,
+      "min_s": 9.12,
+      "max_s": 11.27,
+      "runs": 5,
+      "fps": 180.9,
+      "output_mib": 8.81,
+      "frames_rendered": 300,
+      "frames_reused": 1500,
+      "units": {
+       "body:hook": "hit",
+       "transition:hook>speed": "hit",
+       "body:speed": "hit",
+       "transition:speed>edit": "miss",
+       "body:edit": "miss",
+       "transition:edit>agents": "miss",
+       "body:agents": "hit",
+       "transition:agents>engine": "hit",
+       "body:engine": "hit",
+       "transition:engine>outro": "hit",
+       "body:outro": "hit"
+      }
+     },
+     "hyperframes": {
+      "cold_s": null,
+      "median_s": 69.86,
+      "min_s": 59.15,
+      "max_s": 74.89,
+      "runs": 5,
+      "fps": 25.8,
+      "output_mib": 9.8
+     },
+     "hyperframes_segments": [
+      {
+       "step": "first",
+       "wall_s": 64.57,
+       "segments": 6,
+       "segments_drawn": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "step": "same film again",
+       "wall_s": 21.79,
+       "segments": null,
+       "segments_drawn": null
+      },
+      {
+       "step": "one word changed",
+       "wall_s": 63.88,
+       "segments": 6,
+       "segments_drawn": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      }
+     ]
+    },
+    "scene.hook": {
+     "frames": 195,
+     "mosio": {
+      "cold_s": null,
+      "median_s": 3.48,
+      "min_s": 3.23,
+      "max_s": 4.02,
+      "runs": 5,
+      "fps": 56.0,
+      "output_mib": 0.64
+     },
+     "hyperframes": {
+      "cold_s": null,
+      "median_s": 9.42,
+      "min_s": 8.91,
+      "max_s": 9.61,
+      "runs": 5,
+      "fps": 20.7,
+      "output_mib": 0.99
+     }
+    },
+    "scene.speed": {
+     "frames": 300,
+     "mosio": {
+      "cold_s": null,
+      "median_s": 3.42,
+      "min_s": 3.29,
+      "max_s": 3.78,
+      "runs": 5,
+      "fps": 87.7,
+      "output_mib": 0.89
+     },
+     "hyperframes": {
+      "cold_s": null,
+      "median_s": 9.96,
+      "min_s": 9.42,
+      "max_s": 10.6,
+      "runs": 5,
+      "fps": 30.1,
+      "output_mib": 1.08
+     }
+    },
+    "scene.edit": {
+     "frames": 300,
+     "mosio": {
+      "cold_s": null,
+      "median_s": 3.42,
+      "min_s": 2.96,
+      "max_s": 3.63,
+      "runs": 5,
+      "fps": 87.7,
+      "output_mib": 0.74
+     },
+     "hyperframes": {
+      "cold_s": null,
+      "median_s": 10.54,
+      "min_s": 9.67,
+      "max_s": 11.49,
+      "runs": 5,
+      "fps": 28.5,
+      "output_mib": 0.75
+     }
+    },
+    "scene.agents": {
+     "frames": 450,
+     "mosio": {
+      "cold_s": null,
+      "median_s": 4.9,
+      "min_s": 4.46,
+      "max_s": 5.49,
+      "runs": 5,
+      "fps": 91.8,
+      "output_mib": 0.99
+     },
+     "hyperframes": {
+      "cold_s": null,
+      "median_s": 14.45,
+      "min_s": 13.4,
+      "max_s": 16.05,
+      "runs": 5,
+      "fps": 31.1,
+      "output_mib": 1.31
+     }
+    },
+    "scene.engine": {
+     "frames": 330,
+     "mosio": {
+      "cold_s": null,
+      "median_s": 8.01,
+      "min_s": 7.41,
+      "max_s": 8.31,
+      "runs": 5,
+      "fps": 41.2,
+      "output_mib": 3.04
+     },
+     "hyperframes": {
+      "cold_s": null,
+      "median_s": 14.85,
+      "min_s": 14.19,
+      "max_s": 16.11,
+      "runs": 5,
+      "fps": 22.2,
+      "output_mib": 3.24
+     }
+    },
+    "scene.outro": {
+     "frames": 300,
+     "mosio": {
+      "cold_s": null,
+      "median_s": 4.56,
+      "min_s": 4.26,
+      "max_s": 4.67,
+      "runs": 5,
+      "fps": 65.8,
+      "output_mib": 0.67
+     },
+     "hyperframes": {
+      "cold_s": null,
+      "median_s": 12.59,
+      "min_s": 12.27,
+      "max_s": 13.24,
+      "runs": 5,
+      "fps": 23.8,
+      "output_mib": 0.83
+     }
+    },
+    "example": {
+     "frames": 600,
+     "mosio": {
+      "cold_s": 6.01,
+      "median_s": 5.88,
+      "min_s": 5.56,
+      "max_s": 6.33,
+      "runs": 5,
+      "fps": 102.0,
+      "output_mib": 1.05
+     },
+     "hyperframes": {
+      "cold_s": 20.27,
+      "median_s": 19.6,
+      "min_s": 19.37,
+      "max_s": 20.25,
+      "runs": 5,
+      "fps": 30.6,
+      "output_mib": 0.91
+     }
+    },
+    "hard": {
+     "frames": 150,
+     "mosio": {
+      "cold_s": 9.48,
+      "median_s": 8.89,
+      "min_s": 8.01,
+      "max_s": 9.14,
+      "runs": 5,
+      "fps": 16.9,
+      "output_mib": 1.11
+     },
+     "hyperframes": {
+      "cold_s": 14.04,
+      "median_s": 13.03,
+      "min_s": 12.36,
+      "max_s": 13.9,
+      "runs": 5,
+      "fps": 11.5,
+      "output_mib": 1.31
+     }
+    },
+    "memory": {
+     "full": {
+      "mosio": {
+       "largest_process_mib": 441,
+       "all_processes_mib": 2567
+      },
+      "hyperframes": {
+       "largest_process_mib": 387,
+       "all_processes_mib": 1878
+      }
+     },
+     "hard": {
+      "mosio": {
+       "largest_process_mib": 361,
+       "all_processes_mib": 1570
+      },
+      "hyperframes": {
+       "largest_process_mib": 381,
+       "all_processes_mib": 1448
+      }
+     },
+     "example": {
+      "mosio": {
+       "largest_process_mib": 368,
+       "all_processes_mib": 1358
+      },
+      "hyperframes": {
+       "largest_process_mib": 389,
+       "all_processes_mib": 1414
+      }
+     }
+    },
+    "ssim": {
+     "film": {
+      "frames": 1800,
+      "mean": 0.9952,
+      "min": 0.9856,
+      "min_at": 435,
+      "parts": [
+       {
+        "part": "hook",
+        "frames": [
+         0,
+         179
+        ],
+        "mean": 0.992,
+        "min": 0.987,
+        "min_at": 128
+       },
+       {
+        "part": "hook to speed",
+        "frames": [
+         180,
+         194
+        ],
+        "mean": 0.9995,
+        "min": 0.9982,
+        "min_at": 194
+       },
+       {
+        "part": "speed",
+        "frames": [
+         195,
+         464
+        ],
+        "mean": 0.9881,
+        "min": 0.9856,
+        "min_at": 435
+       },
+       {
+        "part": "speed to edit",
+        "frames": [
+         465,
+         479
+        ],
+        "mean": 0.9991,
+        "min": 0.9985,
+        "min_at": 479
+       },
+       {
+        "part": "edit",
+        "frames": [
+         480,
+         749
+        ],
+        "mean": 0.9967,
+        "min": 0.9939,
+        "min_at": 657
+       },
+       {
+        "part": "edit to agents",
+        "frames": [
+         750,
+         764
+        ],
+        "mean": 0.9989,
+        "min": 0.9976,
+        "min_at": 764
+       },
+       {
+        "part": "agents",
+        "frames": [
+         765,
+         1184
+        ],
+        "mean": 0.9976,
+        "min": 0.9947,
+        "min_at": 1154
+       },
+       {
+        "part": "agents to engine",
+        "frames": [
+         1185,
+         1199
+        ],
+        "mean": 0.9987,
+        "min": 0.9982,
+        "min_at": 1199
+       },
+       {
+        "part": "engine",
+        "frames": [
+         1200,
+         1499
+        ],
+        "mean": 0.9956,
+        "min": 0.9927,
+        "min_at": 1395
+       },
+       {
+        "part": "engine to outro",
+        "frames": [
+         1500,
+         1514
+        ],
+        "mean": 0.9998,
+        "min": 0.9996,
+        "min_at": 1514
+       },
+       {
+        "part": "outro",
+        "frames": [
+         1515,
+         1799
+        ],
+        "mean": 0.9974,
+        "min": 0.993,
+        "min_at": 1647
+       }
+      ]
+     },
+     "film, Mosio with Chromium": {
+      "frames": 1800,
+      "mean": 0.9951,
+      "min": 0.9851,
+      "min_at": 435,
+      "parts": [
+       {
+        "part": "hook",
+        "frames": [
+         0,
+         179
+        ],
+        "mean": 0.9917,
+        "min": 0.9862,
+        "min_at": 128
+       },
+       {
+        "part": "hook to speed",
+        "frames": [
+         180,
+         194
+        ],
+        "mean": 0.9995,
+        "min": 0.9981,
+        "min_at": 194
+       },
+       {
+        "part": "speed",
+        "frames": [
+         195,
+         464
+        ],
+        "mean": 0.9879,
+        "min": 0.9851,
+        "min_at": 435
+       },
+       {
+        "part": "speed to edit",
+        "frames": [
+         465,
+         479
+        ],
+        "mean": 0.9997,
+        "min": 0.9992,
+        "min_at": 479
+       },
+       {
+        "part": "edit",
+        "frames": [
+         480,
+         749
+        ],
+        "mean": 0.9963,
+        "min": 0.9916,
+        "min_at": 632
+       },
+       {
+        "part": "edit to agents",
+        "frames": [
+         750,
+         764
+        ],
+        "mean": 0.9987,
+        "min": 0.9977,
+        "min_at": 764
+       },
+       {
+        "part": "agents",
+        "frames": [
+         765,
+         1184
+        ],
+        "mean": 0.9973,
+        "min": 0.9944,
+        "min_at": 1153
+       },
+       {
+        "part": "agents to engine",
+        "frames": [
+         1185,
+         1199
+        ],
+        "mean": 0.9989,
+        "min": 0.9983,
+        "min_at": 1199
+       },
+       {
+        "part": "engine",
+        "frames": [
+         1200,
+         1499
+        ],
+        "mean": 0.9963,
+        "min": 0.9935,
+        "min_at": 1395
+       },
+       {
+        "part": "engine to outro",
+        "frames": [
+         1500,
+         1514
+        ],
+        "mean": 0.9999,
+        "min": 0.9996,
+        "min_at": 1514
+       },
+       {
+        "part": "outro",
+        "frames": [
+         1515,
+         1799
+        ],
+        "mean": 0.9974,
+        "min": 0.9929,
+        "min_at": 1647
+       }
+      ]
+     },
+     "example": {
+      "frames": 600,
+      "mean": 0.9975,
+      "min": 0.9864,
+      "min_at": 414,
+      "parts": [
+       {
+        "part": "scene-1",
+        "frames": [
+         0,
+         44
+        ],
+        "mean": 0.9991,
+        "min": 0.9947,
+        "min_at": 26
+       },
+       {
+        "part": "scene-2-4",
+        "frames": [
+         45,
+         419
+        ],
+        "mean": 0.9965,
+        "min": 0.9864,
+        "min_at": 414
+       },
+       {
+        "part": "scene-5",
+        "frames": [
+         420,
+         599
+        ],
+        "mean": 0.9993,
+        "min": 0.9942,
+        "min_at": 467
+       }
+      ]
+     },
+     "example as imported": {
+      "frames": 600,
+      "mean": 0.7707,
+      "min": 0.5896,
+      "min_at": 71,
+      "parts": [
+       {
+        "part": "scene-1",
+        "frames": [
+         0,
+         44
+        ],
+        "mean": 0.9931,
+        "min": 0.9877,
+        "min_at": 26
+       },
+       {
+        "part": "scene-2-4",
+        "frames": [
+         45,
+         419
+        ],
+        "mean": 0.6402,
+        "min": 0.5896,
+        "min_at": 71
+       },
+       {
+        "part": "scene-5",
+        "frames": [
+         420,
+         599
+        ],
+        "mean": 0.9871,
+        "min": 0.9836,
+        "min_at": 592
+       }
+      ]
+     },
+     "hard case": {
+      "frames": 150,
+      "mean": 0.9921,
+      "min": 0.9908,
+      "min_at": 141,
+      "parts": [
+       {
+        "part": "hard",
+        "frames": [
+         0,
+         149
+        ],
+        "mean": 0.9921,
+        "min": 0.9908,
+        "min_at": 141
+       }
+      ]
+     }
+    },
+    "still_frames": {
+     "film": 138,
+     "of": 1800,
+     "by_scene": {
+      "hook": 9,
+      "speed": 42,
+      "edit": 31,
+      "agents": 10,
+      "engine": 14,
+      "outro": 50
+     },
+     "rule": "no pixel's brightness differs from the frame before by more than 2 of 255, in Mosio's output"
+    }
+   },
+   "film": {
+    "frames": 1800,
+    "seconds": 60,
+    "scenes": [
+     {
+      "id": "hook",
+      "start": 0,
+      "frames": 195
+     },
+     {
+      "id": "speed",
+      "start": 180,
+      "frames": 300
+     },
+     {
+      "id": "edit",
+      "start": 465,
+      "frames": 300
+     },
+     {
+      "id": "agents",
+      "start": 750,
+      "frames": 450
+     },
+     {
+      "id": "engine",
+      "start": 1185,
+      "frames": 330
+     },
+     {
+      "id": "outro",
+      "start": 1500,
+      "frames": 300
+     }
+    ],
+    "audio_clips": 50
+   },
+   "versions": {
+    "mosio": "0.2.1",
+    "hyperframes": "0.10.82",
+    "node": "v22.24.0",
+    "mosio_chromium": "Google Chrome for Testing 158.0.8127.88",
+    "mosio_ffmpeg": "ffmpeg version 7.0.2-static",
+    "hyperframes_browser": "Google Chrome for Testing 158.0.8127.107",
+    "hyperframes_browser_kind": "chrome-headless-shell",
+    "hyperframes_ffmpeg": "ffmpeg version 6.1.1-3ubuntu5",
+    "gsap": "3.15.1"
+   },
+   "settings": {
+    "mosio": "mosio render PROJECT -o OUT --workers N (engine: auto; mosio.json asks for H.264, CRF 18, preset fast, yuv420p)",
+    "hyperframes": "hyperframes render . -o OUT --quality high --crf 18 --fps 30 -w N"
+   },
+   "edit_base": {
+    "mosio_chromium_first_s": 53.86
+   },
+   "earlier": [
+    {
+     "runs": {
+      "scene.hook.mosio": [
+       {
+        "wall_s": 4.895,
+        "exit": 0,
+        "busy_before_pct": 2.1,
+        "steal_pct": 2.86,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 195,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.26
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 195,
+         "audio": null,
+         "bytes": 675284,
+         "seconds": 6.5
+        },
+        "kind": "warm-up"
+       },
+       {
+        "wall_s": 4.256,
+        "exit": 0,
+        "busy_before_pct": 0.2,
+        "steal_pct": 1.82,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 195,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.2
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 195,
+         "audio": null,
+         "bytes": 675284,
+         "seconds": 6.5
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 3.956,
+        "exit": 0,
+        "busy_before_pct": 0.4,
+        "steal_pct": 0.7,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 195,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.2
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 195,
+         "audio": null,
+         "bytes": 675284,
+         "seconds": 6.5
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 4.494,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 0.94,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 195,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.2
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 195,
+         "audio": null,
+         "bytes": 675284,
+         "seconds": 6.5
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 4.592,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 1.31,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 195,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.25
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 195,
+         "audio": null,
+         "bytes": 675284,
+         "seconds": 6.5
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 4.079,
+        "exit": 0,
+        "busy_before_pct": 0.2,
+        "steal_pct": 0.98,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 195,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.2
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 195,
+         "audio": null,
+         "bytes": 675284,
+         "seconds": 6.5
+        },
+        "kind": "warm"
+       }
+      ],
+      "scene.hook.hyperframes": [
+       {
+        "wall_s": 11.072,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 4.61,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.1,
+         "audio": 0.0,
+         "capture": 8.8
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 195,
+         "audio": null,
+         "bytes": 1033573,
+         "seconds": 6.5
+        },
+        "kind": "warm-up"
+       },
+       {
+        "wall_s": 11.121,
+        "exit": 0,
+        "busy_before_pct": 0.6,
+        "steal_pct": 3.78,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.1,
+         "audio": 0.0,
+         "capture": 8.7
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 195,
+         "audio": null,
+         "bytes": 1033121,
+         "seconds": 6.5
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 10.759,
+        "exit": 0,
+        "busy_before_pct": 0.7,
+        "steal_pct": 3.22,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.1,
+         "audio": 0.0,
+         "capture": 8.5
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 195,
+         "audio": null,
+         "bytes": 1035335,
+         "seconds": 6.5
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 11.003,
+        "exit": 0,
+        "busy_before_pct": 0.7,
+        "steal_pct": 5.15,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.1,
+         "audio": 0.0,
+         "capture": 8.8
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 195,
+         "audio": null,
+         "bytes": 1033307,
+         "seconds": 6.5
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 11.405,
+        "exit": 0,
+        "busy_before_pct": 0.7,
+        "steal_pct": 5.0,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.1,
+         "audio": 0.0,
+         "capture": 9.0
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 195,
+         "audio": null,
+         "bytes": 1034269,
+         "seconds": 6.5
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 10.466,
+        "exit": 0,
+        "busy_before_pct": 0.6,
+        "steal_pct": 3.19,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.1,
+         "audio": 0.0,
+         "capture": 8.3
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 195,
+         "audio": null,
+         "bytes": 1035744,
+         "seconds": 6.5
+        },
+        "kind": "warm"
+       }
+      ],
+      "scene.speed.mosio": [
+       {
+        "wall_s": 5.04,
+        "exit": 0,
+        "busy_before_pct": 0.2,
+        "steal_pct": 1.59,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 300,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.22
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 930095,
+         "seconds": 10.0
+        },
+        "kind": "warm-up"
+       },
+       {
+        "wall_s": 5.344,
+        "exit": 0,
+        "busy_before_pct": 0.6,
+        "steal_pct": 5.28,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 300,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.26
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 930095,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 5.125,
+        "exit": 0,
+        "busy_before_pct": 0.6,
+        "steal_pct": 2.24,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 300,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.28
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 930095,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 5.028,
+        "exit": 0,
+        "busy_before_pct": 0.4,
+        "steal_pct": 3.91,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 300,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.23
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 930095,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 4.877,
+        "exit": 0,
+        "busy_before_pct": 0.6,
+        "steal_pct": 0.92,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 300,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.21
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 930095,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 4.861,
+        "exit": 0,
+        "busy_before_pct": 0.9,
+        "steal_pct": 1.49,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 300,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.22
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 930095,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       }
+      ],
+      "scene.speed.hyperframes": [
+       {
+        "wall_s": 14.261,
+        "exit": 0,
+        "busy_before_pct": 0.9,
+        "steal_pct": 9.11,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.2,
+         "audio": 0.0,
+         "capture": 11.7
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 1129398,
+         "seconds": 10.0
+        },
+        "kind": "warm-up"
+       },
+       {
+        "wall_s": 14.661,
+        "exit": 0,
+        "busy_before_pct": 0.6,
+        "steal_pct": 8.89,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.2,
+         "audio": 0.0,
+         "capture": 12.1
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 1129577,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 14.295,
+        "exit": 0,
+        "busy_before_pct": 0.7,
+        "steal_pct": 9.06,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.2,
+         "audio": 0.0,
+         "capture": 11.7
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 1129187,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 13.64,
+        "exit": 0,
+        "busy_before_pct": 0.7,
+        "steal_pct": 7.49,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.1,
+         "audio": 0.0,
+         "capture": 11.2
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 1129739,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 13.083,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 6.06,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.2,
+         "audio": 0.0,
+         "capture": 10.8
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 1129579,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 13.427,
+        "exit": 0,
+        "busy_before_pct": 0.6,
+        "steal_pct": 6.72,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.1,
+         "audio": 0.0,
+         "capture": 11.1
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 1128816,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       }
+      ],
+      "scene.edit.mosio": [
+       {
+        "wall_s": 4.032,
+        "exit": 0,
+        "busy_before_pct": 0.6,
+        "steal_pct": 1.43,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 300,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.25
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 777656,
+         "seconds": 10.0
+        },
+        "kind": "warm-up"
+       },
+       {
+        "wall_s": 3.967,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 1.32,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 300,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.21
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 777656,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 4.001,
+        "exit": 0,
+        "busy_before_pct": 0.4,
+        "steal_pct": 0.81,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 300,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.25
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 777656,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 4.111,
+        "exit": 0,
+        "busy_before_pct": 0.2,
+        "steal_pct": 1.88,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 300,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.24
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 777656,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 4.234,
+        "exit": 0,
+        "busy_before_pct": 0.9,
+        "steal_pct": 1.41,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 300,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.28
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 777656,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 4.025,
+        "exit": 0,
+        "busy_before_pct": 0.4,
+        "steal_pct": 4.17,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 300,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.24
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 777656,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       }
+      ],
+      "scene.edit.hyperframes": [
+       {
+        "wall_s": 12.841,
+        "exit": 0,
+        "busy_before_pct": 0.6,
+        "steal_pct": 4.62,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.2,
+         "audio": 0.0,
+         "capture": 10.4
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 790305,
+         "seconds": 10.0
+        },
+        "kind": "warm-up"
+       },
+       {
+        "wall_s": 12.21,
+        "exit": 0,
+        "busy_before_pct": 0.2,
+        "steal_pct": 3.34,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.2,
+         "audio": 0.0,
+         "capture": 10.1
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 790504,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 12.396,
+        "exit": 0,
+        "busy_before_pct": 0.6,
+        "steal_pct": 3.13,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.2,
+         "audio": 0.0,
+         "capture": 10.0
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 790676,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 13.009,
+        "exit": 0,
+        "busy_before_pct": 1.4,
+        "steal_pct": 4.79,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.2,
+         "audio": 0.0,
+         "capture": 10.6
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 791277,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 13.932,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 6.73,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.2,
+         "audio": 0.0,
+         "capture": 11.3
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 789406,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 12.934,
+        "exit": 0,
+        "busy_before_pct": 0.4,
+        "steal_pct": 4.83,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.2,
+         "audio": 0.0,
+         "capture": 10.6
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 791074,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       }
+      ],
+      "scene.agents.mosio": [
+       {
+        "wall_s": 5.537,
+        "exit": 0,
+        "busy_before_pct": 0.4,
+        "steal_pct": 0.9,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 450,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.27
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 450,
+         "audio": null,
+         "bytes": 1034112,
+         "seconds": 15.0
+        },
+        "kind": "warm-up"
+       },
+       {
+        "wall_s": 5.813,
+        "exit": 0,
+        "busy_before_pct": 0.2,
+        "steal_pct": 0.26,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 450,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.24
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 450,
+         "audio": null,
+         "bytes": 1034112,
+         "seconds": 15.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 5.786,
+        "exit": 0,
+        "busy_before_pct": 0.4,
+        "steal_pct": 1.04,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 450,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.26
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 450,
+         "audio": null,
+         "bytes": 1034112,
+         "seconds": 15.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 5.177,
+        "exit": 0,
+        "busy_before_pct": 0.2,
+        "steal_pct": 0.39,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 450,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.27
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 450,
+         "audio": null,
+         "bytes": 1034112,
+         "seconds": 15.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 5.166,
+        "exit": 0,
+        "busy_before_pct": 0.2,
+        "steal_pct": 0.58,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 450,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.27
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 450,
+         "audio": null,
+         "bytes": 1034112,
+         "seconds": 15.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 5.414,
+        "exit": 0,
+        "busy_before_pct": 0.6,
+        "steal_pct": 1.15,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 450,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.29
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 450,
+         "audio": null,
+         "bytes": 1034112,
+         "seconds": 15.0
+        },
+        "kind": "warm"
+       }
+      ],
+      "scene.agents.hyperframes": [
+       {
+        "wall_s": 16.74,
+        "exit": 0,
+        "busy_before_pct": 0.3,
+        "steal_pct": 2.38,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.2,
+         "audio": 0.0,
+         "capture": 14.6
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 450,
+         "audio": null,
+         "bytes": 1373245,
+         "seconds": 15.0
+        },
+        "kind": "warm-up"
+       },
+       {
+        "wall_s": 16.208,
+        "exit": 0,
+        "busy_before_pct": 0.2,
+        "steal_pct": 2.24,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.1,
+         "audio": 0.0,
+         "capture": 14.1
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 450,
+         "audio": null,
+         "bytes": 1371372,
+         "seconds": 15.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 16.428,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 3.17,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.2,
+         "audio": 0.0,
+         "capture": 14.2
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 450,
+         "audio": null,
+         "bytes": 1370460,
+         "seconds": 15.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 16.118,
+        "exit": 0,
+        "busy_before_pct": 0.7,
+        "steal_pct": 1.89,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.2,
+         "audio": 0.0,
+         "capture": 14.0
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 450,
+         "audio": null,
+         "bytes": 1372241,
+         "seconds": 15.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 16.977,
+        "exit": 0,
+        "busy_before_pct": 0.2,
+        "steal_pct": 3.48,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.2,
+         "audio": 0.0,
+         "capture": 14.8
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 450,
+         "audio": null,
+         "bytes": 1371345,
+         "seconds": 15.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 17.907,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 4.02,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.2,
+         "audio": 0.0,
+         "capture": 15.5
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 450,
+         "audio": null,
+         "bytes": 1371044,
+         "seconds": 15.0
+        },
+        "kind": "warm"
+       }
+      ],
+      "scene.engine.mosio": [
+       {
+        "wall_s": 8.158,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 0.64,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 330,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.37
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 330,
+         "audio": null,
+         "bytes": 3190130,
+         "seconds": 11.0
+        },
+        "kind": "warm-up"
+       },
+       {
+        "wall_s": 7.291,
+        "exit": 0,
+        "busy_before_pct": 0.1,
+        "steal_pct": 0.62,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 330,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.39
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 330,
+         "audio": null,
+         "bytes": 3190130,
+         "seconds": 11.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 7.945,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 0.6,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 330,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.43
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 330,
+         "audio": null,
+         "bytes": 3190130,
+         "seconds": 11.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 7.978,
+        "exit": 0,
+        "busy_before_pct": 0.9,
+        "steal_pct": 0.47,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 330,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.39
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 330,
+         "audio": null,
+         "bytes": 3190130,
+         "seconds": 11.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 8.073,
+        "exit": 0,
+        "busy_before_pct": 0.4,
+        "steal_pct": 1.33,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 330,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.41
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 330,
+         "audio": null,
+         "bytes": 3190130,
+         "seconds": 11.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 8.031,
+        "exit": 0,
+        "busy_before_pct": 0.4,
+        "steal_pct": 0.59,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 330,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.36
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 330,
+         "audio": null,
+         "bytes": 3190130,
+         "seconds": 11.0
+        },
+        "kind": "warm"
+       }
+      ],
+      "scene.engine.hyperframes": [
+       {
+        "wall_s": 15.72,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 2.81,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.1,
+         "audio": 0.0,
+         "capture": 13.4
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 330,
+         "audio": null,
+         "bytes": 3395281,
+         "seconds": 11.0
+        },
+        "kind": "warm-up"
+       },
+       {
+        "wall_s": 15.365,
+        "exit": 0,
+        "busy_before_pct": 0.2,
+        "steal_pct": 3.09,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.1,
+         "audio": 0.0,
+         "capture": 13.1
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 330,
+         "audio": null,
+         "bytes": 3393634,
+         "seconds": 11.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 16.038,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 3.33,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.1,
+         "audio": 0.0,
+         "capture": 13.6
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 330,
+         "audio": null,
+         "bytes": 3395095,
+         "seconds": 11.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 14.849,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 1.4,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.1,
+         "audio": 0.0,
+         "capture": 12.6
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 330,
+         "audio": null,
+         "bytes": 3395366,
+         "seconds": 11.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 14.853,
+        "exit": 0,
+        "busy_before_pct": 0.4,
+        "steal_pct": 1.76,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.1,
+         "audio": 0.0,
+         "capture": 12.7
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 330,
+         "audio": null,
+         "bytes": 3395165,
+         "seconds": 11.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 14.417,
+        "exit": 0,
+        "busy_before_pct": 0.0,
+        "steal_pct": 1.27,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.1,
+         "audio": 0.0,
+         "capture": 12.3
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 330,
+         "audio": null,
+         "bytes": 3393627,
+         "seconds": 11.0
+        },
+        "kind": "warm"
+       }
+      ],
+      "scene.outro.mosio": [
+       {
+        "wall_s": 4.413,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 1.19,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 300,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.21
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 705220,
+         "seconds": 10.0
+        },
+        "kind": "warm-up"
+       },
+       {
+        "wall_s": 4.465,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 0.45,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 300,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.22
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 705220,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 4.174,
+        "exit": 0,
+        "busy_before_pct": 0.4,
+        "steal_pct": 0.66,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 300,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.21
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 705220,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 4.412,
+        "exit": 0,
+        "busy_before_pct": 0.4,
+        "steal_pct": 0.23,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 300,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.21
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 705220,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 4.392,
+        "exit": 0,
+        "busy_before_pct": 0.4,
+        "steal_pct": 0.63,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 300,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.23
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 705220,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 4.122,
+        "exit": 0,
+        "busy_before_pct": 0.4,
+        "steal_pct": 0.85,
+        "engine": "mnext",
+        "warnings": [],
+        "workers": 3,
+        "frames_rendered": 300,
+        "frames_reused": 0,
+        "parts_s": {
+         "check": 0.21
+        },
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 705220,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       }
+      ],
+      "scene.outro.hyperframes": [
+       {
+        "wall_s": 11.776,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 2.6,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.2,
+         "audio": 0.0,
+         "capture": 9.6
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 868190,
+         "seconds": 10.0
+        },
+        "kind": "warm-up"
+       },
+       {
+        "wall_s": 11.741,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 2.01,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.1,
+         "audio": 0.0,
+         "capture": 9.6
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 869268,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 12.208,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 2.41,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.2,
+         "audio": 0.0,
+         "capture": 9.9
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 867028,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 12.902,
+        "exit": 0,
+        "busy_before_pct": 0.1,
+        "steal_pct": 3.74,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.1,
+         "audio": 0.0,
+         "capture": 10.7
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 862326,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 11.681,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 1.87,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.1,
+         "audio": 0.0,
+         "capture": 9.4
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 868792,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       },
+       {
+        "wall_s": 12.144,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 2.62,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 0.1,
+         "audio": 0.0,
+         "capture": 9.9
+        },
+        "log": [],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 300,
+         "audio": null,
+         "bytes": 863149,
+         "seconds": 10.0
+        },
+        "kind": "warm"
+       }
+      ]
+     },
+     "summary": {
+      "scene.hook": {
+       "frames": 195,
+       "mosio": {
+        "cold_s": null,
+        "median_s": 4.26,
+        "min_s": 3.96,
+        "max_s": 4.59,
+        "runs": 5,
+        "fps": 45.8,
+        "output_mib": 0.64
+       },
+       "hyperframes": {
+        "cold_s": null,
+        "median_s": 11.0,
+        "min_s": 10.47,
+        "max_s": 11.4,
+        "runs": 5,
+        "fps": 17.7,
+        "output_mib": 0.99
+       }
+      },
+      "scene.speed": {
+       "frames": 300,
+       "mosio": {
+        "cold_s": null,
+        "median_s": 5.03,
+        "min_s": 4.86,
+        "max_s": 5.34,
+        "runs": 5,
+        "fps": 59.6,
+        "output_mib": 0.89
+       },
+       "hyperframes": {
+        "cold_s": null,
+        "median_s": 13.64,
+        "min_s": 13.08,
+        "max_s": 14.66,
+        "runs": 5,
+        "fps": 22.0,
+        "output_mib": 1.08
+       }
+      },
+      "scene.edit": {
+       "frames": 300,
+       "mosio": {
+        "cold_s": null,
+        "median_s": 4.03,
+        "min_s": 3.97,
+        "max_s": 4.23,
+        "runs": 5,
+        "fps": 74.4,
+        "output_mib": 0.74
+       },
+       "hyperframes": {
+        "cold_s": null,
+        "median_s": 12.93,
+        "min_s": 12.21,
+        "max_s": 13.93,
+        "runs": 5,
+        "fps": 23.2,
+        "output_mib": 0.75
+       }
+      },
+      "scene.agents": {
+       "frames": 450,
+       "mosio": {
+        "cold_s": null,
+        "median_s": 5.41,
+        "min_s": 5.17,
+        "max_s": 5.81,
+        "runs": 5,
+        "fps": 83.2,
+        "output_mib": 0.99
+       },
+       "hyperframes": {
+        "cold_s": null,
+        "median_s": 16.43,
+        "min_s": 16.12,
+        "max_s": 17.91,
+        "runs": 5,
+        "fps": 27.4,
+        "output_mib": 1.31
+       }
+      },
+      "scene.engine": {
+       "frames": 330,
+       "mosio": {
+        "cold_s": null,
+        "median_s": 7.98,
+        "min_s": 7.29,
+        "max_s": 8.07,
+        "runs": 5,
+        "fps": 41.4,
+        "output_mib": 3.04
+       },
+       "hyperframes": {
+        "cold_s": null,
+        "median_s": 14.85,
+        "min_s": 14.42,
+        "max_s": 16.04,
+        "runs": 5,
+        "fps": 22.2,
+        "output_mib": 3.24
+       }
+      },
+      "scene.outro": {
+       "frames": 300,
+       "mosio": {
+        "cold_s": null,
+        "median_s": 4.39,
+        "min_s": 4.12,
+        "max_s": 4.46,
+        "runs": 5,
+        "fps": 68.3,
+        "output_mib": 0.67
+       },
+       "hyperframes": {
+        "cold_s": null,
+        "median_s": 12.14,
+        "min_s": 11.68,
+        "max_s": 12.9,
+        "runs": 5,
+        "fps": 24.7,
+        "output_mib": 0.82
+       }
+      }
+     }
+    },
+    {
+     "runs": {
+      "edit.hyperframes_segments": [
+       {
+        "wall_s": 110.821,
+        "exit": 0,
+        "busy_before_pct": 0.4,
+        "steal_pct": 7.37,
+        "log": [
+         "◆  Rendering hyperframes → /home/user/mosio/bench/launch-film/out/edit-hyperframes-segments.mp4",
+         "██████░░░░░░░░░░░░░░░░░░░  25%  Streaming frame 1/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  25%  Streaming frame 5/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  25%  Streaming frame 10/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  26%  Streaming frame 15/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  26%  Streaming frame 20/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  26%  Streaming frame 22/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  26%  Streaming frame 27/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  26%  Streaming frame 31/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  26%  Streaming frame 35/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  26%  Streaming frame 39/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  27%  Streaming frame 43/1800 (segment 1/1)"
+        ],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 1800,
+         "audio": "aac",
+         "bytes": 10052852,
+         "seconds": 60.0
+        },
+        "kind": "single",
+        "step": "first"
+       },
+       {
+        "wall_s": 24.75,
+        "exit": 0,
+        "busy_before_pct": 0.5,
+        "steal_pct": 4.99,
+        "parts_s": {
+         "mode": "beginframe",
+         "gpu": "software gpu",
+         "compile": 3.8,
+         "audio": 18.6,
+         "capture": 2.6
+        },
+        "log": [
+         "◆  Rendering hyperframes → /home/user/mosio/bench/launch-film/out/edit-hyperframes-segments.mp4",
+         "◇  /home/user/mosio/bench/launch-film/out/edit-hyperframes-segments.mp4"
+        ],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 1800,
+         "audio": "aac",
+         "bytes": 10052852,
+         "seconds": 60.0
+        },
+        "kind": "single",
+        "step": "same film again"
+       },
+       {
+        "wall_s": 124.411,
+        "exit": 0,
+        "busy_before_pct": 0.2,
+        "steal_pct": 12.08,
+        "log": [
+         "◆  Rendering hyperframes → /home/user/mosio/bench/launch-film/out/edit-hyperframes-segments.mp4",
+         "██████░░░░░░░░░░░░░░░░░░░  25%  Streaming frame 1/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  25%  Streaming frame 5/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  25%  Streaming frame 10/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  26%  Streaming frame 15/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  26%  Streaming frame 19/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  26%  Streaming frame 22/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  26%  Streaming frame 26/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  26%  Streaming frame 30/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  26%  Streaming frame 34/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  26%  Streaming frame 38/1800 (segment 1/1)",
+         "██████░░░░░░░░░░░░░░░░░░░  27%  Streaming frame 42/1800 (segment 1/1)"
+        ],
+        "output": {
+         "codec": "h264",
+         "pix_fmt": "yuv420p",
+         "size": "1920x1080",
+         "rate": "30/1",
+         "frames": 1800,
+         "audio": "aac",
+         "bytes": 10042359,
+         "seconds": 60.0
+        },
+        "kind": "single",
+        "step": "one word changed"
+       }
+      ]
+     },
+     "summary": {}
+    }
+   ]
+  }
+ }
+}

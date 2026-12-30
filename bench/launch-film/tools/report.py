@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""results.json -> REPORT.md and src/numbers.measured.json. No figure is typed in here: each one is looked up in results.json.
+"""results.json -> REPORT.md and src/numbers.measured.json. No time, size or score is typed in here: each one is looked up in results.json.
 
    python3 tools/report.py            the report, and the film's figures from the first machine in results.json
    python3 tools/report.py MACHINE    the film's figures from another machine
 """
 import json, os, re, statistics, sys
+from decimal import Decimal, ROUND_HALF_UP
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ALL = json.load(open(os.path.join(HERE, "results.json")))["machines"]
 NAMES = {"hook": "Title", "speed": "Speed", "edit": "Edit", "agents": "Agents", "engine": "Engine", "outro": "Outro"}
-one = lambda v: f"{v:.1f}"
+one = lambda v: str(Decimal(str(v)).quantize(Decimal("0.1"), ROUND_HALF_UP))
 L = []
 
 
@@ -53,7 +54,7 @@ def machine(key, d):
     s, m, v, runs = d["summary"], d["machine"], d["versions"], d["runs"]
     full, video, edit, chrom, tune = s["full"], s["video"], s["edit"], s["chromium"], s["tune"]
     w(f"## {m['cpu']}, {m['cores']} cores", "")
-    w(f"{m['os']}, kernel {m['kernel']}, {m['ram_gib']} GiB of memory, graphics card: {m['gpu']}" + (f", virtual machine ({m['virtual']})" if m.get("virtual") else "") + ".", "")
+    w(f"{m['os']}, kernel {m['kernel']}, {m['ram_gib']} GiB of memory, graphics card: {m['gpu']}" + (f", a rented server ({m['virtual']}) that shares its processor with others" if m.get("virtual") else "") + ".", "")
     table(["Program", "Version"], [("Mosio", v["mosio"]), ("Hyperframes", v["hyperframes"]), ("Chrome of Hyperframes", f"{v['hyperframes_browser']} ({v['hyperframes_browser_kind']})"), ("Chromium of Mosio (third column only)", v["mosio_chromium"]),
                                   ("ffmpeg of Mosio", v["mosio_ffmpeg"]), ("ffmpeg of Hyperframes", v["hyperframes_ffmpeg"]), ("Node", v["node"]), ("GSAP", v["gsap"])])
 
@@ -64,6 +65,10 @@ def machine(key, d):
       "So the film was timed without sound too:", "")
     table(HEAD, pair_rows(video))
     w(versus(video["mosio"], video["hyperframes"]), "")
+    lost = lambda k: statistics.median(r.get("steal_pct") or 0 for r in runs[k])
+    fastest = full["hyperframes"]["min_s"] / full["mosio"]["min_s"]
+    w(f"**How steady the machine was.** Other users of the server took part of the processor while the film rendered: {lost('full.mosio'):.1f}% during a typical run of Mosio, {lost('full.hyperframes'):.1f}% during one of Hyperframes. "
+      f"Hyperframes varied more. By the fastest run of each, the least disturbed one, the difference is {fastest:.2f} times in place of {full['hyperframes']['median_s'] / full['mosio']['median_s']:.2f}.", "")
     w(f"**Mosio with a browser.** The same Mosio project, one run, drawn by Chromium in place of Mosio's own engine: {chrom['wall_s']:.2f} s, {chrom['fps']:.1f} frames per second.", "")
     mem = s["memory"]
     table(["Peak memory (MiB)", "Largest process, Mosio", "Largest process, Hyperframes", "All processes, Mosio", "All processes, Hyperframes"],
@@ -92,6 +97,7 @@ def rest(key, d, seg_text):
     table(["Scene", "Frames", "Mosio (s)", "Lowest to highest", "fps", "Hyperframes (s)", "Lowest to highest", "fps"], rows)
     slower = [NAMES[i] for i in NAMES if s["scene." + i]["mosio"]["median_s"] > s["scene." + i]["hyperframes"]["median_s"]]
     w(("Mosio is slower in: " + ", ".join(slower) + "." if slower else "Mosio is faster in every scene.") + " Short projects include the start of each tool, which weighs less in the whole film.", "")
+    scene_noise(d)
 
     ex, raw, si = s["example"], d["runs"]["example.imported"][0], s["ssim"]
     w("### 4. A Hyperframes project, converted", "",
@@ -122,7 +128,7 @@ def rest(key, d, seg_text):
     label = lambda p: " to ".join(NAMES.get(x, x) for x in p.split(" to "))
     table(["Part of the film", "Mean", "Lowest frame", "Mean, Mosio with Chromium"], [(label(p["part"]), f"{p['mean']:.4f}", f"{p['min']:.4f} (frame {p['min_at']})", f"{cp[p['part']]['mean']:.4f}") for p in f["parts"]]
           + [("**Whole film**", f"**{f['mean']:.4f}**", f"{f['min']:.4f} (frame {f['min_at']})", f"{c['mean']:.4f}")])
-    w("What is left are soft edges of letters and shapes, and flat colours that differ by about 2 of 255 because the two tools hand their pictures to the encoder differently (Hyperframes through JPEG at quality 80). Nothing sits in another place.", "")
+    w("What is left are soft edges of letters and shapes, and flat colours that differ by about 2 of 255 because the two tools hand their pictures to the encoder differently (Hyperframes takes them from the browser as JPEG). In the side by side frames nothing sits in another place.", "")
     st = s["still_frames"]
     w(f"**Still frames.** {st['film']} of the {st['of']:,} frames ({100 * st['film'] / st['of']:.0f}%) show the same picture as the frame before. Both tools save work on such frames. We made the pauses in the film truly still on purpose, for both. A film that never rests will show other numbers.", "")
 
@@ -139,13 +145,28 @@ def rest(key, d, seg_text):
 
 
 def segments_text(d):
-    ex = d["runs"].get("edit.hyperframes_segments") or []
-    s = {r["step"]: r for r in ex}
+    s = {r["step"]: r for r in d["runs"].get("edit.hyperframes_segments") or []}
     if len(s) < 3:
         return ""
-    a, b, c = (s[k]["wall_s"] for k in ("first", "same film again", "one word changed"))
-    return (f"- **Hyperframes draws the whole film again**, too. It can store finished segments (`HF_SEGMENTED_CAPTURE=true` with `--keep-segments` and `--resume`), made to continue a render that was stopped. We tried whether that helps after an edit: "
-            f"first render {a:.2f} s, the unchanged film again {b:.2f} s, the film with one word changed {c:.2f} s. " + ("After an edit it reused nothing." if c > 0.85 * a else "After an edit it saved time as well."))
+    a, b, c = (s[k] for k in ("first", "same film again", "one word changed"))
+    n = a.get("segments")
+    drawn = len(c.get("segments_drawn") or [])
+    return (f"- **Hyperframes draws the whole film again**, too. It can store finished segments (`HF_SEGMENTED_CAPTURE=true` with `--keep-segments` and `--resume`), made to continue a render that was stopped. We tried whether that helps after an edit, with {n} segments of 300 frames, one run each: "
+            f"first render {a['wall_s']:.2f} s, the unchanged film again {b['wall_s']:.2f} s, the film with one word changed {c['wall_s']:.2f} s, for which it drew {drawn} of {n} segments. "
+            + ("All stored segments belong to one exact version of the whole composition, so an edit anywhere makes every one of them useless." if drawn == n else ""))
+
+
+def scene_noise(d):
+    """The per-scene test ran twice when the server was busy; the pass with less of the processor lost counts, whoever gains by it."""
+    old = next((e["runs"] for e in d.get("earlier") or [] if any(k.startswith("scene.") for k in e["runs"])), None)
+    if not old:
+        return
+    med = lambda runs, tool: statistics.median(r.get("steal_pct") or 0 for k, v in runs.items() if k.startswith("scene.") and k.endswith("." + tool) for r in v)
+    w("This test was run twice. The first time, other users of the server took "
+      f"{med(old, 'hyperframes'):.1f}% of the processor during a typical run of Hyperframes and {med(old, 'mosio'):.1f}% during one of Mosio, which is unfair to Hyperframes. The second time it was {med(d['runs'], 'hyperframes'):.1f}% and {med(d['runs'], 'mosio'):.1f}%. "
+      "The table shows the second pass. The first one is in `results.json` under `earlier`:", "")
+    p = next(e["summary"] for e in d["earlier"] if any(k.startswith("scene.") for k in e["runs"]))
+    table(["First pass, median (s)", *NAMES.values()], [(t, *(f"{p['scene.' + i][k]['median_s']:.2f}" for i in NAMES)) for t, k in (("Mosio", "mosio"), ("Hyperframes", "hyperframes"))])
 
 
 def main():
@@ -165,7 +186,7 @@ def main():
       "- A run is one process from start to exit, by the wall clock. One cold run first, with the caches of both tools and the file cache of the system emptied, then five warm runs. The tools take turns, and nothing else runs.",
       "- Same output: H.264, yuv420p, x264 preset `fast`, CRF 18, 30 fps, AAC sound. Each tool brings its own remaining x264 settings, which we did not change: Mosio writes B-frames and a keyframe every 60 frames, Hyperframes no B-frames, a keyframe every 250 frames and another adaptive quantisation.",
       "- Every Mosio run had to report its own engine, `mnext`, and no fallback to a browser. The script stops otherwise. The runs that use Chromium on purpose are marked.",
-      "- The film was timed with placeholder figures in its Speed and Edit scenes, because the real ones did not exist yet. The final cut differs from the timed film in those figures only, and in the length of the bars.",
+      "- The film was timed with placeholder figures in its Speed and Edit scenes, because the real ones did not exist yet. The final cut differs from the timed film in those figures, in the counters and bars that follow them, and in when two sounds play.",
       "- Particles are part of Mosio. Hyperframes has nothing like them, so its project loads the same particle script and draws on a plain canvas.", "")
     for k in keys:
         machine(k, ALL[k]); rest(k, ALL[k], segments_text(ALL[k]))

@@ -3,8 +3,8 @@
 The 60 second launch film of Mosio, made once and rendered by two tools: [Mosio](https://github.com/usemosio/mosio) and
 [Hyperframes](https://github.com/heygen-com/hyperframes). Same page, same motion, same encoder settings, same machine.
 
-**[Read the report](REPORT.md)** for the results, the picture check and what this does not show. Every figure in it comes from
-[`results.json`](results.json), which `run.sh` writes.
+**[Read the report](REPORT.md)** for the results, the picture check and what this does not show. Every time, size and
+score in it comes from [`results.json`](results.json), which `run.sh` writes.
 
 Mosio is in preview. The people who made this benchmark make Mosio, so please check it: everything you need is in this folder.
 
@@ -40,10 +40,17 @@ Or only a part of it, for example the full render and the re-render after an edi
 ./run.sh setup tune full edit
 ```
 
+If your machine was busy during a test, measure that test again. The earlier runs stay in the file, under `earlier`:
+
+```bash
+./run.sh --again=scene. scenes
+```
+
 The results go into `results.json` under the name of your machine, beside the ones that are there. Results of two machines never share a
 table. The videos go into `out/`.
 
-Write the report and the film with the measured numbers:
+Write the report and the film with the measured numbers. The film shows the first machine in `results.json`; add the name of yours to the
+command to see your own:
 
 ```bash
 python3 tools/report.py

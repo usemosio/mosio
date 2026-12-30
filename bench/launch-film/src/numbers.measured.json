@@ -1,0 +1,46 @@
+{
+  "placeholder": false,
+  "machine": "linux-intel-r-xeon-r-processor-2-10ghz-4cores",
+  "verA": "0.2.1",
+  "verB": "0.10.82",
+  "a": "31.2",
+  "b": "68.1",
+  "scenes": [
+    {
+      "cat": "Title",
+      "a": "3.5",
+      "b": "9.4"
+    },
+    {
+      "cat": "Speed",
+      "a": "3.4",
+      "b": "10.0"
+    },
+    {
+      "cat": "Edit",
+      "a": "3.4",
+      "b": "10.5"
+    },
+    {
+      "cat": "Agents",
+      "a": "4.9",
+      "b": "14.5"
+    },
+    {
+      "cat": "Engine",
+      "a": "8.0",
+      "b": "14.9"
+    },
+    {
+      "cat": "Outro",
+      "a": "4.6",
+      "b": "12.6"
+    }
+  ],
+  "edit": {
+    "a": "10.0",
+    "b": "69.9"
+  },
+  "sub": "Full render: 1,800 frames, 1920 × 1080",
+  "foot": "Medians of 5 runs on a 4-core Intel Xeon server without a graphics card, both tools at H.264, CRF 18."
+}
