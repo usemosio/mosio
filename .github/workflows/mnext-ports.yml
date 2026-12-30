@@ -245,33 +245,30 @@ jobs:
           WORK=ports tests/workers.sh ports/webgl/lib $pages
 
       # Only the mnext that was started is stopped, as Mosio does on a cancel: the ones it started and their FFmpeg have
-      # to go with it. The page is long enough that they would be drawing for a minute more.
+      # to go with it. The page of moving cards takes four workers about 27 s here, so they would be there for long after.
       - name: No worker outlives a render that is stopped
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $page = "ports/with workers/pages/stopped"
-          Copy-Item -Recurse "ports/with workers/pages/canvas-long" $page
-          (Get-Content -Raw "$page/mosio.json").Replace('"frames": 360', '"frames": 3600') | Set-Content "$page/mosio.json"
-          (Get-Content -Raw "$page/scenes/s.html").Replace('D=12;', 'D=120;') | Set-Content "$page/scenes/s.html"
-          $names = 'mnext', 'ffmpeg'
-          if (Get-Process $names -ErrorAction Ignore) { throw 'one is running already' }
+          function Running { @(Get-Process mnext, ffmpeg -ErrorAction Ignore) }
+          if (Running) { throw 'one is running already' }
           $top = Start-Process target/release/mnext.exe -PassThru -NoNewWindow -RedirectStandardOutput ports/stopped.txt -RedirectStandardError ports/stopped.err `
-            -ArgumentList 'project', "`"$page`"", '--out', '"ports/out/stopped.mp4"', '--workers', '4', '--lib', 'ports/webgl/lib'
-          # the project, its scene and four workers, and the workers' encoders
-          foreach ($i in 1..60) {
-            Start-Sleep -Milliseconds 500
-            $all = @(Get-Process $names -ErrorAction Ignore)
-            if (@($all | Where-Object Name -eq mnext).Count -eq 6 -and @($all | Where-Object Name -eq ffmpeg).Count -ge 4) { break }
-          }
-          Start-Sleep 2
-          tasklist | Select-String $names
-          if (@(Get-Process mnext).Count -ne 6) { Get-Content ports/stopped.err; throw 'not the six processes of a render with four workers' }
+            -ArgumentList 'project', '"ports/with workers/pages/cards"', '--out', 'ports/out/stopped.mp4', '--workers', '4', '--lib', 'ports/webgl/lib'
+          $began = Get-Date
+          # the project, its scene and four workers, each with an encoder
+          do {
+            Start-Sleep -Milliseconds 250
+            $all = Running
+            $ready = @($all | Where-Object Name -eq mnext).Count -eq 6 -and @($all | Where-Object Name -eq ffmpeg).Count -ge 4
+          } until ($ready -or $top.HasExited -or ((Get-Date) - $began).TotalSeconds -gt 15)
+          tasklist | findstr /i "mnext ffmpeg"
+          if (-not $ready) { Get-Content ports/stopped.err; throw 'not the processes of a render with four workers' }
           Stop-Process -Id $top.Id -Force
+          "stopped $($top.Id) after $([int]((Get-Date) - $began).TotalSeconds) s"
           Start-Sleep 3
-          $left = @(Get-Process $names -ErrorAction Ignore)
-          "after it was stopped: $($left.Count) left"
-          tasklist | Select-String $names
+          $left = Running
+          "3 s later: $($left.Count) of them left"
+          $left | Format-Table Id, Name
           Remove-Item ports/out/stopped* -ErrorAction Ignore
           if ($left.Count) { throw 'processes outlived the render' }
 
