@@ -4,12 +4,17 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
 ### Added
 
 - **`mosio render --engine auto` tries the experimental renderer without a browser** (`mnext`, a separate program named in
   `$MOSIO_MNEXT`) and renders with Chromium whenever mnext refuses or fails, saying why (`W_ENGINE_FALLBACK`).
   `--engine mnext` stops with the reasons instead, `$MOSIO_ENGINE` sets the default. mnext has no browser sandbox: for
   your own compositions only. Without the option nothing changes: Chromium renders.
+- **The source of mnext is in the repository** (`experiments/mnext`): V8 for a page's scripts, Stylo, Taffy and Parley
+  for style, layout and text, Skia on the CPU for the picture. Linux is supported; it builds and renders on macOS
+  without WebGL, and builds on Windows with one worker. It is built separately and is not part of the `mosio` package.
 
 ## [0.1.6] - 2026-12-29
 
