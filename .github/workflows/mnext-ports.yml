@@ -25,7 +25,7 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
   # of tests/cases: one with three.js, one with WebGL 2 by hand
-  WEBGL_PAGES: w_3d/s02_materials w_3d/s13_gl2
+  WEBGL_PAGES: w_3d/s02_materials w_3d/s13_gl2 w_3d/s01_box w_3d/s08_rtt w_3d/s09_bloom w_3d/s12_env w_3d/s14_gl1 w_3d/s15_gl2adv w_3d/r_tf w_pixi/s02_graphics w_pixi/s08_blend w_pixi/s10_filters
 
 jobs:
   # The two WebGL pages as projects with their files, and Chromium's render of each on Linux, by the released Mosio
@@ -199,22 +199,6 @@ jobs:
         with:
           name: mnext-webgl-reference
           path: experiments/mnext/ports/webgl
-
-      - name: What Chrome brings
-        continue-on-error: true
-        env:
-          MNEXT_GL_INFO: "1"
-        run: |
-          mkdir -p ports/shell
-          if [ "$RUNNER_OS" = macOS ]; then p=mac-arm64; else p=win64; fi
-          curl -fsSL -o ports/shell.zip "$(node -p "JSON.parse(fs.readFileSync('../../toolchain.lock.json')).chrome_headless_shell.platforms['$p'].url")"
-          python3 -m zipfile -e ports/shell.zip ports/shell
-          find ports/shell /Applications "/c/Program Files" "/c/Program Files (x86)" \( -iname 'libGLESv2*' -o -iname 'libEGL*' \) 2>/dev/null > ports/found.txt || true
-          while read -r f; do ls -l "$f"; done < ports/found.txt
-          while read -r f; do dirname "$f"; done < ports/found.txt | sort -u | while read -r d; do
-            echo "== $d"
-            MNEXT_GL="$d" target/release/mnext project ports/webgl/s13_gl2 --out ports/probe.mp4 --output ref --workers 1 --lib ports/webgl/lib < /dev/null 2>&1 | cut -c1-600 | tail -8 || true
-          done
 
       - name: Render two WebGL pages
         continue-on-error: true
