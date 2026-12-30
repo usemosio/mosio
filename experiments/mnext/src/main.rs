@@ -53,6 +53,8 @@ use workers::{HISTORY, Pieces, TIMED, Table, note_history, note_timed, remove, s
 /// The default speed, made lighter: a fifth less encoding time for files about a fifth larger and
 /// the same picture (measured on 187 pages). Other speeds are the caller's choice and stay as given.
 pub fn light_x264(speed: &str) -> Vec<String> {
+    // for measuring only: these encoder options in place of the ones below
+    if let Ok(o) = std::env::var("MNEXT_BENCH_X264") { return o.split_whitespace().map(String::from).collect(); }
     if speed == "faster" { vec!["-x264-params".into(), "trellis=0:subme=1:ref=1:b-adapt=0:me=dia:deadzone-inter=11:deadzone-intra=6".into()] } else { vec![] }
 }
 

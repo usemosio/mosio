@@ -1,0 +1,128 @@
+# Measuring only, never merged: mnext (experiments/mnext) against bloodmotion (github.com/bikinmotion/bloodmotion),
+# both on one Windows machine, on the pages of experiments/mnext/bench.
+name: bench-windows
+
+on:
+  push:
+    branches: [bench-windows]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  bench:
+    runs-on: windows-2025
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+        working-directory: experiments/mnext
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Rust (the version of rust-toolchain.toml)
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustc -vV
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            experiments/mnext/target
+          key: mnext-ports-windows-x64-${{ hashFiles('experiments/mnext/Cargo.lock', 'rust-toolchain.toml') }}
+
+      - name: GNU patch
+        run: patch --version | grep 'GNU patch' || choco install patch -y --no-progress
+
+      - name: Patched engine crates
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          bash experiments/mnext/scripts/vendor.sh > vendor.log 2>&1 || { tail -80 vendor.log; exit 1; }
+          tail -1 vendor.log
+
+      - name: Build
+        run: |
+          cargo build --release --locked > build.log 2>&1 || { tail -80 build.log; exit 1; }
+          tail -1 build.log
+          ls -l target/release/mnext*
+
+      - name: FFmpeg
+        run: |
+          choco install ffmpeg -y --no-progress > ffmpeg.log 2>&1 || { tail -80 ffmpeg.log; exit 1; }
+          bin=/c/ProgramData/chocolatey/lib/ffmpeg/tools/ffmpeg/bin
+          if [ -x "$bin/ffmpeg.exe" ]; then cygpath -w "$bin" >> "$GITHUB_PATH"; fi
+
+      - name: GSAP and three.js, checked against toolchain.lock.json
+        run: |
+          mkdir -p ports/lib/gsap@3.15.1 ports/lib/three@0.187.0
+          curl -fsSL --retry 3 -o ports/gsap.tgz https://registry.npmjs.org/gsap/-/gsap-3.15.1.tgz
+          curl -fsSL --retry 3 -o ports/three.tgz https://registry.npmjs.org/three/-/three-0.187.0.tgz
+          printf '%s  %s\n' c70a3bcf656015f32b4f6456e686034564c90d64280db535cfbd84de4497d988 ports/gsap.tgz \
+            ff540832ded0cfe919764d24a3d88f3e2a05f23303f876423e4f893841e90728 ports/three.tgz | sha256sum -c
+          tar -xzf ports/gsap.tgz -C ports/lib/gsap@3.15.1 --strip-components=2 package/dist/gsap.min.js
+          tar -xzf ports/three.tgz -C ports/lib/three@0.187.0 --strip-components=1 package/build
+
+      - name: The newest ANGLE of mnext-angle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=mnext-angle-windows-x64&per_page=50" --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_repository_id == .workflow_run.repository_id and .workflow_run.head_branch == "main")] | sort_by(.created_at) | last | .workflow_run.id // empty')
+          [ -n "$run" ] || { echo "::error::no ANGLE artifact from main"; exit 1; }
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n mnext-angle-windows-x64 -D ports/angle
+          cd ports/angle
+          sha256sum -c SHA256SUMS
+          cat REVISIONS
+          rm -rf ../../target/release/gl
+          cp -R gl ../../target/release/gl
+
+      - name: bloodmotion (its latest release, by its own installer)
+        shell: pwsh
+        run: |
+          irm https://github.com/bikinmotion/bloodmotion/releases/latest/download/install.ps1 | iex
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\bloodmotion\*\bloodmotion.exe" | Select-Object -First 1
+          "BLOODMOTION_EXE=$($exe.FullName)" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Versions and machine
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ports/bench | Out-Null
+          $cpu = Get-CimInstance Win32_Processor
+          @(
+            "mnext: main 0e561e6 plus this branch, built at $env:GITHUB_SHA"
+            "bloodmotion: $(& $env:BLOODMOTION_EXE --version)"
+            "CPU: $($cpu.Name), $($cpu.NumberOfCores) cores, $($cpu.NumberOfLogicalProcessors) threads"
+            "RAM GB: $([math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1))"
+            "GPU: $((Get-CimInstance Win32_VideoController).Name -join ', ')"
+            "OS: $((Get-CimInstance Win32_OperatingSystem).Caption)"
+            "$((ffmpeg -hide_banner -version)[0])"
+          ) | Tee-Object ports/bench/versions.txt
+          & $env:BLOODMOTION_EXE doctor
+
+      - name: Measure
+        env:
+          PYTHONUTF8: "1"
+          MNEXT_GL_INFO: "1"
+        run: |
+          python bench/bench.py ports/bench target/release/mnext.exe "$BLOODMOTION_EXE" ports/lib
+          cp ports/bench/versions.txt ports/bench/out/
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: bench-windows
+          path: |
+            experiments/mnext/ports/bench/out/*.md
+            experiments/mnext/ports/bench/out/*.txt
+            experiments/mnext/ports/bench/out/*.png
+          if-no-files-found: warn
+          retention-days: 30

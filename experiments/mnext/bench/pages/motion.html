@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><style>{{CSS}}
+html,body,#root{width:1280px;height:720px}
+h1{left:80px;top:90px;font-size:84px}
+p{left:84px;top:210px;font-size:30px;color:#9fd0ff}
+.s{width:120px;height:120px}
+</style></head><body><div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">
+<h1 class="a">Ten seconds of motion</h1><p class="a">text, shapes and one paused timeline</p></div>
+<script src="{{LIB}}/gsap.min.js"></script><script>
+const root=document.getElementById("root"),tl=gsap.timeline({paused:true});
+const col=["#ff5c7a","#ffc145","#43d9ad","#5b8cff","#b16cff"];
+for(let i=0;i<14;i++){const e=document.createElement("div");e.className="a s";e.style.left=(60+i%7*172)+"px";e.style.top=(320+Math.floor(i/7)*190)+"px";e.style.background=col[i%5];e.style.borderRadius=i%3===0?"60px":i%3===1?"18px":"0px";root.appendChild(e);
+tl.fromTo(e,{y:60,scale:.5,rotation:0},{y:-40,scale:1.1,rotation:180+i*12,duration:1+i%4*.25,repeat:Math.ceil(10/(1+i%4*.25))-1,yoyo:true,ease:"sine.inOut"},0);}
+tl.fromTo("h1",{x:-400,opacity:0},{x:0,opacity:1,duration:1,ease:"power3.out"},0);
+tl.fromTo("p",{opacity:0,y:30},{opacity:1,y:0,duration:1},.5);
+tl.to("h1",{x:120,duration:8,ease:"sine.inOut"},1.5);
+window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);
+</script></body></html>

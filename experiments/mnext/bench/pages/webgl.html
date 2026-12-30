@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><script type="importmap">{"imports":{"three":"{{LIB3}}/three.module.js"}}</script><style>{{CSS}}
+html,body,#root{width:1280px;height:720px}
+canvas{display:block;position:absolute;left:0;top:0}
+.h{left:40px;top:30px;font-size:44px}
+</style></head><body><div id="root" data-composition-id="main" data-start="0" data-duration="4" data-width="1280" data-height="720"><canvas id="c" width="1280" height="720"></canvas><div class="a h">SOLIDS IN LIGHT</div></div>
+<script src="{{LIB}}/gsap.min.js"></script><script type="module">
+import * as THREE from "three";
+const r=new THREE.WebGLRenderer({canvas:document.getElementById("c"),antialias:true});r.setSize(1280,720,false);
+const sc=new THREE.Scene();sc.background=new THREE.Color("#141826");
+const cam=new THREE.PerspectiveCamera(40,16/9,.1,100);cam.position.set(0,0,11);
+const sun=new THREE.DirectionalLight("#fff",2.2);sun.position.set(3,4,5);sc.add(sun);sc.add(new THREE.AmbientLight("#556",1.2));
+const col=["#ff5c7a","#ffc145","#43d9ad","#5b8cff","#b16cff"];
+const geo=[new THREE.TorusKnotGeometry(.6,.2,128,32),new THREE.IcosahedronGeometry(.85,0),new THREE.SphereGeometry(.8,48,32),new THREE.TorusGeometry(.65,.25,32,64),new THREE.BoxGeometry(1.1,1.1,1.1)];
+const ms=[];for(let i=0;i<15;i++){const m=new THREE.Mesh(geo[i%5],new THREE.MeshStandardMaterial({color:col[(i+Math.floor(i/5))%5],roughness:.3,metalness:.4}));m.position.set((i%5-2)*2.4,(1-Math.floor(i/5))*2.2-.3,0);sc.add(m);ms.push(m);}
+function draw(t){ms.forEach((o,i)=>o.rotation.set(t*.7+i,t*1.2+i*.4,0));cam.position.x=Math.sin(t*.8)*2;cam.lookAt(0,0,0);r.render(sc,cam);}
+const tl=gsap.timeline({paused:true}),st={t:0};tl.to(st,{t:4,duration:4,ease:"none",onUpdate:()=>draw(st.t)},0);draw(0);
+window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);
+</script></body></html>

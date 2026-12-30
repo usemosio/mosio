@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><style>{{CSS}}
+html,body,#root{width:1280px;height:720px}
+#root{background:linear-gradient(135deg,#132046,#3a1650)}
+.card{left:140px;top:120px;width:1000px;height:480px;border-radius:32px;background:#fff;color:#151a2e;box-shadow:0 30px 60px rgba(0,0,0,.4)}
+h1{left:200px;top:190px;font-size:72px;color:#151a2e}
+p{left:204px;font-size:32px;color:#4a5272}
+.bar{left:204px;top:500px;width:300px;height:18px;border-radius:9px;background:#ff5c7a}
+</style></head><body><div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">
+<div class="a card"></div><h1 class="a">A page that settles</h1><p class="a" style="top:310px">One short entrance,</p><p class="a" style="top:370px">then it holds still.</p><div class="a bar"></div></div>
+<script src="{{LIB}}/gsap.min.js"></script><script>
+const tl=gsap.timeline({paused:true});
+tl.fromTo(".card",{y:80,opacity:0},{y:0,opacity:1,duration:.6,ease:"power3.out"},0);
+tl.fromTo("h1",{x:-60,opacity:0},{x:0,opacity:1,duration:.5},.3);
+tl.fromTo("p",{opacity:0},{opacity:1,duration:.4,stagger:.15},.5);
+tl.fromTo(".bar",{scaleX:0,transformOrigin:"0 50%"},{scaleX:1,duration:.5},.8);
+window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);
+</script></body></html>

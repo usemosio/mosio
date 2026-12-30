@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><style>{{CSS}}
+html,body,#root{width:1920px;height:1080px}
+#root{background:linear-gradient(135deg,#0c1230,#2b0f42 55%,#0f3a46)}
+.blob{width:380px;height:380px;border-radius:190px;filter:blur(40px);opacity:.7}
+.c{width:200px;height:140px;padding:20px;border-radius:22px;font-size:28px;background:linear-gradient(160deg,#ff4f7b,#6d28b8);box-shadow:0 18px 36px rgba(0,0,0,.5)}
+.c i{display:block;margin-top:40px;height:10px;border-radius:5px;background:rgba(255,255,255,.7)}
+</style></head><body><div id="root" data-composition-id="main" data-start="0" data-duration="30" data-width="1920" data-height="1080"></div>
+<script src="{{LIB}}/gsap.min.js"></script><script>
+const root=document.getElementById("root"),tl=gsap.timeline({paused:true});
+const add=(cls,x,y)=>{const e=document.createElement("div");e.className="a "+cls;e.style.left=x+"px";e.style.top=y+"px";root.appendChild(e);return e};
+const col=["#35c8ff","#ffb02e","#3ee6a0","#ff5c9d","#8b7bff","#ff7847"];
+const loop=(e,from,to,d)=>tl.fromTo(e,from,Object.assign({duration:d,repeat:Math.ceil(30/d)-1,yoyo:true,ease:"sine.inOut"},to),0);
+for(let i=0;i<6;i++){const b=add("blob",80+i*300,100+i%2*450);b.style.background=col[i];loop(b,{x:-160,y:-100},{x:160,y:100},3+i*.4);}
+for(let i=0;i<48;i++){const c=add("c",40+i%8*232,30+Math.floor(i/8)*172);c.textContent="Card "+(i+1);c.appendChild(document.createElement("i"));
+loop(c,{x:-40,y:-16,rotation:-9,scale:.92},{x:40,y:16,rotation:9,scale:1.06},1.4+i%5*.35);}
+window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);
+</script></body></html>

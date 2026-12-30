@@ -1,0 +1,5 @@
+@font-face{font-family:"Inter";font-weight:700;src:url("{{FONT}}") format("opentype")}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{overflow:hidden;background:#101420}
+#root{position:relative;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}
+.a{position:absolute}
