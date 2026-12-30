@@ -102,6 +102,7 @@ impl State {
             let t = Instant::now();
             let (px, premultiplied) = (g.pixels(d, true), g.premultiplied());
             self.canvas_ms += t.elapsed().as_secs_f64() * 1e3;
+            if cfg!(target_os = "linux") && std::mem::take(&mut d.lost) { self.unsup.push("webgl: the graphics driver stopped while drawing".into()); }
             let Some(el) = self.doc.get_node_mut(NodeId::from_u64(node)).and_then(|n| n.element_data_mut()) else { continue };
             el.special_data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData { premultiplied, ..RasterImageData::new(g.w as u32, g.h as u32, Arc::new(px)) })));
             self.dirty = true;

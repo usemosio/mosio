@@ -13,6 +13,8 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   `src/canvas2d.rs` plays when the frame ends.
 - **WebGL 1 and 2** go to ANGLE on SwiftShader, the software driver Chromium itself draws WebGL with
   (`src/webgl.js`, `src/gl.rs`), in ANGLE's WebGL mode, so shaders are checked as a browser checks them.
+- **On Linux WebGL goes to the graphics card** where there is one that works (`--gl-device auto`, the default;
+  `src/gl/card.rs`), see "With a graphics card" below.
 - **WebGPU** goes to wgpu (`src/webgpu.js`, `src/gpu.rs`): `navigator.gpu` keeps the page's objects and sends each
   call to wgpu, on SwiftShader's Vulkan or, with `--gpu`, the machine's.
 - **CSS animations and transitions** are Stylo's, on a clock that is the time of the frame. One that a frame starts
@@ -373,7 +375,22 @@ stays put: in `still` the time spent drawing falls from 7.1 s to 0.4 s in one pr
 frame is one canvas, it does nothing. Only what comes first in the drawing can be kept: a still element drawn above a
 moving one is drawn again every frame.
 
-With a graphics card (`--gpu`), on a rented NVIDIA RTX PRO 6000 with 8 cores, `--workers auto`, wall time:
+With a graphics card. `--gl-device auto|cpu|gpu` (or `MNEXT_GL_DEVICE`; `--gl` is the directory of ANGLE's libraries)
+says what draws WebGL on Linux. `cpu` is SwiftShader, whose frames are the same on every machine; `gpu` is `--gpu`, the
+machine's Vulkan driver whatever it is. `auto`, the default, uses the card only after a test, made when a page first asks
+for WebGL:
+
+- Without a device file of a card (`/dev/dri/renderD*`, `/dev/nvidiactl`, ...) there is no test, unless
+  `VK_ICD_FILENAMES` or `VK_DRIVER_FILES` names a driver. A page without WebGL does not get here.
+- The test is a process of its own (`mnext gl-probe <gl dir>`, which can be run by hand): it opens the driver through
+  ANGLE as a page would, refuses one that draws on the processor (llvmpipe, lavapipe, SwiftShader), draws a triangle and
+  compares the pixels, and opens Skia's context. It is a process because a broken driver can take the one it is loaded in
+  down with it. One that crashes, fails or has not ended after 5 s means the processor.
+- For a project the checks before the render draw on the processor everywhere, and the test runs beside them, once for
+  all scenes. A scene that then fails on the card is drawn again on the processor.
+- The report says `webgl` (`gpu` or `swiftshader`), `webgl_renderer` and `webgl_probe`.
+
+With `--gpu`, on a rented NVIDIA RTX PRO 6000 with 8 cores, `--workers auto`, wall time:
 
 | Scene | Processor | `--gpu` | `--gpu --draft` | Worst-frame SSIM on the card |
 |---|---|---|---|---|
@@ -385,7 +402,7 @@ With a graphics card (`--gpu`), on a rented NVIDIA RTX PRO 6000 with 8 cores, `-
 What `--gpu` does, and why no more than that:
 
 - WebGL goes to the machine's Vulkan driver in place of SwiftShader. On a page that uses WebGL Skia draws there too
-  (through the same ANGLE), the device being open already. Without a card it says so and uses the processor.
+  (through the same ANGLE), the device being open already. Without a driver it says so and uses the processor.
 - A page without WebGL stays on the processor. Opening the device costs about 0.4 s, and at 1280x720 the card then
   draws CSS no faster than one core does: `cssfx` took 1.04 s on the card against 0.46 s on the processor with a
   process per core. `--skia-gl` puts Skia on the card regardless, which pays for large frames: at 3840x2160, one

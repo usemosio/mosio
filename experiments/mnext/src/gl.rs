@@ -4,6 +4,9 @@
 use libloading::Library;
 use std::ffi::{c_char, c_void, CStr, CString};
 
+#[cfg(not(any(target_os = "macos", windows)))]
+pub mod card;
+
 pub enum Arg { Num(f64), Str(String), Bytes(*mut u8, usize), Null }
 pub enum Ret { None, Num(f64), Str(String) }
 
@@ -132,13 +135,23 @@ egl_fns! {
 }
 
 /// ANGLE on SwiftShader (Linux), Metal (macOS) or Direct3D 11 (Windows), loaded once.
-pub struct Driver { egl: Egl, f: Fns, dpy: H, current: u32, /* on the graphics card, not on the processor */ pub gpu: bool, /* what ANGLE says it draws with, once there is a WebGL context */ pub renderer: String, _libs: (Library, Library) }
+pub struct Driver { egl: Egl, f: Fns, dpy: H, current: u32, /* on the graphics card, not on the processor */ pub gpu: bool, /* what ANGLE says it draws with, once there is a WebGL context */ pub renderer: String, /* the card stopped answering: what it drew since is not a picture */ pub lost: bool, _libs: (Library, Library) }
+/// What a display is opened on. `Card`: the processor when the machine has no driver that starts.
+#[cfg(not(any(target_os = "macos", windows)))]
+#[derive(PartialEq)]
+enum On { Processor, Card, CardOnly }
 impl Driver {
     pub fn load(dir: &std::path::Path) -> Result<Self, String> {
-        // SAFETY: setting the environment before any other thread exists; the Vulkan loader reads it to find SwiftShader
-        // MNEXT_GL_DEVICE=gpu (Linux): the machine's own Vulkan driver in place of SwiftShader, which is what is used when there is none
+        #[cfg(any(target_os = "macos", windows))]
+        return Self::open(dir);
         #[cfg(not(any(target_os = "macos", windows)))]
-        let mut gpu = std::env::var("MNEXT_GL_DEVICE").is_ok_and(|v| v == "gpu");
+        return Self::open(dir, card::choose(dir));
+    }
+    fn open(dir: &std::path::Path, #[cfg(not(any(target_os = "macos", windows)))] on: On) -> Result<Self, String> {
+        // SAFETY: setting the environment before any other thread exists; the Vulkan loader reads it to find SwiftShader
+        // (Linux) on a card: the machine's own Vulkan driver in place of SwiftShader, which is what is used when there is none
+        #[cfg(not(any(target_os = "macos", windows)))]
+        let mut gpu = on != On::Processor;
         #[cfg(not(any(target_os = "macos", windows)))]
         let icds = std::env::var_os("VK_ICD_FILENAMES");
         // MNEXT_ICD: the description of another Vulkan driver that draws on the processor (Mesa's lavapipe), used in
@@ -160,7 +173,7 @@ impl Driver {
         #[cfg(not(any(target_os = "macos", windows)))]
         let dpy = loop {
             // SAFETY: setting the environment before the Vulkan loader reads it to find its driver
-            unsafe { if gpu { match &icds { Some(v) => std::env::set_var("VK_ICD_FILENAMES", v), None => std::env::remove_var("VK_ICD_FILENAMES") } } else { std::env::set_var("VK_ICD_FILENAMES", icd.clone().unwrap_or_else(|| dir.join("vk_swiftshader_icd.json").into())) } };
+            unsafe { if gpu { match &icds { Some(v) => std::env::set_var("VK_ICD_FILENAMES", v), None => std::env::remove_var("VK_ICD_FILENAMES") } } else { /* (which the loader prefers) */ std::env::remove_var("VK_DRIVER_FILES"); std::env::set_var("VK_ICD_FILENAMES", icd.clone().unwrap_or_else(|| dir.join("vk_swiftshader_icd.json").into())) } };
             // EGL_PLATFORM_ANGLE_ANGLE; type: Vulkan; device type: SwiftShader, as Chromium's software WebGL
             let how: [isize; 5] = if gpu || icd.is_some() { [0x3203, 0x3450, 0x3038, 0, 0] } else { [0x3203, 0x3450, 0x3209, 0x3487, 0x3038] };
             // SAFETY: valid attribute list ending in EGL_NONE
@@ -168,11 +181,11 @@ impl Driver {
             // SAFETY: dpy came from EGL
             if !dpy.is_null() && unsafe { (egl.Initialize)(dpy, std::ptr::null_mut(), std::ptr::null_mut()) } != 0 { break dpy; }
             if !gpu && icd.take().is_some() { eprintln!("mnext: the driver of MNEXT_ICD does not start; drawing with SwiftShader"); continue; }
-            if !gpu { return Err("ANGLE: no display".into()); }
+            if !gpu || on == On::CardOnly { return Err("ANGLE: no display".into()); }
             eprintln!("mnext: no graphics card to draw with; drawing on the processor");
             gpu = false;
         };
-        Ok(Driver { egl, f, dpy, current: 0, gpu, renderer: String::new(), _libs: (le, lg) })
+        Ok(Driver { egl, f, dpy, current: 0, gpu, renderer: String::new(), lost: false, _libs: (le, lg) })
     }
 }
 
@@ -299,7 +312,8 @@ impl Gl {
             (f.BindFramebuffer)(0x8CA8, 0); (f.BindBuffer)(0x88EB, 0); (f.PixelStorei)(0x0D05, 1); (f.PixelStorei)(0x0D02, 0);
             (f.ReadPixels)(0, 0, w as i32, h as i32, 0x1908, 0x1401, buf.as_mut_ptr() as *mut c_void);
             (f.BindFramebuffer)(0x8CA8, read_fb as u32); (f.BindBuffer)(0x88EB, pack_buf as u32); (f.PixelStorei)(0x0D05, align); (f.PixelStorei)(0x0D02, row_len);
-            while (f.GetError)() != 0 {}
+            // GL_CONTEXT_LOST
+            loop { match (f.GetError)() { 0 => break, 0x0507 => { d.lost = true; break } _ => {} } }
         }
         let mut out = vec![0u8; w * h * 4];
         for y in 0..h { out[y * w * 4..(y + 1) * w * 4].copy_from_slice(&buf[(h - 1 - y) * w * 4..(h - y) * w * 4]); }

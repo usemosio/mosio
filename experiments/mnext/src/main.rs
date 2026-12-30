@@ -56,7 +56,21 @@ pub fn light_x264(speed: &str) -> Vec<String> {
     if speed == "faster" { vec!["-x264-params".into(), "trellis=0:subme=1:ref=1:b-adapt=0:me=dia:deadzone-inter=11:deadzone-intra=6".into()] } else { vec![] }
 }
 
+/// What draws WebGL, for the report.
+fn webgl() -> &'static str {
+    match st().driver.as_ref() { Some(d) if d.gpu => "gpu", Some(d) if d.renderer.contains("llvmpipe") => "lavapipe", Some(d) if d.renderer.is_empty() || d.renderer.contains("SwiftShader") => "swiftshader", Some(d) => d.renderer.as_str(), None => "none" }
+}
+/// What was found out about the machine's graphics card, where this process asked.
+fn webgl_probe() -> serde_json::Value {
+    #[cfg(not(any(target_os = "macos", windows)))]
+    return json!(gl::card::verdict());
+    #[cfg(any(target_os = "macos", windows))]
+    json!(null)
+}
+
 fn main() {
+    #[cfg(not(any(target_os = "macos", windows)))]
+    if std::env::args().nth(1).as_deref() == Some("gl-probe") { gl::card::child(&PathBuf::from(std::env::args_os().nth(2).unwrap())); }
     // Skia picks its code for newer processors (AVX2, AVX-512) only when told to; without this it draws with SSE2.
     skia_safe::graphics::init();
     // Windows gives the main thread 1 MB of stack, an eighth of what Linux and macOS give. V8 and the layout of
@@ -87,8 +101,19 @@ fn main() {
     // --gpu: WebGL on the machine's graphics card (through ANGLE on its Vulkan driver) in place of the processor, and
     // on a page that uses WebGL Skia too. A page without WebGL stays on the processor: opening the device costs more
     // than the card saves at this size.
-    let gpu = flag("--gpu");
-    if gpu { unsafe { std::env::set_var("MNEXT_GL_DEVICE", "gpu") }; }
+    // --gl-device auto|cpu|gpu (or MNEXT_GL_DEVICE): `gpu` is --gpu, `cpu` never the card, and `auto`, the default, on
+    // Linux the card where there is one that passes a test (src/gl/card.rs), else the processor.
+    let device = if flag("--gpu") { Some("gpu".into()) } else { opt("--gl-device") };
+    let gpu = device.as_deref() == Some("gpu");
+    if let Some(d) = &device { unsafe { std::env::set_var("MNEXT_GL_DEVICE", d) }; }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let skia_with_webgl = {
+        if let Err(e) = gl::card::mode() { eprintln!("mnext: {e}"); std::process::exit(2); }
+        if flag("--check") { gl::card::later(); }
+        gpu || gl::card::mode() == Ok("auto")
+    };
+    #[cfg(any(target_os = "macos", windows))]
+    let skia_with_webgl = gpu;
     // --skia-gl: Skia draws through ANGLE from the start, whatever the page uses (worth it for large frames)
     let skia_gl = flag("--skia-gl");
     let fps: u32 = opt("--fps").map(|v| v.parse().unwrap()).unwrap_or(30);
@@ -121,7 +146,7 @@ fn main() {
     // ANGLE's libraries (libEGL.so, libGLESv2.so, libvk_swiftshader.so, vk_swiftshader_icd.json; macOS and Windows: libEGL and libGLESv2), from an ANGLE build
     let gl_dir: PathBuf = opt("--gl").or(std::env::var("MNEXT_GL").ok()).map(Into::into).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().join("gl"));
     MOD_FILES.with(|f| *f.borrow_mut() = Some(files.clone()));
-    let state = Box::leak(Box::new(State { queries: Default::default(), css_waiting: Vec::new(), gpu: None, real_gpu: gpu, baselined: false, check: check::Checker::new(), page_fonts: Default::default(), allow: opt("--allow").map(|a| a.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(), media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl: gpu, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files, &system), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, redraw: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
+    let state = Box::leak(Box::new(State { queries: Default::default(), css_waiting: Vec::new(), gpu: None, real_gpu: gpu, baselined: false, check: check::Checker::new(), page_fonts: Default::default(), allow: opt("--allow").map(|a| a.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(), media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files, &system), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, redraw: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
     for f in &font_files { state.page_fonts.add(None, f); }
     for (name, bytes) in &system { state.page_fonts.add(Some(name), bytes); }
     unsafe { ST = state };
@@ -217,7 +242,7 @@ fn main() {
         st().media.videos.values_mut().for_each(|v| v.close());
         let blocking = st().blocking();
         if !blocking.is_empty() { refuse(&blocking, out.as_deref()); }
-        if flag("--check") { println!("{}", json!({ "rendered": false, "unsupported": st().blocking(), "checked_frames": 9.min(frames) })); return; }
+        if flag("--check") { let bad = st().blocking(); println!("{}", json!({ "rendered": false, "unsupported": bad, "checked_frames": 9.min(frames), "webgl": webgl(), "webgl_probe": if bad.is_empty() { webgl_probe() } else { json!(null) } })); return; }
     }
     // --workers N, or auto: where a worker is a copy of this process, one per core with at least 15 frames each, or
     // --max-workers N of them; where it opens the page itself, up to that many, when they are found to be worth it
@@ -248,7 +273,7 @@ fn main() {
         let (st, no_gl) = (st(), st().driver.is_none() && st().gpu.is_none());
         let timed = TIMED.load(std::sync::atomic::Ordering::Relaxed) || HISTORY.load(std::sync::atomic::Ordering::Relaxed) || blitz_dom::util::has_animations();
         let canvas = !st.canvases.is_empty() || !st.canvas_nodes.is_empty();
-        Kind { pieces: !timed && !straight() && if no_gl { !canvas } else { !gpu && st.gpu.is_none() }, look: !no_gl }
+        Kind { pieces: !timed && !straight() && if no_gl { !canvas } else { !gpu && !(cfg!(target_os = "linux") && st.driver.as_ref().is_some_and(|d| d.gpu)) && st.gpu.is_none() }, look: !no_gl }
     };
     // (MNEXT_PIECE: another length, to try a page with many pieces)
     let piece = |workers: u32| std::env::var("MNEXT_PIECE").ok().and_then(|v| v.parse().ok()).unwrap_or(2 * fps).min(frames.div_ceil(workers)).max(1);
@@ -341,7 +366,7 @@ fn main() {
     let blocking = st.blocking();
     stats["frames"] = json!(frames); stats["cores"] = json!(machine::cores()); stats["open_doc_ms"] = json!(doc_ms); stats["open_script_ms"] = json!(script_ms);
     stats["frames_wall_ms"] = json!(t_all.elapsed().as_secs_f64() * 1e3); stats["total_ms"] = json!(t_open.elapsed().as_secs_f64() * 1e3);
-    stats["encoder"] = json!(std::env::var("MNEXT_ENC").unwrap_or_default()); stats["webgl"] = json!(match st.driver.as_ref() { Some(d) if d.gpu => "gpu", Some(d) if d.renderer.contains("llvmpipe") => "lavapipe", Some(d) if d.renderer.is_empty() || d.renderer.contains("SwiftShader") => "swiftshader", Some(d) => d.renderer.as_str(), None => "none" }); stats["skia"] = json!(if st.gr.is_some() { "gl" } else { "cpu" }); stats["host_calls"] = json!(st.calls); stats["unsupported"] = json!(st.unsup); stats["check_ms"] = json!(st.check.ms);
+    stats["encoder"] = json!(std::env::var("MNEXT_ENC").unwrap_or_default()); stats["webgl"] = json!(webgl()); stats["webgl_renderer"] = json!(st.driver.as_ref().map(|d| d.renderer.as_str())); stats["webgl_probe"] = webgl_probe(); stats["skia"] = json!(if st.gr.is_some() { "gl" } else { "cpu" }); stats["host_calls"] = json!(st.calls); stats["unsupported"] = json!(st.unsup); stats["check_ms"] = json!(st.check.ms);
     // a worker of another mnext reports; the one the user started decides
     if !blocking.is_empty() && opt("--range").is_none() { refuse(&blocking, out.as_deref()); }
     if stats["failed_workers"].as_u64().unwrap_or(0) > 0 || stats["joined"].as_bool() == Some(false) {
