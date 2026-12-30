@@ -18,7 +18,7 @@
     stencilFunc stencilFuncSeparate stencilMask stencilMaskSeparate stencilOp stencilOpSeparate texParameterf texParameteri useProgram validateProgram vertexAttrib1f vertexAttrib2f vertexAttrib3f vertexAttrib4f
     vertexAttribPointer viewport readPixels getError checkFramebufferStatus
     bindVertexArray drawArraysInstanced drawElementsInstanced vertexAttribDivisor vertexAttribIPointer readBuffer blitFramebuffer renderbufferStorageMultisample texStorage2D texStorage3D texImage3D texSubImage3D
-    framebufferTextureLayer bindBufferBase bindBufferRange uniformBlockBinding clearBufferfi bindSampler samplerParameteri samplerParameterf copyBufferSubData drawRangeElements`.split(/\s+/);
+    framebufferTextureLayer bindTransformFeedback beginTransformFeedback endTransformFeedback pauseTransformFeedback resumeTransformFeedback bindBufferBase bindBufferRange uniformBlockBinding clearBufferfi bindSampler samplerParameteri samplerParameterf copyBufferSubData drawRangeElements`.split(/\s+/);
   for (const name of PLAIN) P[name] = function (...a) {
     for (let i = 0; i < a.length; i++) { const v = a[i]; if (v == null) a[i] = 0; else if (v instanceof Obj) a[i] = v.__id; }
     return host(name, this.__cid, ...a);
@@ -34,7 +34,7 @@
     P[s] = function (loc, tr, d, off, len) { if (!loc) return; if (!(d instanceof Float32Array)) d = new Float32Array(d); if (off || len) d = d.subarray(off || 0, len ? (off || 0) + len : undefined); host(s, this.__cid, loc.__id, d.length / (n * n), tr ? 1 : 0, d); }; }
   for (const [t, Ty] of [['fv', Float32Array], ['iv', Int32Array], ['uiv', Uint32Array]]) P['clearBuffer' + t] = function (b, i, d) { host('clearBuffer' + t, this.__cid, b, i, d instanceof Ty ? d : new Ty(d)); };
 
-  const KINDS = [['Buffer', 'WebGLBuffer', 'b'], ['Framebuffer', 'WebGLFramebuffer', 'f'], ['Renderbuffer', 'WebGLRenderbuffer', 'r'], ['Texture', 'WebGLTexture', 't'], ['VertexArray', 'WebGLVertexArrayObject', 'v'], ['Sampler', 'WebGLSampler', 's']];
+  const KINDS = [['Buffer', 'WebGLBuffer', 'b'], ['Framebuffer', 'WebGLFramebuffer', 'f'], ['Renderbuffer', 'WebGLRenderbuffer', 'r'], ['Texture', 'WebGLTexture', 't'], ['VertexArray', 'WebGLVertexArrayObject', 'v'], ['Sampler', 'WebGLSampler', 's'], ['TransformFeedback', 'WebGLTransformFeedback', 'x']];
   KINDS.forEach(([n, cls, tag], kind) => {
     P['create' + n] = function () { const o = new K[cls](host('create', this.__cid, kind)); this.__objs.set(tag + o.__id, o); return o; };
     P['delete' + n] = function (o) { if (o) { host('delete', this.__cid, kind, o.__id); this.__objs.delete(tag + o.__id); } };
@@ -53,6 +53,9 @@
   P.getProgramInfoLog = function (p) { return host('getProgramInfoLog', this.__cid, p.__id); }; P.getShaderInfoLog = function (s) { return host('getShaderInfoLog', this.__cid, s.__id); };
   const info = (s) => { const [size, type, ...n] = s.split(','); const o = new K.WebGLActiveInfo(0); o.size = +size; o.type = +type; o.name = n.join(','); return o; };
   P.getActiveUniform = function (p, i) { return info(host('getActiveUniform', this.__cid, p.__id, i)); }; P.getActiveAttrib = function (p, i) { return info(host('getActiveAttrib', this.__cid, p.__id, i)); };
+  P.transformFeedbackVaryings = function (p, names, mode) { host('transformFeedbackVaryings', this.__cid, p.__id, mode, ...Array.from(names, String)); };
+  P.getTransformFeedbackVarying = function (p, i) { return info(host('getTransformFeedbackVarying', this.__cid, p.__id, i)); };
+  for (const n of [1, 2, 3, 4]) P['vertexAttrib' + n + 'fv'] = function (i, d) { this['vertexAttrib' + n + 'f'](i, ...Array.from(d).slice(0, n)); };
   P.getShaderPrecisionFormat = function (s, t) { const [a, b, c] = host('getShaderPrecisionFormat', this.__cid, s, t).split(',').map(Number); const o = new K.WebGLShaderPrecisionFormat(0); o.rangeMin = a; o.rangeMax = b; o.precision = c; return o; };
   const part = (d, off, len) => { if (ArrayBuffer.isView(d) && (off || len)) { const n = d.BYTES_PER_ELEMENT || 1; return new Uint8Array(d.buffer, d.byteOffset + (off || 0) * n, (len ? len : d.length - (off || 0)) * n); } return d; };
   P.bufferData = function (t, d, u, off, len) { if (d == null) d = 0; host('bufferData', this.__cid, t, typeof d === 'number' ? d : part(d, off, len), u); };
@@ -136,8 +139,8 @@
   P.getContextAttributes = function () { return { ...this.__attrs }; }; P.isContextLost = () => false;
   P.fenceSync = () => new K.WebGLSync(0); P.clientWaitSync = () => 0x911A; P.deleteSync = () => {}; P.getSyncParameter = () => 0x9119; P.isSync = () => true;
   for (const n of ['getUniform', 'getVertexAttrib', 'getVertexAttribOffset', 'getTexParameter', 'getRenderbufferParameter', 'getBufferParameter', 'getAttachedShaders', 'getBufferSubData', 'getIndexedParameter', 'compressedTexImage2D',
-    'compressedTexSubImage2D', 'compressedTexImage3D', 'compressedTexSubImage3D', 'createQuery', 'deleteQuery', 'beginQuery', 'endQuery', 'getQuery', 'getQueryParameter', 'createTransformFeedback', 'bindTransformFeedback',
-    'beginTransformFeedback', 'endTransformFeedback', 'transformFeedbackVaryings', 'vertexAttribI4i', 'vertexAttribI4ui', 'vertexAttrib1fv', 'vertexAttrib2fv', 'vertexAttrib3fv', 'vertexAttrib4fv', 'copyTexSubImage3D',
+    'compressedTexSubImage2D', 'compressedTexImage3D', 'compressedTexSubImage3D', 'createQuery', 'deleteQuery', 'beginQuery', 'endQuery', 'getQuery', 'getQueryParameter',
+    'vertexAttribI4i', 'vertexAttribI4ui', 'copyTexSubImage3D',
     'getSamplerParameter', 'makeXRCompatible']) P[n] = function () { unsup('webgl.' + n); return null; };
   for (const n of ['drawingBufferWidth', 'drawingBufferHeight']) Object.defineProperty(P, n, { get() { return this.canvas[n === 'drawingBufferWidth' ? 'width' : 'height']; } });
   P.drawingBufferColorSpace = 'srgb'; P.unpackColorSpace = 'srgb';

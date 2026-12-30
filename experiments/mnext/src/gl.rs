@@ -62,7 +62,10 @@ gl_fns! {
     fn Uniform1ui(i32, u32); fn Uniform2ui(i32, u32, u32); fn Uniform3ui(i32, u32, u32, u32); fn Uniform4ui(i32, u32, u32, u32, u32);
     fn Uniform1uiv(i32, i32, P); fn Uniform2uiv(i32, i32, P); fn Uniform3uiv(i32, i32, P); fn Uniform4uiv(i32, i32, P);
     fn ClearBufferfv(u32, i32, P); fn ClearBufferiv(u32, i32, P); fn ClearBufferuiv(u32, i32, P); fn ClearBufferfi(u32, i32, f32, i32); fn InvalidateFramebuffer(u32, i32, P);
-    fn GenSamplers(i32, *mut u32); fn DeleteSamplers(i32, *const u32); fn BindSampler(u32, u32); fn SamplerParameteri(u32, u32, i32); fn SamplerParameterf(u32, u32, f32);
+    fn GenSamplers(i32, *mut u32); fn DeleteSamplers(i32, *const u32); fn BindSampler(u32, u32);
+    fn GenTransformFeedbacks(i32, *mut u32); fn DeleteTransformFeedbacks(i32, *const u32); fn BindTransformFeedback(u32, u32); fn BeginTransformFeedback(u32); fn EndTransformFeedback(); fn PauseTransformFeedback(); fn ResumeTransformFeedback();
+    fn TransformFeedbackVaryings(u32, i32, *const *const c_char, u32); fn GetTransformFeedbackVarying(u32, u32, i32, *mut i32, *mut i32, *mut u32, *mut c_char);
+    fn SamplerParameteri(u32, u32, i32); fn SamplerParameterf(u32, u32, f32);
     fn CopyBufferSubData(u32, u32, isize, isize, isize); fn DrawRangeElements(u32, u32, u32, i32, u32, P); fn GetFramebufferAttachmentParameteriv(u32, u32, u32, *mut i32);
     fn GetInternalformativ(u32, u32, u32, i32, *mut i32); fn GetFragDataLocation(u32, *const c_char) -> i32; fn RequestExtensionANGLE(*const c_char);
 }
@@ -283,14 +286,23 @@ impl Gl {
             "framebufferTextureLayer" => FramebufferTextureLayer(u32, u32, u32, i32, i32); "bindBufferBase" => BindBufferBase(u32, u32, u32); "bindBufferRange" => BindBufferRange(u32, u32, u32, isize, isize);
             "uniformBlockBinding" => UniformBlockBinding(u32, u32, u32); "clearBufferfv" => ClearBufferfv(u32, i32, P); "clearBufferiv" => ClearBufferiv(u32, i32, P); "clearBufferuiv" => ClearBufferuiv(u32, i32, P);
             "clearBufferfi" => ClearBufferfi(u32, i32, f32, i32); "invalidateFramebuffer" => InvalidateFramebuffer(u32, i32, P); "bindSampler" => BindSampler(u32, u32);
+            "bindTransformFeedback" => BindTransformFeedback(u32, u32); "beginTransformFeedback" => BeginTransformFeedback(u32); "endTransformFeedback" => EndTransformFeedback(); "pauseTransformFeedback" => PauseTransformFeedback(); "resumeTransformFeedback" => ResumeTransformFeedback();
             "samplerParameteri" => SamplerParameteri(u32, u32, i32); "samplerParameterf" => SamplerParameterf(u32, u32, f32); "copyBufferSubData" => CopyBufferSubData(u32, u32, isize, isize, isize);
             "drawRangeElements" => DrawRangeElements(u32, u32, u32, i32, u32, P);
             else unsafe { match op {
                 "createProgram" => Ret::Num((f.CreateProgram)() as f64),
                 "createShader" => Ret::Num((f.CreateShader)(n(0) as u32) as f64),
-                "create" => { let mut x = 0u32; match n(0) as u32 { 0 => (f.GenBuffers)(1, &mut x), 1 => (f.GenFramebuffers)(1, &mut x), 2 => (f.GenRenderbuffers)(1, &mut x), 3 => (f.GenTextures)(1, &mut x), 4 => (f.GenVertexArrays)(1, &mut x), _ => (f.GenSamplers)(1, &mut x) } Ret::Num(x as f64) }
-                "delete" => { let x = n(1) as u32; match n(0) as u32 { 0 => (f.DeleteBuffers)(1, &x), 1 => (f.DeleteFramebuffers)(1, &x), 2 => (f.DeleteRenderbuffers)(1, &x), 3 => (f.DeleteTextures)(1, &x), 4 => (f.DeleteVertexArrays)(1, &x), _ => (f.DeleteSamplers)(1, &x) } Ret::None }
+                "create" => { let mut x = 0u32; match n(0) as u32 { 0 => (f.GenBuffers)(1, &mut x), 1 => (f.GenFramebuffers)(1, &mut x), 2 => (f.GenRenderbuffers)(1, &mut x), 3 => (f.GenTextures)(1, &mut x), 4 => (f.GenVertexArrays)(1, &mut x), 6 => (f.GenTransformFeedbacks)(1, &mut x), _ => (f.GenSamplers)(1, &mut x) } Ret::Num(x as f64) }
+                "delete" => { let x = n(1) as u32; match n(0) as u32 { 0 => (f.DeleteBuffers)(1, &x), 1 => (f.DeleteFramebuffers)(1, &x), 2 => (f.DeleteRenderbuffers)(1, &x), 3 => (f.DeleteTextures)(1, &x), 4 => (f.DeleteVertexArrays)(1, &x), 6 => (f.DeleteTransformFeedbacks)(1, &x), _ => (f.DeleteSamplers)(1, &x) } Ret::None }
                 "shaderSource" => { let src = s(1); let p = src.as_ptr(); (f.ShaderSource)(n(0) as u32, 1, &p, std::ptr::null()); Ret::None }
+                "transformFeedbackVaryings" => {
+                    let names: Vec<CString> = (2..a.len()).map(s).collect();
+                    let at: Vec<*const c_char> = names.iter().map(|n| n.as_ptr()).collect();
+                    (f.TransformFeedbackVaryings)(n(0) as u32, at.len() as i32, at.as_ptr(), n(1) as u32); Ret::None }
+                "getTransformFeedbackVarying" => {
+                    let (mut len, mut size, mut kind, mut name) = (0i32, 0i32, 0u32, [0u8; 256]);
+                    (f.GetTransformFeedbackVarying)(n(0) as u32, n(1) as u32, 256, &mut len, &mut size, &mut kind, name.as_mut_ptr() as *mut c_char);
+                    Ret::Str(format!("{size},{kind},{}", String::from_utf8_lossy(&name[..(len.max(0) as usize).min(255)]))) }
                 "bindAttribLocation" => { (f.BindAttribLocation)(n(0) as u32, n(1) as u32, s(2).as_ptr()); Ret::None }
                 "getAttribLocation" => Ret::Num((f.GetAttribLocation)(n(0) as u32, s(1).as_ptr()) as f64),
                 "getUniformLocation" => Ret::Num((f.GetUniformLocation)(n(0) as u32, s(1).as_ptr()) as f64),
