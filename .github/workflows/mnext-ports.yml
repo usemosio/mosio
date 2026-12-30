@@ -2,8 +2,8 @@
 # pages of its test suite there: three with no WebGL and no font of their own, and two that draw with WebGL. The videos
 # and one frame of each are kept as an artifact to look at. Checked by itself: the number of frames, and for the WebGL
 # pages that the picture is not blank and moves; how close they come to Chromium's is only printed.
-# WebGL is drawn with ANGLE, built here (a Chrome install has no ANGLE libraries that could be used: it is linked into
-# Chrome's own binary) and kept in the cache until its revision changes.
+# WebGL is drawn with the newest ANGLE that the workflow mnext-angle built for the system (kept for 30 days: when there
+# is none any more, run that workflow first).
 # GitHub's own runners, and never for a pull request.
 name: mnext-ports
 
@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: mnext-ports-${{ github.ref }}
@@ -27,114 +28,6 @@ env:
   WEBGL_PAGES: w_3d/s02_materials w_3d/s13_gl2
 
 jobs:
-  angle:
-    name: ANGLE ${{ matrix.name }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: macos-arm64, runner: macos-latest, cpu: arm64, on: angle_enable_metal, off: angle_enable_d3d11, ext: dylib }
-          - { name: windows-x64, runner: windows-latest, cpu: x64, on: angle_enable_d3d11, off: angle_enable_metal, ext: dll }
-    env:
-      # the revision of mnext-angle.yml
-      ANGLE_REVISION: 1f6526a566c27c7c33aa73a78517450a4a2a1714
-      # the Visual Studio of the machine, not Google's own copy
-      DEPOT_TOOLS_WIN_TOOLCHAIN: "0"
-      DEPOT_TOOLS_METRICS: "0"
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: cache
-        with:
-          path: pkg
-          key: mnext-angle-${{ matrix.name }}-${{ env.ANGLE_REVISION }}-1
-
-      - name: depot_tools
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          git config --global core.autocrlf false
-          git config --global core.longpaths true
-          git clone -q --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools depot_tools
-          if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$PWD/depot_tools" >> "$GITHUB_PATH"; else echo "$PWD/depot_tools" >> "$GITHUB_PATH"; fi
-
-      # Xcode 26 and later bring the Metal compiler as a download of its own
-      - name: Metal compiler
-        if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'macOS'
-        run: |
-          xcodebuild -version
-          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
-          xcrun metal --version
-
-      - name: Fetch ANGLE and what it builds with
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          df -h .
-          run() { if [ "$RUNNER_OS" = Windows ]; then cmd //c "$@"; else "$@"; fi; }
-          mkdir angle && cd angle
-          git init -q
-          git remote add origin https://chromium.googlesource.com/angle/angle
-          git fetch -q --depth 1 origin "$ANGLE_REVISION"
-          git checkout -q FETCH_HEAD
-          # without the conformance suites and the parts for OpenCL and WebGPU, which are most of the download
-          cat > .gclient <<'EOF'
-          solutions = [{
-            "name": ".", "url": "https://chromium.googlesource.com/angle/angle.git", "deps_file": "DEPS", "managed": False,
-            "custom_vars": { "checkout_angle_cl_deps": False, "checkout_angle_dawn_deps": False },
-            "custom_deps": { "third_party/VK-GL-CTS/src": None, "third_party/OpenCL-CTS/src": None },
-          }]
-          EOF
-          run gclient sync --no-history --shallow -j 8 > ../sync.log 2>&1 || { tail -80 ../sync.log; exit 1; }
-          tail -3 ../sync.log
-          df -h .
-
-      - name: Build
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          run() { if [ "$RUNNER_OS" = Windows ]; then cmd //c "$@"; else "$@"; fi; }
-          cd angle
-          mkdir -p out/Release
-          cat > out/Release/args.gn <<'EOF'
-          target_cpu = "${{ matrix.cpu }}"
-          is_debug = false
-          is_component_build = false
-          symbol_level = 0
-          dcheck_always_on = false
-          use_remoteexec = false
-          angle_build_tests = false
-          ${{ matrix.on }} = true
-          ${{ matrix.off }} = false
-          angle_enable_vulkan = false
-          angle_enable_swiftshader = false
-          angle_enable_gl = false
-          angle_enable_null = false
-          angle_enable_wgpu = false
-          angle_enable_cl = false
-          EOF
-          run gn gen out/Release
-          time run autoninja -C out/Release libEGL libGLESv2 > ../build.log 2>&1 || { tail -80 ../build.log; exit 1; }
-          tail -3 ../build.log
-
-      - name: Package
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p pkg
-          cp angle/out/Release/libEGL.${{ matrix.ext }} angle/out/Release/libGLESv2.${{ matrix.ext }} angle/LICENSE pkg/
-          echo "angle $ANGLE_REVISION" > pkg/REVISIONS
-          [ "$RUNNER_OS" != macOS ] || { strip -x pkg/*.dylib; codesign --force --sign - pkg/*.dylib; otool -L pkg/*.dylib; }
-
-      - run: ls -l pkg
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mnext-angle-${{ matrix.name }}
-          path: pkg
-          if-no-files-found: error
-          retention-days: 30
-
   # The two WebGL pages as projects with their files, and Chromium's render of each on Linux, by the released Mosio
   reference:
     name: Chromium's frames
@@ -172,7 +65,7 @@ jobs:
 
   build:
     name: ${{ matrix.name }}
-    needs: [angle, reference]
+    needs: [reference]
     if: ${{ !cancelled() }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
@@ -275,11 +168,19 @@ jobs:
           ls -l ports/out
           [ -z "$failed" ]
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: ANGLE
         continue-on-error: true
-        with:
-          name: mnext-angle-${{ matrix.name }}
-          path: experiments/mnext/target/release/gl
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=mnext-angle-${{ matrix.name }}&per_page=50" --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last | .id')
+          mkdir -p ports/angle
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > ports/angle.zip
+          unzip -q ports/angle.zip -d ports/angle
+          cd ports/angle
+          { sha256sum -c SHA256SUMS 2>/dev/null || shasum -a 256 -c SHA256SUMS; }
+          cat REVISIONS
+          cp -R gl ../../target/release/gl
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
