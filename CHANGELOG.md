@@ -11,6 +11,11 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   `--engine mnext` stops with the reasons instead, `$MOSIO_ENGINE` sets the default. mnext has no browser sandbox: for
   your own compositions only. Without the option nothing changes: Chromium renders.
 
+### Fixed
+
+- **A grain texture drawn as an inline SVG no longer fails with `E_UNDECLARED_READ`.** `filter='url(%23n)'` inside a CSS
+  `data:image/svg+xml` image made Chrome ask for `/scenes/%23n`; that request is still blocked but no longer an error.
+
 ## [0.1.6] - 2026-12-29
 
 ### Changed

@@ -24,6 +24,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
+mod verdict;
+use verdict::{is_encoded_fragment, verdict};
+
 /// Per-page network policy: which same-origin paths may be read.
 #[derive(Clone, Debug)]
 pub struct Policy {
@@ -142,30 +145,6 @@ fn exception_text(d: &Value) -> String {
     match text.split_once('\n') {
         Some((first, rest)) => format!("{first}{at}\n{rest}"),
         None => format!("{text}{at}"),
-    }
-}
-
-/// Whether a page may read `url`: `None` = allowed, `Some(reason)` = blocked and recorded as a violation.
-fn verdict(policy: Option<&Policy>, url: &str) -> Option<String> {
-    let Some(pol) = policy else { return Some("no policy".into()) };
-    // the origin must end at a path, query or fragment boundary: port 1234 is not port 12345
-    match url.strip_prefix(pol.origin.as_str()).filter(|rest| rest.is_empty() || rest.starts_with(['/', '?', '#'])) {
-        Some(rest) => {
-            let path = rest.split(['?', '#']).next().unwrap_or("");
-            match &pol.allowed {
-                None => None,
-                Some(set)
-                    if set.contains(path)
-                        || path == "/favicon.ico"
-                        || set.iter().any(|a| a.ends_with('/') && path.starts_with(a.as_str())) =>
-                {
-                    None
-                }
-                Some(_) => Some(format!("undeclared read {path}")),
-            }
-        }
-        None if url.starts_with("data:") || url.starts_with("blob:") => None,
-        None => Some(format!("network request outside the asset origin {url}")),
     }
 }
 
@@ -551,7 +530,7 @@ fn dispatch(sh: &Shared, buf: &[u8]) {
             // decide while holding the lock: no copy of the allow-list per request
             let verdict = verdict(sh.policies.lock_or_recover().get(&session), &url);
             let id = sh.next_id.fetch_add(1, Ordering::SeqCst);
-            let silent_404 = url.ends_with("/favicon.ico");
+            let silent_404 = url.ends_with("/favicon.ico") || is_encoded_fragment(&url);
             let _ = match &verdict {
                 None => sh.send_raw(id, "Fetch.continueRequest", json!({ "requestId": rid }), Some(&session)),
                 Some(_) => {
