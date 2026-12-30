@@ -90,6 +90,9 @@ if (mnextDir) {
   for (const f of ["mnext", "gl/libEGL.so", "gl/libGLESv2.so"]) need(join(dir, f), "the mnext job of .github/workflows/npm-package.yml");
   cpSync(join(dir, "mnext"), join(plat, "bin", "mnext"));
   cpSync(join(dir, "gl"), join(plat, "bin", "gl"), { recursive: true });
+  // the licence texts of what is linked into mnext (THIRD_PARTY_NOTICES.md)
+  cpSync(join(repo, "packaging", "mnext-licenses"), join(plat, "bin", "mnext-licenses"), { recursive: true });
+  cpSync(join(repo, "experiments/mnext/engine-data/hyb/LICENSE.txt"), join(plat, "bin", "mnext-licenses", "HYPHENATION.txt"));
   chmodSync(join(plat, "bin", "mnext"), 0o755); // an Actions artifact does not keep the executable bit
   if (!flag("no-strip")) execFileSync("strip", ["--strip-unneeded", join(plat, "bin", "mnext")], { stdio: "inherit" });
 }
