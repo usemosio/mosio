@@ -46,6 +46,11 @@ on:
         description: "Publish to npm (false: publish the GitHub release and update Homebrew without publishing to npm)"
         type: boolean
         default: true
+      macos_build:
+        description: "macOS packages: default (the repository variable MACOS_BUILD), native (built on a Mac) or cross (built on Linux)"
+        type: choice
+        options: [default, native, cross]
+        default: default
 
 # a newer push to a pull request replaces its run; a release (workflow_dispatch, a v* tag) is never cancelled by another run
 concurrency:
@@ -131,8 +136,24 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  # The macOS packages come from one of two jobs: pack-macos builds them on a Mac (the default), pack-macos-cross on Linux
+  # (macos-cross.yml: zig, link-only framework stubs, rcodesign) when the repository variable MACOS_BUILD is 'cross' or a
+  # dispatch says macos_build=cross. Both leave the same cache keys and artifacts, and the real-Mac clean-install proof
+  # below holds the release either way: no Mac package ships that no Mac has run.
+  pack-macos-cross:
+    name: macOS packages built on Linux
+    if: ${{ inputs.macos_build == 'cross' || (inputs.macos_build != 'native' && vars.MACOS_BUILD == 'cross') }}
+    uses: ./.github/workflows/macos-cross.yml
+    with:
+      version: ${{ inputs.version }}
+      smoke: "no"
+    secrets:
+      # error reporting baked into released binaries (docs/TELEMETRY.md); never in pull-request builds
+      MOSIO_CLI_SENTRY_DSN: ${{ github.event_name != 'pull_request' && secrets.MOSIO_CLI_SENTRY_DSN || '' }}
+
   pack-macos:
     name: build and npm pack (${{ matrix.platform }})
+    if: ${{ !(inputs.macos_build == 'cross' || (inputs.macos_build != 'native' && vars.MACOS_BUILD == 'cross')) }}
     # GitHub's macos-latest, or Depot macOS (depot-macos-latest: Apple M4, 8 cores) once the repository variable
     # USE_DEPOT_MACOS is 'true' (always in the private mirror, which has no hosted runners); fork and Dependabot pull
     # requests never get Depot, so a stranger never spends its minutes. x64 is cross-built and proven under Rosetta 2.
@@ -198,7 +219,9 @@ jobs:
 
   clean-install-macos:
     name: clean install proof (${{ matrix.platform }})
-    needs: pack-macos
+    needs: [pack-macos, pack-macos-cross]
+    # after whichever of the two built the packages (the other is skipped)
+    if: ${{ !cancelled() && (needs.pack-macos.result == 'success' || needs.pack-macos-cross.result == 'success') }}
     # GitHub's macos-latest, or Depot macOS (depot-macos-latest: Apple M4, 8 cores) once the repository variable
     # USE_DEPOT_MACOS is 'true' (always in the private mirror, which has no hosted runners); fork and Dependabot pull
     # requests never get Depot, so a stranger never spends its minutes. x64 is cross-built and proven under Rosetta 2.
@@ -222,6 +245,8 @@ jobs:
           architecture: ${{ matrix.arch }}
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
+          # a cross-built entry was saved on Linux: restoring it on a Mac needs this (no effect on an entry saved on a Mac)
+          enableCrossOsArchive: true
           key: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}
           restore-keys: npm-tarballs-${{ matrix.platform }}-${{ github.run_id }}-
           path: |
@@ -420,9 +445,12 @@ jobs:
 
   publish:
     name: publish (manual only)
-    needs: [pack, clean-install, old-glibc, pack-macos, clean-install-macos, pack-win32, clean-install-win]
+    needs: [pack, clean-install, old-glibc, pack-macos, pack-macos-cross, clean-install-macos, pack-win32, clean-install-win]
     # Never on a tag or a pull request by itself: only a person starting this workflow with publish=true.
-    if: github.repository == 'usemosio/mosio' && github.event_name == 'workflow_dispatch' && inputs.publish == true && inputs.npm
+    # one of pack-macos / pack-macos-cross is always skipped, so not the default success(): the gate step checks every job
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      && github.repository == 'usemosio/mosio' && github.event_name == 'workflow_dispatch' && inputs.publish == true && inputs.npm
     runs-on: ubuntu-latest   # GitHub-hosted (the job runs only in usemosio/mosio): npm trusted publishing and provenance need it
     timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 45 || 90 }}
     permissions:
@@ -438,7 +466,15 @@ jobs:
       - name: Every build and proof job of this run passed
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/release-gate.sh "publish (manual only)" "GitHub release assets and Homebrew"
+          CROSS: ${{ inputs.macos_build == 'cross' || (inputs.macos_build != 'native' && vars.MACOS_BUILD == 'cross') }}
+        run: |
+          # skipped is accepted only for the macOS path this run did not take (and the cross workflow's Mac smoke, off here)
+          if [ "$CROSS" = true ]; then
+            ok=(--skipped-ok "build and npm pack (darwin-" --skipped-ok 'build and npm pack ($' --skipped-ok "macOS packages built on Linux / real-Mac smoke")
+          else
+            ok=(--skipped-ok "macOS packages built on Linux")
+          fi
+          scripts/release-gate.sh "${ok[@]}" "publish (manual only)" "GitHub release assets and Homebrew"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
@@ -506,7 +542,7 @@ jobs:
   # the workflow token do not start another npm-package run from the new tag.
   release:
     name: GitHub release assets and Homebrew
-    needs: [pack, clean-install, old-glibc, pack-macos, clean-install-macos, pack-win32, clean-install-win, publish]
+    needs: [pack, clean-install, old-glibc, pack-macos, pack-macos-cross, clean-install-macos, pack-win32, clean-install-win, publish]
     # after a real npm publish, or on its own with npm=false (publish is then skipped); every build and proof job must pass.
     # needs.*.result is only a first filter: a matrix job with one leg cancelled has passed it, so the first step asks the
     # API about every job of the run (scripts/release-gate.sh). Cancelling the run stops it (!cancelled(), not always()).
@@ -528,7 +564,15 @@ jobs:
       - name: Every build and proof job of this run passed
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/release-gate.sh "publish (manual only)" "GitHub release assets and Homebrew"
+          CROSS: ${{ inputs.macos_build == 'cross' || (inputs.macos_build != 'native' && vars.MACOS_BUILD == 'cross') }}
+        run: |
+          # skipped is accepted only for the macOS path this run did not take (and the cross workflow's Mac smoke, off here)
+          if [ "$CROSS" = true ]; then
+            ok=(--skipped-ok "build and npm pack (darwin-" --skipped-ok 'build and npm pack ($' --skipped-ok "macOS packages built on Linux / real-Mac smoke")
+          else
+            ok=(--skipped-ok "macOS packages built on Linux")
+          fi
+          scripts/release-gate.sh "${ok[@]}" "publish (manual only)" "GitHub release assets and Homebrew"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: npm-tarballs-*
