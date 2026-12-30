@@ -76,8 +76,6 @@ jobs:
 
       - name: Build
         run: |
-          # V8's library is built against the static C runtime; without this the link finds two of them
-          if [ "$RUNNER_OS" = Windows ]; then export RUSTFLAGS="-C target-feature=+crt-static"; fi
           cargo build --release --locked > build.log 2>&1 || { tail -80 build.log; exit 1; }
           tail -1 build.log
           ls -l target/release/mnext*

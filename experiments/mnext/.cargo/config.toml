@@ -1,0 +1,4 @@
+# Windows: V8's library carries its own C++ runtime and Skia's is built against the system one, so a few runtime
+# symbols (std::terminate) exist twice at link time. The linker takes the first and goes on.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "link-arg=/FORCE:MULTIPLE"]
