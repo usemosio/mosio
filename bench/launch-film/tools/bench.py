@@ -169,6 +169,9 @@ def hyper(project, out, workers=None, extra=(), **kw):
     m = re.search(r"(\w+) capture · ([^·]+) · compile ([\d.]+)s.*?audio ([\d.]+)s.*?capture ([\d.]+)s", text)
     if m:
         r["parts_s"] = {"mode": m.group(1), "gpu": m.group(2).strip(), "compile": float(m.group(3)), "audio": float(m.group(4)), "capture": float(m.group(5))}
+    seen = sorted({(int(i), int(n)) for i, n in re.findall(r"\(segment (\d+)/(\d+)\)", text)})
+    if seen:
+        r["segments_drawn"] = [i for i, _ in seen]; r["segments"] = seen[0][1]
     r["log"] = [x.strip()[:240] for x in text.splitlines() if re.search(r"reus|resum|segment|cache", x, re.I)][:12]
     r["output"] = probe(out)
     return r
@@ -337,7 +340,7 @@ class Bench:
         ex = self.s.runs("edit.hyperframes_segments")
         if len(ex) < 3:
             ex.clear(); build("--out", target)
-            env = dict(self.best["hyperframes"].get("env") or {}, HF_SEGMENTED_CAPTURE="true")
+            env = dict(self.best["hyperframes"].get("env") or {}, HF_SEGMENTED_CAPTURE="true", HF_SEGMENT_FRAMES="300")  # by default the whole film is one segment, which could never be reused after an edit
             for step, word in (("first", None), ("same film again", None), ("one word changed", "revised")):
                 if word:
                     build("--out", new, "--word", word); shutil.copyfile(os.path.join(new, "hyperframes/compositions/edit.html"), os.path.join(target, "hyperframes/compositions/edit.html"))
@@ -347,7 +350,7 @@ class Bench:
         inc = cache[-1]
         self.d["summary"]["edit"] = {
             "frames": n, "mosio_full": summary(self.s.runs("edit.mosio_full"), n), "mosio_incremental": dict(summary(cache, n), frames_rendered=inc["frames_rendered"], frames_reused=inc["frames_reused"], units=inc.get("units")),
-            "hyperframes": summary(self.s.runs("edit.hyperframes"), n), "hyperframes_segments": [{"step": r["step"], "wall_s": round(r["wall_s"], 2)} for r in ex]}
+            "hyperframes": summary(self.s.runs("edit.hyperframes"), n), "hyperframes_segments": [{"step": r["step"], "wall_s": round(r["wall_s"], 2), "segments": r.get("segments"), "segments_drawn": r.get("segments_drawn")} for r in ex]}
         self.s.save()
 
     def scenes(self):
@@ -422,7 +425,11 @@ def main():
     bad = [w for w in want if w not in PHASES]
     if bad:
         raise SystemExit(f"unknown phase {bad}; phases: {' '.join(PHASES)}")
-    s = Store(fresh); b = Bench(s); s.save(); say(s.key)
+    s = Store(fresh); b = Bench(s)
+    for prefix in (a[8:] for a in args if a.startswith("--again=")):  # measure these runs again; the earlier pass stays in results.json, under "earlier"
+        old = {k: s.d["runs"].pop(k) for k in list(s.d["runs"]) if k.startswith(prefix)}
+        s.d.setdefault("earlier", []).append({"runs": old, "summary": {k: v for k, v in s.d["summary"].items() if k.startswith(prefix)}})
+    s.save(); say(s.key)
     for p in PHASES:
         if p in want:
             say("==", p); getattr(b, p)()
