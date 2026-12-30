@@ -7,6 +7,13 @@ on:
   push:
     branches: [main]
     paths: ['experiments/mnext/**', '.github/workflows/mnext-vps.yml']
+  # by hand, on main only: the same suite, optionally after dropping Chromium references that were cached wrong
+  workflow_dispatch:
+    inputs:
+      fresh_refs:
+        description: "Cases whose cached Chromium reference is made again, space-separated (e.g. w_media/r_startt)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -18,7 +25,7 @@ concurrency:
 
 jobs:
   suite:
-    if: github.event_name == 'push' && github.repository == 'usemosio/mosio'
+    if: github.repository == 'usemosio/mosio' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: [self-hosted, Linux, X64, mnext-vps]
     timeout-minutes: 180
     defaults:
@@ -61,6 +68,18 @@ jobs:
           scripts/vendor.sh
           ln -sfn /home/runner/cache/refpng tests/.refpng
           cargo build --release --locked -j 5
+      # Chromium does not always seek a <video> to the same frame (tests/run.sh): a reference cached with the wrong one
+      # fails its case on every run until it is made again
+      - name: fresh references
+        if: github.event_name == 'workflow_dispatch' && inputs.fresh_refs != ''
+        env:
+          FRESH: ${{ inputs.fresh_refs }}
+        run: |
+          for c in $FRESH; do
+            [[ "$c" =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$ ]] || { echo "::error::not a case name: $c"; exit 1; }
+            f="/home/runner/cache/refpng/$(echo "$c" | tr / _).mp4"
+            rm -f "$f" && echo "dropped $f"
+          done
       - name: suite
         run: |
           # the machine is shared: at most 5 jobs. A case that got worse fails the run.
