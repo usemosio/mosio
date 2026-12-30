@@ -71,4 +71,4 @@ jobs:
         with:
           name: mnext-angle-linux-x64
           path: pkg
-          retention-days: 30
+          retention-days: 90   # npm-package.yml takes the libraries of a release from here

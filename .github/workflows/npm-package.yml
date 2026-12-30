@@ -21,6 +21,7 @@ on:
       - "scripts/kit-offline-proof.sh"
       - "scripts/npm-clean-install-proof-win.sh"
       - "toolchain.lock.json"
+      - "packaging/mnext-gl.sha256"
       - ".github/workflows/npm-package.yml"
   push:
     tags: ["v*"]
@@ -64,8 +65,59 @@ env:
   MOSIO_SENTRY_ENV: ci
 
 jobs:
+  # mnext (experiments/mnext), the renderer without a browser that `mosio render` looks for beside its own executable, and
+  # the ANGLE libraries it draws WebGL with. Its Skia is built against libstdc++, so zig (which brings libc++) cannot link
+  # it as it does mosio: it is built on the oldest system the packages are proven on (old-glibc below) instead.
+  mnext:
+    name: build mnext (linux-x64)
+    runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'depot-ubuntu-24.04-16' }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read   # the artifact of mnext-angle.yml
+    container:
+      image: ubuntu:22.04
+    steps:
+      - name: Base packages
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends build-essential ca-certificates curl gh git libfontconfig1-dev libfreetype6-dev patch pkg-config python3 unzip >/dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # no token left in .git/config for build scripts to find
+      # built by mnext-angle.yml, as for mnext-vps.yml. The files are pinned: whichever run they come from, a release
+      # carries these. The artifact expires; run mnext-angle again when it has (the same revision builds the same files).
+      - name: ANGLE
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api "repos/usemosio/mosio/actions/workflows/mnext-angle.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].id')
+          gh run download "$id" -R usemosio/mosio -n mnext-angle-linux-x64 -D "$RUNNER_TEMP/angle"
+          (cd "$RUNNER_TEMP/angle" && sha256sum -c "$GITHUB_WORKSPACE/packaging/mnext-gl.sha256")
+          mkdir -p out/mnext && cp -r "$RUNNER_TEMP/angle/gl" out/mnext/gl
+          cp "$RUNNER_TEMP"/angle/LICENSE.* out/mnext/gl/
+      - name: Rust toolchain (rust-toolchain.toml)
+        run: |
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"; export PATH="$HOME/.cargo/bin:$PATH"
+          rustup show active-toolchain || rustup toolchain install
+      - name: Build
+        run: |
+          experiments/mnext/scripts/vendor.sh
+          cd experiments/mnext
+          cargo build --release --locked
+          cp target/release/mnext "$GITHUB_WORKSPACE/out/mnext/"
+          max=$(objdump -T target/release/mnext | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -V | tail -1)
+          echo "mnext needs glibc <= $max"
+          [ "$(printf '%s\n2.35\n' "$max" | sort -V | tail -1)" = 2.35 ] || { echo "mnext needs glibc $max (> 2.35)"; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mnext-linux-x64
+          path: out/mnext
+          if-no-files-found: error
+          retention-days: 3
+
   pack:
     name: build and npm pack
+    needs: mnext
     runs-on: ${{ (github.repository != 'usemosio/mosio-private' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'depot-ubuntu-24.04-16' }}
     timeout-minutes: ${{ github.repository == 'usemosio/mosio-private' && 40 || 80 }}
     container:
@@ -103,13 +155,17 @@ jobs:
           done
           npm ci --no-audit --no-fund
           npm run build:studio
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mnext-linux-x64
+          path: out/mnext
       - name: Build the packages and npm pack
         env:
           VERSION: ${{ inputs.version }}
         run: |
           . /etc/profile.d/mosio-ci.sh
           # this launcher tarball is the one published: it lists every platform package; npm installs only the one for the machine
-          node packaging/npm/build.mjs --bin-dir target/x86_64-unknown-linux-gnu/release --out out/npm --optional-platforms linux-x64,darwin-arm64,darwin-x64,win32-x64 ${VERSION:+--version "$VERSION"}
+          node packaging/npm/build.mjs --bin-dir target/x86_64-unknown-linux-gnu/release --mnext-dir out/mnext --out out/npm --optional-platforms linux-x64,darwin-arm64,darwin-x64,win32-x64 ${VERSION:+--version "$VERSION"}
           ls -l out/npm
       # The clean-install job gets the tarballs through the Actions cache, keyed to this run: the cache does not
       # count against the account's artifact storage quota, which, once full, failed every pull request here.
@@ -266,7 +322,7 @@ jobs:
       image: ${{ matrix.image }}
     steps:
       - name: Base packages
-        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates tar gzip >/dev/null
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates tar gzip libfontconfig1 libxcb1 >/dev/null
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           key: npm-tarballs-${{ github.run_id }}
@@ -280,7 +336,10 @@ jobs:
           mkdir x && tar -xzf out/npm/usemosio-cli-linux-x64-*.tgz -C x
           ldd --version
           x/package/bin/mosio --version
-          ! ldd x/package/bin/mosio-agent | grep "not found"
+          # fontconfig and xcb (base packages above): mnext's, and among the libraries mosio doctor names for Chromium
+          for f in mosio-agent mnext gl/libEGL.so gl/libGLESv2.so gl/libvk_swiftshader.so gl/libvulkan.so.1; do
+            if ldd "x/package/bin/$f" 2>&1 | grep "not found"; then echo "$f does not start here"; exit 1; fi
+          done
 
   clean-install:
     name: clean install proof (Debian 13, unprivileged user)
@@ -420,7 +479,7 @@ jobs:
 
   publish:
     name: publish (manual only)
-    needs: [pack, clean-install, old-glibc, pack-macos, clean-install-macos, pack-win32, clean-install-win]
+    needs: [mnext, pack, clean-install, old-glibc, pack-macos, clean-install-macos, pack-win32, clean-install-win]
     # Never on a tag or a pull request by itself: only a person starting this workflow with publish=true.
     if: github.repository == 'usemosio/mosio' && github.event_name == 'workflow_dispatch' && inputs.publish == true && inputs.npm
     runs-on: ubuntu-latest   # GitHub-hosted (the job runs only in usemosio/mosio): npm trusted publishing and provenance need it
@@ -506,7 +565,7 @@ jobs:
   # the workflow token do not start another npm-package run from the new tag.
   release:
     name: GitHub release assets and Homebrew
-    needs: [pack, clean-install, old-glibc, pack-macos, clean-install-macos, pack-win32, clean-install-win, publish]
+    needs: [mnext, pack, clean-install, old-glibc, pack-macos, clean-install-macos, pack-win32, clean-install-win, publish]
     # after a real npm publish, or on its own with npm=false (publish is then skipped); every build and proof job must pass.
     # needs.*.result is only a first filter: a matrix job with one leg cancelled has passed it, so the first step asks the
     # API about every job of the run (scripts/release-gate.sh). Cancelling the run stops it (!cancelled(), not always()).
