@@ -206,11 +206,6 @@
       for (const k of Object.keys(this)) if (k.startsWith('__')) Object.defineProperty(this, k, { enumerable: false });
     }
     // ctx.reset(), and what setting the canvas's width or height does
-    // whether the box, in the context's coordinates, takes in the whole canvas
-    __covers(x, y, w, h) {
-      const i = this.getTransform().inverse(), W = this.canvas.width, H = this.canvas.height;
-      return [[0, 0], [W, 0], [0, H], [W, H]].every(([px, py]) => { const p = i.transformPoint({ x: px, y: py }); return p.x >= Math.min(x, x + w) - 0.5 && p.x <= Math.max(x, x + w) + 0.5 && p.y >= Math.min(y, y + h) - 0.5 && p.y <= Math.max(y, y + h) + 0.5; });
-    }
     reset() { this.__v = { ...this.__first, dash: [] }; this.__stack = []; this.__p(8); if (this.__opaque) this.__p(9); }
     isContextLost() { return false; }
     __p(...a) { if (this.__n + a.length > this.__buf.length) this.__flush(); for (let i = 0; i < a.length; i++) this.__buf[this.__n++] = a[i]; }
@@ -249,8 +244,8 @@
     getTransform() { this.__flush(); return new DOMMatrix(host('matrix', this.__cid).split(',').map(Number)); }
     fillRect(x, y, w, h) { this.__p(33, x, y, w, h); } strokeRect(x, y, w, h) { this.__p(34, x, y, w, h); } clearRect(x, y, w, h) { this.__p(35, x, y, w, h); }
     // the font is settled when text is first drawn after it was set, and stays that until it is set again
-    __early() { const v = this.__v; if (v.__in === undefined) { v.__in = nowFont(v.font); if (v.__in !== v.font) this.__p(55, this.__s(v.__in)); } }
-    fillText(t, x, y, m) { this.__early(); this.__p(70, this.__s(String(t)), x, y, m === undefined ? -1 : m); } strokeText(t, x, y, m) { this.__early(); this.__p(71, this.__s(String(t)), x, y, m === undefined ? -1 : m); }
+    __useFont() { const v = this.__v; if (v.__in === undefined) { v.__in = nowFont(v.font); if (v.__in !== v.font) this.__p(55, this.__s(v.__in)); } }
+    fillText(t, x, y, m) { this.__useFont(); this.__p(70, this.__s(String(t)), x, y, m === undefined ? -1 : m); } strokeText(t, x, y, m) { this.__useFont(); this.__p(71, this.__s(String(t)), x, y, m === undefined ? -1 : m); }
     measureText(t) {
       const v = this.__v, was = v.__in ?? v.font, now = nowFont(v.font);
       if (now !== was) this.__p(55, this.__s(now));
@@ -304,7 +299,6 @@
         for (let r = 0; r < dh; r++) part.set(data.subarray(((dy + r) * w + dx) * 4, ((dy + r) * w + dx + dw) * 4), r * dw * 4);
         x = Math.trunc(x) + dx; y = Math.trunc(y) + dy; w = dw; h = dh; data = part;
       }
-      
       host('put', this.__cid, x, y, w, h, data);
     }
     createImageData(w, h) { return typeof w === 'object' ? new ImageData(w.width, w.height) : new ImageData(w, h); }

@@ -57,6 +57,7 @@ fn size_without_position(decl: &str) -> bool {
     }
     false
 }
+
 /// CSS the parser rejected that changes nothing in a rendered frame, or that Chromium rejects as well.
 fn harmless(decl: &str) -> bool {
     let name = decl.trim().split(':').next().unwrap_or("").trim().to_ascii_lowercase();
@@ -239,8 +240,8 @@ impl Checker {
                         Styled { cv: cv.clone(), at: scans, clean: false,
                             display: self.display.map(get).unwrap_or_default().into(),
                             will_change: moves(cv),
-                            // a language Chromium has a dictionary for and this has not, and lines that are not filled one after another
                             vertical: cv.writing_mode.is_vertical(),
+                            // a language Chromium has a dictionary for and this has not, and lines that are not filled one after another
                             hyphens: value("hyphens") == "auto" && match blitz_dom::hyphens_auto(&cv.get_font()._x_lang.0) {
                                 Err(()) => true,
                                 Ok(known) => known && (value("text-wrap-style") == "balance" || value("text-wrap-style") == "pretty" || value("direction") == "rtl"),
@@ -424,8 +425,8 @@ impl Checker {
                             at = a.parent;
                         }
                     }
-                    // Chromium breaks words by itself where it has a dictionary for the language (none for Indonesian)
                     if now.vertical && !upright_text(doc, n, cv) { self.found.insert(format!("css: writing-mode with more than one column of upright text, on {}", whose())); }
+                    // Chromium breaks words by itself where it has a dictionary for the language (none for Indonesian)
                     if now.hyphens { self.found.insert(format!("css: hyphens on {}", whose())); }
                     if !now.clean {
                         // Text in a positioned inline element is drawn over the positioned boxes of its block, which is

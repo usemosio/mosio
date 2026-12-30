@@ -215,7 +215,7 @@ pub fn run(args: &[String]) -> ! {
             let mut ok = true;
             let mut planes = vec![];
             for k in 0..s.tail.0 {
-                let (a, b) = (std::fs::read(format!("{parts}/{i}/{}.rgba", s.frames - s.tail.0 + k)), std::fs::read(format!("{parts}/{}/{k}.rgba", i + 1)));
+                let (a, b) = (std::fs::read(format!("{parts}/{i}/{}.bgra", s.frames - s.tail.0 + k)), std::fs::read(format!("{parts}/{}/{k}.bgra", i + 1)));
                 ok &= match (a, b) {
                     (Ok(a), Ok(b)) if a.len() == b.len() && a.len() as u64 == rw * rh * 4 => {
                         let mixed = blend(&s.tail.1, &a, &b, rw as usize, k, s.tail.0);
