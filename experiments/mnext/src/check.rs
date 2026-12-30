@@ -18,7 +18,6 @@ const RULES: &[(&str, &[&str], &str)] = &[
     ("column-count", &["auto"], "css: columns"),
     ("column-width", &["auto"], "css: columns"),
     ("paint-order", &["normal"], "css: paint-order"),
-    ("hyphens", &["manual"], "css: hyphens"),
     // drawn as if they were not there, found by a page per row of Blitz's own status list
     ("contain", &["none", "layout", "paint", "layout paint", "content"], "css: contain: size or style"),
     ("content-visibility", &["visible", "auto"], "css: content-visibility"),
@@ -138,7 +137,7 @@ pub struct Checker { tline: Option<LonghandId>, owidth: Option<LonghandId>, rule
 /// What an element's computed values alone say: which of the other checks it needs, and whether the checks that
 /// read nothing else found nothing (`clean`), so they need not be made again.
 #[derive(Clone)]
-struct Styled { cv: Arc<ComputedValues>, at: u32, clean: bool, display: Rc<str>, will_change: bool, hyphens_auto: bool, offset: Option<Rc<str>>, svg_css: bool, non_scaling: bool, clip_url: Option<Rc<str>>, line_clamp: bool, abs_inset: bool, url_filter: bool, vertical: bool }
+struct Styled { cv: Arc<ComputedValues>, at: u32, clean: bool, display: Rc<str>, will_change: bool, hyphens: bool, offset: Option<Rc<str>>, svg_css: bool, non_scaling: bool, clip_url: Option<Rc<str>>, line_clamp: bool, abs_inset: bool, url_filter: bool, vertical: bool }
 /// A text that had all its glyphs, in this style, with this many font files in the page.
 struct Text { cv: Arc<ComputedValues>, at: u32, faces: usize, text: String }
 /// What a <style> sheet's text holds: `line-clamp`, a container style query, and the selectors that hide content.
@@ -206,12 +205,6 @@ impl Checker {
         self.scans += 1;
         let scans = self.scans;
         self.hinted = false;
-        // the page says it is in Indonesian or Malay, and nothing in it in another language
-        // (asked at most once a scan, and only where something has `hyphens: auto`; not a matter of an element's style)
-        let unhyphenated = std::cell::LazyCell::new(|| {
-            let mut languages = doc.query_selector_all("[lang]").unwrap_or_default().into_iter().filter_map(|id| doc.get_node(id)?.data.downcast_element()?.attr(blitz_dom::LocalName::from("lang")).map(str::to_lowercase)).peekable();
-            doc.query_selector("html[lang]").ok().flatten().is_some() && languages.all(|l| matches!(l.split('-').next(), Some("id" | "ms")))
-        });
         let mut stack = vec![doc.root_node().id];
         while let Some(id) = stack.pop() {
             let Some(n) = doc.get_node(id) else { continue };
@@ -228,8 +221,12 @@ impl Checker {
                         Styled { cv: cv.clone(), at: scans, clean: false,
                             display: self.display.map(get).unwrap_or_default().into(),
                             will_change: moves(cv),
+                            // a language Chromium has a dictionary for and this has not, and lines that are not filled one after another
                             vertical: cv.writing_mode.is_vertical(),
-                            hyphens_auto: value("hyphens") == "auto",
+                            hyphens: value("hyphens") == "auto" && match blitz_dom::hyphens_auto(&cv.get_font()._x_lang.0) {
+                                Err(()) => true,
+                                Ok(known) => known && (value("text-wrap-style") == "balance" || value("text-wrap-style") == "pretty" || value("direction") == "rtl"),
+                            },
                             offset: longhand("offset-path").map(get).filter(|v| v != "none").map(Rc::from),
                             svg_css: el.name.ns == blitz_dom::ns!(svg) && tag != "svg" && ["transform", "translate", "rotate", "scale", "filter", "mix-blend-mode", "clip-path", "mask-image"].iter()
                                 .any(|p| longhand(p).map(get).is_some_and(|v| v != "none" && v != "normal")),
@@ -418,10 +415,9 @@ impl Checker {
                             at = a.parent;
                         }
                     }
+                    // Chromium breaks words by itself where it has a dictionary for the language (none for Indonesian)
                     if now.vertical && !upright_text(doc, n, cv) { self.found.insert(format!("css: writing-mode with more than one column of upright text, on {}", whose())); }
-                    // The pinned Chromium breaks words by itself only where it has a dictionary for the language: none
-                    // for Indonesian or Malay, where `hyphens: auto` breaks no word
-                    if now.hyphens_auto && !*unhyphenated { self.found.insert(format!("css: hyphens on {}", whose())); }
+                    if now.hyphens { self.found.insert(format!("css: hyphens on {}", whose())); }
                     if !now.clean {
                         // Text in a positioned inline element is drawn over the positioned boxes of its block, which is
                         // where `z-index: auto` puts it. Any other z-index is an order that is not kept.
@@ -468,8 +464,6 @@ impl Checker {
                         }
                         for (l, ok, m) in &self.rules {
                             let v = get(*l);
-                            // depends on the page's languages too: looked at above, every time
-                            if *m == "css: hyphens" && v == "auto" { continue; }
                             if m.ends_with("counters") && v.split(' ').step_by(2).all(|name| name == "list-item" || name == "none") { continue; }
                             // inherited or without effect unless the element has the thing they style
                             if m.ends_with("list-style-type") && !display.contains("list-item") { continue; }
@@ -507,7 +501,7 @@ impl Checker {
                         faces.extend(fonts.faces.iter().filter(|f| f.0 == blitz_dom::util::MONOSPACE_ITSELF).map(|f| &f.1));
                     }
                     let mut all = true;
-                    for c in t.content.chars().filter(|c| !c.is_whitespace() && !c.is_control() && !matches!(*c, '\u{200b}'..='\u{200f}' | '\u{2060}' | '\u{fe0f}' | '\u{feff}')) {
+                    for c in t.content.chars().filter(|c| !c.is_whitespace() && !c.is_control() && !matches!(*c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{2060}' | '\u{fe0f}' | '\u{feff}')) {
                         let ok = *self.text_ok.entry((if itself { format!("{family} itself") } else { family.clone() }, c)).or_insert_with(|| faces.iter().any(|f| f.unichar_to_glyph(c as i32) != 0));
                         if !ok { self.found.insert(format!("font: no glyph for {c} (U+{:04X}) in font-family {family}", c as u32)); all = false; }
                         // Where `monospace` is the first family, Chromium takes a sign from the bold or italic file

@@ -10,4 +10,6 @@ for c in blitz-dom:0.3.0-beta.8 blitz-paint:0.3.0-beta.8 stylo_taffy:0.3.0-beta.
   rm -f "vendor/$name/Cargo.lock"
 done
 patch -p1 -s -d . < <(sed -E 's#^(---|\+\+\+) [ab]/#\1 x/#' engine-fixes.patch)
+# files that are not text and so cannot be in the patch: hyphenation dictionaries
+mkdir -p vendor/parley/src/layout && cp -r engine-data/hyb vendor/parley/src/layout/hyb
 echo "vendor/ ready"
