@@ -51,7 +51,7 @@ BiRefNet, "Bilateral Reference for High-Resolution Dichotomous Image Segmentatio
 ## Renderer without a browser (`mosio render --engine`, `mnext`)
 
 The packages for Linux x64, macOS (Apple silicon and Intel) and Windows x64 carry the `mnext` program (`experiments/mnext`,
-`mnext.exe` on Windows) and, in `bin/gl`, the libraries it draws WebGL with. Everything below except the libraries in `bin/gl` is compiled into the program. The full licence and notice texts
+`mnext.exe` on Windows) and, in `bin/gl`, the libraries it draws WebGL with. Everything below except the libraries in `bin/gl` and the Visual C++ runtime is compiled into the program. The full licence and notice texts
 are in `packaging/mnext-licenses/` in this repository and in `bin/mnext-licenses/` in the package.
 
 ### V8
@@ -113,6 +113,13 @@ licences.
 On macOS and Windows it holds ANGLE alone, which draws through the system's Metal and Direct3D 11. Compiled into those
 libraries: zlib (zlib licence), Abseil (Apache-2.0), libc++ and libc++abi (Apache-2.0 with LLVM exceptions). The licences
 are the `bin/gl/LICENSE.*` files. Microsoft's `d3dcompiler_47.dll` is not in the package: Windows has it.
+
+### Visual C++ runtime (Windows)
+
+`bin/msvcp140.dll`, `bin/vcruntime140.dll` and `bin/vcruntime140_1.dll`, Copyright Microsoft Corporation, unmodified, from
+the `VC/Redist` folder of the Visual Studio that linked `mnext.exe`. They are Distributable Code under the Microsoft
+Software License Terms for Visual Studio (https://visualstudio.microsoft.com/license-terms/) and may be passed on only
+with a program that needs them, as here with `mnext.exe`. They are not under Mosio's licence.
 
 ### Other Rust crates
 

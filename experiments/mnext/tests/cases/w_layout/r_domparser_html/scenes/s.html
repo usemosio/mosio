@@ -1,0 +1,11 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#101018}#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:"Inter",sans-serif;font-weight:700;color:#fff}h1{position:absolute;left:40px;top:24px;font-size:34px}.row{position:absolute;left:40px;height:44px;border-radius:8px;background:#118ab2;padding:8px 14px;font-size:22px;white-space:nowrap}.row.top{background:#ef476f}#note{position:absolute;left:40px;bottom:22px;font-size:20px;color:#ffd166}</style></head><body><div id="root"><h1></h1><div id="note"></div></div><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>
+// a page as a server sends it: end tags left out, entities, a style sheet and an id that are not this page's
+const source=`<!doctype html><title>Sales &amp; returns</title><style>.row{display:none}#root{background:red}</style>
+<div id="note">not this one</div><table class=data><tr><th>City<th>Sold<tr data-k=a><td>Bandung<td>120<tr data-k=b class="top x"><td>Yogyakarta<td>310<tr data-k=c><td>Malang<td>205</table>
+<ul><li>first<li>second &rarr; <b>third</b></ul><img src="missing.png">`;
+const page=new DOMParser().parseFromString(source,"text/html"),root=document.getElementById("root");
+document.querySelector("h1").textContent=page.title;
+const rows=[...page.querySelectorAll("table.data tbody > tr:not(:first-child)")].map(r=>({name:r.querySelector("td").textContent,n:+r.querySelector("td:nth-child(2)").textContent,top:r.matches(".top"),k:r.dataset.k}));
+rows.forEach((r,i)=>{const d=document.createElement("div");d.className="row"+(r.top?" top":"");d.style.cssText=`top:${90+i*60}px;width:${r.n*1.6}px`;d.textContent=`${r.k} ${r.name} ${r.n}`;root.appendChild(d)});
+document.getElementById("note").append(page.querySelector("li + li").textContent+", "+page.querySelectorAll("li").length+" in all, ",document.adoptNode(page.querySelector("li b")));
+const tl=gsap.timeline({paused:true});tl.from(".row",{x:-400,duration:.7,stagger:.15,ease:"power2.out"},0);tl.from("#note",{opacity:0,duration:.5},.8);tl.to({},{duration:1.5},0);window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>

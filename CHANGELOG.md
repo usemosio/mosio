@@ -4,8 +4,14 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+
+- **mnext runs pages that use `DOMParser`** (SVG loaders, icon sets, d3), `XMLSerializer`, `createHTMLDocument` and
+  `createContextualFragment` instead of leaving them to Chromium.
+
 ### Fixed
 
+- **The Windows programs start on a Windows without the Visual C++ redistributable.** Nothing has to be installed first.
 - **Every frame with a `<video>` shows the video's picture of that frame, on a busy machine too (Chromium engine on
   Linux and Windows).** The first frame of a clip could be captured empty, a later one could repeat the picture before
   it, and the first frame of a scene could show a clip that starts later. A frame is now captured only after its
