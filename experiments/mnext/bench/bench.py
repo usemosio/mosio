@@ -8,8 +8,9 @@ HERE = Path(__file__).resolve().parent
 OUT = WORK / "out"
 FPS, RUNS = 30, 3
 PAGES = {"motion": (1280, 720, 300), "still": (1280, 720, 300), "heavy": (1920, 1080, 900), "webgl": (1280, 720, 120)}
-# what bloodmotion's source (app/codec.blood) gives x264 at its default quality, past -preset faster -crf 18
-EQUAL = "-bf 0 -x264-params aq-mode=3:aq-strength=0.8:deblock=1,1"
+# what bloodmotion 0.5.0 gives x264 at its default quality ("looks": -preset faster -crf 16, app/args.blood and
+# app/codec.blood). A later option wins in ffmpeg, so these take the place of mnext's own -crf 18 and -g 60.
+EQUAL = "-crf 16 -g 250 -bf 0 -x264-params aq-mode=3:aq-strength=0.8:deblock=1,1"
 TOOLS = {"bm": "bloodmotion", "mn": "mnext as shipped", "mneq": "mnext, bloodmotion's x264 options"}
 CORES = os.cpu_count()
 
@@ -134,7 +135,7 @@ def main():
             a, b = OUT / f"{page}-bm.png", OUT / f"{page}-{tool}.png"
             if a.exists() and b.exists():
                 notes.append(f"{page}: SSIM of the middle frames, bloodmotion against {tool}: "
-                             + sh("ffmpeg", "-i", a, "-i", b, "-lavfi", "ssim", "-f", "null", "-").split("SSIM ")[-1])
+                             + sh("ffmpeg", "-i", a, "-i", b, "-lavfi", "ssim", "-f", "null", "-").split("SSIM ")[-1].split("\n")[0])
     lines = ["| page | tool | workers | median s | min-max s | MB |", "|---|---|---|---|---|---|"]
     lines += [f"| {p} | {TOOLS[t]} | {m} | {med} | {spread} | {mb} |" for p, t, m, med, spread, mb in rows]
     lines += ["", "Notes"] + [f"- {n}" for n in notes]
