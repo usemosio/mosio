@@ -64,7 +64,10 @@ step 09-doctor-after 0 'mosio doctor'
 step 10-setup-check-after 0 'mosio setup --check'
 step 11-studio-help 0 'mosio studio --help'
 step 11b-agent-help 0 'mosio-agent --help | head -3'
-step 12-render-again 0 'time mosio render ./v -o v2.mp4'
+step 12-render-again 0 'time mosio render ./v --engine chromium -o v2.mp4'
+# mnext, the renderer without a browser that the Linux package carries, and WebGL on the libraries beside it (bin/gl)
+step 12a-mnext 0 'mosio render ./v --engine mnext -o v3.mp4'
+step 12a-mnext-webgl 0 "cp -r v g && sed -i 's#</body>#<canvas></canvas><script>document.querySelector(\"canvas\").getContext(\"webgl\").clear(16384)</script>#' g/scenes/main.html && mosio render ./g --engine mnext -o g.mp4"
 # Kits are local first: init, check, list, use, render with the network cut, use --none, and the sync commands refusing
 # with E_KIT_LOGIN, all with an empty HOME and no login (the toolchain of the renders above is reached through MOSIO_HOME)
 install -m 755 "$(dirname "$0")/kit-offline-proof.sh" /home/npmuser/kit-offline-proof.sh

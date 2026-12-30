@@ -5,10 +5,30 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 #[derive(Clone)]
-pub(crate) struct Files { pub(crate) project: PathBuf, pub(crate) lib: PathBuf, /* what it asked for and did not get */ pub(crate) missing: Arc<std::sync::Mutex<Vec<String>>>, /* how many files were asked for */ pub(crate) asked: Arc<std::sync::atomic::AtomicUsize> }
+pub(crate) struct Files { /* the paths the page may read (one ending in a slash is a folder); None: every file of the project */ pub(crate) reads: Option<Vec<String>>, pub(crate) project: PathBuf, pub(crate) lib: PathBuf, /* what it asked for and did not get */ pub(crate) missing: Arc<std::sync::Mutex<Vec<String>>>, /* how many files were asked for */ pub(crate) asked: Arc<std::sync::atomic::AtomicUsize> }
 impl Files {
+    /// Whether the page may read `p`: never a private name or a path that climbs, and with a list of reads
+    /// (`--reads`, the one Mosio holds Chromium's pages to) only what is on it.
+    pub(crate) fn may_read(&self, p: &str) -> bool {
+        let p = format!("/{}", p.trim_start_matches('/'));
+        if p.split(['/', '\\']).any(|x| x == ".." || private_name(x)) { return false; }
+        match &self.reads {
+            None => true,
+            Some(a) => p == "/_lib/mosio/mosio.min.js" || a.iter().any(|x| *x == p || (x.ends_with('/') && p.starts_with(x.as_str()))),
+        }
+    }
+    /// The file `p` names. One the page may not read is recorded, and named as a file that is not there: so is a link,
+    /// and a file that is not inside the project or the libraries once every link on the way is followed.
     pub(crate) fn path(&self, p: &str) -> PathBuf {
-        match p.strip_prefix("/_lib/") { Some(r) => self.lib.join(r), None => self.project.join(p.trim_start_matches('/')) }
+        let denied = |why: &str| { self.missing.lock().unwrap().push(format!("{why}: {p}")); PathBuf::from("/nonexistent/mnext/not-readable") };
+        if !self.may_read(p) { return denied("undeclared read"); }
+        let (root, file) = match p.strip_prefix("/_lib/") { Some(r) => (&self.lib, self.lib.join(r)), None => (&self.project, self.project.join(p.trim_start_matches('/'))) };
+        if std::fs::symlink_metadata(&file).is_ok_and(|m| m.file_type().is_symlink()) { return denied("a link is not read"); }
+        match (std::fs::canonicalize(&file), std::fs::canonicalize(root)) {
+            (Ok(real), Ok(root)) if !real.starts_with(&root) => denied("outside the project"),
+            (Ok(real), Ok(_)) => real,
+            _ => file,
+        }
     }
     /// The engine's own scene primitives are built into Mosio, not installed: a scene loads them without listing
     /// them in "libraries". `mosio.min.js` here is the pinned engine's file.
@@ -40,4 +60,14 @@ impl NetProvider for Files {
             Err(e) => { self.missing.lock().unwrap().push(format!("missing file: {}", req.url.path())); handler.error(req.url.to_string(), e.to_string()) }
         }
     }
+}
+
+/// A name a page never reads: Mosio's own folder, version control's, and `.env` files, under any spelling a
+/// case-insensitive filesystem takes for the same entry (trailing dots and spaces, an NTFS stream suffix, characters
+/// HFS+ ignores). The same names Mosio's asset server keeps from Chromium's pages.
+fn private_name(name: &str) -> bool {
+    let base: String = name.split(':').next().unwrap_or("").chars()
+        .filter(|c| !matches!(*c, '\u{200c}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{206a}'..='\u{206f}' | '\u{feff}')).collect();
+    let n = base.trim_end_matches(['.', ' ']).to_ascii_lowercase();
+    matches!(n.as_str(), ".mosio" | ".git" | ".hg" | ".svn" | "git~1") || n.starts_with(".env")
 }

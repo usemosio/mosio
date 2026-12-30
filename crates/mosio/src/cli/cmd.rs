@@ -106,10 +106,10 @@ pub(crate) enum Cmd {
         base: BaseArgs,
         #[command(flatten)]
         r: RenderArgs,
-        /// experimental: what draws the frames. chromium (the default), mnext (a renderer without a browser: $MOSIO_MNEXT, else
-        /// `mnext` next to mosio; stops with the reasons when it would not draw the video as Chromium does) or auto (mnext
-        /// when it can, else Chromium). $MOSIO_ENGINE sets the default. mnext runs page scripts without the browser's
-        /// sandbox: use it for your own compositions only
+        /// what draws the frames. auto (the default: mnext when its program is installed and takes the video, else
+        /// Chromium), mnext (the renderer without a browser: $MOSIO_MNEXT, else `mnext` next to mosio; stops with the
+        /// reasons when it would not draw the video as Chromium does) or chromium. $MOSIO_ENGINE sets the default. mnext
+        /// runs page scripts without the browser's sandbox: where a sandbox is required, Chromium renders
         #[arg(long, value_enum, conflicts_with_all = ["cloud", "hub"], hide_possible_values = true)]
         engine: Option<Engine>,
         // boxed: the variant is otherwise over clippy's large_enum_variant limit on Windows, where a PathBuf is larger

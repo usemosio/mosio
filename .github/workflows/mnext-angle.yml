@@ -5,7 +5,7 @@ name: mnext-angle
 
 on:
   push:
-    branches: [claude/mnext-engine-prototype]
+    branches: [main]
     paths: [.github/workflows/mnext-angle.yml]
   workflow_dispatch:
     inputs:
@@ -79,7 +79,7 @@ jobs:
         with:
           name: mnext-angle-linux-x64
           path: pkg
-          retention-days: 30
+          retention-days: 90   # npm-package.yml takes the libraries of a release from here
 
   ports:
     name: ${{ matrix.name }}

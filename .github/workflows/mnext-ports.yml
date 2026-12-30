@@ -9,7 +9,7 @@ name: mnext-ports
 
 on:
   push:
-    branches: [claude/mnext-engine-prototype, mnext-angle-ports]
+    branches: [main]
     paths: ['experiments/mnext/**', '.github/workflows/mnext-ports.yml']
   workflow_dispatch:
 

@@ -130,6 +130,7 @@ pub fn run(args: &[String]) -> ! {
         if !lib.is_empty() { c.args(["--lib", &lib]); }
         for f in &fonts { c.args(["--font", f]); }
         for k in ["--allow", "--gl"] { if let Some(v) = opt(k) { c.args([k, &v]); } }
+        if let Some(v) = opt("--reads") { c.args(["--reads", &v, "--scene-id", &s.id]); }
         // as Mosio gives a page: a seed made of the project's and the scene's name, and no WebGPU (a project that asks for it is not rendered here)
         let seed = blake3::hash(format!("{}/{}", p["seed"].as_u64().unwrap_or(0), s.id).as_bytes());
         c.args(["--seed", &u32::from_le_bytes(seed.as_bytes()[..4].try_into().unwrap()).to_string(), "--no-webgpu"]);

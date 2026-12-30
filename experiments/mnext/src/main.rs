@@ -87,7 +87,13 @@ fn main() {
     let skia_gl = flag("--skia-gl");
     let fps: u32 = opt("--fps").map(|v| v.parse().unwrap()).unwrap_or(30);
     let frames: u32 = opt("--frames").map(|v| v.parse().unwrap()).unwrap_or(60);
-    let files = Arc::new(Files { project: opt("--project").unwrap().into(), lib: opt("--lib").unwrap().into(), missing: Default::default(), asked: Default::default() });
+    // --reads FILE --scene-id ID: the scene's list in Mosio's file of reads; a scene it does not name reads nothing
+    let reads: Option<Vec<String>> = opt("--reads").map(|f| {
+        let all: serde_json::Value = serde_json::from_slice(&std::fs::read(&f).unwrap_or_else(|e| panic!("--reads {f}: {e}"))).unwrap_or_else(|e| panic!("--reads {f}: {e}"));
+        let id = opt("--scene-id").unwrap_or_default();
+        match all.get(&id) { Some(serde_json::Value::Null) => None, Some(l) => Some(l.as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect()), None => Some(vec![]) }
+    }).unwrap_or(None);
+    let files = Arc::new(Files { reads, project: opt("--project").unwrap().into(), lib: opt("--lib").unwrap().into(), missing: Default::default(), asked: Default::default() });
     let html = std::fs::read_to_string(&args[1]).unwrap();
     { let mut styles = String::new(); let mut rest = html.as_str(); while let Some(i) = rest.find("<style") { let j = rest[i..].find("</style>").map(|j| i + j).unwrap_or(rest.len()); styles.push_str(&rest[i..j]); rest = &rest[j..]; }
       if html.contains("style=") { styles.push_str(&html); } note_timed(styles.as_bytes()); note_history(&html); }

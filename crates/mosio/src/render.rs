@@ -65,30 +65,35 @@ pub fn scene_seed(project_seed: u64, scene_id: &str) -> u32 {
     u32::from_le_bytes(h.as_bytes()[..4].try_into().unwrap())
 }
 
+/// The paths a scene's page may read, as its asset origin names them (one ending in `/` is a folder); `None` when the
+/// scan could not follow the page, and every file of the project is readable. Both engines are held to this list.
+pub fn allowed_reads(p: &Project, s: &Scene, deps: &SceneDeps) -> Option<HashSet<String>> {
+    if deps.opaque() {
+        return None;
+    }
+    // every read the scan found that the project holds, declared or not (an undeclared one is a warning, not a refusal)
+    let mut a: HashSet<String> = deps.reads.iter().filter(|r| !deps.missing.contains(*r)).map(|r| format!("/{r}")).collect();
+    a.insert(format!("/{}", s.src));
+    // the engine's own scene primitives are served to every scene
+    a.insert(format!("/_lib/{}/", crate::server::BUILTIN_LIB));
+    for l in &deps.libraries {
+        if p.libraries.contains(l) {
+            a.insert(format!("/_lib/{l}/"));
+        }
+    }
+    for r in &deps.renders {
+        a.insert(format!("/_render/{r}/"));
+    }
+    // files named by file-typed params and by `reads.files` are fetched by computed URLs
+    for f in p.scene_param_files(s).into_iter().chain(s.reads.iter().flat_map(|r| r.files.iter().flatten().cloned())) {
+        a.insert(format!("/{f}"));
+    }
+    Some(a)
+}
+
 impl SceneCtx {
     pub fn new(p: &Project, s: &Scene, deps: &SceneDeps, dsf: f64, timeout_ms: u64, capture: &str) -> SceneCtx {
-        let allowed = if deps.opaque() {
-            None
-        } else {
-            // every read the scan found that the project holds, declared or not (an undeclared one is a warning, not a refusal)
-            let mut a: HashSet<String> = deps.reads.iter().filter(|r| !deps.missing.contains(*r)).map(|r| format!("/{r}")).collect();
-            a.insert(format!("/{}", s.src));
-            // the engine's own scene primitives are served to every scene
-            a.insert(format!("/_lib/{}/", crate::server::BUILTIN_LIB));
-            for l in &deps.libraries {
-                if p.libraries.contains(l) {
-                    a.insert(format!("/_lib/{l}/"));
-                }
-            }
-            for r in &deps.renders {
-                a.insert(format!("/_render/{r}/"));
-            }
-            // files named by file-typed params and by `reads.files` are fetched by computed URLs
-            for f in p.scene_param_files(s).into_iter().chain(s.reads.iter().flat_map(|r| r.files.iter().flatten().cloned())) {
-                a.insert(format!("/{f}"));
-            }
-            Some(a)
-        };
+        let allowed = allowed_reads(p, s, deps);
         let renders = p.renders.iter().filter(|r| deps.renders.contains(&r.id)).map(|r| (r.id.clone(), r.frames)).collect();
         SceneCtx {
             id: s.id.clone(),
