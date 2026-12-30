@@ -69,6 +69,11 @@ jobs:
         run: |
           { echo '```'; tail -40 suite.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           cp tests/.work/got.tsv got.tsv 2>/dev/null || true
+          # for a case that got worse, keep Chromium's reference so that the two pictures can be looked at
+          mkdir -p worse
+          grep '^WORSE ' suite.txt 2>/dev/null | awk '{print ($2=="(now") ? $4 : $2}' | head -10 | while read -r c; do
+            cp "tests/.refpng/$(echo "$c" | tr / _).mp4" worse/ 2>/dev/null || true
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -76,4 +81,5 @@ jobs:
           path: |
             experiments/mnext/got.tsv
             experiments/mnext/suite.txt
+            experiments/mnext/worse/
           retention-days: 14
