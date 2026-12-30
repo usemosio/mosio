@@ -84,16 +84,17 @@ Each preview is a recipe, a look with its own motion plan that an agent adapts t
 | Promos, launch films and explainers from a brief, in 16:9 or 9:16 | Ask your agent. It proposes a storyboard and a look (a recipe), then writes the scenes |
 | Data stories, charts and infographics | Recipes such as Data story and Blueprint, with the scenes in the [registry](docs/REGISTRY.md) |
 | Footage edits with captions, audio and HTML on one timeline | Native media in the engine, see [`docs/media/`](docs/media/NATIVE-MEDIA-ARCHITECTURE.md) |
-| 3D scenes | Three.js (WebGL) in the pinned Chromium, and Blender as an external renderer, see [`docs/3d/`](docs/3d/README.md) |
+| 3D scenes | Three.js (WebGL), drawn through ANGLE (Metal on macOS, Direct3D 11 on Windows, on the CPU on Linux) or in the pinned Chromium, and Blender as an external renderer, see [`docs/3d/`](docs/3d/README.md) |
 | Particles: confetti, sparks, snow, dust, smoke | Seekable primitives, see [`docs/PARTICLES.md`](docs/PARTICLES.md) |
 | Voice-overs, music and sound effects (Mosio Cloud) | `create_voiceover` and `create_sound` in the cloud tools, see [`docs/guide/voice.md`](docs/guide/voice.md) |
 | A HyperFrames project, converted | `mosio import-hyperframes SRC DST` |
 
 ## Why Mosio
 
+- **Its own renderer.** Since 0.2 `mosio render` draws with mnext, an engine without a browser (V8, a layout engine and Skia), on Linux, macOS and Windows. A page that uses something mnext does not draw is rendered by the pinned Chromium instead, and the answer says which engine drew and why (`--engine mnext` or `--engine chromium` to choose). Details and limits: [`experiments/mnext/README.md`](experiments/mnext/README.md).
 - **Only what changed is re-rendered.** A content-addressed cache is keyed on everything a scene reads. Edit one scene and the others are cache hits; `mosio plan` shows which.
 - **Every change is a revision.** Edits and renders are recorded, so a human can review a diff and roll back (`mosio log`, `mosio diff`, `mosio undo`, `mosio rollback`).
-- **Deterministic frames.** Time comes only from the frame number, in pinned, unmodified Chromium. An oracle compares frame hashes and audio PCM with a clean render. Conditions and limits: [`docs/REPRODUCIBILITY.md`](docs/REPRODUCIBILITY.md).
+- **Deterministic frames.** Time comes only from the frame number, in mnext and in the pinned, unmodified Chromium. An oracle compares frame hashes and audio PCM with a clean render. Conditions and limits: [`docs/REPRODUCIBILITY.md`](docs/REPRODUCIBILITY.md).
 - **Built for agents.** Every command prints one JSON document with stable error codes and fix hints, and `mosio inspect` reports overflow, covered text, contrast and font fallback with a source position and a numeric fix.
 - **Studio with notes on frames.** Pause on a frame, draw a box or arrow and type what should change. The agent reads the note through MCP or the CLI and resolves it with the revision that fixes it ([`docs/REVIEW-NOTES.md`](docs/REVIEW-NOTES.md)).
 - **Open source, local first.** Dual-licensed MIT OR Apache-2.0. The engine and Studio need no account; Mosio Cloud is optional.
@@ -135,11 +136,12 @@ This builds the pinned toolchain, the release binary and Studio, and asks before
 
 ## Mosio vs HyperFrames vs Remotion
 
-All three render web pages frame by frame in headless Chrome and encode with FFmpeg, so the choice is mostly about authoring and workflow. Facts about the other two come from their own docs; check those for current details, and read — as not advertised there.
+HyperFrames and Remotion render web pages frame by frame in headless Chrome. Mosio draws with its own renderer where it can and with a pinned headless Chromium for the pages that renderer declines. All three encode with FFmpeg. No speed comparison is published here yet. Facts about the other two come from their own docs; check those for current details, and read — as not advertised there.
 
 |  | **Mosio** | **HyperFrames** | **Remotion** |
 |---|---|---|---|
 | Authoring | HTML, CSS and JS scenes plus `mosio.json` | HTML, CSS and seekable animation | React components |
+| Renderer | mnext (no browser), with pinned headless Chromium as the fallback | Headless Chrome | Headless Chrome |
 | Timing model | Time from the frame number: virtual clock, seeded randomness, adapters for CSS, Web Animations, GSAP, `<video>` and canvas | Seekable animation through adapters (GSAP, CSS, Lottie, Three.js, WAAPI and others) | Components read the current frame (`useCurrentFrame`) and compute their state |
 | Re-render after editing one scene | Only that scene and its transitions (content-addressed cache) | — | — |
 | Agent interface | JSON CLI, MCP server, `mosio-*` skills | Skills, plugin marketplace, non-interactive CLI | Agent skills |
