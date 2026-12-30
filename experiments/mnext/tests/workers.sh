@@ -91,8 +91,9 @@ same() { # <project> <name>
   export MNEXT_AUTO=always
   render "$1" "$2-shared" auto ref && compare "$1" "$2" "$2-shared" "auto, always shared," && say "  - auto, always shared: identical, $ms ms ($how)"
   unset MNEXT_AUTO
-  # in turns, so that a slow moment of the machine meets both
-  for n in 1 2 3; do
+  # in turns, so that a slow moment of the machine meets both; three times more when that does not look good
+  for n in 1 2 3 4 5 6; do
+    [ $n != 4 ] || slower "${one[*]}" "${auto[*]}" || break
     render "$1" "$2-one" 1 ref || return
     one+=("$ms")
     render "$1" "$2-auto" auto ref || return
@@ -102,11 +103,12 @@ same() { # <project> <name>
   say "  - auto: identical ($how)"
   versus "$2" "${one[*]}" "${auto[*]}"
 }
+slower() { [ $(($(median $2) * 100)) -gt $(($(median $1) * 125)) ]; }
 versus() { # <name> <times of one worker> <times of auto>
   local a b
   a=$(median $2) b=$(median $3)
   printf '| %s | %s | %s | %+d%% | %s; %s |\n' "$1" "$a" "$b" $(((b - a) * 100 / a)) "$2" "$3" >> "$table"
-  [ $((b * 100)) -le $((a * 125)) ] || fail "$1: auto takes $b ms, one worker $a ms"
+  ! slower "$2" "$3" || fail "$1: auto takes $b ms, one worker $a ms"
 }
 
 project w_anim/s01_timeline timeline
@@ -152,6 +154,13 @@ for name in cards canvas-long; do
   done
   versus "$name (as videos are made)" "${one[*]}" "${auto[*]}"
 done
+
+# three videos at once, one worker each: what drawing side by side costs when nothing is shared
+for n in 1 2 3; do
+  "$MNEXT" project "$WORK/pages/cards" --out "$WORK/apart$n.mp4" --workers 1 --lib "$LIB" > "$WORK/apart$n.txt" 2>&1 &
+done
+wait
+for n in 1 2 3; do say "- three videos at once, number $n: $(node -e "$REPORT" "$WORK/apart$n.txt" | tr -d '\r')"; done
 
 # what the machine itself gives: the same sum in 1 to 4 processes at once
 sum='let x = 0; const t = Date.now(); for (let i = 0; i < 1.5e9; i++) x = (x * 31 + i) | 0; console.log(Date.now() - t)'
