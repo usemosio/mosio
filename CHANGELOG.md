@@ -4,6 +4,13 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+
+- **`mosio render` draws with mnext, the renderer without a browser, wherever its program is installed.** `--engine auto`
+  is now the default: mnext renders the video when it takes it, and Chromium renders, with the reasons
+  (`W_ENGINE_FALLBACK`), when mnext refuses it or a sandbox is required. `--engine chromium` or
+  `MOSIO_ENGINE=chromium` renders with Chromium as before. Without the mnext program nothing changes.
+
 ## [0.1.7] - 2026-12-30
 
 ### Added
