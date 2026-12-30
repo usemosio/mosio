@@ -166,7 +166,7 @@ jobs:
           angle_enable_cl = false
           EOF
           run gn gen out/Release
-          time run autoninja -C out/Release libEGL libGLESv2 > ../build.log 2>&1 || { tail -80 ../build.log; exit 1; }
+          time run autoninja -C out/Release libEGL libGLESv2 > ../build.log 2>&1 || { grep -m 5 -A 30 -E "error:|error C|FAILED|fatal" ../build.log out/Release/siso_output | cut -c1-1500 | head -150; exit 1; }
           tail -3 ../build.log
 
       - name: Package
