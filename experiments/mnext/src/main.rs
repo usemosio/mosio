@@ -835,9 +835,9 @@ impl Pieces {
         (i < frames.div_ceil(len)).then(|| (i, i * len, ((i + 1) * len).min(frames)))
     }
     /// Frame `f`, the first of a piece, as drawn after a jump or after the frame before it.
-    fn seam(&self, f: u32, jumped: bool, rgba: &[u8]) {
+    fn seam(&self, f: u32, jumped: bool, pixels: &[u8]) {
         let mut h = 0xcbf29ce484222325u64;
-        for c in rgba.chunks_exact(8) { h = (h.rotate_left(5) ^ u64::from_le_bytes(c.try_into().unwrap())).wrapping_mul(0x517cc1b727220a95); }
+        for c in pixels.chunks_exact(8) { h = (h.rotate_left(5) ^ u64::from_le_bytes(c.try_into().unwrap())).wrapping_mul(0x517cc1b727220a95); }
         let (h, at) = (h | 1, 2 * f as usize);
         self.seams[at + jumped as usize].store(h, SeqCst);
         let other = self.seams[at + !jumped as usize].load(SeqCst);
@@ -1387,7 +1387,7 @@ impl Target {
         let st = st();
         st.use_skia();
         if let Some(g) = st.gr.as_mut() {
-            let info = skia_safe::ImageInfo::new((w as i32, h as i32), skia_safe::ColorType::RGBA8888, skia_safe::AlphaType::Premul, None);
+            let info = skia_safe::ImageInfo::new((w as i32, h as i32), skia_safe::ColorType::BGRA8888, skia_safe::AlphaType::Premul, None);
             let mut mk = || skia_safe::gpu::surfaces::render_target(&mut g.ctx, skia_safe::gpu::Budgeted::Yes, &info, None, skia_safe::gpu::SurfaceOrigin::TopLeft, None, false, None);
             if let (Some(frame), Some(still)) = (mk(), mk()) { return Target::Gpu { frame, still, cache: Default::default(), w: w as i32, h: h as i32 }; }
             st.unsup.push("skia on the graphics card: no render target".into());
@@ -1420,7 +1420,7 @@ impl Target {
                 if over_still { still.draw(c, (0, 0), skia_safe::SamplingOptions::default(), None); }
                 f(&mut anyrender_skia::SkiaScenePainter::new(c, cache));
                 cache.next_gen();
-                let info = skia_safe::ImageInfo::new((*w, *h), skia_safe::ColorType::RGBA8888, skia_safe::AlphaType::Premul, None);
+                let info = skia_safe::ImageInfo::new((*w, *h), skia_safe::ColorType::BGRA8888, skia_safe::AlphaType::Premul, None);
                 frame.read_pixels(&info, buf, (*w * 4) as usize, (0, 0));
             }
         }
@@ -1630,9 +1630,9 @@ fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut() -> Option<
         if let Some((_, _, dir)) = edges.as_ref().filter(|e| f < e.0 || f >= e.1) { std::fs::write(format!("{dir}/{f}.rgba"), &buf).unwrap(); continue; }
         if let Some(out) = out.as_deref() {
             if direct {
-                match &stale { Some(rects) => yuv::update(&buf, rw as usize, rh as usize, rects, &mut planes), None => yuv::from_rgba(&buf, rw as usize, rh as usize, &mut planes) }
+                match &stale { Some(rects) => yuv::update(&buf, rw as usize, rh as usize, rects, &mut planes), None => yuv::from_bgra(&buf, rw as usize, rh as usize, &mut planes) }
                 if how == "check" {
-                    yuv::from_rgba(&buf, rw as usize, rh as usize, &mut check);
+                    yuv::from_bgra(&buf, rw as usize, rh as usize, &mut check);
                     if check != planes { part_bad += 1; eprintln!("mnext: still check: frame {f}: the converted frame differs; changed {stale:?}"); planes.copy_from_slice(&check); }
                 }
                 stale = Some(vec![]);

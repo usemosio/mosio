@@ -1,12 +1,12 @@
-//! RGBA frames to the yuv420p that the encoder takes, so FFmpeg does not have to convert them. It gives what
+//! BGRA frames to the yuv420p that the encoder takes, so FFmpeg does not have to convert them. It gives what
 //! FFmpeg's `scale=out_color_matrix=bt709:out_range=tv,format=yuv420p` gave (to within one step of a sample):
 //! BT.709, studio range; chroma is the mean of two pixels across and FFmpeg's bicubic (eight rows) down.
 
 /// What FFmpeg is told about the frames it is piped, up to and with `-i -`. Frames drawn at the size of the video
-/// are converted here and arrive as yuv420p; those of a draft, drawn smaller, arrive as RGBA for FFmpeg to scale.
+/// are converted here and arrive as yuv420p; those of a draft, drawn smaller, arrive as BGRA for FFmpeg to scale.
 pub fn input_args((rw, rh): (u64, u64), (w, h): (u64, u64), fps: u32) -> Vec<String> {
     let (size, fps) = (format!("{rw}x{rh}"), fps.to_string());
-    let pix: &[&str] = if (rw, rh) == (w, h) { &["yuv420p", "-color_range", "tv", "-colorspace", "bt709"] } else { &["rgba"] };
+    let pix: &[&str] = if (rw, rh) == (w, h) { &["yuv420p", "-color_range", "tv", "-colorspace", "bt709"] } else { &["bgra"] };
     let mut a: Vec<&str> = vec!["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt"];
     a.extend_from_slice(pix);
     a.extend_from_slice(&["-s", &size, "-framerate", &fps, "-i", "-"]);
@@ -15,10 +15,11 @@ pub fn input_args((rw, rh): (u64, u64), (w, h): (u64, u64), fps: u32) -> Vec<Str
     a.into_iter().map(String::from).collect()
 }
 
-/// BT.709 studio range in 1/32768: Y = 16 + 219/255 (0.2126 R + 0.7152 G + 0.0722 B), and U, V about 128.
-const Y: [i32; 3] = [5983, 20127, 2032];
-const U: [i32; 3] = [-3298, -11094, 14392];
-const V: [i32; 3] = [14392, -13073, -1319];
+/// BT.709 studio range in 1/32768: Y = 16 + 219/255 (0.2126 R + 0.7152 G + 0.0722 B), and U, V about 128,
+/// each in the order of the bytes: blue, green, red.
+const Y: [i32; 3] = [2032, 20127, 5983];
+const U: [i32; 3] = [14392, -11094, -3298];
+const V: [i32; 3] = [-1319, -13073, 14392];
 const Y0: i32 = (16 << 15) + (1 << 14);
 /// What goes into the sum down the eight rows (1/2^18), for U and for V. FFmpeg's U sits a tenth of a step under
 /// the exact value (26214) and its V does not: so do these, or its greys would flicker between 127 and 128 here
@@ -26,26 +27,26 @@ const Y0: i32 = (16 << 15) + (1 << 14);
 const C0: [i32; 2] = [(128 << 18) + (1 << 17) - 26214, (128 << 18) + (1 << 17)];
 
 /// The three planes of a w by h frame (both even), one after the other, into `out`.
-pub fn from_rgba(rgba: &[u8], w: usize, h: usize, out: &mut Vec<u8>) {
+pub fn from_bgra(bgra: &[u8], w: usize, h: usize, out: &mut Vec<u8>) {
     out.resize(w * h * 3 / 2, 0);
-    part(rgba, w, h, (0, w), (0, h), out);
+    part(bgra, w, h, (0, w), (0, h), out);
 }
 
-/// Brings `out`, the planes of an earlier frame, up to `rgba`, which differs from that frame inside `rects` only. The
+/// Brings `out`, the planes of an earlier frame, up to `bgra`, which differs from that frame inside `rects` only. The
 /// samples are those of a whole conversion: the columns are cut where its blocks of 32 pixels are, and the chroma
 /// rows that reach into a rectangle from above and below it are made again too.
-pub fn update(rgba: &[u8], w: usize, h: usize, rects: &[kurbo::Rect], out: &mut Vec<u8>) {
-    if out.len() != w * h * 3 / 2 || rects.iter().map(|r| r.area()).sum::<f64>() > 0.8 * (w * h) as f64 { return from_rgba(rgba, w, h, out); }
+pub fn update(bgra: &[u8], w: usize, h: usize, rects: &[kurbo::Rect], out: &mut Vec<u8>) {
+    if out.len() != w * h * 3 / 2 || rects.iter().map(|r| r.area()).sum::<f64>() > 0.8 * (w * h) as f64 { return from_bgra(bgra, w, h, out); }
     for r in rects {
         let (x0, x1) = (r.x0.max(0.0) as usize / 32 * 32, (r.x1.ceil() as usize).next_multiple_of(32).min(w));
         let (y0, y1) = (r.y0.max(0.0) as usize, (r.y1.ceil() as usize).min(h));
-        if x0 < x1 && y0 < y1 { part(rgba, w, h, (x0, x1), (y0, y1), out); }
+        if x0 < x1 && y0 < y1 { part(bgra, w, h, (x0, x1), (y0, y1), out); }
     }
 }
 
 /// The samples that the pixels of columns x0..x1 (x0 a multiple of 32, x1 too or the width) and rows y0..y1 go into.
-fn part(rgba: &[u8], w: usize, h: usize, (x0, x1): (usize, usize), (y0, y1): (usize, usize), out: &mut [u8]) {
-    assert!(rgba.len() == w * h * 4 && out.len() == w * h * 3 / 2 && w % 2 == 0 && h % 2 == 0 && x0 % 32 == 0 && x1 % 2 == 0);
+fn part(bgra: &[u8], w: usize, h: usize, (x0, x1): (usize, usize), (y0, y1): (usize, usize), out: &mut [u8]) {
+    assert!(bgra.len() == w * h * 4 && out.len() == w * h * 3 / 2 && w % 2 == 0 && h % 2 == 0 && x0 % 32 == 0 && x1 % 2 == 0);
     let (luma, chroma) = out.split_at_mut(w * h);
     let (u, v) = chroma.split_at_mut(w * h / 4);
     #[cfg(target_arch = "x86_64")]
@@ -63,7 +64,7 @@ fn part(rgba: &[u8], w: usize, h: usize, (x0, x1): (usize, usize), (y0, y1): (us
         // rows 2j-3 ..= 2j+4, the first and last row of the frame standing for those outside it
         while made < h.min(2 * j + 5) {
             let at = (made % 8) * cw;
-            let row = &rgba[(made * w + x0) * 4..(made * w + x1) * 4];
+            let row = &bgra[(made * w + x0) * 4..(made * w + x1) * 4];
             let (y, u, v) = (&mut luma[made * w + x0..made * w + x1], &mut ur[at..at + cw], &mut vr[at..at + cw]);
             #[cfg(target_arch = "x86_64")]
             let done = if wide { unsafe { avx2::row(row, y, u, v) } } else { 0 };
@@ -85,9 +86,9 @@ fn part(rgba: &[u8], w: usize, h: usize, (x0, x1): (usize, usize), (y0, y1): (us
 }
 
 /// One row: its luma, and its chroma across.
-fn row(rgba: &[u8], y: &mut [u8], u: &mut [i16], v: &mut [i16]) {
+fn row(bgra: &[u8], y: &mut [u8], u: &mut [i16], v: &mut [i16]) {
     let dot = |k: [i32; 3], p: [i32; 3]| k[0] * p[0] + k[1] * p[1] + k[2] * p[2];
-    for (((p, y), u), v) in rgba.chunks_exact(8).zip(y.chunks_exact_mut(2)).zip(u).zip(v) {
+    for (((p, y), u), v) in bgra.chunks_exact(8).zip(y.chunks_exact_mut(2)).zip(u).zip(v) {
         let (a, b): ([i32; 3], [i32; 3]) = (std::array::from_fn(|i| p[i] as i32), std::array::from_fn(|i| p[4 + i] as i32));
         y[0] = ((dot(Y, a) + Y0) >> 15) as u8;
         y[1] = ((dot(Y, b) + Y0) >> 15) as u8;
@@ -117,9 +118,9 @@ mod avx2 {
     unsafe fn pair(a: i32, b: i32) -> __m256i { _mm256_set1_epi32((a & 0xffff) | (b << 16)) }
 
     #[target_feature(enable = "avx2")]
-    pub unsafe fn row(rgba: &[u8], y: &mut [u8], u: &mut [i16], v: &mut [i16]) -> usize {
+    pub unsafe fn row(bgra: &[u8], y: &mut [u8], u: &mut [i16], v: &mut [i16]) -> usize {
         let n = y.len() & !31;
-        assert!(rgba.len() >= n * 4 && u.len() >= n / 2 && v.len() >= n / 2);
+        assert!(bgra.len() >= n * 4 && u.len() >= n / 2 && v.len() >= n / 2);
         let low = _mm256_set1_epi32(0x00ff00ff);
         let (yrb, yg, y0) = (pair(Y[0], Y[2]), pair(Y[1], 0), _mm256_set1_epi32(Y0));
         let (urb, ug, vrb, vg) = (pair(U[0], U[2]), pair(U[1], 0), pair(V[0], V[2]), pair(V[1], 0));
@@ -128,8 +129,8 @@ mod avx2 {
             let mut lum = [_mm256_setzero_si256(); 4];
             let (mut cu, mut cv) = (lum, lum);
             for k in 0..4 {
-                let p = _mm256_loadu_si256(rgba.as_ptr().add((x + k * 8) * 4) as *const __m256i);
-                // eight pixels as (r, b) and (g, a) in 16 bits
+                let p = _mm256_loadu_si256(bgra.as_ptr().add((x + k * 8) * 4) as *const __m256i);
+                // eight pixels as (b, r) and (g, a) in 16 bits
                 let (rb, ga) = (_mm256_and_si256(p, low), _mm256_and_si256(_mm256_srli_epi16(p, 8), low));
                 lum[k] = _mm256_srai_epi32(_mm256_add_epi32(_mm256_add_epi32(_mm256_madd_epi16(rb, yrb), _mm256_madd_epi16(ga, yg)), y0), 15);
                 // each pixel added to its neighbour: the sum is in the even places

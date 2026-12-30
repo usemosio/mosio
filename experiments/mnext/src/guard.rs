@@ -6,11 +6,11 @@ use std::path::{Path, PathBuf};
 
 pub struct Guard { refs: HashMap<u32, PathBuf>, pub min: f64, pub min_part: f64, pub seen: Vec<serde_json::Value> }
 
-/// SSIM of two luma planes: 8x8 windows every 4 pixels, as FFmpeg's `ssim`. Returns the mean over the frame and the
+/// SSIM of the luma of two BGRA pictures: 8x8 windows every 4 pixels, as FFmpeg's `ssim`. Returns the mean over the frame and the
 /// lowest mean over a 64x64 part of it, with where that part is. A small wrong area hardly moves the first and sinks
 /// the second.
 pub fn ssim(a: &[u8], b: &[u8], w: usize, h: usize) -> (f64, f64, (usize, usize)) {
-    let luma = |p: &[u8]| -> Vec<f32> { p.chunks_exact(4).map(|c| 0.2126 * c[0] as f32 + 0.7152 * c[1] as f32 + 0.0722 * c[2] as f32).collect() };
+    let luma = |p: &[u8]| -> Vec<f32> { p.chunks_exact(4).map(|c| 0.0722 * c[0] as f32 + 0.7152 * c[1] as f32 + 0.2126 * c[2] as f32).collect() };
     let (ya, yb) = (luma(a), luma(b));
     let (c1, c2) = ((0.01f64 * 255.0).powi(2), (0.03f64 * 255.0).powi(2));
     let (tw, th) = (w.div_ceil(64), h.div_ceil(64));
@@ -51,12 +51,13 @@ impl Guard {
         Ok(Guard { refs, min, min_part, seen: vec![] })
     }
     pub fn frames(&self) -> Vec<u32> { let mut f: Vec<u32> = self.refs.keys().copied().collect(); f.sort(); f }
-    /// Compares frame `f` (RGBA) with its picture, when it has one. Err is what to tell the user.
-    pub fn frame(&mut self, f: u32, rgba: &[u8], w: u32, h: u32) -> Result<(), String> {
+    /// Compares frame `f` (BGRA, as it is drawn) with its picture, when it has one. Err is what to tell the user.
+    pub fn frame(&mut self, f: u32, bgra: &[u8], w: u32, h: u32) -> Result<(), String> {
         let Some(p) = self.refs.get(&f) else { return Ok(()) };
-        let img = image::open(p).map_err(|e| format!("guard: {} cannot be read: {e}", p.display()))?.into_rgba8();
+        let mut img = image::open(p).map_err(|e| format!("guard: {} cannot be read: {e}", p.display()))?.into_rgba8();
         if (img.width(), img.height()) != (w, h) { return Err(format!("guard: {} is {}x{}, the render is {w}x{h}", p.display(), img.width(), img.height())); }
-        let (all, part, at) = ssim(rgba, img.as_raw(), w as usize, h as usize);
+        img.chunks_exact_mut(4).for_each(|c| c.swap(0, 2));
+        let (all, part, at) = ssim(bgra, img.as_raw(), w as usize, h as usize);
         self.seen.push(serde_json::json!({ "frame": f, "ssim": (all * 1e4).round() / 1e4, "worst_part": (part * 1e4).round() / 1e4, "at": [at.0, at.1] }));
         if all < self.min || part < self.min_part {
             return Err(format!("guard: frame {f} is not like Chromium's: SSIM {all:.4} (at least {}), its worst 64x64 part {part:.4} at {},{} (at least {})", self.min, at.0, at.1, self.min_part));

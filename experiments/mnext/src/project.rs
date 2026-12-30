@@ -219,7 +219,7 @@ pub fn run(args: &[String]) -> ! {
                 ok &= match (a, b) {
                     (Ok(a), Ok(b)) if a.len() == b.len() && a.len() as u64 == rw * rh * 4 => {
                         let mixed = blend(&s.tail.1, &a, &b, rw as usize, k, s.tail.0);
-                        let frame = if (rw, rh) == (w, h) { crate::yuv::from_rgba(&mixed, rw as usize, rh as usize, &mut planes); &planes } else { &mixed };
+                        let frame = if (rw, rh) == (w, h) { crate::yuv::from_bgra(&mixed, rw as usize, rh as usize, &mut planes); &planes } else { &mixed };
                         sink.write_all(frame).is_ok()
                     }
                     _ => false,
