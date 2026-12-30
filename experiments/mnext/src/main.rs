@@ -1,6 +1,7 @@
 //! mnext: renders a Mosio/HyperFrames scene without a browser. V8 runs the page's scripts against a DOM that lives in a
 //! Blitz document (Stylo, Taffy, Parley), Skia draws it, raw frames go to FFmpeg.
 //!   mnext <scene.html> --project <dir> --lib <dir> --size WxH --fps N --frames N [--font f]... [--out f.mp4] [--crf N]
+mod auto;
 mod canvas2d;
 mod check;
 mod files;
@@ -16,6 +17,8 @@ mod gpu;
 mod guard;
 #[cfg(windows)]
 mod job;
+mod join;
+mod machine;
 mod machine_fonts;
 mod media;
 mod ops;
@@ -28,6 +31,7 @@ mod sound;
 mod still;
 mod workers;
 mod yuv;
+use auto::{Auto, Kind};
 use blitz_dom::{DocumentConfig, FontContext};
 use blitz_html::HtmlDocument;
 use blitz_traits::shell::{ColorScheme, Viewport};
@@ -36,15 +40,15 @@ use frames::frames_range;
 use machine_fonts::system_fonts;
 use ops::{c2d, glcall, gpucall, host, mediacall};
 use page::{ST, State, st};
-use report::{NOTES, note, refuse};
+use report::{NOTES, refuse};
 use scripts::{MOD_FILES, names, on_reject, run, run_module, scripts};
-use serde_json::{Value, json};
+use serde_json::json;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::Instant;
-use workers::{HISTORY, PIECES, Pieces, TIMED, Table, note_history, note_timed, remove, straight};
+use workers::{HISTORY, Pieces, TIMED, Table, note_history, note_timed, remove, set_pieces, straight};
 
 /// The default speed, made lighter: a fifth less encoding time for files about a fifth larger and
 /// the same picture (measured on 187 pages). Other speeds are the caller's choice and stay as given.
@@ -185,13 +189,6 @@ fn main() {
 
     let enc_args = (opt("--preset").unwrap_or(if draft { "veryfast" } else { "faster" }.into()), opt("--crf").unwrap_or(if draft { "23" } else { "18" }.into()));
     let out = opt("--out");
-    // --workers auto: one process per core where the processor draws; one where the graphics card does, since
-    // every process would open the page and a device of its own. At least 15 frames each.
-    let workers: u32 = match opt("--workers").as_deref() {
-        Some("auto") => if st().driver.as_ref().is_some_and(|d| d.gpu) { 1 } else { (std::thread::available_parallelism().map(|n| n.get() as u32).unwrap_or(1)).min(frames / 15) },
-        Some(v) => v.parse().unwrap(),
-        None => 1,
-    }.min(frames).max(1);
     // --encoder x264 (default) | nvenc | auto: the card's H.264 encoder where FFmpeg has it and it starts. It takes
     // about a second to start and was no quicker than x264 at 720p, so nothing turns it on by itself.
     // Asked once; the workers are told through the environment.
@@ -222,22 +219,59 @@ fn main() {
         if !blocking.is_empty() { refuse(&blocking, out.as_deref()); }
         if flag("--check") { println!("{}", json!({ "rendered": false, "unsupported": st().blocking(), "checked_frames": 9.min(frames) })); return; }
     }
+    // --workers N, or auto: where a worker is a copy of this process, one per core with at least 15 frames each, or
+    // --max-workers N of them; where it opens the page itself, up to that many, when they are found to be worth it
+    // (src/auto.rs); and one where the graphics card draws WebGL, since every process would open a device of its own.
+    // ANGLE has threads of its own, which a copy of the process would not have: with WebGL every worker opens the page
+    // itself. macOS: its frameworks do not work in a copy of a process (CoreText's list of fonts crashes there), and
+    // Windows has no fork, so every worker opens the page itself there too.
+    let fork = st().driver.is_none() && st().gpu.is_none() && !cfg!(any(target_os = "macos", windows));
+    let (workers, max): (u32, u32) = match opt("--workers").as_deref() {
+        Some("auto") if opt("--range").is_none() => {
+            let most = opt("--max-workers").map(|v| v.parse().unwrap()).unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get() as u32).min(frames / 15));
+            if st().driver.as_ref().is_some_and(|d| d.gpu) { (1, 1) } else if fork { (most, 1) } else { (1, most) }
+        }
+        Some(v) => (v.parse().unwrap(), 1),
+        None => (1, 1),
+    };
+    let workers = workers.min(frames).max(1);
+    // The frames a page really draws often sit together (a still page after its entrance draws none), so a worker with
+    // an equal share of the frames had nearly all the drawing. Workers take pieces instead, the next one when done, each
+    // no longer than the encoder's key frame interval. A page with CSS animations or transitions keeps one share per
+    // worker: what comes before a piece is run again up to it, which would cost every worker the whole video.
+    // A page that draws on canvases can go on from what it drew before, so without WebGL it keeps one share per
+    // worker too. A page with WebGL takes pieces: most of its time is drawing. Where one of its pieces ends, the
+    // worker draws the next frame too, and that has to be the picture the worker of the next piece began with.
+    // Where it is not, all of it is done again without jumps.
+    // (a page without WebGL takes pieces with no look at where they meet)
+    let kind = move || {
+        let (st, no_gl) = (st(), st().driver.is_none() && st().gpu.is_none());
+        let timed = TIMED.load(std::sync::atomic::Ordering::Relaxed) || HISTORY.load(std::sync::atomic::Ordering::Relaxed) || blitz_dom::util::has_animations();
+        let canvas = !st.canvases.is_empty() || !st.canvas_nodes.is_empty();
+        Kind { pieces: !timed && !straight() && if no_gl { !canvas } else { !gpu && st.gpu.is_none() }, look: !no_gl }
+    };
+    // (MNEXT_PIECE: another length, to try a page with many pieces)
+    let piece = |workers: u32| std::env::var("MNEXT_PIECE").ok().and_then(|v| v.parse().ok()).unwrap_or(2 * fps).min(frames.div_ceil(workers)).max(1);
+    let open_ms = t_open.elapsed().as_secs_f64() * 1e3;
     let t_all = Instant::now();
-    let mut stats = json!({});
+    let mut stats;
     if let Ok(p) = std::env::var("MNEXT_PIECES") {
         // a worker of another mnext that shares the video out in pieces (a page with WebGL, which each opens itself)
         let (len, file) = p.split_once(':').unwrap();
         let (len, out) = (len.parse().unwrap(), out.clone().unwrap());
-        let all = PIECES.get_or_init(|| {
-            let all = Pieces::of(frames, file.as_ref());
-            // (as below: a page without WebGL takes pieces with no look at where they meet)
-            if cfg!(any(target_os = "macos", windows)) && st().driver.is_none() && st().gpu.is_none() { Pieces { seams: &[], ..all } } else { all }
-        });
-        stats = frames_range(scope, &mut || all.take(len, frames).map(|(i, lo, hi)| (lo, hi, Some(format!("{out}.seg{i}.mp4")))), w, h, fps, &enc_args);
+        let table = Table::open(frames, file.as_ref()).unwrap_or_else(|e| panic!("{file}: {e}"));
+        let all = set_pieces(Some(Pieces::of(table, kind().look || cfg!(target_os = "linux")))).unwrap();
+        stats = frames_range(scope, &mut || all.take(len, frames).map(|(i, lo, hi)| (lo, hi, Some(format!("{out}.seg{i}.mp4")))), &mut |_| None, w, h, fps, &enc_args);
+    } else if let (2.., false, Some(out)) = (max, straight(), out.as_deref()) {
+        let auto = std::cell::RefCell::new(Auto::new(out, frames, piece(max), max, open_ms, Box::new(kind)));
+        let mut own = Some((0, frames, out.to_string()));
+        let mut next = || own.take().or_else(|| auto.borrow().next()).map(|(lo, hi, out)| (lo, hi, Some(out)));
+        let own = frames_range(scope, &mut next, &mut |s| auto.borrow_mut().cut(s), w, h, fps, &enc_args);
+        stats = auto.into_inner().end(own);
     } else if workers == 1 {
         let (lo, hi) = opt("--range").map(|r| { let (a, b) = r.split_once(':').unwrap(); (a.parse().unwrap(), b.parse().unwrap()) }).unwrap_or((0, frames));
         let mut one = Some((lo, hi, out.clone()));
-        stats = frames_range(scope, &mut || one.take(), w, h, fps, &enc_args);
+        stats = frames_range(scope, &mut || one.take(), &mut |_| None, w, h, fps, &enc_args);
     } else {
         // One opened page, one copy of the process per core. V8 marks its memory MADV_DONTFORK, so a child would not
         // have the heap: turn that off for every mapping first.
@@ -253,25 +287,8 @@ fn main() {
         #[cfg(unix)]
         let mut pids = vec![];
         let mut children = vec![];
-        // ANGLE has threads of its own, which a copy of the process would not have: with WebGL every worker opens the page itself.
-        let no_gl = st().driver.is_none() && st().gpu.is_none();
-        // macOS: its frameworks do not work in a copy of a process (CoreText's list of fonts crashes there), and Windows
-        // has no fork, so every worker opens the page itself there too.
-        let fork = no_gl && !cfg!(any(target_os = "macos", windows));
-        // The frames a page really draws often sit together (a still page after its entrance draws none), so a
-        // worker with an equal share of the frames had nearly all the drawing. Workers take pieces instead, the next
-        // one when done, each no longer than the encoder's key frame interval. A page with CSS animations or
-        // transitions keeps one share per worker: what comes before a piece is run again up to it, which would cost
-        // every worker the whole video.
-        // A page that draws on canvases can go on from what it drew before, so without WebGL it keeps one share per
-        // worker too. A page with WebGL takes pieces: most of its time is drawing. Where one of its pieces ends, the
-        // worker draws the next frame too, and that has to be the picture the worker of the next piece began with.
-        // Where it is not, all of it is done again without jumps.
-        let timed = TIMED.load(std::sync::atomic::Ordering::Relaxed) || HISTORY.load(std::sync::atomic::Ordering::Relaxed) || blitz_dom::util::has_animations();
-        let canvas = !st().canvases.is_empty() || !st().canvas_nodes.is_empty();
-        let pieces = !timed && !straight() && if no_gl { !canvas } else { !gpu && st().gpu.is_none() };
-        // (MNEXT_PIECE: another length, to try a page with many pieces)
-        let len = std::env::var("MNEXT_PIECE").ok().and_then(|v| v.parse().ok()).unwrap_or(2 * fps).min(frames.div_ceil(workers)).max(1);
+        let Kind { pieces, .. } = kind();
+        let len = piece(workers);
         let ranges: Vec<(u32, u32)> = if pieces {
             (0..frames.div_ceil(len)).map(|i| (i * len, ((i + 1) * len).min(frames))).collect()
         } else {
@@ -279,16 +296,12 @@ fn main() {
         };
         let table = format!("{out}.pieces");
         let shared = (!fork && pieces).then(|| Table::create(frames, table.as_ref()).unwrap_or_else(|e| panic!("{table}: {e}")));
-        // (a page without WebGL takes pieces with no look at where they meet)
         #[cfg(unix)]
-        let all = fork.then(|| PIECES.get_or_init(|| Pieces { seams: &[], ..Pieces::forked(frames) }));
+        let all = fork.then(|| set_pieces(Some(Pieces::forked(frames))).unwrap());
         for k in 0..workers {
             let (lo, hi) = (frames * k / workers, frames * (k + 1) / workers);
             if !fork {
-                let mut a: Vec<String> = vec![];
-                let mut i = 1;
-                while i < args.len() { if args[i] == "--workers" || args[i] == "--out" { i += 2; } else { a.push(args[i].clone()); i += 1; } }
-                children.push((k, Command::new(std::env::current_exe().unwrap()).args(a).args(["--range", &format!("{lo}:{hi}"), "--out", &if pieces { out.clone() } else { seg(k) }]).envs(pieces.then(|| ("MNEXT_PIECES", format!("{len}:{table}")))).stdout(Stdio::piped()).spawn().unwrap()));
+                children.push(join::worker((lo, hi), &if pieces { out.clone() } else { seg(k) }, pieces.then(|| format!("{len}:{table}"))));
                 continue;
             }
             #[cfg(unix)]
@@ -296,46 +309,37 @@ fn main() {
             #[cfg(unix)]
             if pid == 0 {
                 let mut own = Some((k, lo, hi));
-                let mut next = || (if pieces { all.unwrap().take(len, frames) } else { own.take() }).map(|(i, lo, hi)| (lo, hi, Some(seg(i))));
-                let r = frames_range(scope, &mut next, w, h, fps, &enc_args);
+                let mut next = || (if pieces { all.as_ref().unwrap().take(len, frames) } else { own.take() }).map(|(i, lo, hi)| (lo, hi, Some(seg(i))));
+                let r = frames_range(scope, &mut next, &mut |_| None, w, h, fps, &enc_args);
                 std::fs::write(format!("{}.json", seg(k)), r.to_string()).unwrap();
                 unsafe { libc::_exit(0) };
             }
             #[cfg(unix)]
             pids.push(pid);
         }
-        let mut failed = 0;
-        for (k, c) in children { let o = c.wait_with_output().unwrap(); if !o.status.success() { failed += 1; } std::fs::write(format!("{}.json", seg(k)), o.stdout).unwrap(); }
+        #[cfg_attr(windows, allow(unused_mut))]
+        let (mut reports, mut failed) = join::reports(children);
         #[cfg(unix)]
-        for pid in pids { let mut st = 0; unsafe { libc::waitpid(pid, &mut st, 0) }; if st != 0 { failed += 1; } }
+        for (k, pid) in (0..workers).zip(pids) {
+            let mut st = 0;
+            unsafe { libc::waitpid(pid, &mut st, 0) };
+            if st != 0 { failed += 1; }
+            let file = format!("{}.json", seg(k));
+            reports.extend(std::fs::read(&file).ok().and_then(|r| serde_json::from_slice(&r).ok()));
+            remove(&file);
+        }
         let bad = shared.as_ref().is_some_and(Table::bad);
         // (Windows does not take away a file that is still mapped)
         drop(shared);
         if !fork && pieces { remove(&table); }
-        if bad {
-            for k in 0..ranges.len().max(workers as usize) as u32 { remove(seg(k)); remove(format!("{}.json", seg(k))); }
-            eprintln!("mnext: a frame of this page depends on the ones before it: rendering again without jumps");
-            let again = Command::new(std::env::current_exe().unwrap()).args(&args[1..]).env("MNEXT_STRAIGHT", "1").status().unwrap();
-            std::process::exit(again.code().unwrap_or(4));
-        }
-        let list = format!("{out}.txt");
-        // a piece whose frames are all a transition's has no file
-        let edges = std::env::var("MNEXT_EDGES").ok().and_then(|e| { let mut p = e.splitn(3, ':'); Some((p.next()?.parse::<u32>().ok()?, p.next()?.parse::<u32>().ok()?)) }).unwrap_or((0, frames));
-        let segs: Vec<u32> = (0..ranges.len()).filter(|&i| ranges[i].0.max(edges.0) < ranges[i].1.min(edges.1)).map(|i| i as u32).collect();
-        std::fs::write(&list, segs.iter().map(|&k| format!("file '{}'\n", std::path::Path::new(&seg(k)).file_name().unwrap().to_string_lossy())).collect::<String>()).unwrap();
-        let ok = Command::new(std::env::var("FFMPEG").unwrap_or("ffmpeg".into())).args(["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", &list, "-c", "copy", &out]).status().unwrap().success();
-        let parts: Vec<Value> = (0..workers).filter_map(|k| serde_json::from_slice(&std::fs::read(format!("{}.json", seg(k))).ok()?).ok()).collect();
-        for k in 0..ranges.len().max(workers as usize) as u32 { remove(seg(k)); remove(format!("{}.json", seg(k))); }
-        remove(&list);
-        let sum = |key: &str| parts.iter().map(|p| p[key].as_f64().unwrap_or(0.0)).sum::<f64>();
-        let seen: Vec<Value> = parts.iter().flat_map(|p| p["guard"].as_array().cloned().unwrap_or_default()).collect();
-        for p in &parts { for u in p["notes"].as_array().into_iter().flatten() { if let Some(u) = u.as_str() { note(u.to_string()); } } }
-        for p in &parts { for u in p["unsupported"].as_array().into_iter().flatten() { if let Some(u) = u.as_str() { st().unsup.push(u.to_string()); } } }
-        stats = json!({ "workers": workers, "failed_workers": failed, "joined": ok, "drawn": sum("drawn"), "media_ms": sum("media_ms"), "preroll_ms": sum("preroll_ms"), "script_ms": sum("script_ms"), "resolve_ms": sum("resolve_ms"), "paint_ms": sum("paint_ms"), "encode_ms": sum("encode_ms"), "canvas_ms": sum("canvas_ms"), "own_page_per_worker": !fork, "pieces": if pieces { ranges.len() } else { 0 }, "rendered_again": straight(), "held_frames": sum("held_frames"), "part_frames": sum("part_frames"), "part_bad": sum("part_bad"), "guard": seen, "workers_drawn": parts.iter().map(|p| p["drawn"].clone()).collect::<Vec<_>>(), "workers_ms": parts.iter().map(|p| p["busy_ms"].clone()).collect::<Vec<_>>() });
+        let parts: Vec<join::Part> = ranges.iter().zip(0..).map(|(r, k)| (r.0, r.1, seg(k))).collect();
+        if bad { join::start_over(&parts); }
+        stats = join::join(&out, frames, &parts, &reports, failed);
+        stats["workers"] = json!(workers); stats["own_page_per_worker"] = json!(!fork); stats["pieces"] = json!(if pieces { parts.len() } else { 0 });
     }
     let st = st();
     let blocking = st.blocking();
-    stats["frames"] = json!(frames); stats["open_doc_ms"] = json!(doc_ms); stats["open_script_ms"] = json!(script_ms);
+    stats["frames"] = json!(frames); stats["cores"] = json!(machine::cores()); stats["open_doc_ms"] = json!(doc_ms); stats["open_script_ms"] = json!(script_ms);
     stats["frames_wall_ms"] = json!(t_all.elapsed().as_secs_f64() * 1e3); stats["total_ms"] = json!(t_open.elapsed().as_secs_f64() * 1e3);
     stats["encoder"] = json!(std::env::var("MNEXT_ENC").unwrap_or_default()); stats["webgl"] = json!(match st.driver.as_ref() { Some(d) if d.gpu => "gpu", Some(d) if d.renderer.contains("llvmpipe") => "lavapipe", Some(d) if d.renderer.is_empty() || d.renderer.contains("SwiftShader") => "swiftshader", Some(d) => d.renderer.as_str(), None => "none" }); stats["skia"] = json!(if st.gr.is_some() { "gl" } else { "cpu" }); stats["host_calls"] = json!(st.calls); stats["unsupported"] = json!(st.unsup); stats["check_ms"] = json!(st.check.ms);
     // a worker of another mnext reports; the one the user started decides
