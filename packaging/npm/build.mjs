@@ -6,7 +6,7 @@
 //
 // --platform: the platform package to build (default: this machine's `${process.platform}-${process.arch}`).
 // --optional-platforms: the platform packages @usemosio/cli lists as optionalDependencies (default: only --platform).
-// --mnext-dir: a folder with the mnext program and gl/ (ANGLE's libraries), put beside mosio in bin/ (linux-x64 only for now).
+// --mnext-dir: a folder with the mnext program and gl/ (ANGLE's libraries), put beside mosio in bin/.
 // A release builds every platform on its own runner and packs the launcher once with the full list.
 //
 // Needs (all produced by the normal build): target/release/{mosio,mosio-agent} and apps/studio/dist (`npm run build:studio`).
@@ -55,15 +55,27 @@ mkdirSync(stage, { recursive: true });
 // ---- the platform package: binaries + kit + Studio -------------------------------------------------------------
 const plat = join(stage, `cli-${PLATFORM}`);
 mkdirSync(join(plat, "bin"), { recursive: true });
+// a Mac package built on Linux (scripts/macos-cross-build.sh)
+const crossMac = OS === "darwin" && process.platform !== "darwin";
+// stripping invalidates the linker's ad-hoc signature, and Apple silicon kills an unsigned binary: sign it again
+// (ad hoc, no identity; docs/design/macos.md) and check it
+const signMac = (file, id) => {
+  if (crossMac) {
+    execFileSync("rcodesign", ["sign", "--binary-identifier", id, file], { stdio: ["ignore", "ignore", "inherit"] });
+    execFileSync("python3", ["-I", join(repo, "packaging/macos-cross/verify-adhoc.py"), file], { stdio: "inherit" });
+  } else {
+    execFileSync("codesign", ["--force", "--sign", "-", file], { stdio: "inherit" });
+    execFileSync("codesign", ["--verify", "--strict", file], { stdio: "inherit" });
+  }
+};
 for (const name of BINS) {
   const b = `${name}${EXE}`;
   cpSync(join(binDir, b), join(plat, "bin", b));
   if (OS !== "win32") chmodSync(join(plat, "bin", b), 0o755);
   // MSVC release binaries keep their debug info in a separate .pdb; Apple's strip has no --strip-unneeded (-x keeps
   // the global symbols a Mach-O needs)
-  // a Mac package built on Linux (scripts/macos-cross-build.sh) strips with llvm-strip, which reads Mach-O, and signs
-  // with rcodesign; neither may be missing there, since Apple silicon kills an unsigned binary
-  const crossMac = OS === "darwin" && process.platform !== "darwin";
+  // a Mac package built on Linux strips with llvm-strip, which reads Mach-O, and signs with rcodesign; neither may be
+  // missing there, since Apple silicon kills an unsigned binary
   if (OS !== "win32" && !flag("no-strip")) {
     const strip = crossMac ? process.env.LLVM_STRIP || "llvm-strip" : "strip";
     const r = spawnSync(strip, OS === "darwin" ? ["-x", join(plat, "bin", b)] : ["--strip-unneeded", join(plat, "bin", b)], { stdio: "inherit" });
@@ -71,30 +83,30 @@ for (const name of BINS) {
     if (r.error) console.error(`strip not available (${r.error.code}); shipping ${b} unstripped`);
     if (crossMac && r.status) throw new Error(`${strip} ${b} failed`);
   }
-  if (crossMac) {
-    execFileSync("rcodesign", ["sign", "--binary-identifier", name, join(plat, "bin", b)], { stdio: ["ignore", "ignore", "inherit"] });
-    execFileSync("python3", ["-I", join(repo, "packaging/macos-cross/verify-adhoc.py"), join(plat, "bin", b)], { stdio: "inherit" });
-  } else if (OS === "darwin") {
-    // stripping invalidates the linker's ad-hoc signature, and Apple silicon kills an unsigned binary: sign it again
-    // (ad hoc, no identity; docs/design/macos.md) and check it
-    execFileSync("codesign", ["--force", "--sign", "-", join(plat, "bin", b)], { stdio: "inherit" });
-    execFileSync("codesign", ["--verify", "--strict", join(plat, "bin", b)], { stdio: "inherit" });
-  }
+  if (OS === "darwin") signMac(join(plat, "bin", b), name);
 }
 
 // mosio looks for mnext beside its own executable, and mnext for gl/ beside its own
 const mnextDir = arg("mnext-dir");
 if (mnextDir) {
-  if (PLATFORM !== "linux-x64") throw new Error("--mnext-dir is for linux-x64 only");
+  if (crossMac) throw new Error("--mnext-dir: a Mac package with mnext is built on a Mac");
   const dir = resolve(repo, mnextDir);
-  for (const f of ["mnext", "gl/libEGL.so", "gl/libGLESv2.so"]) need(join(dir, f), "the mnext job of .github/workflows/npm-package.yml");
-  cpSync(join(dir, "mnext"), join(plat, "bin", "mnext"));
+  const mnext = `mnext${EXE}`;
+  const libs = ["libEGL", "libGLESv2"].map((l) => `${l}.${{ linux: "so", darwin: "dylib", win32: "dll" }[OS]}`);
+  for (const f of [mnext, ...libs.map((l) => `gl/${l}`)]) need(join(dir, f), "the mnext jobs of .github/workflows/npm-package.yml");
+  cpSync(join(dir, mnext), join(plat, "bin", mnext));
   cpSync(join(dir, "gl"), join(plat, "bin", "gl"), { recursive: true });
   // the licence texts of what is linked into mnext (THIRD_PARTY_NOTICES.md)
   cpSync(join(repo, "packaging", "mnext-licenses"), join(plat, "bin", "mnext-licenses"), { recursive: true });
   cpSync(join(repo, "experiments/mnext/engine-data/hyb/LICENSE.txt"), join(plat, "bin", "mnext-licenses", "HYPHENATION.txt"));
-  chmodSync(join(plat, "bin", "mnext"), 0o755); // an Actions artifact does not keep the executable bit
-  if (!flag("no-strip")) execFileSync("strip", ["--strip-unneeded", join(plat, "bin", "mnext")], { stdio: "inherit" });
+  if (OS !== "win32") {
+    chmodSync(join(plat, "bin", mnext), 0o755); // an Actions artifact does not keep the executable bit
+    if (!flag("no-strip")) execFileSync("strip", [OS === "darwin" ? "-x" : "--strip-unneeded", join(plat, "bin", mnext)], { stdio: "inherit" });
+  }
+  if (OS === "darwin") {
+    signMac(join(plat, "bin", mnext), "mnext");
+    for (const l of libs) signMac(join(plat, "bin", "gl", l), l);
+  }
 }
 
 const skip = (src) => {
