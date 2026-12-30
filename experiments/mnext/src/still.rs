@@ -305,6 +305,8 @@ pub fn draw(renderer: &mut SkiaImageRenderer, plan: &Plan, new: &[C], tolerance:
                 if same < open.len() { p.replay_bounded(&scene(vec![C::PopLayer; open.len() - same])); }
                 if same < it.clips.len() { p.replay_bounded(&scene(it.clips[same..].iter().map(|&i| new[i].clone()).collect())); }
                 open = &it.clips;
+                // (the box itself is another item)
+                p.cover_next(new, it.at.start);
                 match how {
                     How::Clipped => p.replay_clipped(&scene(new[it.at.clone()].to_vec()), Some((r.x0 as i32, r.x1 as i32)), r.y0 as i32, r.y1 as i32),
                     How::Rows => p.replay_clipped(&scene(new[it.at.clone()].to_vec()), None, r.y0 as i32, r.y1 as i32),
