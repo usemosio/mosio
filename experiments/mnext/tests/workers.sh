@@ -2,8 +2,10 @@
 # tests/workers.sh <lib> [<project>...]
 # The same frames whatever the number of workers: pages of this suite, and the projects named after the library
 # directory, are rendered with 1, 3 and 4 workers, without loss, and the frames of each video are compared by their
-# hashes. Then a longer page is timed with 1 and 3 workers, at the quality videos are made with. A crash, another
-# frame, another number of workers than asked for or a file left behind fails the run.
+# hashes. The same with `--workers auto --max-workers 3`, which is what `mosio render` asks for on four cores: once
+# with the video shared in any case, and three times left to itself, timed against one worker. Then longer pages are
+# timed, at the quality videos are made with. A crash, another frame, another number of workers than asked for or a file
+# left behind fails the run, and so does an automatic count that is slower than one worker by more than a quarter.
 #   MNEXT=<mnext binary>  WORK=<directory for the videos>
 # FFmpeg on PATH; node reads the reports.
 cd "$(dirname "$0")/.." || exit 1
@@ -42,38 +44,69 @@ REPORT='
   const again = s.some(x => x.rendered_again) ? ", rendered again without jumps" : "";
   console.log(Math.round(r.total_ms), Math.max(...n), "workers " + n.join("+") + ", pieces " + all(x => x.pieces || 0) +
     ", drawn " + all(x => (x.workers_drawn || [x.drawn]).join("/")) + again + ", webgl " + s[0].webgl +
+    ", cpu " + Math.round(s.reduce((t, x) => t + (x.cpu_ms || 0), 0)) + " on " + s[0].cores + " cores" +
+    s.map(x => x.auto ? ", auto " + JSON.stringify(x.auto, (k, v) => typeof v === "number" ? Math.round(v * 10) / 10 : v) : "").join("") +
     ["preroll", "script", "resolve", "paint", "encode"].map(k => ", " + k + " " + Math.round(s.reduce((t, x) => t + (x[k + "_ms"] || 0), 0))).join(""));
 '
 # renders into $WORK/out/<name>/o.mp4; sets `ms` and `how` from the report
 render() { # <project> <name> <workers> <output>
   local out=$WORK/out/$2 left
   rm -rf "$out"; mkdir -p "$out"
-  "$MNEXT" project "$1" --out "$out/o.mp4" --output "$4" --workers "$3" --lib "$LIB" > "$WORK/$2.txt" 2> "$WORK/$2.err"
+  local asked="$3"
+  [ "$3" != auto ] || asked="auto --max-workers 3"
+  # (two words for auto)
+  "$MNEXT" project "$1" --out "$out/o.mp4" --output "$4" --workers $asked --lib "$LIB" > "$WORK/$2.txt" 2> "$WORK/$2.err"
   local code=$?
   if [ $code != 0 ]; then fail "$2: mnext stopped with $code"; tail -30 "$WORK/$2.err"; tail -c 2000 "$WORK/$2.txt"; return 1; fi
   left=$(ls -A "$out" | grep -vx o.mp4)
   [ -z "$left" ] || fail "$2 left files behind: $left"
   read -r ms got how < <(node -e "$REPORT" "$WORK/$2.txt" | tr -d '\r')
   # (a project gives a short scene with long transitions fewer, here three)
-  [ "$got" = "$3" ] || [ "$got" = 3 -a "$1" = "$WORK/pages/four-scenes" ] || fail "$2 was drawn by $got workers, not $3"
+  [ "$3" = auto ] || [ "$got" = "$3" ] || [ "$got" = 3 -a "$1" = "$WORK/pages/four-scenes" ] || fail "$2 was drawn by $got workers, not $3"
 }
 hashes() { ffmpeg -v error -nostdin -i "$WORK/out/$1/o.mp4" -f framemd5 - | tr -d '\r' | grep -v '^#' | awk '{print $NF}' > "$WORK/$1.md5"; }
+# compares the frames of a render with those of one worker
+compare() { # <project> <name> <name of the render> <what it is>
+  hashes "$3"
+  cmp -s "$WORK/$2-1.md5" "$WORK/$3.md5" && return
+  local other
+  other=$(paste "$WORK/$2-1.md5" "$WORK/$3.md5" | awk '$1 != $2 {n++; if (n <= 12) l = l " " NR - 1} END {print n " frames, the first:" l}')
+  fail "$2: $4 and 1 worker differ in $other ($how)"
+  ffmpeg -v error -nostdin -i "$WORK/out/$3/o.mp4" -i "$WORK/out/$2-1/o.mp4" -lavfi "psnr=stats_file=-" -f null - | tr -d '\r' | awk '!/psnr_avg:inf/' | head -12
+  # is it the workers, or is the page never the same twice?
+  render "$1" "$2-1b" 1 ref && hashes "$2-1b" && { cmp -s "$WORK/$2-1.md5" "$WORK/$2-1b.md5" && say "  - 1 worker again: identical" || say "  - 1 worker again: differs too"; }
+  return 1
+}
+median() { printf '%s\n' "$@" | sort -n | sed -n "$((($# + 1) / 2))p"; }
+table=$WORK/table.txt
 same() { # <project> <name>
-  local base=$2-1 n other
+  local base=$2-1 n one=() auto=() a b
   render "$1" "$base" 1 ref || return
   hashes "$base"
   [ -s "$WORK/$base.md5" ] || { fail "$2: no frames"; return; }
   say "- $2: $(wc -l < "$WORK/$base.md5" | tr -d ' ') frames; 1 worker $ms ms ($how)"
   for n in 3 4; do
-    render "$1" "$2-$n" $n ref || continue
-    hashes "$2-$n"
-    if cmp -s "$WORK/$base.md5" "$WORK/$2-$n.md5"; then say "  - $n workers: identical, $ms ms ($how)"; continue; fi
-    other=$(paste "$WORK/$base.md5" "$WORK/$2-$n.md5" | awk '$1 != $2 {n++; if (n <= 12) l = l " " NR - 1} END {print n " frames, the first:" l}')
-    fail "$2: $n workers and 1 differ in $other ($how)"
-    ffmpeg -v error -nostdin -i "$WORK/out/$2-$n/o.mp4" -i "$WORK/out/$base/o.mp4" -lavfi "psnr=stats_file=-" -f null - | tr -d '\r' | awk '!/psnr_avg:inf/' | head -12
-    # is it the workers, or is the page never the same twice?
-    render "$1" "$2-1b" 1 ref && hashes "$2-1b" && { cmp -s "$WORK/$base.md5" "$WORK/$2-1b.md5" && say "  - 1 worker again: identical" || say "  - 1 worker again: differs too"; }
+    render "$1" "$2-$n" $n ref && compare "$1" "$2" "$2-$n" "$n workers" && say "  - $n workers: identical, $ms ms ($how)"
   done
+  export MNEXT_AUTO=always
+  render "$1" "$2-shared" auto ref && compare "$1" "$2" "$2-shared" "auto, always shared," && say "  - auto, always shared: identical, $ms ms ($how)"
+  unset MNEXT_AUTO
+  # in turns, so that a slow moment of the machine meets both
+  for n in 1 2 3; do
+    render "$1" "$2-one" 1 ref || return
+    one+=("$ms")
+    render "$1" "$2-auto" auto ref || return
+    auto+=("$ms")
+    compare "$1" "$2" "$2-auto" "auto" || return
+  done
+  say "  - auto: identical ($how)"
+  versus "$2" "${one[*]}" "${auto[*]}"
+}
+versus() { # <name> <times of one worker> <times of auto>
+  local a b
+  a=$(median $2) b=$(median $3)
+  printf '| %s | %s | %s | %+d%% | %s; %s |\n' "$1" "$a" "$b" $(((b - a) * 100 / a)) "$2" "$3" >> "$table"
+  [ $((b * 100)) -le $((a * 125)) ] || fail "$1: auto takes $b ms, one worker $a ms"
 }
 
 project w_anim/s01_timeline timeline
@@ -110,8 +143,23 @@ tl.fromTo(c,{x:-60,y:-20,rotation:-8},{x:60,y:20,rotation:8,duration:1.5+i%5*.3,
 window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>
 H
 for name in cards canvas-long; do
-  for n in 1 3 4 1 3; do
-    render "$WORK/pages/$name" "time-$name-$n" $n default && say "- time, $name: $n worker(s) $ms ms ($how)"
+  one=() auto=()
+  for n in 1 3 auto 1 3 auto 1 auto; do
+    render "$WORK/pages/$name" "time-$name-$n" $n default || continue
+    say "- time, $name: $n $ms ms ($how)"
+    [ $n != 1 ] || one+=("$ms")
+    [ $n != auto ] || auto+=("$ms")
   done
+  versus "$name (as videos are made)" "${one[*]}" "${auto[*]}"
 done
+
+# what the machine itself gives: the same sum in 1 to 4 processes at once
+sum='let x = 0; const t = Date.now(); for (let i = 0; i < 1.5e9; i++) x = (x * 31 + i) | 0; console.log(Date.now() - t)'
+for n in 1 2 3 4; do
+  say "- the machine: $n process(es) with a sum of their own, ms each: $(for i in $(seq $n); do node -e "$sum" & done | tr -d '\r' | tr '\n' ' ')"
+done
+say ""
+say "| Page | 1 worker, median ms | auto, median ms | | all |"
+say "|---|---|---|---|---|"
+while IFS= read -r line; do say "$line"; done < "$table"
 exit $failed
