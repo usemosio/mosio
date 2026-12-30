@@ -4,7 +4,7 @@
    python3 tools/report.py            the report, and the film's figures from the first machine in results.json
    python3 tools/report.py MACHINE    the film's figures from another machine
 """
-import json, os, statistics, sys
+import json, os, re, statistics, sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ALL = json.load(open(os.path.join(HERE, "results.json")))["machines"]
@@ -101,8 +101,10 @@ def rest(key, d, seg_text):
       "1. Parts that the page loads from separate files (`data-composition-src`) stay empty. Mosio's own import guide lists this as a step to do by hand.",
       "2. Every timeline is moved by the start of its scene, also those that already count from there. The captions came 1.5 s early.", "",
       "`tools/example.mjs` repairs both: it puts the three separate files into their places and moves only the timeline that needs it. With these changes by hand:", "")
+    old = re.search(r"GSAP ([\d.]+)", open(os.path.join(HERE, "projects/example/hyperframes/assets/js/gsap.min.js")).read(400)).group(1)
     table(HEAD, pair_rows(ex))
     w(versus(ex["mosio"], ex["hyperframes"]) + f" SSIM {si['example']['mean']:.4f}, lowest frame {si['example']['min']:.4f}. "
+      f"The two sides do not run the same GSAP: before it renders, Mosio replaces the project's own copy ({old}) by the version it ships ({d['versions']['gsap']}) and writes that into the project files, so `git` shows them as changed after a run. Hyperframes keeps {old}. "
       "One fault is left, and it is in Mosio's own engine: for a few frames a ring in an SVG that grows around its own centre is drawn in the wrong place. Mosio with Chromium draws it where Hyperframes does.", "",
       "Of nine projects of the registry that were tried, five were converted without an error message. Four stopped with `E_IMPORT`, because they hold a placeholder (`__VIDEO_DURATION__`) in place of a length: play-mode, swiss-grid, vignelli and warm-grain.", "")
 
