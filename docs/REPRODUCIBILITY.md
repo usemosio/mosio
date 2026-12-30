@@ -38,6 +38,20 @@ software environments, and nothing here claims that.
   path must be measured before they are claimed equal. GPU raster is expected to differ and would get its own
   fingerprint.
 
+### Videos drawn by mnext
+- mnext (`mosio render`'s default engine where it is installed) draws the same frames on every Linux machine only when
+  it draws on the processor. WebGL is the exception: by default (`--gl auto`) it is drawn on the graphics card where a
+  Linux machine has one that works, and there Skia draws the rest of such a page too. Two cards, or two drivers of one
+  card, can give slightly different pixels, as a card and the processor do. A shader that makes noise of the last digits
+  of a sine (`fract(sin(x) * 43758.5453)`) gives another pattern altogether, in any browser too. Pages without WebGL are never drawn on the
+  card.
+- `mosio render --gl cpu`, or `MNEXT_GL_DEVICE=cpu`, keeps WebGL on the processor (SwiftShader). Use it where the
+  frames of one machine are compared with those of another. What is open above about processors of different
+  generations is open here too.
+- The result says which it was: `execution.stats.webgl` is `gpu` or `swiftshader`, and `webgl_renderer` names the card and
+  its driver.
+- macOS (Metal) and Windows (Direct3D 11) draw WebGL on the card, and nothing is claimed across machines there.
+
 ## Level 3: encoded bitstreams
 - Segments are encoded with explicit argv, `+bitexact`, a fixed thread count and closed GOPs, then concatenated by
   stream copy.

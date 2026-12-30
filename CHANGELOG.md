@@ -11,6 +11,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ### Changed
 
+- **mnext draws WebGL on the graphics card by itself on Linux** when the machine has one that works; `mosio render --gl cpu`
+  keeps to the processor, for the same frames on every machine.
 - **mnext renders with several workers on Windows too**; before, it always used one there. On Windows and macOS, and for
   WebGL on Linux, `mosio render` without `--workers` starts others only when the first frames show that it pays: a short
   video is drawn by one. `--workers N` is N, as before.

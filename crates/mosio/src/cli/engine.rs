@@ -26,6 +26,30 @@ pub(crate) enum Engine {
     Auto,
 }
 
+/// What mnext draws WebGL with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+pub(crate) enum Gl {
+    /// the graphics card where there is one that works, else the processor
+    Auto,
+    /// the processor
+    Cpu,
+}
+
+#[derive(clap::Args, Clone, Copy, Debug)]
+pub(crate) struct EngineArgs {
+    /// what draws the frames. auto (the default: mnext when its program is installed and takes the video, else
+    /// Chromium), mnext (the renderer without a browser: $MOSIO_MNEXT, else `mnext` next to mosio; stops with the
+    /// reasons when it would not draw the video as Chromium does) or chromium. $MOSIO_ENGINE sets the default. mnext
+    /// runs page scripts without the browser's sandbox: where a sandbox is required, Chromium renders
+    #[arg(long, value_enum, conflicts_with_all = ["cloud", "hub"], hide_possible_values = true)]
+    pub(crate) engine: Option<Engine>,
+    /// what mnext draws WebGL with. auto (the default): the graphics card where there is one that works, else the
+    /// processor. cpu: the processor, for the same frames on every Linux machine. $MNEXT_GL_DEVICE sets the default.
+    /// Chromium goes by the project's `renderer` instead
+    #[arg(long, value_enum, conflicts_with_all = ["cloud", "hub"], hide_possible_values = true)]
+    pub(crate) gl: Option<Gl>,
+}
+
 /// `--engine`, else `$MOSIO_ENGINE`; `None` when neither names one: `auto`, and without the mnext program the result
 /// says nothing about the engine.
 fn requested(flag: Option<Engine>, env: Option<&str>) -> Result<Option<Engine>> {
@@ -192,6 +216,7 @@ pub(super) struct Job<'a> {
     pub(super) out: &'a Path,
     pub(super) preset: &'a encode::OutputPreset,
     pub(super) workers: Option<usize>,
+    pub(super) gl: Option<Gl>,
     /// the files of the revision this render reports; None without one (`--no-cache`)
     pub(super) base: Option<&'a BTreeMap<String, String>>,
 }
@@ -244,6 +269,14 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     }
     if let Some(gl) = std::env::var_os("MNEXT_GL") {
         cmd.env("MNEXT_GL", gl);
+    }
+    let device = match j.gl {
+        Some(Gl::Auto) => Some("auto".into()),
+        Some(Gl::Cpu) => Some("cpu".into()),
+        None => std::env::var_os("MNEXT_GL_DEVICE"),
+    };
+    if let Some(d) = device {
+        cmd.env("MNEXT_GL_DEVICE", d);
     }
     // as long as Chromium's frame barrier would allow for every frame: only a page that never ends gets there
     let limit = Duration::from_millis(DEFAULT_TIMEOUT_MS.saturating_mul(total.max(4)));
