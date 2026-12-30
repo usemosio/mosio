@@ -173,8 +173,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=mnext-angle-${{ matrix.name }}&per_page=50" --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last | .workflow_run.id // empty')
+          # only what a run of this repository on main made: a fork's pull request can upload an artifact of the same name
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=mnext-angle-${{ matrix.name }}&per_page=50" --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_repository_id == .workflow_run.repository_id and .workflow_run.head_branch == "main")] | sort_by(.created_at) | last | .workflow_run.id // empty')
           echo "run $run"
+          # without one, libraries a cached target folder kept from an older run would stand in for it
+          [ -n "$run" ] || { echo "::error::no mnext-angle-${{ matrix.name }} artifact from main: run mnext-angle first"; exit 1; }
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
