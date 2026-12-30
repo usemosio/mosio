@@ -3,6 +3,10 @@
 //!   mnext <scene.html> --project <dir> --lib <dir> --size WxH --fps N --frames N [--font f]... [--out f.mp4] [--crf N]
 mod canvas2d;
 mod check;
+#[cfg(not(any(target_os = "macos", windows)))]
+mod fonts;
+#[cfg(any(target_os = "macos", windows))]
+#[path = "fonts_system.rs"]
 mod fonts;
 mod guard;
 mod media;
@@ -817,6 +821,7 @@ struct Pieces { next: &'static AtomicU64, bad: &'static AtomicU64, seams: &'stat
 static PIECES: std::sync::OnceLock<Pieces> = std::sync::OnceLock::new();
 impl Pieces {
     /// In memory that a forked process shares with this one or, with a file, any process that opens it.
+    #[cfg(unix)]
     fn shared(frames: u32, file: Option<&std::path::Path>) -> Pieces {
         use std::os::fd::AsRawFd;
         let n = 2 + 2 * frames as usize;
@@ -828,6 +833,13 @@ impl Pieces {
             assert!(p != libc::MAP_FAILED);
             std::slice::from_raw_parts(p as *const AtomicU64, n)
         };
+        Pieces { next: &all[0], bad: &all[1], seams: &all[2..] }
+    }
+    /// Windows: this process's own memory, which is enough for its one worker (see `workers` in `main`).
+    #[cfg(windows)]
+    fn shared(frames: u32, file: Option<&std::path::Path>) -> Pieces {
+        assert!(file.is_none(), "MNEXT_PIECES: processes do not share memory on Windows yet");
+        let all: &'static [AtomicU64] = Box::leak((0..2 + 2 * frames as usize).map(|_| AtomicU64::new(0)).collect::<Box<[_]>>());
         Pieces { next: &all[0], bad: &all[1], seams: &all[2..] }
     }
     fn take(&self, len: u32, frames: u32) -> Option<(u32, u32, u32)> {
@@ -905,7 +917,12 @@ fn system_fonts(ctx: &mut FontContext, html: &str) -> Vec<(String, Vec<u8>)> {
         ctx.collection.register_fonts(bytes.into(), Some(FontInfoOverride { family_name: Some(blitz_dom::util::MONOSPACE_ITSELF), ..Default::default() }));
     }
     // Emoji: clusters shown as emoji take this font first (see vendor/parley); fontconfig's own list follows it.
-    if let Some((_, bytes)) = fc("emoji") {
+    #[cfg(not(target_os = "macos"))]
+    let emoji = fc("emoji");
+    // (macOS: that file is near 200 MB, so only for a page that writes or spells out a character that could be one)
+    #[cfg(target_os = "macos")]
+    let emoji = if html.contains("&#") || html.contains("\\u") || html.chars().any(|c| c as u32 >= 0x2030) { fc("emoji") } else { None };
+    if let Some((_, bytes)) = emoji {
         out.push(("*".into(), bytes.clone()));
         let ids: Vec<_> = ctx.collection.register_fonts(bytes.into(), Some(FontInfoOverride { family_name: Some("mnext emoji"), ..Default::default() })).into_iter().map(|f| f.0).collect();
         ctx.collection.set_generic_families(GenericFamily::Emoji, ids.into_iter());
@@ -1112,6 +1129,19 @@ pub fn light_x264(speed: &str) -> Vec<String> {
 fn main() {
     // Skia picks its code for newer processors (AVX2, AVX-512) only when told to; without this it draws with SSE2.
     skia_safe::graphics::init();
+    // Windows gives the main thread 1 MB of stack, an eighth of what Linux and macOS give. V8 and the layout of
+    // deeply nested pages need more, so all of it runs on a thread that has it.
+    #[cfg(windows)]
+    if std::thread::current().name() != Some("mnext") {
+        // ffprobe is looked for beside the ffmpeg that FFMPEG names, by a name without `.exe`
+        if let (Ok(f), Err(_)) = (std::env::var("FFMPEG"), std::env::var("FFPROBE")) {
+            // SAFETY: no other thread is there yet
+            if let Some(dir) = f.strip_suffix("ffmpeg.exe") { unsafe { std::env::set_var("FFPROBE", format!("{dir}ffprobe.exe")) }; }
+        }
+        let run = std::thread::Builder::new().name("mnext".into()).stack_size(64 << 20).spawn(main).unwrap();
+        // a panic has been printed by its thread; the exit code is the one it gives on the other systems
+        std::process::exit(if run.join().is_ok() { 0 } else { 101 });
+    }
     let args: Vec<String> = std::env::args().collect();
     // `mnext project <dir> ...`: a whole Mosio project (src/project.rs)
     if args.get(1).map(String::as_str) == Some("project") { project::run(&args[2..]); }
@@ -1229,6 +1259,14 @@ fn main() {
         Some(v) => v.parse().unwrap(),
         None => 1,
     }.min(frames).max(1);
+    // Windows cannot copy a process that has the page open (there is no fork), which is how several workers start
+    // below. Several workers there need a model that spawns processes, each opening the page itself and sharing its
+    // progress through a named file mapping. That is not there yet: one worker, in this process, draws every frame.
+    #[cfg(windows)]
+    let workers = {
+        if workers > 1 && opt("--workers").as_deref() != Some("auto") { eprintln!("mnext: several workers are not available on Windows yet; rendering with one"); }
+        1u32
+    };
     // --encoder x264 (default) | nvenc | auto: the card's H.264 encoder where FFmpeg has it and it starts. It takes
     // about a second to start and was no quicker than x264 at 720p, so nothing turns it on by itself.
     // Asked once; the workers are told through the environment.
@@ -1236,12 +1274,13 @@ fn main() {
         let ffmpeg = std::env::var("FFMPEG").unwrap_or("ffmpeg".into());
         let want = opt("--encoder").unwrap_or("x264".into());
         let works = || Command::new(&ffmpeg).args(["-v", "error", "-f", "lavfi", "-i", "color=black:s=256x256:r=30", "-frames:v", "2", "-c:v", "h264_nvenc", "-f", "null", "-"]).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
-        let enc = match want.as_str() { "x264" => "x264", "nvenc" => "nvenc", "auto" => if std::path::Path::new("/dev/nvidiactl").exists() && works() { "nvenc" } else { "x264" }, e => panic!("--encoder {e}: x264, nvenc or auto") };
+        let enc = match want.as_str() { "x264" => "x264", "nvenc" => "nvenc", "auto" => if (cfg!(windows) || std::path::Path::new("/dev/nvidiactl").exists()) && works() { "nvenc" } else { "x264" }, e => panic!("--encoder {e}: x264, nvenc or auto") };
         unsafe { std::env::set_var("MNEXT_ENC", enc) };
     }
     // Before any frame is drawn or encoded: the page at a few moments, and whether it can be rendered at all.
     // --check stops there and only reports.
-    if opt("--range").is_none() {
+    // (macOS: a worker does it too, so that its page has been through the same frames as with one worker)
+    if opt("--range").is_none() || cfg!(target_os = "macos") {
         let at: Vec<u32> = if flag("--check") { let mut v: Vec<u32> = (0..=8).map(|i| (frames - 1) * i / 8).collect(); v.dedup(); v } else { vec![0] };
         for f in at {
             let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
@@ -1264,7 +1303,11 @@ fn main() {
         // a worker of another mnext that shares the video out in pieces (a page with WebGL, which each opens itself)
         let (len, file) = p.split_once(':').unwrap();
         let (len, out) = (len.parse().unwrap(), out.clone().unwrap());
-        let all = PIECES.get_or_init(|| Pieces::shared(frames, Some(file.as_ref())));
+        let all = PIECES.get_or_init(|| {
+            let all = Pieces::shared(frames, Some(file.as_ref()));
+            // (as below: a page without WebGL takes pieces with no look at where they meet)
+            if cfg!(target_os = "macos") && st().driver.is_none() && st().gpu.is_none() { Pieces { seams: &[], ..all } } else { all }
+        });
         stats = frames_range(scope, &mut || all.take(len, frames).map(|(i, lo, hi)| (lo, hi, Some(format!("{out}.seg{i}.mp4")))), w, h, fps, &enc_args);
     } else if workers == 1 {
         let (lo, hi) = opt("--range").map(|r| { let (a, b) = r.split_once(':').unwrap(); (a.parse().unwrap(), b.parse().unwrap()) }).unwrap_or((0, frames));
@@ -1273,6 +1316,8 @@ fn main() {
     } else {
         // One opened page, one copy of the process per core. V8 marks its memory MADV_DONTFORK, so a child would not
         // have the heap: turn that off for every mapping first.
+        // (MADV_DONTFORK is Linux's alone)
+        #[cfg(target_os = "linux")]
         for l in std::fs::read_to_string("/proc/self/maps").unwrap().lines() {
             let (x, y) = l.split(' ').next().unwrap().split_once('-').unwrap();
             let (x, y) = (usize::from_str_radix(x, 16).unwrap(), usize::from_str_radix(y, 16).unwrap());
@@ -1280,10 +1325,14 @@ fn main() {
         }
         let out = out.clone().expect("--workers needs --out");
         let seg = |k: u32| format!("{out}.seg{k}.mp4");
+        #[cfg(unix)]
         let mut pids = vec![];
         let mut children = vec![];
         // ANGLE has threads of its own, which a copy of the process would not have: with WebGL every worker opens the page itself.
-        let fork = st().driver.is_none() && st().gpu.is_none();
+        let no_gl = st().driver.is_none() && st().gpu.is_none();
+        // macOS: its frameworks do not work in a copy of a process (CoreText's list of fonts crashes there), so every
+        // worker opens the page itself there too.
+        let fork = no_gl && !cfg!(any(target_os = "macos", windows));
         // The frames a page really draws often sit together (a still page after its entrance draws none), so a
         // worker with an equal share of the frames had nearly all the drawing. Workers take pieces instead, the next
         // one when done, each no longer than the encoder's key frame interval. A page with CSS animations or
@@ -1295,7 +1344,7 @@ fn main() {
         // Where it is not, all of it is done again without jumps.
         let timed = TIMED.load(std::sync::atomic::Ordering::Relaxed) || HISTORY.load(std::sync::atomic::Ordering::Relaxed) || blitz_dom::util::has_animations();
         let canvas = !st().canvases.is_empty() || !st().canvas_nodes.is_empty();
-        let pieces = !timed && !straight() && if fork { !canvas } else { !gpu && st().gpu.is_none() };
+        let pieces = !timed && !straight() && if no_gl { !canvas } else { !gpu && st().gpu.is_none() };
         // (MNEXT_PIECE: another length, to try a page with many pieces)
         let len = std::env::var("MNEXT_PIECE").ok().and_then(|v| v.parse().ok()).unwrap_or(2 * fps).min(frames.div_ceil(workers)).max(1);
         let ranges: Vec<(u32, u32)> = if pieces {
@@ -1318,7 +1367,9 @@ fn main() {
                 children.push((k, Command::new(std::env::current_exe().unwrap()).args(a).args(["--range", &format!("{lo}:{hi}"), "--out", &if pieces { out.clone() } else { seg(k) }]).envs(pieces.then(|| ("MNEXT_PIECES", format!("{len}:{table}")))).stdout(Stdio::piped()).spawn().unwrap()));
                 continue;
             }
+            #[cfg(unix)]
             let pid = unsafe { libc::fork() };
+            #[cfg(unix)]
             if pid == 0 {
                 let mut own = Some((k, lo, hi));
                 let mut next = || (if pieces { all.take(len, frames) } else { own.take() }).map(|(i, lo, hi)| (lo, hi, Some(seg(i))));
@@ -1326,10 +1377,12 @@ fn main() {
                 std::fs::write(format!("{}.json", seg(k)), r.to_string()).unwrap();
                 unsafe { libc::_exit(0) };
             }
+            #[cfg(unix)]
             pids.push(pid);
         }
         let mut failed = 0;
         for (k, c) in children { let o = c.wait_with_output().unwrap(); if !o.status.success() { failed += 1; } std::fs::write(format!("{}.json", seg(k)), o.stdout).unwrap(); }
+        #[cfg(unix)]
         for pid in pids { let mut st = 0; unsafe { libc::waitpid(pid, &mut st, 0) }; if st != 0 { failed += 1; } }
         let _ = std::fs::remove_file(&table);
         if all.bad.load(SeqCst) != 0 {

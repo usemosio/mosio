@@ -7,6 +7,14 @@ use std::ffi::{c_char, c_void, CStr, CString};
 pub enum Arg { Num(f64), Str(String), Bytes(*mut u8, usize), Null }
 pub enum Ret { None, Num(f64), Str(String) }
 
+/// How the system ends the name of a shared library.
+#[cfg(not(any(target_os = "macos", windows)))]
+macro_rules! dll { () => { ".so" } }
+#[cfg(target_os = "macos")]
+macro_rules! dll { () => { ".dylib" } }
+#[cfg(windows)]
+macro_rules! dll { () => { ".dll" } }
+
 trait FromArg { fn from(a: Option<&Arg>) -> Self; }
 fn num(a: Option<&Arg>) -> f64 { match a { Some(Arg::Num(n)) => *n, _ => 0.0 } }
 impl FromArg for u32 { fn from(a: Option<&Arg>) -> Self { num(a) as i64 as u32 } }
@@ -22,7 +30,7 @@ macro_rules! gl_fns {
         struct Fns { $( $name: unsafe extern "C" fn($($t),*) $(-> $r)?, )* }
         impl Fns {
             // SAFETY: the names are GLES entry points with these C signatures
-            unsafe fn load(lib: &Library) -> Result<Self, String> { unsafe { Ok(Fns { $( $name: *lib.get(concat!("gl", stringify!($name), "\0").as_bytes()).map_err(|_| concat!("libGLESv2.so has no gl", stringify!($name), " (a Chrome download has only stubs of ANGLE; a full ANGLE build is needed)"))?, )* }) } }
+            unsafe fn load(lib: &Library) -> Result<Self, String> { unsafe { Ok(Fns { $( $name: *lib.get(concat!("gl", stringify!($name), "\0").as_bytes()).map_err(|_| concat!("libGLESv2", dll!(), " has no gl", stringify!($name), " (a Chrome download has only stubs of ANGLE; a full ANGLE build is needed)"))?, )* }) } }
         }
     };
 }
@@ -75,7 +83,7 @@ macro_rules! egl_fns {
         struct Egl { $( $name: unsafe extern "C" fn($($t),*) -> $r, )* }
         impl Egl {
             // SAFETY: the names are EGL entry points with these C signatures
-            unsafe fn load(lib: &Library) -> Result<Self, String> { unsafe { Ok(Egl { $( $name: *lib.get(concat!("egl", stringify!($name), "\0").as_bytes()).map_err(|_| concat!("libEGL.so has no egl", stringify!($name), " (a Chrome download has only stubs of ANGLE; a full ANGLE build is needed)"))?, )* }) } }
+            unsafe fn load(lib: &Library) -> Result<Self, String> { unsafe { Ok(Egl { $( $name: *lib.get(concat!("egl", stringify!($name), "\0").as_bytes()).map_err(|_| concat!("libEGL", dll!(), " has no egl", stringify!($name), " (a Chrome download has only stubs of ANGLE; a full ANGLE build is needed)"))?, )* }) } }
         }
     };
 }
@@ -97,8 +105,14 @@ impl Driver {
         // MNEXT_ICD: the description of another Vulkan driver that draws on the processor (Mesa's lavapipe), used in
         // place of SwiftShader when it is there and starts
         let mut icd = std::env::var_os("MNEXT_ICD").filter(|f| std::path::Path::new(f).is_file());
+        // What the system says of a missing library is long and no help, so it is said here. The page is refused with
+        // this line: webgl.js reports it, and the checker stops the render.
+        #[cfg(any(target_os = "macos", windows))]
+        for f in [concat!("libEGL", dll!()), concat!("libGLESv2", dll!())] {
+            if !dir.join(f).is_file() { return Err(format!("no {f} in {} (WebGL is drawn with ANGLE's libraries; MNEXT_GL or --gl names their folder)", dir.display())); }
+        }
         // SAFETY: ANGLE's libraries from an ANGLE build; loading them runs their initializers
-        let (le, lg) = unsafe { (Library::new(dir.join("libEGL.so")).map_err(|e| e.to_string())?, Library::new(dir.join("libGLESv2.so")).map_err(|e| e.to_string())?) };
+        let (le, lg) = unsafe { (Library::new(dir.join(concat!("libEGL", dll!()))).map_err(|e| e.to_string())?, Library::new(dir.join(concat!("libGLESv2", dll!()))).map_err(|e| e.to_string())?) };
         // SAFETY: see the load functions
         let (egl, f) = unsafe { (Egl::load(&le)?, Fns::load(&lg)?) };
         let dpy = loop {
@@ -122,6 +136,10 @@ impl Driver {
 /// A context of its own for Skia to draw the page with: plain GLES 3, not a WebGL one.
 pub struct SkiaGl { pub ctx: skia_safe::gpu::DirectContext, egl: H, surf: H }
 impl Driver {
+    /// macOS: the Skia that is linked there draws on the card through Metal only, not through ANGLE.
+    #[cfg(target_os = "macos")]
+    pub fn skia(&mut self) -> Result<SkiaGl, String> { Err("Skia does not draw through ANGLE on macOS".into()) }
+    #[cfg(not(target_os = "macos"))]
     pub fn skia(&mut self) -> Result<SkiaGl, String> {
         let want = [0x3033, 0x0001, 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8, 0x3040, 0x0040, 0x3038];
         let (mut cfg, mut n): (H, i32) = (std::ptr::null_mut(), 0);

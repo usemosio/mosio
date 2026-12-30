@@ -34,13 +34,16 @@ const FEATURES: &[(wgpu::Features, &str)] = &[(wgpu::Features::DEPTH_CLIP_CONTRO
 impl Gpu {
     /// Opens the graphics card through Vulkan: the machine's with `real`, otherwise SwiftShader from the directory of ANGLE's libraries.
     pub fn new(gl_dir: &Path, real: bool) -> Result<Gpu, String> {
+        // wgpu is built with its Vulkan backend alone, which it does not have on macOS (and panics without any)
+        #[cfg(target_os = "macos")]
+        if true { return Err("WebGPU is not available on macOS yet".into()); }
         if !real {
             let icd = gl_dir.join("vk_swiftshader_icd.json");
             if !icd.exists() { return Err(format!("no vk_swiftshader_icd.json in {}", gl_dir.display())); }
             std::env::set_var("VK_ICD_FILENAMES", &icd);
             // a Vulkan loader kept beside it is used in place of the machine's, which may have none
             // SAFETY: loads a shared library by path; it stays loaded for the life of the process
-            if let Ok(l) = unsafe { libloading::Library::new(gl_dir.join("libvulkan.so.1")) } { std::mem::forget(l); }
+            if let Ok(l) = unsafe { libloading::Library::new(gl_dir.join(if cfg!(windows) { "vulkan-1.dll" } else { "libvulkan.so.1" })) } { std::mem::forget(l); }
         }
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor { backends: wgpu::Backends::VULKAN, ..wgpu::InstanceDescriptor::new_without_display_handle() });
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default())).map_err(|e| format!("no Vulkan adapter: {e}"))?;
