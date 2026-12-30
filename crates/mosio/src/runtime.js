@@ -309,6 +309,7 @@
     return { on: s >= st && s < st + du, at: (+v.getAttribute("data-media-start") || 0) + (s - st) * rate };
   }
   async function seekVideos(t) {
+    moved.clear();
     const vids = Array.from(document.querySelectorAll("video"));
     await Promise.all(vids.map(async (v) => {
       v.pause(); v.muted = true;
@@ -317,39 +318,47 @@
       if (v.readyState < 1) await new Promise((res, rej) => { v.addEventListener("loadedmetadata", res, { once: true }); v.addEventListener("error", () => rej(new Error("E_ASSET_DECODE video " + (v.currentSrc || v.src))), { once: true }); });
       const target = Math.min(clip.at + 0.5 / fps, Math.max(0, v.duration - 0.5 / fps));
       if (Math.abs(v.currentTime - target) > 1e-6 || v.readyState < 2) {
-        const p = new Promise((res) => v.addEventListener("seeked", res, { once: true }));
-        v.currentTime = target; await p;
+        await seekTo(v, target);
       }
+      sought.set(v, target);
       if (v.readyState < 2) await new Promise((res) => v.addEventListener("canplay", res, { once: true }));
     }));
   }
 
-  // Videos whose picture was on screen at the last captured frame. Chromium hands a <video>'s pictures to the display
-  // compositor only while the element is drawn, and learns that it is drawn from a composited frame: a video that just
-  // came on screen (its clip starts, it fades in, it enters the canvas) has its picture seeked and decoded but not
-  // handed over, and the next frame can show it empty (and the one after it a picture late). `_seek` reports such a
-  // frame as `settle`, and the driver composites the reveal before it captures (render/settle.rs).
-  let onScreen = new WeakSet();
-  function videoCameOnScreen() {
-    let came = false;
-    for (const v of document.querySelectorAll("video")) {
-      // what is left of the video's box inside the canvas and inside every ancestor that clips its overflow (a
-      // `clip-path` is not followed: such a video counts as drawn while its box is)
-      const r = v.getBoundingClientRect();
-      let l = Math.max(r.left, 0), t = Math.max(r.top, 0), rt = Math.min(r.right, innerWidth), bt = Math.min(r.bottom, innerHeight);
-      for (let p = v.parentElement; p && rt > l && bt > t; p = p.parentElement) {
-        const cs = getComputedStyle(p);
-        if (cs.overflowX === "visible" && cs.overflowY === "visible") continue;
-        const q = p.getBoundingClientRect();
-        if (cs.overflowX !== "visible") { l = Math.max(l, q.left); rt = Math.min(rt, q.right); }
-        if (cs.overflowY !== "visible") { t = Math.max(t, q.top); bt = Math.min(bt, q.bottom); }
-      }
-      const drawn = rt > l && bt > t &&
-        v.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true });
-      if (!drawn) onScreen.delete(v);
-      else if (!onScreen.has(v)) { onScreen.add(v); came = true; }
-    }
-    return came;
+  // Chromium hands a <video>'s pictures to the display compositor on a thread and a path of their own, and `seeked` says
+  // only that the picture is decoded. A picture is refused, and not offered again, while the one before it is not
+  // acknowledged or while the element is not drawn yet. So before a frame with a video is captured the driver composites
+  // the page (render/settle.rs) and calls `_handover` before each pass: requestVideoFrameCallback makes Chromium offer
+  // the current picture again (one that was accepted is not sent twice) and makes the video's surface take part in every
+  // BeginFrame, so that the pass ends only after the offer was dealt with. `awaited` holds the videos whose sought
+  // picture has not reached that thread: the callback registered before the seek has not run.
+  const rVFC = window.HTMLVideoElement && HTMLVideoElement.prototype.requestVideoFrameCallback;
+  const awaited = new WeakSet();
+  let fresh = true; // no frame was captured since the page load (or a replayed frame)
+  const moved = new Set(); // the videos that got a new picture on this frame
+  function awaitPicture(v) {
+    awaited.add(v); moved.add(v);
+    rVFC.call(v, () => { awaited.delete(v); });
+  }
+  const videosOn = () => Array.from(document.querySelectorAll("video")).filter((v) => clipOf(v, vt / 1000).on);
+
+  // A video's surface on the compositor is made in the background once its metadata is known, through two other
+  // processes, and until it exists every offer is dropped. Nothing in the page tells when it does. What tells is a
+  // BeginFrame that reports damage while nothing but the video's picture changed: the first time a video is drawn the
+  // driver gets the page quiet, has `_repaint` seek it to a neighbouring time (which always makes a new picture) and
+  // looks for that damage. `known` maps the videos that passed to the source they passed with, `unknown` lists this
+  // frame's others. A video that surely is not drawn waits for its turn; a covered or clipped one counts as drawn.
+  const known = new WeakMap(), sought = new WeakMap();
+  let unknown = [];
+  function maybeDrawn(v) {
+    const r = v.getBoundingClientRect();
+    return r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight && r.width > 0 && r.height > 0 &&
+      v.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true });
+  }
+  async function seekTo(v, target) {
+    const p = new Promise((res) => v.addEventListener("seeked", res, { once: true }));
+    if (Math.abs(v.currentTime - target) > 1e-6) awaitPicture(v); // a seek to where the video is makes no new picture
+    v.currentTime = target; await p;
   }
 
   // Every image the page shows is verified once by a FULL decode of its bytes. Chromium renders a truncated
@@ -444,9 +453,14 @@
       for (let i = 0; i < 3; i++) await new Promise((r) => realSetTimeout(r, 0));
       // a <video> frame reaches the compositor on its own schedule after `seeked`: the driver never trusts a
       // no-damage probe for such a frame (it could keep the previous picture), it always captures
-      // after the load frame and replayed frames (no video is seeked there) the next captured frame starts over
-      if (before || replay) onScreen = new WeakSet();
-      return { ok: true, video, settle: video && !live && !before && videoCameOnScreen() };
+      // the first captured frame settles even when no clip is on: the load frame may have drawn a video it hides
+      const on = video && !live && !before ? videosOn() : [];
+      unknown = on.filter((v) => sought.has(v) && known.get(v) !== v.currentSrc && maybeDrawn(v));
+      // `damage`: a video that got a new picture on this frame may be drawn, so its arrival should show
+      const settle = on.length || (fresh && video && !live && !before)
+        ? { unknown: unknown.length, damage: on.some((v) => moved.has(v) && maybeDrawn(v)) } : null;
+      fresh = !!(before || replay);
+      return { ok: true, video, settle };
     })();
     let res;
     try { res = await Promise.race([work, timeout]); }
@@ -1377,6 +1391,25 @@
     },
     // Make the next BeginFrame run a full frame of the page (style to compositor) even when nothing changed.
     _pump() { realRAF(() => {}); },
+    // Offer the current picture of every video on this frame to the compositor (see `awaited`) and make the next
+    // BeginFrame a full one. Returns the videos whose sought picture is not there to be offered yet.
+    _handover() {
+      const on = videosOn();
+      for (const v of on) rVFC.call(v, () => {});
+      realRAF(() => {});
+      return on.filter((v) => awaited.has(v)).map((v) => v.getAttribute("src") || v.currentSrc);
+    },
+    // Give the `i`th of this frame's `unknown` videos a new picture, by a seek next to the sought time; `null` seeks
+    // them all back to it and counts them as known.
+    async _repaint(i) {
+      const away = (v) => Math.abs(v.currentTime - sought.get(v)) > 5e-4;
+      if (i !== null) {
+        const v = unknown[i], t = sought.get(v);
+        return seekTo(v, away(v) ? t : t > 2e-3 ? t - 1e-3 : t + 1e-3);
+      }
+      for (const v of unknown) known.set(v, v.currentSrc);
+      await Promise.all(unknown.filter(away).map((v) => seekTo(v, sought.get(v))));
+    },
     // Frames before `start` at which a GSAP tween starts (each start's floor and ceil frame). A page that skips the
     // replay seeks these in order before `start`: GSAP records per-tween state when a tween first renders (SVG
     // transform-origin offsets, from-values), and that state depends on the frame it first rendered at. Every frame
