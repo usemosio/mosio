@@ -25,7 +25,7 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
   # of tests/cases: one with three.js, one with WebGL 2 by hand
-  WEBGL_PAGES: w_3d/s02_materials w_3d/s13_gl2 w_3d/s01_box w_3d/s08_rtt w_3d/s09_bloom w_3d/s12_env w_3d/s14_gl1 w_3d/s15_gl2adv w_3d/r_tf w_pixi/s02_graphics w_pixi/s08_blend w_pixi/s10_filters
+  WEBGL_PAGES: w_3d/s02_materials w_3d/s13_gl2
 
 jobs:
   # The two WebGL pages as projects with their files, and Chromium's render of each on Linux, by the released Mosio
@@ -195,24 +195,17 @@ jobs:
           cp -R gl ../../target/release/gl
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        continue-on-error: true
         with:
           name: mnext-webgl-reference
           path: experiments/mnext/ports/webgl
 
       - name: Render two WebGL pages
-        continue-on-error: true
         env:
           MNEXT_GL_INFO: "1"
         run: |
           ls -l target/release/gl
           mkdir -p ports/out
           failed=
-          one="target/release/mnext ports/webgl/s13_gl2/scenes/s.html --project ports/webgl/s13_gl2 --lib ports/webgl/lib --size 1080x1920 --fps 30 --frames 90 --out ports/one.mp4"
-          if [ "$RUNNER_OS" = macOS ]; then
-            lldb -b -o run -k 'thread backtrace all' -k 'register read' -k 'disassemble -p -c 8' -k quit -- $one < /dev/null 2>&1 | tail -150 | cut -c1-400 || true
-          fi
-          MNEXT_GL_TRACE=1 $one 2>&1 | tail -25 | cut -c1-600 || true
           render() { # <page> <name of the output> [options]
             local dir=ports/webgl/$1 name=$2 mp4=ports/out/$2.mp4; shift 2
             local log=ports/$name.txt want got moving low high
@@ -238,8 +231,6 @@ jobs:
             render "${page##*/}" "${page##*/}"
             [ "$RUNNER_OS" = macOS ] || MNEXT_GL_DEVICE=cpu render "${page##*/}" "${page##*/}-warp"
           done
-          target/release/mnext ports/webgl/s13_gl2/scenes/s.html --project ports/webgl/s13_gl2 --lib ports/webgl/lib --size 1080x1920 --frames 90 --gpu --out ports/out/s13_gl2-skia.mp4 2>&1 | tail -5 | cut -c1-1500 || true
-          ffmpeg -v error -nostdin -y -i ports/out/s13_gl2-skia.mp4 -vf "select=eq(n\,45)" -frames:v 1 ports/out/s13_gl2-skia.png || true
           [ -z "$failed" ]
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
