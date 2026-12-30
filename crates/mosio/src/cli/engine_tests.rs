@@ -40,8 +40,10 @@ fn the_flag_wins_over_the_environment_and_neither_means_nothing_is_said() {
     assert_eq!(requested(Some(Engine::Chromium), Some("mnext")).unwrap(), Some(Engine::Chromium));
     assert!(requested(None, Some("firefox")).unwrap_err().to_string().starts_with("E_ENGINE:"));
     let mut v = json!({ "ok": true });
-    Choice { asked: None, mnext: None, warning: None }.report(&mut v);
-    assert_eq!(v, json!({ "ok": true }), "a render without --engine reports what it always did");
+    Choice { asked: None, installed: false, mnext: None, warning: None }.report(&mut v);
+    assert_eq!(v, json!({ "ok": true }), "without the mnext program a render reports what it always did");
+    Choice { asked: None, installed: true, mnext: Some("/mnext".into()), warning: None }.report(&mut v);
+    assert_eq!(v["engine"], "mnext", "with the program, mnext is the default and the result says so");
 }
 
 #[test]
@@ -97,7 +99,7 @@ fn a_preset_mnext_encodes_differently_is_a_reason_against_it() {
 #[test]
 fn auto_falls_back_with_a_warning_and_mnext_stops_with_the_reasons() {
     let miss = Miss::refused(["one", "two", "three", "four"].map(String::from).to_vec());
-    let choice = |e| Choice { asked: Some(e), mnext: Some("/mnext".into()), warning: None };
+    let choice = |e| Choice { asked: Some(e), installed: true, mnext: Some("/mnext".into()), warning: None };
     let mut auto = choice(Engine::Auto);
     auto.give_up(&miss, None).unwrap();
     assert!(auto.mnext().is_none());

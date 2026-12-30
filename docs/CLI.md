@@ -21,7 +21,7 @@ Used by `frames`, `plan`, `render`, `preview`, `inspect`, `inspect3d`, and `medi
 | Flag | Meaning |
 |---|---|
 | `--encoder NAME` | `mosio render` on this machine: `libx264` (default, deterministic; `auto` with `--fast`), `auto` (the first hardware H.264 encoder that works here), `nvenc`, `vaapi`, `qsv` or `videotoolbox`. A missing one falls back to libx264 with `W_ENCODER_FALLBACK`; the result's `encoder` says which ran. Mosio's own FFmpeg has no hardware encoders: the encode runs in `$MOSIO_HW_FFMPEG`, else the system's `ffmpeg` (e.g. Ubuntu's, built with NVENC), while the frame conversion stays on Mosio's. VAAPI opens `$MOSIO_VAAPI_DEVICE` (default `/dev/dri/renderD128`). Hardware output differs per GPU and driver, so its segments are cached apart (the encoder is in the key); only H.264 yuv420p presets, not split renders, and never the cloud's default. Projects with video tracks (the hybrid path) encode their windows with it too. It frees the CPU for Chromium: useful on a laptop with a GPU. |
-| `--engine chromium\|mnext\|auto` | Experimental, `mosio render` on this machine only; see [Render engines](#render-engines). `chromium` (default), `mnext` (a renderer without a browser; stops with its reasons when it does not take the video) or `auto` (mnext when it takes the video, else Chromium). `$MOSIO_ENGINE` sets the default. mnext runs page scripts without the browser's sandbox: use it for your own compositions only. |
+| `--engine chromium\|mnext\|auto` | `mosio render` on this machine only; see [Render engines](#render-engines). `auto` (default: mnext when its program is installed and takes the video, else Chromium), `mnext` (the renderer without a browser; stops with its reasons when it does not take the video) or `chromium`. `$MOSIO_ENGINE` sets the default. mnext runs page scripts without the browser's sandbox: use it for your own compositions only. |
 | `--fast` | `mosio render` on this machine: a faster encode that looks the same but is not bit-exact (see [Fast renders](#fast-renders)). The capture is unchanged; where swscale converts to YUV it skips the exact rounding (JPEG captures to the default `yuv420p` output convert the same with and without it), x264 runs `veryfast`, and the encode moves to a hardware encoder when one works here (`--encoder auto`, libx264 otherwise without a warning; an explicit `--encoder` wins). The result says `"fast": true`. Not for split renders (`E_SPLIT_ARGS`). |
 | `--preset NAME` | Output preset from `mosio.json` `output` (default `default`). `draft` is built in when the project defines none: half size, quick encode. |
 | `--draft` | `mosio render` only: the same as `--preset draft` (half size, quick encode) at the default quality, a quick preview while iterating; the result says `"draft": true`. It takes about 45 % of a full-size render at `high` (the page's paint does not shrink with the output size); a project with video tracks or captions is halved too (captions keep the line breaks of the full size), unless its width or height is not a multiple of 4, which drafts at full size; with `--cloud` the cloud renders the draft. Render the final once, at the end. |
@@ -79,13 +79,13 @@ Used by `frames`, `plan`, `render`, `preview`, `inspect`, `inspect3d`, and `medi
 
 ### Render engines
 
-`mosio render --engine mnext` or `auto` draws the video with mnext, an experimental renderer without a browser
-(`experiments/mnext`). It is a separate program, not part of a Mosio release: name it in `$MOSIO_MNEXT`, or put it next to
-the `mosio` executable. mnext runs the page's scripts in its own process, without the browser's sandbox, so use it for
-your own compositions only. A project can not choose the engine.
+`mosio render` draws the video with mnext, the renderer without a browser (`experiments/mnext`), wherever its program
+is installed: `$MOSIO_MNEXT`, else `mnext` next to the `mosio` executable. That is `--engine auto`, the default.
+`--engine chromium` renders with Chromium whatever is installed. mnext runs the page's scripts in its own process,
+without the browser's sandbox: where a sandbox is required (`--sandbox`), Chromium renders. A project can not choose
+the engine.
 
-mnext refuses a page that uses something it would not draw as Chromium does. `auto` then renders with Chromium, as a
-render without `--engine` does, and says why: `W_ENGINE_FALLBACK` on stderr and in `warnings`, with every reason in
+mnext refuses a page that uses something it would not draw as Chromium does. `auto` then renders with Chromium and says why: `W_ENGINE_FALLBACK` on stderr and in `warnings`, with every reason in
 `reasons`. `mnext` stops instead (`E_ENGINE_REFUSED`, or `E_ENGINE_FAILED` when it broke off). Without the program,
 `auto` is Chromium with no notice and `mnext` is `E_ENGINE_MISSING`. The result's `engine` says which one rendered.
 
@@ -715,7 +715,7 @@ mosio kit diff                        # your edits, by section
 | `MOSIO_HOME` | Install directory of the browser and libraries (default `<repo>/.mosio-home`). |
 | `MOSIO_CHROME` | Use this Chromium binary. It must match the lock's SHA-256. |
 | `MOSIO_BLENDER` | Use this Blender binary. |
-| `MOSIO_ENGINE` | The `--engine` of `mosio render` when none is given: `chromium` (default), `mnext` or `auto`. |
+| `MOSIO_ENGINE` | The `--engine` of `mosio render` when none is given: `auto` (default), `mnext` or `chromium`. |
 | `MOSIO_MNEXT` | The mnext program for `--engine mnext` and `auto` (default: `mnext` next to `mosio`). `MNEXT_GL` is passed on to it: the folder of the ANGLE libraries that WebGL pages need. |
 | `MOSIO_KIT` | The Mosio kit (checkout or `<prefix>/share/mosio`) that `mosio mcp` uses for primitives, recipes and the skill, and `mosio studio` for the built Studio. |
 | `MOSIO_NODE` | The `node` that `mosio mcp` runs for primitives (absolute path). `mosio studio` does not need Node. |

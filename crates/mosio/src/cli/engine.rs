@@ -1,5 +1,6 @@
-//! `mosio render --engine`: Chromium (the default), or the experimental renderer without a browser, `mnext`
-//! (experiments/mnext), a separate program that refuses every page it would not draw as Chromium does.
+//! `mosio render --engine`: `mnext` (experiments/mnext), the renderer without a browser, or Chromium. mnext is a separate
+//! program that refuses every page it would not draw as Chromium does. The default is `auto`: mnext where its program is
+//! installed and takes the video, else Chromium.
 //!
 //! What mnext is not asked to do: an option of the render it cannot honour exactly, and an output preset it would not
 //! encode the same way, are reasons against it like the ones it gives itself. `auto` then renders with Chromium and says
@@ -25,7 +26,8 @@ pub(crate) enum Engine {
     Auto,
 }
 
-/// `--engine`, else `$MOSIO_ENGINE`; `None` when neither names one (Chromium, and the result says nothing about it).
+/// `--engine`, else `$MOSIO_ENGINE`; `None` when neither names one: `auto`, and without the mnext program the result
+/// says nothing about the engine.
 fn requested(flag: Option<Engine>, env: Option<&str>) -> Result<Option<Engine>> {
     match (flag, env.filter(|v| !v.is_empty())) {
         (Some(e), _) => Ok(Some(e)),
@@ -71,6 +73,8 @@ impl Miss {
 /// The engine of one render: what was asked for, and mnext's program while it is still a candidate.
 pub(super) struct Choice {
     asked: Option<Engine>,
+    /// mnext's program was there when the render began
+    installed: bool,
     mnext: Option<PathBuf>,
     warning: Option<Value>,
 }
@@ -78,12 +82,12 @@ pub(super) struct Choice {
 impl Choice {
     pub(super) fn new(flag: Option<Engine>) -> Result<Choice> {
         let asked = requested(flag, std::env::var("MOSIO_ENGINE").ok().as_deref())?;
-        let mnext = if matches!(asked, Some(Engine::Mnext | Engine::Auto)) { find_binary() } else { None };
+        let mnext = if asked == Some(Engine::Chromium) { None } else { find_binary() };
         anyhow::ensure!(
             asked != Some(Engine::Mnext) || mnext.is_some(),
             "E_ENGINE_MISSING: --engine mnext needs the mnext program: name it in $MOSIO_MNEXT or put it next to the mosio executable (--engine auto renders with Chromium without it)"
         );
-        Ok(Choice { asked, mnext, warning: None })
+        Ok(Choice { asked, installed: mnext.is_some(), mnext, warning: None })
     }
 
     /// The program to try, while mnext is a candidate.
@@ -98,17 +102,17 @@ impl Choice {
         }
         self.mnext = None;
         let w = json!({ "code": "W_ENGINE_FALLBACK",
-            "message": format!("--engine auto: rendered with Chromium instead of mnext: {}", miss.first(3)),
-            "fix": "nothing is wrong with the video; leave out --engine to render with Chromium without this notice",
+            "message": format!("rendered with Chromium instead of mnext: {}", miss.first(3)),
+            "fix": "nothing is wrong with the video; --engine chromium renders it without this notice",
             "reasons": miss.why });
         warn_stderr(&w, emit);
         self.warning = Some(w);
         Ok(())
     }
 
-    /// Which engine rendered, in the result; nothing when no engine was asked for.
+    /// Which engine rendered, in the result; nothing when no engine was asked for and mnext is not installed.
     pub(super) fn report(&self, v: &mut Value) {
-        if self.asked.is_none() {
+        if self.asked.is_none() && !self.installed {
             return;
         }
         v["engine"] = json!(if self.mnext.is_some() { "mnext" } else { "chromium" });
