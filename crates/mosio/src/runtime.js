@@ -405,6 +405,7 @@
 
   // Frame-ready barrier: everything the frame depends on is loaded and fully decoded, or a typed error.
   // `before` runs inside the timed window (used by _ready to wait for the load event).
+  // `replay` "again" only waits: the frame was seeked before, and handlers of a `_repaint` may have started new work.
   // Budget: `cfg.timeoutMs` for the page load (`before`), then a fresh `cfg.timeoutMs` for the frame's own
   // dependencies, so a slow load never eats into the image decode. A timer that fires while the only pending work is
   // image decodes (fetch + full decode: finite work that ends in a result or a typed error) waits once more for
@@ -452,6 +453,7 @@
       document.documentElement.getBoundingClientRect();
       presentGL();
       for (let i = 0; i < 3; i++) await new Promise((r) => realSetTimeout(r, 0));
+      if (replay === "again") return { ok: true };
       // a <video> frame reaches the compositor on its own schedule after `seeked`: the driver never trusts a
       // no-damage probe for such a frame (it could keep the previous picture), it always captures
       // the first captured frame settles even when no clip is on: the load frame may have drawn a video it hides
@@ -1401,15 +1403,18 @@
       return on.filter((v) => awaited.has(v)).map((v) => v.getAttribute("src") || v.currentSrc);
     },
     // Give the `i`th of this frame's `unknown` videos a new picture, by a seek next to the sought time; `null` seeks
-    // them all back to it and counts them as known.
+    // them all back to it and counts them as known. The page sees these seeks (`seeked` handlers run), so whatever it
+    // starts in reply is waited for like the frame's own work.
     async _repaint(i) {
       const away = (v) => Math.abs(v.currentTime - sought.get(v)) > 5e-4;
       if (i !== null) {
         const v = unknown[i], t = sought.get(v);
-        return seekTo(v, away(v) ? t : t > 2e-3 ? t - 1e-3 : t + 1e-3);
+        await seekTo(v, away(v) ? t : t > 2e-3 ? t - 1e-3 : t + 1e-3);
+      } else {
+        for (const v of unknown) known.set(v, v.currentSrc);
+        await Promise.all(unknown.filter(away).map((v) => seekTo(v, sought.get(v))));
       }
-      for (const v of unknown) known.set(v, v.currentSrc);
-      await Promise.all(unknown.filter(away).map((v) => seekTo(v, sought.get(v))));
+      return result(await barrier(vt, undefined, "again"));
     },
     // Frames before `start` at which a GSAP tween starts (each start's floor and ceil frame). A page that skips the
     // replay seeks these in order before `start`: GSAP records per-tween state when a tween first renders (SVG

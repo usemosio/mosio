@@ -61,6 +61,22 @@ video{position:absolute;left:0;top:0;width:320px;height:180px}</style></head>
 <script>const gone = document.getElementById("gone"); gone.addEventListener("seeked", () => gone.remove());</script>
 </body></html>"#;
 
+/// The scene draws the video on a canvas some time after each `seeked`, and holds the capture until it has. The page
+/// has one label for the work, and a worker as its clock: the timers of a page follow the frames.
+const DRAWN_LATE: &str = r#"<!doctype html><html><head><style>html,body{margin:0;background:#000}
+video,canvas{position:absolute;left:0;top:0;width:320px;height:180px}</style></head>
+<body><video src="/assets/steps.mp4" muted data-start="0.2" data-duration="5"></video><canvas width="320" height="180"></canvas>
+<script>
+const video = document.querySelector("video"), c = document.querySelector("canvas").getContext("2d");
+const clock = new Worker(URL.createObjectURL(new Blob(["onmessage = () => setTimeout(() => postMessage(0), 100)"])));
+video.addEventListener("seeked", () => {
+  const work = __mosio.delayFrame("late");
+  c.fillStyle = "white"; c.fillRect(0, 0, 320, 180);
+  clock.addEventListener("message", () => { c.drawImage(video, 0, 0, 320, 180); work.done(); }, { once: true });
+  clock.postMessage(0);
+});
+</script></body></html>"#;
+
 #[test]
 fn a_clip_that_starts_mid_scene_shows_every_picture_on_its_frame() {
     shows_every_picture("start", STARTS, START);
@@ -84,6 +100,11 @@ fn a_video_hidden_by_code_from_the_first_frame_shows_only_when_the_code_shows_it
 #[test]
 fn a_video_that_has_nothing_to_show_does_not_hold_up_the_frame() {
     shows_every_picture("nothing", NOTHING_TO_SHOW, START);
+}
+
+#[test]
+fn what_a_scene_draws_late_after_a_seek_is_waited_for() {
+    shows_every_picture("late", DRAWN_LATE, START);
 }
 
 /// Renders `page` and checks every frame: black before `START`, then footage picture `frame - first`.

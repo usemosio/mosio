@@ -72,7 +72,7 @@ impl ScenePage<'_> {
         let mut i = 0;
         if want.unknown > 0 {
             self.prove(f, want.unknown, &mut i)?;
-            self.page().eval("window.__mosio._repaint(null)", super::seek_budget(self.ctx.timeout_ms))?;
+            self.repaint(f, "null")?;
         }
         // passes since the last sought picture was on its way; whether one of them changed the screen, and the last one
         let (mut done, mut seen, mut last) = (0, !want.damage, true);
@@ -109,7 +109,7 @@ impl ScenePage<'_> {
     /// Give each of the frame's `new` videos a new picture on a page that is otherwise still, until a pass reports damage
     /// for it: then its surface exists. With several videos one of them can appear late, on its own, during another's
     /// turn; that happens once, so each has to cause damage twice.
-    fn prove(&self, f: u32, new: usize, i: &mut u32) -> Result<()> {
+    fn prove(&mut self, f: u32, new: usize, i: &mut u32) -> Result<()> {
         let (start, mut turns) = (Instant::now(), 0);
         let mut missing = vec![if new > 1 { 2 } else { 1 }; new];
         while missing.iter().any(|&m| m > 0) && (turns < PROVE.1 || start.elapsed() < PROVE.0) {
@@ -124,7 +124,7 @@ impl ScenePage<'_> {
                         return Ok(());
                     }
                 }
-                self.page().eval(&format!("window.__mosio._repaint({v})"), super::seek_budget(self.ctx.timeout_ms))?;
+                self.repaint(f, &v.to_string())?;
                 let mut done = 0;
                 while done < 3 {
                     let waiting = self.offer()?;
@@ -137,6 +137,13 @@ impl ScenePage<'_> {
             }
         }
         Ok(())
+    }
+
+    /// Seek one of the frame's new videos (or, with `null`, all of them back) and wait for what the page starts in reply,
+    /// with the errors and the time limit of a frame's own seek.
+    fn repaint(&mut self, f: u32, which: &str) -> Result<()> {
+        let r = self.page().eval(&format!("window.__mosio._repaint({which})"), super::seek_budget(self.ctx.timeout_ms));
+        self.check(r, Some(f))
     }
 
     /// Offer the frame's pictures to the compositor. Returns the videos whose sought picture cannot be offered yet.
