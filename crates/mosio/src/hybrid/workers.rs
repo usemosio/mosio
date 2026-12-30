@@ -63,6 +63,46 @@ pub fn choose_window_workers(
     (n, why)
 }
 
+/// The run of consecutive missed windows worker `wk` of `workers` takes first, as inclusive window indexes. Windows
+/// handed out one by one would give each worker every `workers`-th window, and its decoder would decode, convert
+/// and drop the frames of the windows in between (a clip with a long GOP is read forward, not reopened).
+pub(super) fn window_run(misses: &[usize], wk: usize, workers: usize) -> Option<(usize, usize)> {
+    let (a, b) = (wk * misses.len() / workers.max(1), (wk + 1) * misses.len() / workers.max(1));
+    (a < b).then(|| (misses[a], misses[b - 1]))
+}
+
+/// The next window for a worker: the earliest queued one of its own run, or, when its run is done, the last queued
+/// window of all (taken from the far end, so the worker it belongs to keeps reading forward).
+pub(super) fn take_window(queue: &mut VecDeque<usize>, run: Option<(usize, usize)>) -> Option<usize> {
+    match run.and_then(|(lo, hi)| queue.iter().position(|&w| w >= lo && w <= hi)) {
+        Some(k) => queue.remove(k),
+        None => queue.pop_back(),
+    }
+}
+
+/// Scene runs in the order the window workers need them: the first scene of every worker's run, then the second of
+/// each, and so on, so a worker that starts in the middle of the timeline does not wait for the scenes before it.
+/// `first_use` is the position (among the missed windows) of the first window that shows a scene.
+pub(super) fn scene_order(
+    scenes: impl Iterator<Item = usize>,
+    first_use: &HashMap<usize, usize>,
+    misses: usize,
+    workers: usize,
+) -> VecDeque<usize> {
+    let workers = workers.max(1);
+    let mut runs: Vec<Vec<usize>> = vec![Vec::new(); workers];
+    let mut scenes: Vec<usize> = scenes.collect();
+    scenes.sort_by_key(|s| (first_use.get(s).copied().unwrap_or(0), *s));
+    for s in scenes {
+        let at = first_use.get(&s).copied().unwrap_or(0);
+        // the run that holds missed window `at` (the inverse of `window_run`'s split)
+        let wk = (0..workers).find(|&k| at < (k + 1) * misses / workers).unwrap_or(workers - 1);
+        runs[wk].push(s);
+    }
+    let longest = runs.iter().map(Vec::len).max().unwrap_or(0);
+    (0..longest).flat_map(|i| runs.iter().filter_map(move |r| r.get(i).copied())).collect()
+}
+
 pub(super) fn mem_available() -> Option<u64> {
     crate::export::available_mb().map(|mb| (mb * 1024.0 * 1024.0) as u64)
 }
@@ -77,4 +117,41 @@ pub(super) fn merge(a: &mut HProfile, b: &HProfile) {
     a.stream_copy_ms += b.stream_copy_ms;
     a.decoder_seeks += b.decoder_seeks;
     a.frames_decoded += b.frames_decoded;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn workers_take_consecutive_windows() {
+        let misses: Vec<usize> = (0..10).collect();
+        assert_eq!(window_run(&misses, 0, 2), Some((0, 4)));
+        assert_eq!(window_run(&misses, 1, 2), Some((5, 9)));
+        // more workers than windows: the spare ones have no run and only help
+        assert_eq!(window_run(&[3], 0, 2), None);
+        assert_eq!(window_run(&[3], 1, 2), Some((3, 3)));
+        let mut q: VecDeque<usize> = misses.iter().copied().collect();
+        let (a, b) = (window_run(&misses, 0, 2), window_run(&misses, 1, 2));
+        assert_eq!([take_window(&mut q, a), take_window(&mut q, b), take_window(&mut q, a)], [Some(0), Some(5), Some(1)]);
+        // a worker whose run is done takes from the far end of what is left
+        let mut q: VecDeque<usize> = [2, 3, 4].into();
+        assert_eq!(take_window(&mut q, b), Some(4));
+        assert_eq!(take_window(&mut q, None), Some(3));
+        assert_eq!(take_window(&mut q, a), Some(2));
+        assert_eq!(take_window(&mut q, a), None);
+    }
+
+    #[test]
+    fn scenes_are_rendered_in_the_order_the_runs_need_them() {
+        // four scenes over ten missed windows, two workers: each worker's first scene comes first
+        let first: HashMap<usize, usize> = [(0, 0), (1, 2), (2, 5), (3, 7)].into();
+        assert_eq!(scene_order(0..4, &first, 10, 2), VecDeque::from([0, 2, 1, 3]));
+        assert_eq!(scene_order(0..4, &first, 10, 1), VecDeque::from([0, 1, 2, 3]));
+        // every scene is queued once, whatever the split
+        let mut all: Vec<usize> = scene_order(0..4, &first, 10, 3).into_iter().collect();
+        all.sort();
+        assert_eq!(all, [0, 1, 2, 3]);
+        assert!(scene_order(0..0, &first, 0, 2).is_empty());
+    }
 }
