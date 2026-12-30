@@ -655,7 +655,8 @@ impl Canvas2D {
     fn arc(&mut self, x: f32, y: f32, rx: f32, ry: f32, rot: f32, start: f32, end: f32, ccw: bool) {
         let tau = std::f32::consts::TAU;
         let mut sweep = end - start;
-        if !ccw { if sweep >= tau { sweep = tau } else { sweep = sweep.rem_euclid(tau) } } else if sweep <= -tau { sweep = -tau } else { sweep = -((-sweep).rem_euclid(tau)); if sweep == 0.0 && end != start { sweep = 0.0 } }
+        // (against its direction by a whole number of turns is a full turn, as in Chromium)
+        if !ccw { if sweep >= tau { sweep = tau } else if sweep < 0.0 { sweep = tau - (-sweep) % tau } } else if sweep <= -tau { sweep = -tau } else if sweep > 0.0 { sweep = -(tau - sweep % tau) }
         let oval = Rect::from_ltrb(-rx, -ry, rx, ry);
         let mut arc = PathBuilder::new();
         let (s, w) = (start.to_degrees(), sweep.to_degrees());
