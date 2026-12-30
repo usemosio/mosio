@@ -359,7 +359,7 @@
     createElement(t) { return new Element(-1, { tag: String(t).toLowerCase(), attrs: {}, kids: [] }); },
     createElementNS(ns, t) { return new Element(-1, { tag: String(t), svg: /svg/.test(ns), attrs: {}, kids: [] }); },
     createTextNode(t) { return new Text(-1, { text: String(t) }); }, importNode(n, deep) { return n.cloneNode(deep); }, adoptNode(n) { return n; }, createDocumentFragment() { return new Element(-1, { tag: '#fragment', attrs: {}, kids: [] }); },
-    getElementById(id) { return root().querySelector('[id="' + String(id).replace(/"/g, '\\"') + '"]'); },
+    getElementById(id) { return root().querySelector('[id="' + String(id).replace(/[\\"]/g, '\\$&') + '"]'); },
     querySelector(s) { return root().querySelector(s); }, querySelectorAll(s) { const r = root(); return (r.matches(s) ? [r] : []).concat(r.querySelectorAll(s)); },
     getElementsByTagName(t) { return root().querySelectorAll(t); }, getElementsByClassName(c) { return root().getElementsByClassName(c); },
     addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; }, getAnimations() { return [...running]; }, timeline: { get currentTime() { return now; } }, fonts: { get ready() { g.__fontsAsked = true; return g.__faces.wait().then(() => this); }, load: (font) => { g.__fontsAsked = true; return g.__faces.wait(font).then(() => []); }, check: (font) => g.__faces.check(font), get status() { return g.__faces.status(); }, addEventListener() {}, forEach() {}, [Symbol.iterator]: function* () {} },
