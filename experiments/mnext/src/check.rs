@@ -476,15 +476,19 @@ impl Checker {
                     let mut faces: Vec<&skia_safe::Typeface> = fonts.faces.iter().filter(|f| names.contains(&f.0)).map(|f| &f.1).collect();
                     if faces.is_empty() { self.found.insert(format!("font: no font file in the page for font-family {family}")); continue; }
                     faces.extend(fonts.faces.iter().filter(|f| f.0 == "*").map(|f| &f.1));
+                    let itself = names.first().is_some_and(|n| n == "monospace") && (cv.get_font().font_weight.value() >= 600.0 || cv.get_font().font_style != style::values::computed::font::FontStyle::NORMAL);
+                    if itself {
+                        faces.extend(fonts.faces.iter().filter(|f| f.0 == blitz_dom::util::MONOSPACE_ITSELF).map(|f| &f.1));
+                    }
                     let mut all = true;
                     for c in t.content.chars().filter(|c| !c.is_whitespace() && !c.is_control() && !matches!(*c, '\u{200b}'..='\u{200f}' | '\u{2060}' | '\u{fe0f}' | '\u{feff}')) {
-                        let ok = *self.text_ok.entry((family.clone(), c)).or_insert_with(|| faces.iter().any(|f| f.unichar_to_glyph(c as i32) != 0));
+                        let ok = *self.text_ok.entry((if itself { format!("{family} itself") } else { family.clone() }, c)).or_insert_with(|| faces.iter().any(|f| f.unichar_to_glyph(c as i32) != 0));
                         if !ok { self.found.insert(format!("font: no glyph for {c} (U+{:04X}) in font-family {family}", c as u32)); all = false; }
-                        // In bold monospace text Chromium takes a sign the named fonts lack from another file than the
-                        // one fontconfig has for the character alone
-                        else if cv.get_font().font_weight.value() >= 600.0 && names.iter().any(|n| n == "monospace") && matches!(c as u32, 0x2190..=0x2bff)
-                            && !fonts.faces.iter().any(|f| names.contains(&f.0) && f.1.unichar_to_glyph(c as i32) != 0) {
-                            self.found.insert(format!("font: {c} (U+{:04X}) in bold monospace text, not in its fonts", c as u32)); all = false;
+                        // Where `monospace` is the first family, Chromium takes a sign from the bold or italic file
+                        // fontconfig has for that name: the SVG renderer does not
+                        else if itself && n.parent.and_then(|p| doc.get_node(p)).and_then(|p| p.element_data()).is_some_and(|e| e.name.ns == blitz_dom::ns!(svg)) && matches!(c as u32, 0x2070..=0x2bff)
+                            && !fonts.faces.iter().any(|f| f.0 == "monospace" && f.1.unichar_to_glyph(c as i32) != 0) {
+                            self.found.insert(format!("font: {c} (U+{:04X}) in bold or italic monospace text of a drawing, not in its fonts", c as u32)); all = false;
                         }
                     }
                     if all { self.texts.insert(id, Text { cv: cv.clone(), at: scans, faces: fonts.faces.len(), text: t.content.clone() }); }

@@ -895,6 +895,15 @@ fn system_fonts(ctx: &mut FontContext, html: &str) -> Vec<(String, Vec<u8>)> {
         }
     }
     let _ = blitz_dom::util::GENERIC_NAMES.set(names);
+    // Where `monospace` comes first in the list, Chromium asks fontconfig for that name itself too, after the list and
+    // before a font for the character alone: in the regular style that adds nothing, in bold or italic it is this file
+    for style in [":bold", ":italic", ":bold:italic"] {
+        let Some((_, bytes)) = fc(&format!("monospace{style}")) else { continue };
+        if out.iter().any(|f| f.1 == bytes) { continue; }
+        // (under its own name: no other text falls back to it, nor does canvas text)
+        out.push((blitz_dom::util::MONOSPACE_ITSELF.into(), bytes.clone()));
+        ctx.collection.register_fonts(bytes.into(), Some(FontInfoOverride { family_name: Some(blitz_dom::util::MONOSPACE_ITSELF), ..Default::default() }));
+    }
     // Emoji: clusters shown as emoji take this font first (see vendor/parley); fontconfig's own list follows it.
     if let Some((_, bytes)) = fc("emoji") {
         out.push(("*".into(), bytes.clone()));

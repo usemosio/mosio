@@ -47,7 +47,7 @@ impl Fonts {
             Some(Face { family: name.map(str::to_string).unwrap_or_else(|| tf.family_name().to_lowercase()), weight: (*style.weight(), *style.weight()), italic: style.slant() != sk::font_style::Slant::Upright,
                 system: name.is_some(), declared: false, shaper: harfrust::font::Font::new(f.clone(), 0), tf })
         };
-        Fonts { faces: files.iter().filter_map(|f| face(None, f)).chain(system.iter().filter_map(|(n, f)| face(Some(n), f))).collect(), seen: 0 }
+        Fonts { faces: files.iter().filter_map(|f| face(None, f)).chain(system.iter().filter(|s| s.0 != blitz_dom::util::MONOSPACE_ITSELF).filter_map(|(n, f)| face(Some(n), f))).collect(), seen: 0 }
     }
     /// Takes the font files the page's @font-face rules have brought since the last call. A canvas finds them by the
     /// family, weight and style of the rule, as Chromium does, whatever the file calls itself.
