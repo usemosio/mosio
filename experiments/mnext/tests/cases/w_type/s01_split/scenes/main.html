@@ -14,9 +14,9 @@ h1{position:absolute;left:80px;top:260px;width:920px;font-weight:900;font-size:1
 <div class="mask"><span class="ln"><span>Belanja hemat,</span></span><span class="ln"><span>gratis ongkir</span></span><span class="ln"><span>ke seluruh Indonesia.</span></span></div>
 <p class="sub" id="s">Berlaku 28–31 Desember, selama persediaan masih ada. Syarat &amp; ketentuan berlaku.</p></div><script>
 const tl=gsap.timeline({paused:true});
-const h=document.getElementById('h');
-h.innerHTML=h.textContent.split(' ').map(w=>'<span class="wd">'+[...w].map(c=>'<span class="ch">'+c+'</span>').join('')+'</span>').join(' ');
-const s=document.getElementById('s');s.innerHTML=s.textContent.split(' ').map(w=>'<span>'+w+'</span>').join(' ');
+const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');const h=document.getElementById('h');
+h.innerHTML=h.textContent.split(' ').map(w=>'<span class="wd">'+[...w].map(c=>'<span class="ch">'+esc(c)+'</span>').join('')+'</span>').join(' ');
+const s=document.getElementById('s');s.innerHTML=s.textContent.split(' ').map(w=>'<span>'+esc(w)+'</span>').join(' ');
 tl.fromTo('.ch',{y:90,opacity:0,rotation:12},{y:0,opacity:1,rotation:0,duration:.5,ease:'back.out(1.7)',stagger:.025},0.1);
 tl.fromTo('.ln>span',{yPercent:110},{yPercent:0,duration:.6,ease:'power4.out',stagger:.15},0.6);
 tl.fromTo('.sub span',{opacity:0,filter:'blur(12px)'},{opacity:1,filter:'blur(0px)',duration:.4,stagger:.04},1.0);
