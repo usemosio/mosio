@@ -49,6 +49,18 @@ video{position:absolute;left:0;top:0;width:320px;height:180px}</style></head>
 <body><video src="/assets/steps.mp4" muted data-duration="5"></video>
 <script>__mosio.onSeek((t, f) => { document.querySelector("video").style.opacity = f < 6 ? 0 : 1; });</script></body></html>"#;
 
+/// Videos that show nothing next to one that does, and that no frame may wait for: a file with sound only, an element
+/// that is not displayed, one without a size, and one that leaves the page once it was seeked.
+const NOTHING_TO_SHOW: &str = r#"<!doctype html><html><head><style>html,body{margin:0;background:#000}
+video{position:absolute;left:0;top:0;width:320px;height:180px}</style></head>
+<body><video src="/assets/steps.mp4" muted data-start="0.2" data-duration="5"></video>
+<video src="/assets/sound.mp4" muted data-start="0" data-duration="5"></video>
+<video src="/assets/steps.mp4" muted data-start="0" data-duration="5" style="display:none"></video>
+<video src="/assets/steps.mp4" muted data-start="0" data-duration="5" style="width:0;height:0"></video>
+<video id="gone" src="/assets/steps.mp4" muted data-start="0" data-duration="5" style="opacity:0"></video>
+<script>const gone = document.getElementById("gone"); gone.addEventListener("seeked", () => gone.remove());</script>
+</body></html>"#;
+
 #[test]
 fn a_clip_that_starts_mid_scene_shows_every_picture_on_its_frame() {
     shows_every_picture("start", STARTS, START);
@@ -69,6 +81,11 @@ fn a_video_hidden_by_code_from_the_first_frame_shows_only_when_the_code_shows_it
     shows_every_picture("code", HIDDEN_BY_CODE, 0);
 }
 
+#[test]
+fn a_video_that_has_nothing_to_show_does_not_hold_up_the_frame() {
+    shows_every_picture("nothing", NOTHING_TO_SHOW, START);
+}
+
 /// Renders `page` and checks every frame: black before `START`, then footage picture `frame - first`.
 fn shows_every_picture(name: &str, page: &str, first: usize) {
     if !common::require_lock() || !common::require_tool("ffmpeg") {
@@ -82,9 +99,11 @@ fn shows_every_picture(name: &str, page: &str, first: usize) {
     let source = format!("color=black:s=160x90:r=30:d=0.4,format=yuv420p,geq=lum='{}+14*N':cb=128:cr=128", luma(0));
     let encode = ["-c:v", "libx264", "-crf", "8", "-pix_fmt", "yuv420p"];
     run("ffmpeg", &[&["-v", "error", "-y", "-f", "lavfi", "-i", &source][..], &encode, &[footage.to_str().unwrap()]].concat());
+    let sound = dir.join("assets/sound.mp4");
+    run("ffmpeg", &["-v", "error", "-y", "-f", "lavfi", "-i", "sine=440:d=1", "-c:a", "aac", sound.to_str().unwrap()]);
     std::fs::write(dir.join("scenes/s.html"), page).unwrap();
     let project = json!({ "mosio": 1, "name": "p", "width": 320, "height": 180, "fps": 30, "seed": 1, "background": "#000000",
-        "assets": ["assets/steps.mp4"], "scenes": [{ "id": "s", "src": "scenes/s.html", "frames": FRAMES }] });
+        "assets": ["assets/steps.mp4", "assets/sound.mp4"], "scenes": [{ "id": "s", "src": "scenes/s.html", "frames": FRAMES }] });
     std::fs::write(dir.join("mosio.json"), project.to_string()).unwrap();
 
     // what each footage picture looks like, by the same decoder and conversion as the render's own frames

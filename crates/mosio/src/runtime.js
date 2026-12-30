@@ -352,12 +352,13 @@
   let unknown = [];
   function maybeDrawn(v) {
     const r = v.getBoundingClientRect();
-    return r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight && r.width > 0 && r.height > 0 &&
+    return v.videoWidth > 0 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight && r.width > 0 && r.height > 0 &&
       v.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true });
   }
   async function seekTo(v, target) {
     const p = new Promise((res) => v.addEventListener("seeked", res, { once: true }));
-    if (Math.abs(v.currentTime - target) > 1e-6) awaitPicture(v); // a seek to where the video is makes no new picture
+    // a seek to where the video is makes no new picture, and a file without a video track never makes one
+    if (v.videoWidth > 0 && Math.abs(v.currentTime - target) > 1e-6) awaitPicture(v);
     v.currentTime = target; await p;
   }
 
