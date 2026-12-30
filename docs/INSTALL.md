@@ -31,7 +31,8 @@ mosio mcp install               # Claude Code, Codex, Cursor
 
 Needs Node 22.12+, on glibc Linux x86-64 (Debian 13 or similar),
 macOS 13.3+ (Apple silicon or Intel) or Windows x64 (PowerShell or Git Bash; the toolchain goes to
-`%LOCALAPPDATA%\mosio\home`). On Windows the package is built without `mosio media transcribe` for now.
+`%LOCALAPPDATA%\mosio\home`). On Windows the package is built without `mosio media transcribe` for now, and the
+Visual C++ redistributable is not needed: `mosio` has the C runtime built in and `mnext` has its runtime DLLs beside it.
 `@usemosio/cli` is a small launcher (bins `mosio` and `mosio-agent`); the binaries, the kit and the built Studio come from the platform package
 `@usemosio/cli-linux-x64`, `-darwin-arm64`, `-darwin-x64` or `-win32-x64` (optional dependencies; npm installs the one for your machine). The pinned toolchain is **not** in the
 packages. `mosio setup` (also run by the first command that renders or inspects, e.g. `render`, `stills`, `preview`, `inspect`, `media`; `search`, `registry`, `add`, `doctor`, `log` never download it; `MOSIO_NO_FETCH=1` turns that off) downloads (a cut-off download resumes with an HTTP Range request from `<file>.part`; `mosio mcp install` runs it too)
