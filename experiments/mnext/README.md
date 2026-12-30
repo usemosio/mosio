@@ -390,6 +390,8 @@ for WebGL:
   all scenes. A scene that then fails on the card is drawn again on the processor.
 - The report says `webgl` (`gpu` or `swiftshader`), `webgl_renderer` and `webgl_probe`.
 
+`tests/gpu.sh` checks all of this on a machine with a card; `tests/gpu-bundle.sh` packs what it needs.
+
 With `--gpu`, on a rented NVIDIA RTX PRO 6000 with 8 cores, `--workers auto`, wall time:
 
 | Scene | Processor | `--gpu` | `--gpu --draft` | Worst-frame SSIM on the card |
