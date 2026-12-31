@@ -8,7 +8,7 @@ use crate::{fold, guard, light_x264, still, yuv};
 use anyrender::ImageRenderer;
 use serde_json::{Value, json};
 use std::io::Write;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::Instant;
 
 /// Where a frame is drawn: in memory by the processor, or on a texture of the graphics card and read back.
@@ -96,7 +96,7 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
     // were drawn, one file each in dir, for the transition they are blended in.
     let edges: Option<(u32, u32, String)> = std::env::var("MNEXT_EDGES").ok().and_then(|e| { let mut p = e.splitn(3, ':'); Some((p.next()?.parse().ok()?, p.next()?.parse().ok()?, p.next()?.to_string())) });
     let encoder = |out: &str| {
-        Command::new(std::env::var("FFMPEG").unwrap_or("ffmpeg".into()))
+        crate::stop::command(std::env::var("FFMPEG").unwrap_or("ffmpeg".into()))
             .args(yuv::input_args((rw as u64, rh as u64), (w as u64, h as u64), fps))
             .args(if std::env::var("MNEXT_ENC").is_ok_and(|e| e == "nvenc") {
                 // constant quality, eight steps above x264's crf for about the same picture

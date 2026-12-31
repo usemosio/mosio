@@ -9,7 +9,8 @@
 use serde_json::{Value, json};
 use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use crate::stop::{self, command};
+use std::process::Stdio;
 use std::time::Instant;
 
 /// Mosio's blend of frame `k` of `n` between the end of one scene and the start of the next (export/stitch.rs).
@@ -59,12 +60,13 @@ pub fn run(args: &[String]) -> ! {
     if out.is_none() && !check_only { eprintln!("mnext project: --out is missing"); std::process::exit(2); }
     // not rendered here: say why, and hand over to the other renderer when there is one
     let give_up = |why: &[String]| -> ! {
+        stop::end();
         eprintln!("mnext: this project is not rendered by mnext:");
         for w in why { eprintln!("  - {w}"); }
         if let (Some(cmd), false) = (fallback.filter(|c| !c.is_empty()), check_only) {
             eprintln!("mnext: running the fallback: {}", cmd.join(" "));
             let t = Instant::now();
-            let code = Command::new(&cmd[0]).args(&cmd[1..]).status().map(|s| s.code().unwrap_or(1)).unwrap_or_else(|e| { eprintln!("mnext: the fallback did not start: {e}"); 127 });
+            let code = stop::fallback(&cmd[0]).args(&cmd[1..]).status().map(|s| s.code().unwrap_or(1)).unwrap_or_else(|e| { eprintln!("mnext: the fallback did not start: {e}"); 127 });
             println!("{}", json!({ "engine": "fallback", "rendered": code == 0, "unsupported": why, "fallback_ms": t.elapsed().as_secs_f64() * 1e3, "fallback_exit": code }));
             std::process::exit(code)
         }
@@ -121,7 +123,7 @@ pub fn run(args: &[String]) -> ! {
     let workers = opt("--workers").unwrap_or("1".into());
     let most = opt("--max-workers").filter(|_| workers == "auto");
     let scene_cmd = |s: &Scene| {
-        let mut c = Command::new(&exe);
+        let mut c = command(&exe);
         c.arg(format!("{dir}/{}", s.src)).args(["--project", &dir, "--size", &format!("{w}x{h}"), "--fps", &fps.to_string(), "--frames", &s.frames.to_string()]);
         if !lib.is_empty() { c.args(["--lib", &lib]); }
         for f in &fonts { c.args(["--font", f]); }
@@ -158,17 +160,17 @@ pub fn run(args: &[String]) -> ! {
         let j = last_json(&o.stdout).unwrap_or(Value::Null);
         let mut why: Vec<String> = j["unsupported"].as_array().into_iter().flatten().map(|u| format!("scene {}: {}", s.id, u.as_str().unwrap_or("?"))).collect();
         if why.is_empty() { why.push(format!("scene {}: mnext stopped with {}", s.id, o.status)); }
-        let _ = std::fs::remove_file(&out);
-        let _ = std::fs::remove_dir_all(format!("{out}.parts"));
         give_up(&why)
     };
     let mut stats = json!({ "engine": "mnext", "scenes": scenes.len(), "frames": total, "check_ms": check_ms });
     let ffmpeg = std::env::var("FFMPEG").unwrap_or("ffmpeg".into());
+    // everything is made in a folder of its own, and the video goes from there to `out` when it is whole (src/stop.rs)
+    let (parts, video) = stop::begin(&out).unwrap_or_else(|e| give_up(&[format!("output: {e}")]));
     if scenes.len() == 1 {
         // one scene is the video: rendered straight into the file
         let s = &scenes[0];
         let mut c = scene_cmd(s);
-        c.args(["--out", &out, "--workers", &workers, "--crf", &crf, "--preset", &speed]);
+        c.args(["--out", &video, "--workers", &workers, "--crf", &crf, "--preset", &speed]);
         if let Some(n) = &most { c.args(["--max-workers", n]); }
         if flag("--draft") { c.arg("--draft"); }
         let o = c.stderr(Stdio::inherit()).output().unwrap();
@@ -177,8 +179,6 @@ pub fn run(args: &[String]) -> ! {
     } else {
         // Several scenes: each encodes its own frames, except those a transition blends, which it leaves as drawn
         // (MNEXT_EDGES). The blends are encoded here, and the pieces are joined without encoding anything twice.
-        let parts = format!("{out}.parts");
-        let _ = std::fs::remove_dir_all(&parts);
         let t = Instant::now();
         let mut scene_stats = vec![];
         let asked: u64 = most.as_ref().unwrap_or(&workers).parse().unwrap_or(1).max(1);
@@ -210,7 +210,7 @@ pub fn run(args: &[String]) -> ! {
         }
         // the transitions, all at once: each reads its frames, blends them and feeds an encoder of its own
         let one = |i: usize, s: &Scene| -> bool {
-            let mut enc = Command::new(&ffmpeg)
+            let mut enc = command(&ffmpeg)
                 .args(crate::yuv::input_args((rw, rh), (w, h), fps))
                 .args(["-c:v", "libx264", "-preset", &speed, "-crf", &crf, "-threads", "2", "-g", &(2 * fps).to_string()])
                 .args(crate::light_x264(&speed))
@@ -238,25 +238,25 @@ pub fn run(args: &[String]) -> ! {
             jobs.into_iter().filter_map(|(i, j)| (!j.join().unwrap_or(false)).then(|| format!("{} to {}", scenes[i].id, scenes[i + 1].id))).next()
         });
         let _ = std::fs::write(format!("{parts}/list.txt"), &list);
-        let ok = failed.is_none() && Command::new(&ffmpeg).args(["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", &format!("{parts}/list.txt"), "-c", "copy", &out]).status().is_ok_and(|s| s.success());
-        let _ = std::fs::remove_dir_all(&parts);
-        let got = Command::new(std::env::var("FFPROBE").unwrap_or("ffprobe".into())).args(["-v", "error", "-count_packets", "-select_streams", "v:0", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", &out]).output().ok()
+        let ok = failed.is_none() && command(&ffmpeg).args(["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", &format!("{parts}/list.txt"), "-c", "copy", &video]).status().is_ok_and(|s| s.success());
+        let got = command(std::env::var("FFPROBE").unwrap_or("ffprobe".into())).args(["-v", "error", "-count_packets", "-select_streams", "v:0", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", &video]).output().ok()
             .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<u64>().ok());
         if !ok || got != Some(total) {
             eprintln!("mnext: not rendered: the scenes could not be joined ({} of {total} frames{}).", got.unwrap_or(0), failed.map(|f| format!(", transition {f}")).unwrap_or_default());
-            let _ = std::fs::remove_file(&out);
             stats["rendered"] = json!(false);
             println!("{stats}");
+            stop::end();
             std::process::exit(4)
         }
         stats["join_ms"] = json!(t.elapsed().as_secs_f64() * 1e3);
     }
     if !audio.is_empty() {
-        match crate::sound::add(&out, &audio, total, fps, measure) {
+        match crate::sound::add(&video, &audio, total, fps, measure) {
             Ok(report) => for (k, v) in report { stats[k] = v; },
-            Err(e) => { let _ = std::fs::remove_file(&out); give_up(&[format!("sound: {e}")]) }
+            Err(e) => give_up(&[format!("sound: {e}")]),
         }
     }
+    if let Err(e) = stop::publish() { give_up(&[format!("output: {e}")]) }
     stats["rendered"] = json!(true);
     stats["unsupported"] = json!([]);
     stats["total_ms"] = json!(t0.elapsed().as_secs_f64() * 1e3);

@@ -124,7 +124,7 @@ impl Auto {
         let first = format!("{}.first.mp4", self.out);
         let _ = std::fs::rename(&self.out, &first);
         self.parts.insert(0, (0, self.parts[0].0, first));
-        if bad { join::start_over(&self.parts); }
+        if bad { join::start_over(&self.parts, &self.out); }
         let reports: Vec<Value> = [own].into_iter().chain(reports).collect();
         let mut all = join::join(&self.out, self.frames, &self.parts, &reports, failed);
         all["workers"] = json!(n); all["own_page_per_worker"] = json!(true); all["auto"] = self.seen;
