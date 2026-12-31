@@ -253,6 +253,31 @@ fn the_result_says_what_drew_the_webgl() {
     assert!(v["execution"]["renderer"].get("webgl_renderer").is_none(), "{v}");
 }
 
+#[cfg(unix)]
+#[test]
+fn a_card_asked_for_by_name_is_used_or_the_render_stops() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = tempfile::tempdir().unwrap();
+    let bin = d.path().join("mnext");
+    let says = |line: &str| {
+        std::fs::write(&bin, format!("#!/bin/sh\n{line}\n")).unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    let asked = Some(std::ffi::OsStr::new("radeon"));
+    says(r#"echo '{"webgl": "none", "error": "no card named radeon: Intel Iris Xe, NVIDIA RTX 3060"}'"#);
+    let e = format!("{:#}", card_asked_for(&bin, asked).unwrap_err());
+    assert!(e.starts_with("E_GL_ADAPTER: no card named radeon: Intel Iris Xe, NVIDIA RTX 3060"), "{e}");
+    // nobody asked: mnext is not even started
+    card_asked_for(Path::new("/nonexistent/mnext"), None).unwrap();
+    card_asked_for(Path::new("/nonexistent/mnext"), Some(std::ffi::OsStr::new(""))).unwrap();
+    says(r#"echo '{"webgl": "gpu", "renderer": "ANGLE (AMD, Radeon)", "adapters": []}'"#);
+    card_asked_for(&bin, asked).unwrap();
+    // an mnext from before the choice existed would ignore it without a word
+    says("echo unknown command >&2; exit 2");
+    let e = format!("{:#}", card_asked_for(&bin, asked).unwrap_err());
+    assert!(e.starts_with("E_GL_ADAPTER: MNEXT_GL_ADAPTER is set and mnext did not say"), "{e}");
+}
+
 #[test]
 fn only_mnext_gets_its_own_settings() {
     for k in GL_VARS {

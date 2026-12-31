@@ -733,7 +733,7 @@ mosio kit diff                        # your edits, by section
 | `MOSIO_BLENDER` | Use this Blender binary. |
 | `MOSIO_ENGINE` | The `--engine` of `mosio render` when none is given: `auto` (default), `mnext` or `chromium`. |
 | `MOSIO_MNEXT` | The mnext program for `--engine mnext` and `auto` (default: `mnext` next to `mosio`). `MNEXT_GL` is passed on to it: the folder of the ANGLE libraries that WebGL pages need. |
-| `MNEXT_GL_DEVICE`, `MNEXT_GL_ADAPTER` | Passed on to mnext only: what it draws WebGL on, and which graphics card. |
+| `MNEXT_GL_DEVICE`, `MNEXT_GL_ADAPTER` | Passed on to mnext only: what it draws WebGL on, and which graphics card (Windows; a part of its name). A card that is asked for and cannot be used stops the render with `E_GL_ADAPTER`: Chromium is not tried, because it would draw on another one. |
 | `MNEXT_GL_INFO` | Set: `mosio render` prints what mnext writes to stderr, with the WebGL renderer among it, also when the render succeeds. |
 | `MOSIO_KIT` | The Mosio kit (checkout or `<prefix>/share/mosio`) that `mosio mcp` uses for primitives, recipes and the skill, and `mosio studio` for the built Studio. |
 | `MOSIO_NODE` | The `node` that `mosio mcp` runs for primitives (absolute path). `mosio studio` does not need Node. |

@@ -276,6 +276,7 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     if !why.is_empty() {
         return Ok(Err(Miss::refused(why)));
     }
+    card_asked_for(j.bin, std::env::var_os("MNEXT_GL_ADAPTER").as_deref())?;
     let t0 = Instant::now();
     let parent = j.out.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
     std::fs::create_dir_all(parent).with_context(|| format!("E_OUTPUT: cannot create the output directory {}", parent.display()))?;
@@ -436,6 +437,20 @@ pub(crate) fn gl_info(bin: &Path, limit: Duration) -> std::result::Result<Value,
     let out = String::from_utf8_lossy(&done.stdout);
     let info = out.lines().rev().filter_map(|l| serde_json::from_str::<Value>(l).ok()).find(|v| v["webgl"].is_string());
     info.ok_or_else(|| "mnext gl-info gave no answer (an older mnext has no such command)".into())
+}
+
+/// A card asked for by name (`MNEXT_GL_ADAPTER`) is used or the render stops: Chromium would draw on another one.
+fn card_asked_for(bin: &Path, asked: Option<&std::ffi::OsStr>) -> Result<()> {
+    if asked.is_none_or(|v| v.is_empty()) {
+        return Ok(());
+    }
+    match gl_info(bin, Duration::from_secs(5)) {
+        Ok(v) => match v["error"].as_str() {
+            Some(e) => bail!("E_GL_ADAPTER: {e} (unset MNEXT_GL_ADAPTER to render on the card the system gives)"),
+            None => Ok(()),
+        },
+        Err(e) => bail!("E_GL_ADAPTER: MNEXT_GL_ADAPTER is set and mnext did not say which card it would use: {e}"),
+    }
 }
 
 /// mnext's report when it rendered all `frames`, else why not: exit code 3 is a page it refuses, anything else a failure.
