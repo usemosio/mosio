@@ -94,25 +94,27 @@ type H = *mut c_void;
 /// The displays to ask ANGLE for on this system, in order: what to call it, and what follows EGL_PLATFORM_ANGLE_TYPE_ANGLE
 /// in the list (values of ANGLE's eglext_angle.h). Linux has its own way in `load`: Vulkan, on SwiftShader or a card.
 #[cfg(target_os = "macos")]
-fn displays() -> Vec<(&'static str, [isize; 4])> {
+fn displays(_: Option<&adapter::Adapter>) -> Vec<(String, Vec<isize>)> {
     // EGL_PLATFORM_ANGLE_TYPE_METAL_ANGLE: the only one with no choice of device
-    vec![("Metal", [0x3489, 0x3038, 0, 0])]
+    vec![("Metal".into(), vec![0x3489])]
 }
 #[cfg(windows)]
-fn displays() -> Vec<(&'static str, [isize; 4])> {
+fn displays(card: Option<&adapter::Adapter>) -> Vec<(String, Vec<isize>)> {
     // EGL_PLATFORM_ANGLE_TYPE_D3D11_ANGLE, with EGL_PLATFORM_ANGLE_DEVICE_TYPE_ANGLE: HARDWARE, or D3D_WARP (Windows'
     // own rasterizer on the processor)
-    let (card, warp) = (("Direct3D 11", [0x3208, 0x3209, 0x320A, 0x3038]), ("Direct3D 11 on the processor (WARP)", [0x3208, 0x3209, 0x320B, 0x3038]));
+    let (hardware, warp) = (vec![0x3208, 0x3209, 0x320A], ("Direct3D 11 on the processor (WARP)".into(), vec![0x3208, 0x3209, 0x320B]));
+    // --gl-adapter: that card or none, by EGL_PLATFORM_ANGLE_D3D_LUID_HIGH_ANGLE and _LOW_ANGLE
+    if let Some(a) = card { return vec![(format!("Direct3D 11 on {}", a.name), [hardware, vec![0x34A0, a.luid.0 as isize, 0x34A1, a.luid.1 as isize]].concat())]; }
     // MNEXT_GL_DEVICE=cpu: not on the graphics card, whatever there is
-    if std::env::var("MNEXT_GL_DEVICE").is_ok_and(|v| v == "cpu") { vec![warp] } else { vec![card, warp] }
+    if std::env::var("MNEXT_GL_DEVICE").is_ok_and(|v| v == "cpu") { vec![warp] } else { vec![("Direct3D 11".into(), hardware), warp] }
 }
 /// The first of `displays` that starts, and whether it is one on a graphics card.
 #[cfg(any(target_os = "macos", windows))]
-fn open_display(egl: &Egl, dir: &std::path::Path) -> Result<(H, bool), String> {
+fn open_display(egl: &Egl, dir: &std::path::Path, card: Option<&adapter::Adapter>) -> Result<(H, bool), String> {
     let mut failed = vec![];
-    for (name, how) in displays() {
-        // EGL_PLATFORM_ANGLE_ANGLE; EGL_PLATFORM_ANGLE_TYPE_ANGLE and the rest
-        let how = [0x3203, how[0], how[1], how[2], how[3]];
+    for (name, how) in displays(card) {
+        // EGL_PLATFORM_ANGLE_ANGLE; EGL_PLATFORM_ANGLE_TYPE_ANGLE, the rest and EGL_NONE
+        let how = [vec![0x3203], how, vec![0x3038]].concat();
         let (mut major, mut minor) = (0, 0);
         // SAFETY: valid attribute lists ending in EGL_NONE; dpy came from EGL
         let dpy = unsafe { (egl.GetPlatformDisplay)(0x3202, std::ptr::null_mut(), how.as_ptr()) };
@@ -134,7 +136,7 @@ egl_fns! {
 }
 
 /// ANGLE on SwiftShader (Linux), Metal (macOS) or Direct3D 11 (Windows), loaded once.
-pub struct Driver { egl: Egl, f: Fns, dpy: H, current: u32, /* on the graphics card, not on the processor */ pub gpu: bool, /* what ANGLE says it draws with, once there is a WebGL context */ pub renderer: String, _libs: (Library, Library) }
+pub struct Driver { egl: Egl, f: Fns, dpy: H, current: u32, /* on the graphics card, not on the processor */ pub gpu: bool, /* what ANGLE says it draws with, once there is a WebGL context */ pub renderer: String, /* the card asked for */ card: Option<adapter::Adapter>, _libs: (Library, Library) }
 impl Driver {
     pub fn load(dir: &std::path::Path) -> Result<Self, String> {
         // SAFETY: setting the environment before any other thread exists; the Vulkan loader reads it to find SwiftShader
@@ -157,8 +159,9 @@ impl Driver {
         let (le, lg) = unsafe { (Library::new(dir.join(concat!("libEGL", dll!()))).map_err(|e| e.to_string())?, Library::new(dir.join(concat!("libGLESv2", dll!()))).map_err(|e| e.to_string())?) };
         // SAFETY: see the load functions
         let (egl, f) = unsafe { (Egl::load(&le)?, Fns::load(&lg)?) };
+        let card = adapter::chosen()?;
         #[cfg(any(target_os = "macos", windows))]
-        let (dpy, gpu) = open_display(&egl, dir)?;
+        let (dpy, gpu) = open_display(&egl, dir, card.as_ref())?;
         #[cfg(not(any(target_os = "macos", windows)))]
         let dpy = loop {
             // SAFETY: setting the environment before the Vulkan loader reads it to find its driver
@@ -174,7 +177,7 @@ impl Driver {
             eprintln!("mnext: no graphics card to draw with; drawing on the processor");
             gpu = false;
         };
-        Ok(Driver { egl, f, dpy, current: 0, gpu, renderer: String::new(), _libs: (le, lg) })
+        Ok(Driver { egl, f, dpy, current: 0, gpu, renderer: String::new(), card, _libs: (le, lg) })
     }
 }
 
@@ -266,6 +269,8 @@ impl Gl {
                 if !p.is_null() { d.renderer = CStr::from_ptr(p).to_string_lossy().into_owned(); }
                 // Windows without a graphics card gives its rasterizer on the processor as the "hardware"
                 if cfg!(windows) && d.renderer.contains("Microsoft Basic Render") { d.gpu = false; }
+                // (ANGLE takes its default for a card it does not find)
+                if let Some(a) = d.card.as_ref().filter(|a| !adapter::is(a, &d.renderer)) { return Err(format!("ANGLE draws on {} and not on {}, which was asked for", std::mem::take(&mut d.renderer), a.name)); }
                 if std::env::var("MNEXT_GL_INFO").is_ok() {
                     eprintln!("gl renderer: {}", d.renderer);
                     let v = (d.f.GetString)(0x1F02);

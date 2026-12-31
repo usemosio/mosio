@@ -10,6 +10,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   `createContextualFragment` instead of leaving them to Chromium.
 - **mnext's report names the graphics card that drew a page's WebGL** (`webgl_renderer`, beside `webgl`).
 - **`mnext gl-info` says what WebGL is drawn with on this machine**, and on Windows which graphics cards there are.
+- **mnext can be told which graphics card to draw WebGL on, on Windows**: `--gl-adapter nvidia`, or `MNEXT_GL_ADAPTER`.
+  Without it the card is the same as before.
 
 ### Changed
 

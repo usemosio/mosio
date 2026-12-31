@@ -74,10 +74,19 @@ fn main() {
         std::process::exit(if run.join().is_ok() { 0 } else { 101 });
     }
     let args: Vec<String> = std::env::args().collect();
-    // `mnext gl-info [--gl <dir>]`: what WebGL is drawn with here (src/gl/info.rs)
+    // --gl-adapter (src/gl/adapter.rs), but not one of the command after --fallback
+    let own = args.split(|a| a == "--fallback").next().unwrap();
+    let adapter = gl::adapter::option(own);
+    // `mnext gl-info [--gl <dir>] [--gl-adapter <text>]`: what WebGL is drawn with here (src/gl/info.rs)
     if args.get(1).map(String::as_str) == Some("gl-info") {
-        println!("{}", gl::info::info(&gl::dir(args.iter().position(|a| a == "--gl").and_then(|i| args.get(i + 1).cloned()))));
+        let dir = gl::dir(own.iter().position(|a| a == "--gl").and_then(|i| own.get(i + 1).cloned()));
+        println!("{}", adapter.map_or_else(|e| gl::info::failed(&e), |()| gl::info::info(&dir)));
         return;
+    }
+    if let Err(e) = adapter {
+        eprintln!("mnext: {e}");
+        println!("{}", json!({ "rendered": false, "unsupported": [e] }));
+        std::process::exit(2);
     }
     // `mnext project <dir> ...`: a whole Mosio project (src/project.rs)
     if args.get(1).map(String::as_str) == Some("project") { project::run(&args[2..]); }
