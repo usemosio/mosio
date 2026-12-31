@@ -244,6 +244,11 @@ jobs:
           for page in $WEBGL_PAGES; do pages="$pages ports/webgl/${page##*/}"; done
           WORK=ports tests/workers.sh ports/webgl/lib $pages
 
+      # tests/gl.sh: the report names what drew the WebGL, `mnext gl-info` lists the cards, and a card that is asked for
+      # by name is drawn on or the render stops.
+      - name: What draws the WebGL is named, and a card can be asked for
+        run: WORK=ports/gl tests/gl.sh ports/webgl/lib
+
       # Only the mnext that was started is stopped, as Mosio does on a cancel: the ones it started and their FFmpeg have
       # to go with it. The page of moving cards, made four times as long, keeps four workers busy for over a minute.
       - name: No worker outlives a render that is stopped
