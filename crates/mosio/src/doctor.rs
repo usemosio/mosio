@@ -378,21 +378,20 @@ pub fn run(lock_path: &Path, mosio_home: Option<PathBuf>) -> Result<Report> {
         }
     }
 
-    // --- the GPU a WebGL GPU profile would use: a Windows machine with a hardware adapter, a Linux one with several ---
+    // --- the GPU Chromium's WebGL GPU profile would use: a Windows machine with a hardware adapter, a Linux one with several ---
     let hw = crate::gpu_pick::adapters().iter().filter(|a| !a.software).count();
     if !cfg!(target_os = "macos")
         && hw > usize::from(!cfg!(windows))
         && let Ok(env) = crate::render::Env::from_lock(lock_path)
         && let Some(s) = crate::gpu_pick::select(&env, "")
     {
-        let renderer = s.renderer.as_deref().unwrap_or("unknown");
-        let detail = match (&s.adapter, &s.warning) {
-            (Some(a), None) => format!("{} ({} flags; WebGL renderer {renderer})", a.name, s.flag_set),
-            (_, Some(w)) => format!("{w} (WebGL renderer {renderer})"),
-            (None, None) => "no adapter chosen".into(),
-        };
-        add("gpu.adapter", if s.warning.is_none() && s.adapter.is_some() { "ok" } else { "info" }, detail);
+        let (status, detail) = crate::doctor_gpu::chromium(&s);
+        add("gpu.adapter", status, detail);
     }
+
+    // --- the card mnext draws WebGL on: its own choice, not Chromium's ---
+    let (status, detail) = crate::doctor_gpu::mnext();
+    add("mnext.webgl", status, detail);
 
     // --- AppArmor and unprivileged user namespaces (only with the sandbox on; see userns.rs); a Linux kernel matter ---
     if cfg!(target_os = "linux") && sandbox_mode == crate::sandbox::Mode::Off {

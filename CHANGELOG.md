@@ -14,6 +14,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   Without it the card is the same as before.
 - **The result of `mosio render` says what drew the WebGL when mnext rendered**: `webgl` and `webgl_renderer` (the card's
   name) in `execution.renderer`. `MNEXT_GL_DEVICE`, `MNEXT_GL_ADAPTER` and `MNEXT_GL_INFO` now reach mnext.
+- **`mosio doctor` says what mnext draws WebGL with** (`mnext.webgl`), and that `gpu.adapter` is Chromium's card: on a
+  laptop with two cards they can differ.
 
 ### Changed
 

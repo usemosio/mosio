@@ -40,7 +40,7 @@ fn requested(flag: Option<Engine>, env: Option<&str>) -> Result<Option<Engine>> 
 }
 
 /// The mnext program: `$MOSIO_MNEXT`, else `mnext` (`mnext.exe` on Windows) next to the mosio executable.
-fn find_binary() -> Option<PathBuf> {
+pub(crate) fn find_binary() -> Option<PathBuf> {
     let path = match std::env::var_os("MOSIO_MNEXT").filter(|v| !v.is_empty()) {
         Some(p) => PathBuf::from(p),
         None => beside(&std::env::current_exe().ok()?),
@@ -60,7 +60,7 @@ const GL_VARS: [&str; 4] = ["MNEXT_GL", "MNEXT_GL_DEVICE", "MNEXT_GL_ADAPTER", "
 
 /// mnext with only the allowlisted environment (a page's scripts run in this program) and its own settings. They are
 /// named here, not in `childenv`'s list, because that one also feeds Chromium and FFmpeg, which have no use for them.
-pub(crate) fn command(bin: &Path) -> std::process::Command {
+fn command(bin: &Path) -> std::process::Command {
     let mut cmd = childenv::command(bin);
     cmd.envs(GL_VARS.iter().filter_map(|k| Some((k, std::env::var_os(k)?))));
     cmd
@@ -382,6 +382,18 @@ fn run(cmd: &mut std::process::Command, limit: Duration) -> Result<std::result::
     let stdout = ho.join().map_err(|_| anyhow::anyhow!("E_PANIC: mnext stdout reader"))?;
     let stderr = he.join().map_err(|_| anyhow::anyhow!("E_PANIC: mnext stderr reader"))?;
     Ok(Ok(Done { status, stdout, stderr }))
+}
+
+/// What mnext would draw WebGL with (`mnext gl-info`: one JSON line), or why it did not say. An older mnext has no such
+/// command and stops with an error.
+pub(crate) fn gl_info(bin: &Path, limit: Duration) -> std::result::Result<Value, String> {
+    let done = run(command(bin).arg("gl-info"), limit).map_err(|e| format!("{e:#}"))??;
+    if !done.status.success() {
+        return Err(format!("mnext gl-info stopped with {} (an older mnext has no such command)", done.status));
+    }
+    let out = String::from_utf8_lossy(&done.stdout);
+    let info = out.lines().rev().filter_map(|l| serde_json::from_str::<Value>(l).ok()).find(|v| v["webgl"].is_string());
+    info.ok_or_else(|| "mnext gl-info gave no answer (an older mnext has no such command)".into())
 }
 
 /// mnext's report when it rendered all `frames`, else why not: exit code 3 is a page it refuses, anything else a failure.
