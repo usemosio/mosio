@@ -141,7 +141,7 @@ egl_fns! {
 }
 
 /// ANGLE on SwiftShader (Linux), Metal (macOS) or Direct3D 11 (Windows), loaded once.
-pub struct Driver { egl: Egl, f: Fns, dpy: H, current: u32, /* on the graphics card, not on the processor */ pub gpu: bool, /* what ANGLE says it draws with, once there is a WebGL context */ pub renderer: String, /* the card stopped answering: what it drew since is not a picture */ pub lost: bool, /* the card asked for */ card: Option<adapter::Adapter>, _libs: (Library, Library) }
+pub struct Driver { egl: Egl, f: Fns, dpy: H, current: u32, /* on the graphics card, not on the processor */ pub gpu: bool, /* what ANGLE says it draws with, once there is a WebGL context */ pub renderer: String, /* the card stopped answering or ran out of memory: what it drew since is not a picture */ pub lost: bool, /* the card asked for */ card: Option<adapter::Adapter>, _libs: (Library, Library) }
 /// What a display is opened on. `Card`: the processor when the machine has no driver that starts.
 #[cfg(not(any(target_os = "macos", windows)))]
 #[derive(PartialEq)]
@@ -156,11 +156,11 @@ impl Driver {
         #[cfg(not(any(target_os = "macos", windows)))]
         {
             let on = card::choose(dir);
-            let asked = on == On::Card;
-            let d = Self::open(dir, on)?;
+            let (asked, only) = (on == On::Card, on == On::CardOnly);
+            let d = Self::open(dir, on).map_err(|e| if only { format!("the graphics card does not open for this process ({e})") } else { e })?;
             // (the processes this one starts are to draw as it does)
             // SAFETY: as in `open`
-            if asked && !d.gpu { unsafe { std::env::set_var(card::FOUND, "cpu") }; }
+            if asked && (!d.gpu || several()) { unsafe { std::env::set_var(card::FOUND, if d.gpu { "gpu" } else { "cpu" }) }; }
             Ok(d)
         }
     }
@@ -214,6 +214,10 @@ impl Driver {
         (if self.gpu { "gpu" } else if r.contains("llvmpipe") { "lavapipe" } else if r.is_empty() || r.contains("SwiftShader") { "swiftshader" } else { r }, r)
     }
 }
+/// MNEXT_GL_CARD_WORKERS=1, an experiment on Linux: `--workers auto` may start several processes on a card, they take pieces that
+/// are compared where they meet, as on the processor, and each draws on the card or fails. (Without it a worker that cannot
+/// open the card draws on the processor, and the video is of both.)
+pub fn several() -> bool { cfg!(target_os = "linux") && std::env::var("MNEXT_GL_CARD_WORKERS").is_ok_and(|v| v == "1") }
 /// Where ANGLE's libraries are: `--gl`, `MNEXT_GL`, or `gl` beside this program.
 pub fn dir(asked: Option<String>) -> std::path::PathBuf {
     asked.or(std::env::var("MNEXT_GL").ok()).map(Into::into).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().join("gl"))
@@ -349,12 +353,14 @@ impl Gl {
         unsafe {
             let (mut read_fb, mut pack_buf, mut align, mut row_len) = (0, 0, 4, 0);
             (f.GetIntegerv)(0x8CAA, &mut read_fb); (f.GetIntegerv)(0x88ED, &mut pack_buf); (f.GetIntegerv)(0x0D05, &mut align); (f.GetIntegerv)(0x0D02, &mut row_len);
-            while (f.GetError)() != 0 {}
+            // GL_OUT_OF_MEMORY: with several processes on a card each has less, and what did not fit is missing in the picture
+            let full = d.gpu && several();
+            loop { match (f.GetError)() { 0 => break, 0x0505 if full => d.lost = true, _ => {} } }
             (f.BindFramebuffer)(0x8CA8, 0); (f.BindBuffer)(0x88EB, 0); (f.PixelStorei)(0x0D05, 1); (f.PixelStorei)(0x0D02, 0);
             (f.ReadPixels)(0, 0, w as i32, h as i32, 0x1908, 0x1401, buf.as_mut_ptr() as *mut c_void);
             (f.BindFramebuffer)(0x8CA8, read_fb as u32); (f.BindBuffer)(0x88EB, pack_buf as u32); (f.PixelStorei)(0x0D05, align); (f.PixelStorei)(0x0D02, row_len);
             // GL_CONTEXT_LOST
-            loop { match (f.GetError)() { 0 => break, 0x0507 => { d.lost = true; break } _ => {} } }
+            loop { match (f.GetError)() { 0 => break, 0x0507 => { d.lost = true; break } 0x0505 if full => d.lost = true, _ => {} } }
         }
         let mut out = vec![0u8; w * h * 4];
         for y in 0..h { out[y * w * 4..(y + 1) * w * 4].copy_from_slice(&buf[(h - 1 - y) * w * 4..(h - y) * w * 4]); }
@@ -450,7 +456,7 @@ impl Gl {
                     let has = |l: String| l.split(' ').any(|x| x == name);
                     if has(list(0x1F03)) { Ret::Num(1.0) } else if has(list(0x93A8)) { (f.RequestExtensionANGLE)(s(0).as_ptr()); Ret::Num(1.0) } else { Ret::Num(0.0) }
                 }
-                "getError" => Ret::Num((f.GetError)() as f64),
+                "getError" => { let e = (f.GetError)(); if e == 0x0505 && d.gpu && several() { d.lost = true; } Ret::Num(e as f64) }
                 "isEnabled" => Ret::Num((f.IsEnabled)(n(0) as u32) as f64),
                 "checkFramebufferStatus" => Ret::Num((f.CheckFramebufferStatus)(n(0) as u32) as f64),
                 "getProgramParameter" => { let mut x = 0; (f.GetProgramiv)(n(0) as u32, n(1) as u32, &mut x); Ret::Num(x as f64) }

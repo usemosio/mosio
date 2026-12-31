@@ -5,7 +5,7 @@
 # library nothing, a file that is no library, one that crashes or hangs when it is loaded, and SwiftShader. In every case
 # but the last a video has the frames of the processor. In the last SwiftShader counts as the card (`any-driver`), so that
 # the way of the temporary ICD file is gone to its end: the render's processes have it, and it is gone afterwards, also
-# after a render that was killed.
+# after a render that was killed. Then several processes draw on it at once, also where it has room for two alone.
 #   MNEXT=<mnext binary>  MNEXT_GL=<dir with ANGLE>  WORK=<directory for the videos>
 # FFmpeg on PATH; node reads the reports; cc makes the two broken libraries (those cases are left out without it).
 cd "$(dirname "$0")/.." || exit 1
@@ -24,7 +24,7 @@ is() { # <what it is> <JavaScript that is true of the last line of $WORK/out as 
   then ok "$1"; else bad "$1"; tail -c 900 "$WORK/out"; tail -5 "$WORK/err"; fi
 }
 for p in page plain; do
-  echo '{"mosio": 0, "name": "c", "width": 320, "height": 180, "fps": 30, "seed": 1, "scenes": [{"id": "s", "src": "scenes/s.html", "frames": 45}]}' > "$WORK/$p/mosio.json"
+  echo '{"mosio": 0, "name": "c", "width": 320, "height": 180, "fps": 30, "seed": 1, "scenes": [{"id": "s", "src": "scenes/s.html", "frames": 45}], "output": {"ref": {"codec": "h264", "crf": 0, "preset": "ultrafast"}}}' > "$WORK/$p/mosio.json"
   [ $p = page ] && draw='gl=gl||c.getContext("webgl2");gl.enable(gl.SCISSOR_TEST);for(let i=0;i<8;i++){gl.scissor(i*40,20*i*t,40,60);gl.clearColor(t/2,i/8,.6,1);gl.clear(gl.COLOR_BUFFER_BIT)}' || draw='c.style.opacity=t/2'
   cat > "$WORK/$p/scenes/s.html" <<H
 <!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#101018}canvas{display:block}</style></head><body><canvas id="c" width="320" height="180"></canvas>
@@ -33,7 +33,7 @@ function draw(t){$draw}
 tl.to(st,{t:1.5,duration:1.5,ease:"none",onUpdate:()=>draw(st.t)});draw(0);window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);</script></body></html>
 H
 done
-render() { "$MNEXT" project "$WORK/${1:-page}" --out "$WORK/o.mp4" --workers 1 --lib "$LIB" "${@:2}" > "$WORK/out" 2> "$WORK/err"; }
+render() { "$MNEXT" project "$WORK/${1:-page}" --out "$WORK/o.mp4" --workers ${WORKERS:-1} --lib "$LIB" "${@:2}" > "$WORK/out" 2> "$WORK/err"; }
 hash() { ffmpeg -v error -nostdin -i "$WORK/o.mp4" -f framemd5 - | grep -v '^#' | awk '{print $NF}' | md5sum; }
 clean() { # <what it is>: no directory of an ICD file is left (the one who removes it may need a moment)
   for _ in $(seq 40); do [ -n "$(ls "$TMPDIR")" ] || { ok "$1: nothing is left in the temporary directory"; return; }; sleep 0.1; done
@@ -108,6 +108,49 @@ clean "gl-info on the card"
 cp -r "$WORK/page" "$WORK/slow"; sed -i 's/draw(0);/draw(0);let x=0;for(let i=0;i<4e9;i++)x=(x*31+i)|0;/' "$WORK/slow/scenes/s.html"
 render slow; is "a page with a slow check" "r.rendered && r.check_ms > 5000 && s.webgl == 'gpu' && p.library == process.env.DRIVER && p.ms < 5000"
 clean "a page with a slow check"
+# several processes on the card (MNEXT_GL_CARD_WORKERS=1): the frames of one, and `auto` has one without it. `page` draws over
+# what it drew before, so where its pieces do not fit together it is done again in order; `clear` begins each frame anew
+cp -r "$WORK/page" "$WORK/clear"; sed -i 's/gl.enable(gl.SCISSOR_TEST);/gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);&/' "$WORK/clear/scenes/s.html"
+export MNEXT_AUTO=always
+for p in clear page; do
+  render $p --output ref; one=$(hash)
+  WORKERS="auto --max-workers 3" render $p --output ref; is "$p: auto keeps to one process on the card" "r.rendered && s.webgl == 'gpu' && !s.workers"
+  for how in 3 "auto --max-workers 3"; do
+    WORKERS=$how MNEXT_GL_CARD_WORKERS=1 render $p --output ref
+    [ $p = clear ] && is "clear: 3 processes on the card (--workers $how)" "r.rendered && s.webgl == 'gpu' && s.workers == 3 && s.pieces >= 3 && !s.rendered_again"
+    [ $p = page ] && is "page: drawn on the card (--workers $how)" "r.rendered && s.webgl == 'gpu'"
+    [ "$(hash)" = "$one" ] && ok "$p: --workers $how: the frames of one process" || bad "$p: --workers $how: not the frames of one process"
+  done
+done
+unset MNEXT_AUTO
+clean "several processes on the card"
+# a driver that has room for two processes at a time (the first and one worker): the video is never of both
+if command -v cc > /dev/null; then
+  root few; : > "$MNEXT_GL_ROOT/any-driver"; cp "$MNEXT_GL/libvk_swiftshader.so" "$MNEXT_GL_ROOT/real.so"
+  cat > "$WORK/few.c" <<H
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <sys/file.h>
+static void *real;
+__attribute__((constructor)) static void f(void) {
+  const char *seats[] = {"$MNEXT_GL_ROOT/seat1", "$MNEXT_GL_ROOT/seat2"};
+  for (int i = 0; i < 2 && !real; i++) { int fd = open(seats[i], O_CREAT | O_RDWR | O_CLOEXEC, 0600); if (!flock(fd, LOCK_EX | LOCK_NB)) real = dlopen("$MNEXT_GL_ROOT/real.so", RTLD_NOW | RTLD_LOCAL); }
+}
+int vk_icdNegotiateLoaderICDInterfaceVersion(unsigned *v) { int (*g)(unsigned *) = real ? dlsym(real, "vk_icdNegotiateLoaderICDInterfaceVersion") : 0; return g ? g(v) : -9; }
+void *vk_icdGetInstanceProcAddr(void *i, const char *n) { void *(*g)(void *, const char *) = real ? dlsym(real, "vk_icdGetInstanceProcAddr") : 0; return g ? g(i, n) : 0; }
+H
+  cc -shared -fPIC "$WORK/few.c" -o "$(driver)" -ldl
+  render clear --output ref --gl-device cpu; cpu=$(hash)
+  export MNEXT_GL_CARD_WORKERS=1
+  render clear --output ref; is "a card with room for two: one process" "r.rendered && s.webgl == 'gpu'"
+  WORKERS=3 render clear --output ref; is "a card with room for two: three workers are done again on the processor" "r.rendered && s.webgl == 'swiftshader' && s.workers == 3"
+  grep -q "did not finish on the graphics card" "$WORK/err" && ok "a card with room for two: it is said" || { bad "a card with room for two: it is not said"; tail -5 "$WORK/err"; }
+  [ "$(hash)" = "$cpu" ] && ok "a card with room for two: the frames of the processor" || bad "a card with room for two: not the frames of the processor"
+  unset MNEXT_GL_CARD_WORKERS
+  clean "a card with room for two"
+  root card; export DRIVER; DRIVER=$(driver)
+fi
 # killed in the middle: nothing of mnext's own can run
 printf '#!/bin/bash\n[ -z "$VK_ICD_FILENAMES" ] || : > "$SEEN"\nsleep 30\n' > "$WORK/ffmpeg"
 rm -f "$SEEN"

@@ -41,6 +41,10 @@ pub fn later() { LATER.store(true, Ordering::Relaxed); }
 
 /// What the display is opened on, asked when a page makes its first WebGL context.
 pub(super) fn choose(dir: &Path) -> On {
+    if super::several() && mode() != Ok("cpu") {
+        // what the process that started this one draws on, and nothing else
+        match std::env::var(FOUND).as_deref() { Ok("gpu") => return On::CardOnly, Ok(_) => return On::Processor, Err(_) => {} }
+    }
     match mode() { Ok("gpu") => return On::Card, Ok("auto") => {} _ => return On::Processor }
     match std::env::var(FOUND).as_deref() { Ok("gpu") => return On::Card, Ok(_) => return On::Processor, Err(_) => {} }
     if std::env::var_os(ONCE).is_some_and(|f| std::fs::File::create_new(f).is_err()) { return On::Processor; }

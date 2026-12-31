@@ -262,7 +262,8 @@ fn main() {
     }
     // --workers N, or auto: where a worker is a copy of this process, one per core with at least 15 frames each, or
     // --max-workers N of them; where it opens the page itself, up to that many, when they are found to be worth it
-    // (src/auto.rs); and one where the graphics card draws WebGL, since every process would open a device of its own.
+    // (src/auto.rs); and one where the graphics card draws WebGL, since every process would open a device of its own
+    // (more with MNEXT_GL_CARD_WORKERS=1, see src/gl.rs).
     // ANGLE has threads of its own, which a copy of the process would not have: with WebGL every worker opens the page
     // itself. macOS: its frameworks do not work in a copy of a process (CoreText's list of fonts crashes there), and
     // Windows has no fork, so every worker opens the page itself there too.
@@ -270,7 +271,7 @@ fn main() {
     let (workers, max): (u32, u32) = match opt("--workers").as_deref() {
         Some("auto") if opt("--range").is_none() => {
             let most = opt("--max-workers").map(|v| v.parse().unwrap()).unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get() as u32).min(frames / 15));
-            if st().driver.as_ref().is_some_and(|d| d.gpu) { (1, 1) } else if fork { (most, 1) } else { (1, most) }
+            if st().driver.as_ref().is_some_and(|d| d.gpu) && !gl::several() { (1, 1) } else if fork { (most, 1) } else { (1, most) }
         }
         Some(v) => (v.parse().unwrap(), 1),
         None => (1, 1),
@@ -289,7 +290,7 @@ fn main() {
         let (st, no_gl) = (st(), st().driver.is_none() && st().gpu.is_none());
         let timed = TIMED.load(std::sync::atomic::Ordering::Relaxed) || HISTORY.load(std::sync::atomic::Ordering::Relaxed) || blitz_dom::util::has_animations();
         let canvas = !st.canvases.is_empty() || !st.canvas_nodes.is_empty();
-        Kind { pieces: !timed && !straight() && if no_gl { !canvas } else { !gpu && !(cfg!(target_os = "linux") && st.driver.as_ref().is_some_and(|d| d.gpu)) && st.gpu.is_none() }, look: !no_gl }
+        Kind { pieces: !timed && !straight() && if no_gl { !canvas } else { (gl::several() || !gpu && !(cfg!(target_os = "linux") && st.driver.as_ref().is_some_and(|d| d.gpu))) && st.gpu.is_none() }, look: !no_gl }
     };
     // (MNEXT_PIECE: another length, to try a page with many pieces)
     let piece = |workers: u32| std::env::var("MNEXT_PIECE").ok().and_then(|v| v.parse().ok()).unwrap_or(2 * fps).min(frames.div_ceil(workers)).max(1);

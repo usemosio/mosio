@@ -75,7 +75,7 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   took, what a frame takes, what a frame takes that is only gone through, and how many cores it keeps busy. Others start
   when they would end the rest sooner by more than opening the page once took, where the rest is taken to need no more
   than half the time drawn so far (an entrance is often a page's only heavy part). They take the pieces that are left or, on a page with CSS animations or a canvas, one share each, shorter the more frames there
-  are to go through before it. WebGL on a graphics card stays with one.
+  are to go through before it. WebGL on a graphics card stays with one (see `MNEXT_GL_CARD_WORKERS` below).
 - **The still layer**: the drawing of a frame is recorded first and compared with the last frame's. What the page
   draws first and draws the same way again (a background, cards that do not move) is kept as pixels, and only the rest
   is drawn. Nothing has to be marked in the page; `--no-layers` turns it off.
@@ -422,6 +422,22 @@ for WebGL:
   `tests/card.sh <lib>` goes through the cases on a machine without a card.
 
 `tests/gpu.sh` checks all of this on a machine with a card; `tests/gpu-bundle.sh` packs what it needs.
+
+Several workers on a card, an experiment. `--workers auto` keeps to one process when a card draws the WebGL. A count given
+by hand (`--workers 3`) starts that many, each with a context of its own on the card, but one that cannot open the card
+draws its share on the processor, whose pictures are not quite the same. `MNEXT_GL_CARD_WORKERS=1` in the environment
+(Linux) changes this, and without it nothing is different:
+
+- `auto` may start others with a card too, up to `--max-workers`. Its estimate knows the cores of the processor and not how
+  busy the card is, so a measurement should ask for a count.
+- The workers take pieces from the shared table and compare the frames where they meet, as on the processor; a page that
+  goes on from its last frame is done again in order.
+- The card is still tested once for all processes, and the temporary ICD file is there until the render ends.
+- A process that is told of the card draws on it or stops: no display, no context, no context for Skia, a lost context and
+  `GL_OUT_OF_MEMORY` (every process has its own copy of the page's textures) end the render. `mnext project` then
+  draws the scene again on the processor, with the same workers; `mnext <page>` stops with an error.
+- With a count given by hand the process that starts the workers has the page open as well: N workers are N + 1 contexts.
+- A driver that hangs in the middle of a video hangs the render, as with one worker.
 
 With `--gpu`, on a rented NVIDIA RTX PRO 6000 with 8 cores, `--workers auto`, wall time:
 
