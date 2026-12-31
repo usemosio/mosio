@@ -200,7 +200,12 @@ jobs:
         if: steps.angle.outputs.run != ''
         run: |
           cd ports/angle
-          { sha256sum -c SHA256SUMS 2>/dev/null || shasum -a 256 -c SHA256SUMS; }
+          if [ "$RUNNER_OS" = Linux ]; then
+            # (that artifact has no list of its own: the files are those the package carries)
+            sha256sum -c "$GITHUB_WORKSPACE/packaging/mnext-gl.sha256"
+          else
+            { sha256sum -c SHA256SUMS 2>/dev/null || shasum -a 256 -c SHA256SUMS; }
+          fi
           cat REVISIONS
           rm -rf ../../target/release/gl
           cp -R gl ../../target/release/gl
