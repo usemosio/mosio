@@ -8,6 +8,7 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 - **mnext runs pages that use `DOMParser`** (SVG loaders, icon sets, d3), `XMLSerializer`, `createHTMLDocument` and
   `createContextualFragment` instead of leaving them to Chromium.
+- **mnext's report names the graphics card that drew a page's WebGL** (`webgl_renderer`, beside `webgl`).
 
 ### Changed
 

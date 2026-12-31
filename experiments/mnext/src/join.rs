@@ -53,5 +53,7 @@ pub(crate) fn join(out: &str, frames: u32, parts: &[Part], reports: &[Value], fa
     for p in reports { for u in p["unsupported"].as_array().into_iter().flatten() { if let Some(u) = u.as_str() { st().unsup.push(u.to_string()); } } }
     let mut all = json!({ "failed_workers": failed, "joined": ok, "rendered_again": straight(), "guard": seen, "workers_drawn": of("drawn"), "workers_ms": of("busy_ms") });
     for key in ["drawn", "media_ms", "preroll_ms", "script_ms", "resolve_ms", "paint_ms", "encode_ms", "canvas_ms", "cpu_ms", "held_frames", "part_frames", "part_bad"] { all[key] = json!(sum(key)); }
+    // (a page can ask for WebGL after the first frame, and then only a worker knows what drew it)
+    if let Some(p) = reports.iter().find(|p| p["webgl_renderer"].is_string()) { for key in ["webgl", "webgl_renderer"] { all[key] = p[key].clone(); } }
     all
 }

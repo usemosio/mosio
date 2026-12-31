@@ -176,6 +176,23 @@ impl Driver {
     }
 }
 
+impl Driver {
+    /// For a report: what draws in one word, and the name ANGLE gives it (empty before there is a WebGL context).
+    pub fn drew(&self) -> (&str, &str) {
+        let r = self.renderer.as_str();
+        (if self.gpu { "gpu" } else if r.contains("llvmpipe") { "lavapipe" } else if r.is_empty() || r.contains("SwiftShader") { "swiftshader" } else { r }, r)
+    }
+}
+/// Puts what drew WebGL into a report: `webgl` and, when a page used it, `webgl_renderer`. A process that drew none
+/// itself (`drew`) leaves what its workers said.
+pub fn report(stats: &mut serde_json::Value, drew: Option<(&str, &str)>) {
+    match drew {
+        Some((_, "")) | None if stats["webgl_renderer"].is_string() => {}
+        Some((what, name)) => { stats["webgl"] = what.into(); if !name.is_empty() { stats["webgl_renderer"] = name.into(); } }
+        None => stats["webgl"] = "none".into(),
+    }
+}
+
 /// A context of its own for Skia to draw the page with: plain GLES 3, not a WebGL one.
 pub struct SkiaGl { pub ctx: skia_safe::gpu::DirectContext, egl: H, surf: H }
 impl Driver {
@@ -477,6 +494,36 @@ impl Gl {
                 }
                 _ => Ret::Str(format!("\u{1}{op}")),
             } }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::report;
+    use serde_json::json;
+
+    #[test]
+    fn a_report_names_what_drew() {
+        let mut own = json!({});
+        report(&mut own, Some(("gpu", "ANGLE (Intel, Iris)")));
+        assert_eq!(own, json!({ "webgl": "gpu", "webgl_renderer": "ANGLE (Intel, Iris)" }));
+        // no WebGL: no name
+        let mut none = json!({});
+        report(&mut none, None);
+        assert_eq!(none, json!({ "webgl": "none" }));
+        // Skia alone on ANGLE (--skia-gl): no WebGL context has asked for the name
+        let mut skia = json!({});
+        report(&mut skia, Some(("swiftshader", "")));
+        assert_eq!(skia, json!({ "webgl": "swiftshader" }));
+    }
+    #[test]
+    fn what_the_workers_drew_with_stays() {
+        let said = json!({ "webgl": "gpu", "webgl_renderer": "ANGLE (Intel, Iris)" });
+        for own in [None, Some(("swiftshader", ""))] {
+            let mut all = said.clone();
+            report(&mut all, own);
+            assert_eq!(all, said);
         }
     }
 }

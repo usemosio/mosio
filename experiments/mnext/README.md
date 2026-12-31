@@ -128,7 +128,10 @@ The same workflow builds them (`mnext-angle-macos-arm64`, `mnext-angle-macos-x64
 npm packages take the files that `packaging/mnext-gl*.sha256` name. The files of a Chrome or
 chrome-headless-shell install are stubs there too.
 
-It prints one JSON line: time per phase, `rendered`, and `unsupported`.
+It prints one JSON line: time per phase, `rendered`, and `unsupported`. `webgl` says what drew the page's WebGL (`gpu`,
+`swiftshader`, `none`, ...) and `webgl_renderer` is the name ANGLE gives it, with the graphics card in it; a page without
+WebGL has no `webgl_renderer`. `mnext project` has both for each scene, in `scene_stats`. `MNEXT_GL_INFO=1` prints the
+name to stderr as well. `tests/gl.sh <lib>` checks this.
 
 ### A page it cannot draw right is not rendered
 
