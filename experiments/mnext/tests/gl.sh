@@ -2,7 +2,8 @@
 # tests/gl.sh <lib>
 # What mnext says of the graphics it draws WebGL with. The report of a render names it (`webgl`, `webgl_renderer`)
 # whatever the number of workers, also when the page asks for WebGL after its first frame, and leaves the name out for
-# a page without WebGL.
+# a page without WebGL. `mnext gl-info` says the same without a page, in one line, and ends with 0 also where there is
+# nothing to draw with.
 #   MNEXT=<mnext binary>  MNEXT_GL=<dir with ANGLE>  WORK=<directory for the videos>
 # FFmpeg on PATH; node reads the reports.
 cd "$(dirname "$0")/.." || exit 1
@@ -38,4 +39,9 @@ for n in 1 3; do
   render none $n; is "$n worker(s): no name without WebGL" "r.rendered && s.webgl == 'none' && !('webgl_renderer' in s)"
 done
 MNEXT_GL_INFO=1 render webgl 1; grep -q "^gl renderer: ANGLE (" "$WORK/err" && echo "ok      MNEXT_GL_INFO prints it" || { echo "FAILED  MNEXT_GL_INFO prints it"; failed=1; }
+said=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8").trim().split("\n").at(-1)).scene_stats[0].webgl_renderer' "$WORK/out")
+info() { "$MNEXT" gl-info "$@" > "$WORK/out" 2> "$WORK/err" || { echo "FAILED  gl-info $* ended with $?"; failed=1; }; }
+export said
+info; is "gl-info says what a render says" "l.length == 1 && r.webgl != 'none' && r.renderer == process.env.said && Array.isArray(r.adapters)"
+info --gl "$WORK/no such folder"; is "gl-info without ANGLE says why" "l.length == 1 && r.webgl == 'none' && r.error.length > 0 && Object.keys(r).length == 2"
 exit $failed

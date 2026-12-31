@@ -133,6 +133,16 @@ It prints one JSON line: time per phase, `rendered`, and `unsupported`. `webgl` 
 WebGL has no `webgl_renderer`. `mnext project` has both for each scene, in `scene_stats`. `MNEXT_GL_INFO=1` prints the
 name to stderr as well. `tests/gl.sh <lib>` checks this.
 
+`mnext gl-info [--gl <dir>]` says the same without a page: one line of JSON on stdout, exit code 0.
+
+```json
+{"adapters":[],"renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","webgl":"swiftshader"}
+```
+
+`adapters` are the graphics cards Windows lists, each with its `name`, whether it is `software` (Windows' own
+rasterizer) and whether it is the one that draws (`chosen`); on Linux and macOS the list is empty. Where WebGL cannot
+be drawn the line is `{"error":"...","webgl":"none"}`.
+
 ### A page it cannot draw right is not rendered
 
 mnext draws less than Chromium does, and the danger is a video that looks finished and is wrong: a table that became

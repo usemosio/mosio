@@ -1,6 +1,8 @@
 //! WebGL on ANGLE, the library Chromium itself draws WebGL with (from an ANGLE build: libEGL.so, libGLESv2.so and
 //! libvk_swiftshader.so, or on macOS and Windows libEGL and libGLESv2 alone). The page's context (webgl.js) calls `Gl::call` once per WebGL call.
 #![allow(non_snake_case)]
+pub mod adapter;
+pub mod info;
 use libloading::Library;
 use std::ffi::{c_char, c_void, CStr, CString};
 
@@ -182,6 +184,10 @@ impl Driver {
         let r = self.renderer.as_str();
         (if self.gpu { "gpu" } else if r.contains("llvmpipe") { "lavapipe" } else if r.is_empty() || r.contains("SwiftShader") { "swiftshader" } else { r }, r)
     }
+}
+/// Where ANGLE's libraries are: `--gl`, `MNEXT_GL`, or `gl` beside this program.
+pub fn dir(asked: Option<String>) -> std::path::PathBuf {
+    asked.or(std::env::var("MNEXT_GL").ok()).map(Into::into).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().join("gl"))
 }
 /// Puts what drew WebGL into a report: `webgl` and, when a page used it, `webgl_renderer`. A process that drew none
 /// itself (`drew`) leaves what its workers said.
