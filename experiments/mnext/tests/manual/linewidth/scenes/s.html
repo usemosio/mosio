@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><style>*{margin:0;padding:0}html,body{width:1280px;height:720px;overflow:hidden;background:#000;color:#fff;font:26px sans-serif}#root{position:relative;width:1280px;height:720px}canvas{position:absolute;left:0}#a{top:0}#b{top:200px}#o{position:absolute;top:410px;left:20px;white-space:pre;line-height:36px}</style></head><body><div id="root"><canvas id="a" width="1280" height="200"></canvas><canvas id="b" width="1280" height="200"></canvas><div id="o"></div></div>
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>
+// Three white lines per canvas: GL_LINES, then rectangles 1.0 and 1.4 pixels wide. Width = summed coverage / line length.
+function run(id, aa) {
+  const c = document.getElementById(id), g = c.getContext('webgl', { antialias: aa, preserveDrawingBuffer: true }); if (!g) return id + ': no WebGL';
+  const sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); return x; }, p = g.createProgram();
+  g.attachShader(p, sh(g.VERTEX_SHADER, 'attribute vec2 v;void main(){gl_Position=vec4(v.x/640.-1.,v.y/100.-1.,0.,1.);}'));
+  g.attachShader(p, sh(g.FRAGMENT_SHADER, 'void main(){gl_FragColor=vec4(1.);}')); g.linkProgram(p); g.useProgram(p);
+  g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.enableVertexAttribArray(0); g.bindAttribLocation(p, 0, 'v'); g.linkProgram(p); g.useProgram(p); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+  g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT);
+  const X0 = 40, X1 = 1240, R = 30, L = Math.hypot(X1 - X0, R), nx = -R / L, ny = (X1 - X0) / L;
+  const draw = (m, a) => { g.bufferData(g.ARRAY_BUFFER, new Float32Array(a), g.STATIC_DRAW); g.drawArrays(m, 0, a.length / 2); };
+  const quad = (y, w) => { const x = nx * w / 2, z = ny * w / 2; draw(g.TRIANGLE_STRIP, [X0 - x, y - z, X0 + x, y + z, X1 - x, y + R - z, X1 + x, y + R + z]); };
+  draw(g.LINES, [X0, 145.3, X1, 175.3]); quad(85.3, 1.0); quad(25.3, 1.4);
+  const w = y => { const n = 50, b = new Uint8Array(1280 * n * 4); g.readPixels(0, y, 1280, n, g.RGBA, g.UNSIGNED_BYTE, b); let s = 0; for (let i = 0; i < b.length; i += 4) s += b[i]; return (s / 255 / L).toFixed(2); };
+  return `antialias ${aa}: samples ${g.getParameter(g.SAMPLES)}   GL_LINES ${w(135)} px   rect 1.0: ${w(75)}   rect 1.4: ${w(15)}`;
+}
+const e = document.createElement('canvas').getContext('webgl'), x = e && e.getExtension('WEBGL_debug_renderer_info');
+document.getElementById('o').textContent = run('a', true) + '\n' + run('b', false) + '\n' + (x ? e.getParameter(x.UNMASKED_RENDERER_WEBGL) : '');
+if (window.gsap) { const tl = gsap.timeline({ paused: true }); tl.to({ t: 0 }, { t: 1, duration: .06 }); window.__timelines = { main: tl }; if (window.__mosio) __mosio.timeline(tl); }
+</script></body></html>
