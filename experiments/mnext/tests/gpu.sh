@@ -4,9 +4,10 @@
 # picture with it as on the processor, and is not slower. Seven pages with WebGL (three.js, plain WebGL 2, PixiJS)
 # and two without are rendered on the processor and as auto decides: without loss for the pictures, and at the quality
 # videos are made with for the time, in turns.
-# Exit code 0: all good; 1: auto did not take the card, a frame has an SSIM under 0.97, a page with WebGL takes over
-# 10% longer than on the processor, a page without WebGL is not the same, or a render failed; 2: there is no card here
-# that a program can open, so nothing about cards was tested.
+# Exit code 0: all good; 1: auto did not take a card that passed the test, a frame has an SSIM under 0.97, a page with
+# WebGL takes over 10% longer than on the processor, a page without WebGL is not the same, or a render failed; 2: there is
+# no card here that a program can open; 3: there is a card and no Vulkan driver that draws with it (the reason is printed).
+# With 2 and 3 nothing about cards was tested, only that two pages have the frames of the processor, untimed.
 #   WORK=<directory for the videos, default a new one in /tmp>  RUNS=3
 # Needs FFmpeg (with libx264) on PATH and nothing else. tests/gpu-bundle.sh packs it with all it reads.
 WEBGL="w_3d/s02_materials w_3d/s06_instanced w_3d/s09_bloom w_3d/s13_gl2 w_3d/s15_gl2adv w_pixi/s11_displace"
@@ -28,9 +29,19 @@ echo "machine: $(nproc) cores; $(uname -r)"
 devices=$(ls -d /dev/nvidiactl /dev/dxg /dev/kgsl-3d0 /dev/mali0 /dev/dri/renderD* 2> /dev/null | tr '\n' ' ')
 echo "device files: ${devices:-none}"
 nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2> /dev/null | sed 's/^/nvidia-smi: /'
-card=; [ -z "$devices$VK_ICD_FILENAMES$VK_DRIVER_FILES" ] || card=1
 echo "the test of the driver, three times:"
-for _ in 1 2 3; do "$MNEXT" gl-probe "$GL" 2> "$WORK/probe.err" || { echo "  it ended with $?"; tail -3 "$WORK/probe.err"; }; done
+card='' why='' tests=''
+for _ in 1 2 3; do
+  "$MNEXT" gl-info --gl "$GL" > "$WORK/info" 2> "$WORK/info.err" || { fail "mnext gl-info ended with $?"; tail -3 "$WORK/info.err"; }
+  grep -o '"probe":{[^}]*}' "$WORK/info" | sed 's/^"probe":/  /' || { fail "mnext gl-info says nothing of the card"; tail -c 500 "$WORK/info"; }
+  case=$(grep -o '"case":"[^"]*"' "$WORK/info" | cut -d'"' -f4)
+  why=$(grep -o '"what":"[^"]*"' "$WORK/info" | cut -d'"' -f4)
+  tests+=" ${case:-card}"
+done
+case "$tests" in
+  " card card card") card=1;;
+  *" card"*) card=1; fail "the test of the driver does not end the same way each time:$tests";;
+esac
 echo
 
 # (the last one: mnext's report ends with its own fields after those of the scenes)
@@ -63,6 +74,7 @@ page() { # <case> <1 with WebGL> [<1 where the picture is not judged>]
   read -r worst frame < <(ssim "$name-auto" "$name-cpu")
   echo "  frames: processor $(hash "$name-cpu"), auto $one, auto again $two: $([ "$one" = "$two" ] && echo identical || echo "NOT the same twice")"
   echo "  SSIM of auto and the processor, worst frame: $worst (frame $frame)"
+  [ -n "$card" ] || [ "$one" = "$(hash "$name-cpu")" ] || fail "$1: no card was used, and the frames are not those of the processor"
   [ -n "$3" ] || awk "BEGIN {exit !(\"$worst\" + 0 >= 0.97)}" || fail "$1: SSIM $worst in frame $frame"
   [ "$(text webgl "$name-cpu")" != gpu ] || fail "$1: drawn on the card when the processor was asked for"
   if [ -n "$2" ]; then
@@ -70,6 +82,8 @@ page() { # <case> <1 with WebGL> [<1 where the picture is not judged>]
   else
     [ "$on" = none ] && [ "$one" = "$(hash "$name-cpu")" ] || fail "$1: a page without WebGL is not the same"
   fi
+  # (without a card both are the same render)
+  [ -n "$card" ] || return
   for _ in $(seq "${RUNS:-3}"); do
     render "$dir" "$name-time" cpu default || return; cpu+=("$ms")
     render "$dir" "$name-time" auto default || return; auto+=("$ms")
@@ -77,9 +91,9 @@ page() { # <case> <1 with WebGL> [<1 where the picture is not judged>]
   a=$(median "${cpu[@]}") b=$(median "${auto[@]}")
   echo "  time: processor $a ms (${cpu[*]}), auto $b ms (${auto[*]})"
   times+=("$(printf '%-20s %-12s %8s %8s %+6d%%  %s' "$1" "$on" "$a" "$b" $(((b - a) * 100 / a)) "$worst${3:+ (noise, not judged)}")")
-  # (without a card both are the same render, and differ by what else the machine does)
-  [ -z "$2" ] || [ -z "$card" ] || [ $((b * 100)) -le $((a * 110)) ] || fail "$1: auto takes $b ms, the processor $a ms"
+  [ -z "$2" ] || [ $((b * 100)) -le $((a * 110)) ] || fail "$1: auto takes $b ms, the processor $a ms"
 }
+[ -n "$card" ] || { WEBGL=w_3d/s13_gl2 NOISE='' PLAIN=w_anim/s01_timeline; }
 for c in $WEBGL; do page "$c" 1; done
 for c in $NOISE; do page "$c" 1 1; done
 for c in $PLAIN; do page "$c" ""; done
@@ -90,11 +104,18 @@ if VK_DRIVER_FILES=/nonexistent.json VK_ICD_FILENAMES=/nonexistent.json render "
   [ "$(hash no-driver)" = "$(hash w_3d_s13_gl2-cpu)" ] || fail "without a driver: not the frames of the processor"
 fi
 
-echo
-printf '%-20s %-12s %8s %8s %7s  %s\n' page "auto drew on" "cpu ms" "auto ms" "" "worst SSIM"
-printf '%s\n' "${times[@]}"
+if [ -n "$card" ]; then
+  echo
+  printf '%-20s %-12s %8s %8s %7s  %s\n' page "auto drew on" "cpu ms" "auto ms" "" "worst SSIM"
+  printf '%s\n' "${times[@]}"
+fi
 echo
 echo "videos and reports: $WORK"
 if [ ${#bad[@]} -gt 0 ]; then echo "VERDICT: FAILED"; printf '  %s\n' "${bad[@]}"; exit 1; fi
-if [ -z "$card" ]; then echo "VERDICT: NO CARD HERE; auto drew on the processor, and nothing about cards was tested"; exit 2; fi
+if [ -z "$card" ] && [ "$case" = no-device ]; then echo "VERDICT: NO CARD HERE; auto drew on the processor, and nothing about cards was tested"; exit 2; fi
+if [ -z "$card" ]; then
+  echo "VERDICT: CARD FOUND, NO USABLE VULKAN DRIVER; auto drew on the processor, and nothing about cards was tested"
+  echo "  $why"
+  exit 3
+fi
 echo "VERDICT: GOOD: auto draws WebGL on the card"
