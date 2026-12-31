@@ -28,6 +28,10 @@ fn project(body: &str) -> (tempfile::TempDir, PathBuf) {
 }
 
 fn render(p: &Path, env: &[(&str, &str)]) -> Output {
+    render_with(p, env, &[])
+}
+
+fn render_with(p: &Path, env: &[(&str, &str)], more: &[&str]) -> Output {
     let mut c = Command::new(env!("CARGO_BIN_EXE_mosio"));
     // what a machine sets for its own renders must not decide this one (CI sets a quality mnext leaves to Chromium)
     for k in [
@@ -44,7 +48,7 @@ fn render(p: &Path, env: &[(&str, &str)]) -> Output {
         c.env_remove(k);
     }
     c.env("MOSIO_LOCK", Path::new(env!("CARGO_MANIFEST_DIR")).join("../../toolchain.lock.json"));
-    c.args(["render", "--no-cache"]).arg(p).arg("-o").arg(p.join("out/v.mp4"));
+    c.args(["render", "--no-cache"]).arg(p).arg("-o").arg(p.join("out/v.mp4")).args(more);
     // no browser here: what mnext does not render stops with Chromium's error
     c.env("MOSIO_HOME", p.join("home")).env("MOSIO_MNEXT", p.with_file_name("mnext")).envs(env.iter().copied()).output().unwrap()
 }
@@ -66,6 +70,18 @@ echo '{"rendered": true, "frames": 3, "scene_stats": [{"webgl": "gpu", "webgl_re
     let o = render(&p, &[&env[..], &[("MNEXT_GL_INFO", "1")]].concat());
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(o.status.success() && err.lines().any(|l| l == line), "{err}");
+}
+
+#[test]
+fn the_gl_option_wins_over_the_environment() {
+    let (_d, p) =
+        project(r#"echo "device $MNEXT_GL_DEVICE" >&2; echo video > "$out"; echo '{"rendered": true, "frames": 3, "scene_stats": []}'"#);
+    let env = [("MNEXT_GL_DEVICE", "gpu"), ("MNEXT_GL_INFO", "1")];
+    for (more, want) in [(&[][..], "device gpu"), (&["--gl", "cpu"], "device cpu"), (&["--gl", "auto"], "device auto")] {
+        let o = render_with(&p, &env, more);
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(o.status.success() && err.lines().any(|l| l == want), "{want}: {err}");
+    }
 }
 
 #[test]
