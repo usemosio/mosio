@@ -17,7 +17,7 @@ use style::properties::{PropertyDeclarationId, PropertyId};
 #[path = "markup.rs"]
 mod markup;
 
-pub(crate) struct State { pub(crate) queries: Queries, pub(crate) css_waiting: Vec<(String, String)>, pub(crate) gpu: Option<gpu::Gpu>, pub(crate) real_gpu: bool, pub(crate) baselined: bool, pub(crate) check: check::Checker, pub(crate) page_fonts: check::PageFonts, pub(crate) allow: Vec<String>, pub(crate) media: media::Media, pub(crate) files: Files, pub(crate) media_ms: f64, pub(crate) skia_with_webgl: bool, pub(crate) gr: Option<gl::SkiaGl>, pub(crate) canvas_scale: f32, pub(crate) scale: f64, pub(crate) layers: bool, pub(crate) gl_dir: PathBuf, pub(crate) driver: Option<gl::Driver>, pub(crate) gls: HashMap<u32, gl::Gl>, pub(crate) gl_nodes: HashMap<u32, u64>, pub(crate) canvases: HashMap<u32, canvas2d::Canvas2D>, pub(crate) canvas_nodes: HashMap<u32, u64>, pub(crate) fonts: canvas2d::Fonts, pub(crate) canvas_ms: f64, pub(crate) doc: BaseDocument, pub(crate) containers: Vec<(u64, u32, u32)>, pub(crate) w: u32, pub(crate) h: u32, pub(crate) dirty: bool, pub(crate) redraw: bool, pub(crate) resolves: u32, pub(crate) resolve_ms: f64, pub(crate) unsup: Vec<String>, pub(crate) calls: u64 }
+pub(crate) struct State { pub(crate) queries: Queries, pub(crate) css_waiting: Vec<(String, String)>, pub(crate) gpu: Option<gpu::Gpu>, pub(crate) real_gpu: bool, pub(crate) baselined: bool, pub(crate) check: check::Checker, pub(crate) page_fonts: check::PageFonts, pub(crate) allow: Vec<String>, pub(crate) media: media::Media, pub(crate) files: Files, pub(crate) media_ms: f64, pub(crate) skia_with_webgl: bool, pub(crate) gr: Option<gl::SkiaGl>, pub(crate) canvas_scale: f32, pub(crate) scale: f64, pub(crate) layers: bool, pub(crate) gl_dir: PathBuf, pub(crate) driver: Option<gl::Driver>, pub(crate) gls: HashMap<u32, gl::Gl>, pub(crate) gl_nodes: HashMap<u32, u64>, pub(crate) canvases: HashMap<u32, canvas2d::Canvas2D>, pub(crate) canvas_nodes: HashMap<u32, u64>, pub(crate) fonts: canvas2d::Fonts, pub(crate) canvas_ms: f64, /* the page's WebGL calls and reading what they drew, and the reading alone */ pub(crate) webgl_ms: (f64, f64), pub(crate) doc: BaseDocument, pub(crate) containers: Vec<(u64, u32, u32)>, pub(crate) w: u32, pub(crate) h: u32, pub(crate) dirty: bool, pub(crate) redraw: bool, pub(crate) resolves: u32, pub(crate) resolve_ms: f64, pub(crate) unsup: Vec<String>, pub(crate) calls: u64 }
 pub(crate) static mut ST: *mut State = std::ptr::null_mut();
 /// The page's state. `main` sets it once, before the first script runs; a call before that is a bug and stops loudly.
 pub(crate) fn st() -> &'static mut State { unsafe { ST.as_mut() }.expect("the page state is set before it is used") }
@@ -101,7 +101,8 @@ impl State {
             g.dirty = false;
             let t = Instant::now();
             let (px, premultiplied) = (g.pixels(d, true), g.premultiplied());
-            self.canvas_ms += t.elapsed().as_secs_f64() * 1e3;
+            let ms = t.elapsed().as_secs_f64() * 1e3;
+            self.canvas_ms += ms; self.webgl_ms.0 += ms; self.webgl_ms.1 += ms;
             if cfg!(target_os = "linux") && std::mem::take(&mut d.lost) { self.unsup.push("webgl: the graphics driver stopped while drawing".into()); }
             let Some(el) = self.doc.get_node_mut(NodeId::from_u64(node)).and_then(|n| n.element_data_mut()) else { continue };
             el.special_data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData { premultiplied, ..RasterImageData::new(g.w as u32, g.h as u32, Arc::new(px)) })));

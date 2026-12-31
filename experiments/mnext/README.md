@@ -421,6 +421,12 @@ for WebGL:
   `no-library` (an ICD file names a driver that is not installed, as where only CUDA is), `software`, `failed` or `timeout`. `mnext gl-info` has the same in `probe`, and `MNEXT_GL_INFO=1` prints the sentence to stderr.
   `tests/card.sh <lib>` goes through the cases on a machine without a card.
 
+Where the time went is in `time` of a page's report (`scene_stats` of a project), in milliseconds and summed over its
+processes: `open_ms` (opening the page), `frames_ms` (their time on frames) and its three parts: `webgl_ms` (the page's
+WebGL calls and reading the picture; the reading, `webgl_read_ms`, waits until it is drawn, so on a card nearly all is
+there), `encode_ms` (converting frames and waiting for FFmpeg, which encodes beside them) and `page_ms` (all else:
+scripts, layout, Skia). `webgl_share` is WebGL's part of `frames_ms`.
+
 `tests/gpu.sh` checks all of this on a machine with a card; `tests/gpu-bundle.sh` packs what it needs.
 
 Several workers on a card, an experiment. `--workers auto` keeps to one process when a card draws the WebGL. A count given

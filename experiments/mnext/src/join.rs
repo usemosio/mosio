@@ -52,8 +52,18 @@ pub(crate) fn join(out: &str, frames: u32, parts: &[Part], reports: &[Value], fa
     for p in reports { for u in p["notes"].as_array().into_iter().flatten() { if let Some(u) = u.as_str() { note(u.to_string()); } } }
     for p in reports { for u in p["unsupported"].as_array().into_iter().flatten() { if let Some(u) = u.as_str() { st().unsup.push(u.to_string()); } } }
     let mut all = json!({ "failed_workers": failed, "joined": ok, "rendered_again": straight(), "guard": seen, "workers_drawn": of("drawn"), "workers_ms": of("busy_ms") });
-    for key in ["drawn", "media_ms", "preroll_ms", "script_ms", "resolve_ms", "paint_ms", "encode_ms", "canvas_ms", "cpu_ms", "held_frames", "part_frames", "part_bad"] { all[key] = json!(sum(key)); }
+    for key in ["drawn", "media_ms", "preroll_ms", "script_ms", "resolve_ms", "paint_ms", "encode_ms", "canvas_ms", "webgl_ms", "webgl_read_ms", "busy_ms", "open_ms", "cpu_ms", "held_frames", "part_frames", "part_bad"] { all[key] = json!(sum(key)); }
     // (a page can ask for WebGL after the first frame, and then only a worker knows what drew it)
     if let Some(p) = reports.iter().find(|p| p["webgl_renderer"].is_string()) { for key in ["webgl", "webgl_renderer"] { all[key] = p[key].clone(); } }
     all
+}
+
+/// Where the time of a render went, all its processes together: opening the page, and of the time they spent on frames
+/// (`frames_ms`) WebGL (the page's calls and reading the picture, which waits for it to be drawn; `webgl_read_ms` is the
+/// reading alone), the encoder (converting frames and waiting for FFmpeg to take them) and all else (scripts, layout,
+/// Skia). `webgl_share` is WebGL's part of `frames_ms`.
+pub(crate) fn split(stats: &Value) -> Value {
+    let ms = |key: &str| stats[key].as_f64().unwrap_or(0.0);
+    let (frames, webgl, encode) = (ms("busy_ms"), ms("webgl_ms"), ms("encode_ms"));
+    json!({ "open_ms": ms("open_ms"), "frames_ms": frames, "webgl_ms": webgl, "webgl_read_ms": ms("webgl_read_ms"), "page_ms": (frames - webgl - encode).max(0.0), "encode_ms": encode, "webgl_share": if frames > 0.0 { webgl / frames } else { 0.0 } })
 }

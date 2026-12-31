@@ -131,7 +131,7 @@ pub(crate) fn glcall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArgu
         eprintln!("gl {op} {}", a.iter().map(|x| match x { gl::Arg::Num(n) => n.to_string(), gl::Arg::Str(s) => format!("{:?}", &s[..s.len().min(40)]), gl::Arg::Bytes(_, l) => format!("<{l} bytes>"), gl::Arg::Null => "null".into() }).collect::<Vec<_>>().join(" "));
     }
     let num = |i: usize| match a.get(i) { Some(gl::Arg::Num(n)) => *n, _ => 0.0 };
-    let State { gl_dir, driver, gls, gl_nodes, canvases, unsup, canvas_ms, gr, skia_with_webgl, media, .. } = st();
+    let State { gl_dir, driver, gls, gl_nodes, canvases, unsup, canvas_ms, webgl_ms, gr, skia_with_webgl, media, .. } = st();
     let ret = match op.as_str() {
         "unsup" => { if let Some(gl::Arg::Str(s)) = a.first() { unsup.push(s.clone()); } gl::Ret::None }
         "new" => {
@@ -161,7 +161,8 @@ pub(crate) fn glcall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArgu
             _ => gl::Ret::None,
         },
     };
-    *canvas_ms += t.elapsed().as_secs_f64() * 1e3;
+    let ms = t.elapsed().as_secs_f64() * 1e3;
+    *canvas_ms += ms; webgl_ms.0 += ms;
     match ret {
         gl::Ret::None => {}
         gl::Ret::Num(n) => rv.set(v8::Number::new(scope, n).into()),
