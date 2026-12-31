@@ -6,6 +6,9 @@ use std::process::{Command, Output};
 
 /// A project of one scene that shows `assets/a.woff2`, and `mnext`, a script that runs `body` with `$out` set to its
 /// `--out` file.
+/// What the stand-in answers to `mnext gl-info`: mosio asks it before a render for which a card is named.
+const GL_INFO: &str = r#"[ "$1" = gl-info ] && { echo '{"webgl": "gpu", "renderer": "Iris", "adapters": []}'; exit 0; }"#;
+
 fn project(body: &str) -> (tempfile::TempDir, PathBuf) {
     use std::os::unix::fs::PermissionsExt;
     let d = tempfile::tempdir().unwrap();
@@ -19,7 +22,7 @@ fn project(body: &str) -> (tempfile::TempDir, PathBuf) {
     std::fs::write(p.join("a.html"), "<!doctype html><html><body></body></html>").unwrap();
     std::fs::write(p.join("assets/a.woff2"), "font").unwrap();
     let bin = d.path().join("mnext");
-    std::fs::write(&bin, format!("#!/bin/sh\nout=$4\n{body}\n")).unwrap();
+    std::fs::write(&bin, format!("#!/bin/sh\n{GL_INFO}\nout=$4\n{body}\n")).unwrap();
     std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
     (d, p)
 }
