@@ -40,7 +40,7 @@ fn requested(flag: Option<Engine>, env: Option<&str>) -> Result<Option<Engine>> 
 }
 
 /// The mnext program: `$MOSIO_MNEXT`, else `mnext` (`mnext.exe` on Windows) next to the mosio executable.
-fn find_binary() -> Option<PathBuf> {
+pub(crate) fn find_binary() -> Option<PathBuf> {
     let path = match std::env::var_os("MOSIO_MNEXT").filter(|v| !v.is_empty()) {
         Some(p) => PathBuf::from(p),
         None => beside(&std::env::current_exe().ok()?),
@@ -55,26 +55,96 @@ fn beside(exe: &Path) -> PathBuf {
     exe.with_file_name(format!("mnext{}", std::env::consts::EXE_SUFFIX))
 }
 
+/// What a user sets for mnext's WebGL: where ANGLE is, on what it draws, which card, and whether it says so on stderr.
+const GL_VARS: [&str; 4] = ["MNEXT_GL", "MNEXT_GL_DEVICE", "MNEXT_GL_ADAPTER", "MNEXT_GL_INFO"];
+
+/// mnext with only the allowlisted environment (a page's scripts run in this program) and its own settings. They are
+/// named here, not in `childenv`'s list, because that one also feeds Chromium and FFmpeg, which have no use for them.
+fn command(bin: &Path) -> std::process::Command {
+    let mut cmd = childenv::command(bin);
+    cmd.envs(GL_VARS.iter().filter_map(|k| Some((k, std::env::var_os(k)?))));
+    cmd
+}
+
+/// What drew the video's WebGL, of mnext's stats per scene: one word for the video (`gpu` when any scene was drawn on a
+/// card, else the first scene's that used WebGL, else `none`), and the distinct renderers (a string when there is one).
+fn webgl_used(scenes: &Value) -> (Option<&str>, Option<Value>) {
+    let of = |key: &'static str| scenes.as_array().into_iter().flatten().filter_map(move |s| s[key].as_str());
+    let used = || of("webgl").filter(|w| *w != "none");
+    let word = used().find(|w| *w == "gpu").or_else(|| used().next()).or_else(|| of("webgl").next());
+    let mut names: Vec<&str> = Vec::new();
+    for n in of("webgl_renderer").filter(|n| !n.is_empty()) {
+        if !names.contains(&n) {
+            names.push(n);
+        }
+    }
+    let renderer = match names[..] {
+        [] => None,
+        [one] => Some(json!(one)),
+        _ => Some(json!(names)),
+    };
+    (word, renderer)
+}
+
 /// Why mnext did not render: the error code of `--engine mnext`, and the reasons.
 #[derive(Debug)]
 pub(super) struct Miss {
     code: &'static str,
     why: Vec<String>,
+    /// files the project names and does not have: Chromium may fail on them too
+    missing: Vec<String>,
 }
 
 impl Miss {
     pub(super) fn refused(why: Vec<String>) -> Miss {
-        Miss { code: "E_ENGINE_REFUSED", why }
+        Miss { code: "E_ENGINE_REFUSED", why, missing: vec![] }
     }
     fn failed(why: Vec<String>) -> Miss {
-        Miss { code: "E_ENGINE_FAILED", why }
+        Miss { code: "E_ENGINE_FAILED", why, missing: vec![] }
+    }
+    /// The same, knowing the project at `dir`.
+    pub(super) fn of_project(self, p: &project::Project, dir: &Path) -> Miss {
+        Miss { missing: missing_files(p, dir), ..self }
     }
     /// The first `n` reasons in one line.
     fn first(&self, n: usize) -> String {
-        let more = self.why.len().saturating_sub(n);
-        let tail = if more > 0 { format!(" (and {more} more)") } else { String::new() };
-        format!("{}{tail}", self.why.iter().take(n).cloned().collect::<Vec<_>>().join("; "))
+        first(&self.why, n)
     }
+    /// What to do about it. Chromium has not rendered yet, so this never says that the video is fine.
+    fn fix(&self) -> String {
+        if !self.missing.is_empty() {
+            return format!(
+                "the project does not have {}: put the files there (`mosio check` lists them); a page that needs one fails in Chromium too",
+                first(&self.missing, 5)
+            );
+        }
+        match self.code {
+            "E_ENGINE_FAILED" => {
+                "mnext broke off, so Chromium is tried; if it fails too, look for the cause in the project (`mosio check`)"
+            }
+            _ => "nothing has to change if Chromium renders the video; --engine chromium renders it without this notice",
+        }
+        .into()
+    }
+}
+
+/// The first `n` of `list` in one line.
+fn first(list: &[String], n: usize) -> String {
+    let more = list.len().saturating_sub(n);
+    let tail = if more > 0 { format!(" (and {more} more)") } else { String::new() };
+    format!("{}{tail}", list.iter().take(n).cloned().collect::<Vec<_>>().join("; "))
+}
+
+/// The files `mosio check` reports as missing (`E_ASSET_MISSING`): declared, or read by a scene, and not there.
+fn missing_files(p: &project::Project, dir: &Path) -> Vec<String> {
+    let mut files: std::collections::BTreeSet<String> = p.assets.iter().chain(p.shared.iter()).cloned().collect();
+    for s in &p.scenes {
+        files.insert(s.src.clone());
+        if let Ok(d) = compile::scene_deps(p, dir, s) {
+            files.extend(d.reads);
+        }
+    }
+    files.into_iter().filter(|f| !dir.join(f).is_file()).collect()
 }
 
 /// The engine of one render: what was asked for, and mnext's program while it is still a candidate.
@@ -108,10 +178,13 @@ impl Choice {
             bail!("{}: mnext did not render this video: {}", miss.code, miss.first(8));
         }
         self.mnext = None;
-        let w = json!({ "code": "W_ENGINE_FALLBACK",
-            "message": format!("rendered with Chromium instead of mnext: {}", miss.first(3)),
-            "fix": "nothing is wrong with the video; --engine chromium renders it without this notice",
+        let mut w = json!({ "code": "W_ENGINE_FALLBACK",
+            "message": format!("Chromium renders this video instead of mnext: {}", miss.first(3)),
+            "fix": miss.fix(),
             "reasons": miss.why });
+        if !miss.missing.is_empty() {
+            w["missing_files"] = json!(miss.missing);
+        }
         warn_stderr(&w, emit);
         self.warning = Some(w);
         Ok(())
@@ -203,6 +276,7 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     if !why.is_empty() {
         return Ok(Err(Miss::refused(why)));
     }
+    card_asked_for(j.bin, std::env::var_os("MNEXT_GL_ADAPTER").as_deref())?;
     let t0 = Instant::now();
     let parent = j.out.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
     std::fs::create_dir_all(parent).with_context(|| format!("E_OUTPUT: cannot create the output directory {}", parent.display()))?;
@@ -232,8 +306,7 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     }
     let reads_file = std::path::absolute(work.path())?.join("reads.json");
     std::fs::write(&reads_file, serde_json::to_vec(&reads)?).with_context(|| format!("E_OUTPUT: cannot write {}", reads_file.display()))?;
-    // only the allowlisted environment: the page's scripts run in this program
-    let mut cmd = childenv::command(j.bin);
+    let mut cmd = command(j.bin);
     cmd.arg("project").arg(std::path::absolute(j.dir)?).arg("--out").arg(&video).arg("--reads").arg(&reads_file);
     cmd.arg("--lib").arg(lib_dir(j.lock)?).args(count);
     if j.preset.name != "default" {
@@ -241,9 +314,6 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     }
     if j.preset.audio.loudness.mode == "measure" {
         cmd.args(["--loudness", "measure"]);
-    }
-    if let Some(gl) = std::env::var_os("MNEXT_GL") {
-        cmd.env("MNEXT_GL", gl);
     }
     // as long as Chromium's frame barrier would allow for every frame: only a page that never ends gets there
     let limit = Duration::from_millis(DEFAULT_TIMEOUT_MS.saturating_mul(total.max(4)));
@@ -273,6 +343,18 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
         let _ = std::fs::remove_file(side);
     }
     staged.publish_or_keep(j.out)?;
+    // what was asked for with it is on mnext's stderr
+    if std::env::var_os("MNEXT_GL_INFO").is_some() {
+        String::from_utf8_lossy(&done.stderr).lines().for_each(stderr_line);
+    }
+    let mut renderer = json!({ "engine": "mnext", "binary": j.bin, "sandbox": "none" });
+    let (webgl, names) = webgl_used(&stats["scene_stats"]);
+    if let Some(w) = webgl {
+        renderer["webgl"] = json!(w);
+    }
+    if let Some(n) = names {
+        renderer["webgl_renderer"] = n;
+    }
     // the most any scene was drawn by (a scene drawn by one does not say so)
     let scenes = stats["scene_stats"].as_array().into_iter().flatten();
     let workers = scenes.filter_map(|s| s["workers"].as_u64()).max().unwrap_or(1);
@@ -282,7 +364,7 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     Ok(Ok(json!({
         "ok": true, "output": j.out, "total_frames": total, "frames_rendered": total, "frames_reused": 0, "workers": workers,
         "encoder": "libx264", "fast": false,
-        "execution": { "renderer": { "engine": "mnext", "binary": j.bin, "sandbox": "none" }, "stats": stats },
+        "execution": { "renderer": renderer, "stats": stats },
         "profile": { "wall_ms": t0.elapsed().as_secs_f64() * 1000.0 },
     })))
 }
@@ -343,6 +425,32 @@ fn run(cmd: &mut std::process::Command, limit: Duration) -> Result<std::result::
     let stdout = ho.join().map_err(|_| anyhow::anyhow!("E_PANIC: mnext stdout reader"))?;
     let stderr = he.join().map_err(|_| anyhow::anyhow!("E_PANIC: mnext stderr reader"))?;
     Ok(Ok(Done { status, stdout, stderr }))
+}
+
+/// What mnext would draw WebGL with (`mnext gl-info`: one JSON line), or why it did not say. An older mnext has no such
+/// command and stops with an error.
+pub(crate) fn gl_info(bin: &Path, limit: Duration) -> std::result::Result<Value, String> {
+    let done = run(command(bin).arg("gl-info"), limit).map_err(|e| format!("{e:#}"))??;
+    if !done.status.success() {
+        return Err(format!("mnext gl-info stopped with {} (an older mnext has no such command)", done.status));
+    }
+    let out = String::from_utf8_lossy(&done.stdout);
+    let info = out.lines().rev().filter_map(|l| serde_json::from_str::<Value>(l).ok()).find(|v| v["webgl"].is_string());
+    info.ok_or_else(|| "mnext gl-info gave no answer (an older mnext has no such command)".into())
+}
+
+/// A card asked for by name (`MNEXT_GL_ADAPTER`) is used or the render stops: Chromium would draw on another one.
+fn card_asked_for(bin: &Path, asked: Option<&std::ffi::OsStr>) -> Result<()> {
+    if asked.is_none_or(|v| v.is_empty()) {
+        return Ok(());
+    }
+    match gl_info(bin, Duration::from_secs(5)) {
+        Ok(v) => match v["error"].as_str() {
+            Some(e) => bail!("E_GL_ADAPTER: {e} (unset MNEXT_GL_ADAPTER to render on the card the system gives)"),
+            None => Ok(()),
+        },
+        Err(e) => bail!("E_GL_ADAPTER: MNEXT_GL_ADAPTER is set and mnext did not say which card it would use: {e}"),
+    }
 }
 
 /// mnext's report when it rendered all `frames`, else why not: exit code 3 is a page it refuses, anything else a failure.

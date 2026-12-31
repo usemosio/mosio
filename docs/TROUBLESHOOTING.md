@@ -217,6 +217,7 @@ object); calls it cannot resolve, such as computed selectors, label positions or
 | `E_CAPTURE_MODE` | `--capture` is not valid. | Use `png` or `jpeg:1` to `jpeg:100`. |
 | `E_ENGINE` | `$MOSIO_ENGINE` is not `chromium`, `mnext` or `auto`. | Set one of those, or unset it (the default is `auto`). |
 | `E_ENGINE_MISSING` | `--engine mnext` found no mnext program. | Name it in `$MOSIO_MNEXT`, put it next to `mosio`, or use `--engine auto`. |
+| `E_GL_ADAPTER` | `MNEXT_GL_ADAPTER` names a graphics card mnext cannot draw on: no card has that name, the system is not Windows, or the mnext program is older than the option. The message lists the cards. | Name a card from the list (`mosio doctor` shows them under `mnext.webgl`), or unset the variable. |
 | `E_ENGINE_REFUSED`, `E_ENGINE_FAILED` | `--engine mnext`: mnext does not draw this video as Chromium does, cannot honour an option of the render, or broke off. The message has the reasons. | Use `--engine auto`, or leave out `--engine`. |
 | `E_QUALITY` | `$MOSIO_QUALITY` is not `master`, `fast`, `small` or `lossless`. | Set one of those, or unset it (the default is `master`). |
 | `E_FRAME_RANGE` | A requested frame is outside the scene, or not a number. | Use `all`, `12`, `0,5,9` or `3..10` (the end is exclusive), inside `0..frames`. |

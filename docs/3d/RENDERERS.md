@@ -87,7 +87,7 @@ now picks and verifies the adapter for the WebGL GPU profile:
   or an adapter index (as listed in caps). An invalid `MOSIO_GPU` falls back to `auto` with a note; an invalid
   `renderer.adapter` is `E_RENDERER_PROFILE`.
 - **Report:** `mosio caps` → `chromium["webgl-gpu"].selected_adapter` (name, vendor, LUID `high,low`, dedicated VRAM,
-  flag set, flags, renderer) plus `tried[]` and `adapters[]`; `mosio doctor` → `gpu.adapter`; render.json →
+  flag set, flags, renderer) plus `tried[]` and `adapters[]`; `mosio doctor` → `gpu.adapter` (Chromium only; `mnext.webgl` is mnext's card); render.json →
   `execution.renderer.gpu_adapter`. `renderer_identity` (fingerprint, cache keys, canary) is the chosen adapter's
   vendor and device ids plus its WebGL renderer string, which carries the driver version; the per-boot LUID is not part
   of it.

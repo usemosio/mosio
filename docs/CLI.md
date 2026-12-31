@@ -36,7 +36,7 @@ Used by `frames`, `plan`, `render`, `preview`, `inspect`, `inspect3d`, and `medi
 
 | Command | Purpose |
 |---|---|
-| `mosio doctor [--mosio-home DIR]` | Verify the pinned toolchain (Chromium, FFmpeg, libraries, fonts) and print the renderer fingerprint. |
+| `mosio doctor [--mosio-home DIR]` | Verify the pinned toolchain (Chromium, FFmpeg, libraries, fonts) and print the renderer fingerprint. On a machine with graphics cards, `gpu.adapter` is the card Chromium would use and `mnext.webgl` what mnext draws WebGL with; they can differ. |
 | `mosio init P [--name N] [--width W] [--height H] [--fps F] [--seconds S] [--no-agents-md]` | Create a format-1 project with one starter scene and record its first revision. The scene links `/shared/base.css` (written empty of rules, declared in `shared`) and reads its colours and heading font from the Kit variables (`--latar`, `--teks`, `--font-judul`) with its own colours as the fallback, so `mosio kit use NAME` themes it at once. Refuses a directory that already holds a project (`E_PROJECT_EXISTS`). It also writes a marked block (`<!-- mosio:start -->` ... `<!-- mosio:end -->`) into `AGENTS.md` that tells an agent how to work with the project (check, inspect, stills, `commit --prompt`, rollback, registry add, the skills), and makes sure `CLAUDE.md` contains `@AGENTS.md`; both files are created if missing and are part of the first revision. A second run replaces only the block and keeps everything else; markers that do not pair up are `E_AGENTS_MD`. `--no-agents-md` skips it. |
 | `mosio migrate P [--dry-run \| --quarantine ID] [--base-tree T] [--base-rev R]` | Upgrade `mosio.json` from format 0 to 1. Only the version number changes, in place; the result is recorded as a revision (uncommitted work is committed first, on its own). `--dry-run` prints the change. `--quarantine ID` is the recovery for a revision store that cannot migrate (`E_MIGRATE_RECORD`): it moves the unreadable `.mosio/revs/ID.json` to `.mosio/quarantine/` (kept, never deleted) and changes nothing else. |
 | `mosio cache explain P [--scene S]` | Every unit's cache key with the digest of each key component (key schema `mosio-key/1`), so a miss can be traced to what changed. |
@@ -91,6 +91,19 @@ the engine.
 mnext refuses a page that uses something it would not draw as Chromium does. `auto` then renders with Chromium and says why: `W_ENGINE_FALLBACK` on stderr and in `warnings`, with every reason in
 `reasons`. `mnext` stops instead (`E_ENGINE_REFUSED`, or `E_ENGINE_FAILED` when it broke off). Without the program,
 `auto` is Chromium with no notice and `mnext` is `E_ENGINE_MISSING`. The result's `engine` says which one rendered.
+
+The warning comes before Chromium starts, so it does not say that the video is fine. Its `fix` goes by the reason: mnext
+refused the video, or it broke off. When the project names files it does not have, `missing_files` lists them (as
+`mosio check` does, `E_ASSET_MISSING`): Chromium fails on a page that needs one.
+
+What drew the WebGL is in the result of a video mnext rendered, under `execution.renderer`:
+
+- `webgl`: `gpu` when any scene was drawn on a graphics card; else the word of the first scene that used WebGL
+  (`swiftshader` is the processor); `none` when no scene used it. Other words are possible.
+- `webgl_renderer`: the renderer's own name, which names the card. A list when the scenes had different ones; absent
+  when no scene used WebGL.
+
+An mnext that does not report them leaves them out.
 
 - **What it takes:** `-o FILE.mp4`, `--workers`, `--preset` (h264 yuv420p at full size; `crf` and `preset` of the output
   are used), `--no-cache`, `--no-canary` (it has no canary), `-m`, `--video`, `--base-tree`, `--base-rev`, `--share`.
@@ -720,6 +733,8 @@ mosio kit diff                        # your edits, by section
 | `MOSIO_BLENDER` | Use this Blender binary. |
 | `MOSIO_ENGINE` | The `--engine` of `mosio render` when none is given: `auto` (default), `mnext` or `chromium`. |
 | `MOSIO_MNEXT` | The mnext program for `--engine mnext` and `auto` (default: `mnext` next to `mosio`). `MNEXT_GL` is passed on to it: the folder of the ANGLE libraries that WebGL pages need. |
+| `MNEXT_GL_DEVICE`, `MNEXT_GL_ADAPTER` | Passed on to mnext only: what it draws WebGL on, and which graphics card (Windows; a part of its name). A card that is asked for and cannot be used stops the render with `E_GL_ADAPTER`: Chromium is not tried, because it would draw on another one. |
+| `MNEXT_GL_INFO` | Set: `mosio render` prints what mnext writes to stderr, with the WebGL renderer among it, also when the render succeeds. |
 | `MOSIO_KIT` | The Mosio kit (checkout or `<prefix>/share/mosio`) that `mosio mcp` uses for primitives, recipes and the skill, and `mosio studio` for the built Studio. |
 | `MOSIO_NODE` | The `node` that `mosio mcp` runs for primitives (absolute path). `mosio studio` does not need Node. |
 | `MOSIO_STUDIO_HOST` | Ignored when `rust`; `node` is an error (the Node Studio host was removed). |

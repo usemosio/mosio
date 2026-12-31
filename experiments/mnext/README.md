@@ -128,7 +128,28 @@ The same workflow builds them (`mnext-angle-macos-arm64`, `mnext-angle-macos-x64
 npm packages take the files that `packaging/mnext-gl*.sha256` name. The files of a Chrome or
 chrome-headless-shell install are stubs there too.
 
-It prints one JSON line: time per phase, `rendered`, and `unsupported`.
+It prints one JSON line: time per phase, `rendered`, and `unsupported`. `webgl` says what drew the page's WebGL (`gpu`,
+`swiftshader`, `none`, ...) and `webgl_renderer` is the name ANGLE gives it, with the graphics card in it; a page without
+WebGL has no `webgl_renderer`. `mnext project` has both for each scene, in `scene_stats`. `MNEXT_GL_INFO=1` prints the
+name to stderr as well. `tests/gl.sh <lib>` checks this.
+
+`mnext gl-info [--gl <dir>] [--gl-adapter <text>]` says the same without a page: one line of JSON on stdout, exit code 0.
+
+```json
+{"adapters":[],"renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","webgl":"swiftshader"}
+```
+
+`adapters` are the graphics cards Windows lists, each with its `name`, whether it is `software` (Windows' own
+rasterizer) and whether it is the one that draws (`chosen`); on Linux and macOS the list is empty. Where WebGL cannot
+be drawn the line is `{"error":"...","webgl":"none"}`.
+
+**Which graphics card, on Windows.** ANGLE draws on the first card Windows lists; on a laptop with two that is often the
+one in the processor. `--gl-adapter <text>`, or `MNEXT_GL_ADAPTER`, chooses another by a part of its name, in any case of
+letters: `--gl-adapter nvidia`, `--gl-adapter "rtx 3060"`; of several that fit, the first. When none fits, mnext lists
+the cards and ends with exit code 2, and a card that does not start is an error too: another one is never taken in its
+place. Two cards do not draw exactly the same frames. The option is refused on Linux and macOS. On Linux WebGL is drawn
+on the processor unless `--gpu` or `MNEXT_GL_DEVICE=gpu` is given; the card is then one of the Vulkan driver's
+(`VK_ICD_FILENAMES` names another driver, `ANGLE_PREFERRED_DEVICE` a card by its whole Vulkan name).
 
 ### A page it cannot draw right is not rendered
 

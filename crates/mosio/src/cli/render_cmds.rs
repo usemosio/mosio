@@ -16,14 +16,8 @@ impl ProgressSink {
     pub(crate) fn start() -> std::sync::Arc<ProgressSink> {
         let (tx, rx) = std::sync::mpsc::sync_channel::<String>(256);
         let handle = std::thread::spawn(move || {
-            use std::io::Write;
             for line in rx {
-                match sink() {
-                    Some(s) => s(true, &line),
-                    None => {
-                        let _ = writeln!(std::io::stderr().lock(), "{line}");
-                    }
-                }
+                stderr_line(&line);
             }
         });
         std::sync::Arc::new(ProgressSink {
@@ -163,7 +157,7 @@ pub(crate) fn render_cmd(
                 add_render_warnings(&mut v, &p, project, None, &out, emit.as_ref())?;
                 return Ok(v);
             }
-            Err(miss) => engine.give_up(&miss, emit.as_ref())?,
+            Err(miss) => engine.give_up(&miss.of_project(&p, project), emit.as_ref())?,
         }
     }
     // external renders (Blender) of the snapshot's manifest; part of the Env and of every scene key
@@ -488,6 +482,17 @@ pub(crate) fn set_sink(s: Option<Sink>) {
 
 fn sink() -> Option<Sink> {
     SINK.lock_or_recover().clone()
+}
+
+/// One line on stderr, or to the client of a render daemon; a closed stderr is ignored.
+pub(crate) fn stderr_line(line: &str) {
+    use std::io::Write;
+    match sink() {
+        Some(s) => s(true, line),
+        None => {
+            let _ = writeln!(std::io::stderr().lock(), "{line}");
+        }
+    }
 }
 
 pub(crate) fn lock_path(cli_lock: Option<&Path>) -> Result<PathBuf> {

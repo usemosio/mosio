@@ -8,6 +8,16 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 - **mnext runs pages that use `DOMParser`** (SVG loaders, icon sets, d3), `XMLSerializer`, `createHTMLDocument` and
   `createContextualFragment` instead of leaving them to Chromium.
+- **mnext's report names the graphics card that drew a page's WebGL** (`webgl_renderer`, beside `webgl`).
+- **`mnext gl-info` says what WebGL is drawn with on this machine**, and on Windows which graphics cards there are.
+- **mnext can be told which graphics card to draw WebGL on, on Windows**: `--gl-adapter nvidia`, or `MNEXT_GL_ADAPTER`.
+  Without it the card is the same as before.
+- **The result of `mosio render` says what drew the WebGL when mnext rendered**: `webgl` and `webgl_renderer` (the card's
+  name) in `execution.renderer`. `MNEXT_GL_DEVICE`, `MNEXT_GL_ADAPTER` and `MNEXT_GL_INFO` now reach mnext.
+- **A graphics card asked for with `MNEXT_GL_ADAPTER` is used or `mosio render` stops** (`E_GL_ADAPTER`, with the cards
+  there are), where it would have rendered with Chromium on another card.
+- **`mosio doctor` says what mnext draws WebGL with** (`mnext.webgl`), and that `gpu.adapter` is Chromium's card: on a
+  laptop with two cards they can differ.
 
 ### Changed
 
@@ -17,6 +27,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ### Fixed
 
+- **`W_ENGINE_FALLBACK` no longer says that nothing is wrong with a video Chromium has yet to render.** It names the files
+  the project lacks (`missing_files`).
 - **The Windows programs start on a Windows without the Visual C++ redistributable.** Nothing has to be installed first.
 
 ## [0.2.1] - 2026-12-30
