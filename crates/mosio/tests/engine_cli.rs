@@ -26,7 +26,18 @@ fn project(body: &str) -> (tempfile::TempDir, PathBuf) {
 
 fn render(p: &Path, env: &[(&str, &str)]) -> Output {
     let mut c = Command::new(env!("CARGO_BIN_EXE_mosio"));
-    for k in ["MOSIO_ENGINE", "MOSIO_DAEMON", "MNEXT_GL", "MNEXT_GL_DEVICE", "MNEXT_GL_ADAPTER", "MNEXT_GL_INFO"] {
+    // what a machine sets for its own renders must not decide this one (CI sets a quality mnext leaves to Chromium)
+    for k in [
+        "MOSIO_ENGINE",
+        "MOSIO_DAEMON",
+        "MOSIO_QUALITY",
+        "MOSIO_CAPTURE",
+        "MOSIO_WORKERS",
+        "MNEXT_GL",
+        "MNEXT_GL_DEVICE",
+        "MNEXT_GL_ADAPTER",
+        "MNEXT_GL_INFO",
+    ] {
         c.env_remove(k);
     }
     c.env("MOSIO_LOCK", Path::new(env!("CARGO_MANIFEST_DIR")).join("../../toolchain.lock.json"));
