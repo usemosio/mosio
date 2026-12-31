@@ -346,10 +346,17 @@ fn main() {
         #[cfg_attr(windows, allow(unused_mut))]
         let (mut reports, mut failed) = join::reports(children);
         #[cfg(unix)]
-        for (k, pid) in (0..workers).zip(pids) {
+        while !pids.is_empty() {
             let mut st = 0;
-            unsafe { libc::waitpid(pid, &mut st, 0) };
-            if st != 0 { failed += 1; }
+            let pid = unsafe { libc::waitpid(-1, &mut st, 0) };
+            if pid < 0 { if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted { continue } else { break } }
+            let Some(i) = pids.iter().position(|p| *p == pid) else { continue };
+            pids.remove(i);
+            // without its frames there is no video: the others need not go on
+            if st != 0 && failed == 0 { failed = 1; for p in &pids { unsafe { libc::kill(*p, libc::SIGKILL) }; } }
+        }
+        #[cfg(unix)]
+        for k in if fork { 0..workers } else { 0..0 } {
             let file = format!("{}.json", seg(k));
             reports.extend(std::fs::read(&file).ok().and_then(|r| serde_json::from_slice(&r).ok()));
             remove(&file);
@@ -372,11 +379,7 @@ fn main() {
     if !blocking.is_empty() && opt("--range").is_none() { refuse(&blocking, out.as_deref()); }
     if stats["failed_workers"].as_u64().unwrap_or(0) > 0 || stats["joined"].as_bool() == Some(false) {
         if let Some(o) = out.as_deref() { let _ = std::fs::remove_file(o); }
-        eprintln!("mnext: not rendered: a worker stopped before its frames were done, or the parts could not be joined.");
-        stats["rendered"] = json!(false);
-        println!("{stats}");
-        stop::leave();
-        std::process::exit(4);
+        join::not_rendered(stats);
     }
     // the project's sound under the pictures (src/sound.rs)
     let clips = all("--audio");

@@ -77,7 +77,8 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   `kill -9` too: scenes, workers and FFmpeg end with the process that started them (Linux: `PR_SET_PDEATHSIG`; macOS: an
   mnext looks every 0.2 s whether its parent is there; Windows: a job, `src/job.rs`). All files are made in
   `<out>.<process>.parts`, and the video is moved to `--out` when it is whole, so an earlier video there stays until then.
-  On Linux and macOS a small process of its own waits for the last one and takes the folder away. Not covered: on Windows a render that is killed leaves the folder, and on
+  On Linux and macOS a small process of its own waits for the last one and takes the folder away. When a worker dies the
+  others are stopped and nothing is rendered. Not covered: on Windows a render that is killed leaves the folder, and on
   macOS an FFmpeg that joins the parts or adds the sound ends when it is done. `tests/stopped.sh <lib>` checks this.
 - **The still layer**: the drawing of a frame is recorded first and compared with the last frame's. What the page
   draws first and draws the same way again (a background, cards that do not move) is kept as pixels, and only the rest
