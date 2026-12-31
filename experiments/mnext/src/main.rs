@@ -56,10 +56,6 @@ pub fn light_x264(speed: &str) -> Vec<String> {
     if speed == "faster" { vec!["-x264-params".into(), "trellis=0:subme=1:ref=1:b-adapt=0:me=dia:deadzone-inter=11:deadzone-intra=6".into()] } else { vec![] }
 }
 
-/// What draws WebGL, for the report.
-fn webgl() -> &'static str {
-    match st().driver.as_ref() { Some(d) if d.gpu => "gpu", Some(d) if d.renderer.contains("llvmpipe") => "lavapipe", Some(d) if d.renderer.is_empty() || d.renderer.contains("SwiftShader") => "swiftshader", Some(d) => d.renderer.as_str(), None => "none" }
-}
 /// What was found out about the machine's graphics card, where this process asked.
 fn webgl_probe() -> serde_json::Value {
     #[cfg(not(any(target_os = "macos", windows)))]
@@ -88,6 +84,20 @@ fn main() {
         std::process::exit(if run.join().is_ok() { 0 } else { 101 });
     }
     let args: Vec<String> = std::env::args().collect();
+    // --gl-adapter (src/gl/adapter.rs), but not one of the command after --fallback
+    let own = args.split(|a| a == "--fallback").next().unwrap();
+    let adapter = gl::adapter::option(own);
+    // `mnext gl-info [--gl <dir>] [--gl-adapter <text>]`: what WebGL is drawn with here (src/gl/info.rs)
+    if args.get(1).map(String::as_str) == Some("gl-info") {
+        let dir = gl::dir(own.iter().position(|a| a == "--gl").and_then(|i| own.get(i + 1).cloned()));
+        println!("{}", adapter.map_or_else(|e| gl::info::failed(&e), |()| gl::info::info(&dir)));
+        return;
+    }
+    if let Err(e) = adapter {
+        eprintln!("mnext: {e}");
+        println!("{}", json!({ "rendered": false, "unsupported": [e] }));
+        std::process::exit(2);
+    }
     // `mnext project <dir> ...`: a whole Mosio project (src/project.rs)
     if args.get(1).map(String::as_str) == Some("project") { project::run(&args[2..]); }
     let opt = |k: &str| args.iter().position(|a| a == k).map(|i| args[i + 1].clone());
@@ -144,7 +154,7 @@ fn main() {
     let mut doc = HtmlDocument::from_html(&html, cfg).into_inner();
     doc.hold_fonts = true;
     // ANGLE's libraries (libEGL.so, libGLESv2.so, libvk_swiftshader.so, vk_swiftshader_icd.json; macOS and Windows: libEGL and libGLESv2), from an ANGLE build
-    let gl_dir: PathBuf = opt("--gl").or(std::env::var("MNEXT_GL").ok()).map(Into::into).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().join("gl"));
+    let gl_dir: PathBuf = gl::dir(opt("--gl"));
     MOD_FILES.with(|f| *f.borrow_mut() = Some(files.clone()));
     let state = Box::leak(Box::new(State { queries: Default::default(), css_waiting: Vec::new(), gpu: None, real_gpu: gpu, baselined: false, check: check::Checker::new(), page_fonts: Default::default(), allow: opt("--allow").map(|a| a.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(), media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files, &system), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, redraw: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
     for f in &font_files { state.page_fonts.add(None, f); }
@@ -242,7 +252,7 @@ fn main() {
         st().media.videos.values_mut().for_each(|v| v.close());
         let blocking = st().blocking();
         if !blocking.is_empty() { refuse(&blocking, out.as_deref()); }
-        if flag("--check") { let bad = st().blocking(); println!("{}", json!({ "rendered": false, "unsupported": bad, "checked_frames": 9.min(frames), "webgl": webgl(), "webgl_probe": if bad.is_empty() { webgl_probe() } else { json!(null) } })); return; }
+        if flag("--check") { let bad = st().blocking(); println!("{}", json!({ "rendered": false, "unsupported": bad, "checked_frames": 9.min(frames), "webgl": st().driver.as_ref().map_or("none", |d| d.drew().0), "webgl_probe": if bad.is_empty() { webgl_probe() } else { json!(null) } })); return; }
     }
     // --workers N, or auto: where a worker is a copy of this process, one per core with at least 15 frames each, or
     // --max-workers N of them; where it opens the page itself, up to that many, when they are found to be worth it
@@ -335,7 +345,8 @@ fn main() {
             if pid == 0 {
                 let mut own = Some((k, lo, hi));
                 let mut next = || (if pieces { all.as_ref().unwrap().take(len, frames) } else { own.take() }).map(|(i, lo, hi)| (lo, hi, Some(seg(i))));
-                let r = frames_range(scope, &mut next, &mut |_| None, w, h, fps, &enc_args);
+                let mut r = frames_range(scope, &mut next, &mut |_| None, w, h, fps, &enc_args);
+                gl::report(&mut r, crate::st().driver.as_ref().map(gl::Driver::drew));
                 std::fs::write(format!("{}.json", seg(k)), r.to_string()).unwrap();
                 unsafe { libc::_exit(0) };
             }
@@ -366,7 +377,7 @@ fn main() {
     let blocking = st.blocking();
     stats["frames"] = json!(frames); stats["cores"] = json!(machine::cores()); stats["open_doc_ms"] = json!(doc_ms); stats["open_script_ms"] = json!(script_ms);
     stats["frames_wall_ms"] = json!(t_all.elapsed().as_secs_f64() * 1e3); stats["total_ms"] = json!(t_open.elapsed().as_secs_f64() * 1e3);
-    stats["encoder"] = json!(std::env::var("MNEXT_ENC").unwrap_or_default()); stats["webgl"] = json!(webgl()); stats["webgl_renderer"] = json!(st.driver.as_ref().map(|d| d.renderer.as_str())); stats["webgl_probe"] = webgl_probe(); stats["skia"] = json!(if st.gr.is_some() { "gl" } else { "cpu" }); stats["host_calls"] = json!(st.calls); stats["unsupported"] = json!(st.unsup); stats["check_ms"] = json!(st.check.ms);
+    stats["encoder"] = json!(std::env::var("MNEXT_ENC").unwrap_or_default()); gl::report(&mut stats, st.driver.as_ref().map(gl::Driver::drew)); stats["webgl_probe"] = webgl_probe(); stats["skia"] = json!(if st.gr.is_some() { "gl" } else { "cpu" }); stats["host_calls"] = json!(st.calls); stats["unsupported"] = json!(st.unsup); stats["check_ms"] = json!(st.check.ms);
     // a worker of another mnext reports; the one the user started decides
     if !blocking.is_empty() && opt("--range").is_none() { refuse(&blocking, out.as_deref()); }
     if stats["failed_workers"].as_u64().unwrap_or(0) > 0 || stats["joined"].as_bool() == Some(false) {

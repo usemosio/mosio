@@ -135,6 +135,32 @@ fn auto_falls_back_with_a_warning_and_mnext_stops_with_the_reasons() {
     assert!(e.starts_with("E_ENGINE_REFUSED:") && e.contains("four"), "{e}");
 }
 
+#[test]
+fn the_warning_never_says_the_video_is_fine_before_chromium_rendered_it() {
+    let warn = |miss: Miss| {
+        let mut c = Choice { asked: None, installed: true, mnext: Some("/mnext".into()), warning: None };
+        c.give_up(&miss, None).unwrap();
+        c.warning.unwrap()
+    };
+    let why = || vec!["css x".to_string()];
+    let (refused, failed) = (warn(Miss::refused(why())), warn(Miss::failed(why())));
+    assert!(refused["fix"].as_str().unwrap().contains("if Chromium renders"), "{refused}");
+    assert!(failed["fix"].as_str().unwrap().contains("if it fails too"), "{failed}");
+    assert!(refused.get("missing_files").is_none());
+
+    let d = tempfile::tempdir().unwrap();
+    let p = manifest(r#", "assets": ["there.png", "gone.png"]"#);
+    std::fs::write(d.path().join("there.png"), "").unwrap();
+    std::fs::write(d.path().join("a.html"), r#"<img src="/there.png"><style>@font-face{font-family:F;src:url("/f.woff2")}</style>"#)
+        .unwrap();
+    for miss in [Miss::refused(why()), Miss::failed(why())] {
+        let w = warn(miss.of_project(&p, d.path()));
+        assert_eq!(w["missing_files"], json!(["f.woff2", "gone.png"]), "declared, and read by the page");
+        let fix = w["fix"].as_str().unwrap();
+        assert!(fix.contains("f.woff2; gone.png") && fix.contains("fails in Chromium too"), "{fix}");
+    }
+}
+
 /// A stand-in for mnext that runs `body` with `$out` set to the `--out` file.
 #[cfg(unix)]
 fn render_with(dir: &Path, body: &str) -> std::result::Result<Value, Miss> {
@@ -195,6 +221,74 @@ fn mnext_is_told_the_workers_asked_for_and_otherwise_decides_itself() {
     assert_eq!(workers, Some(2), "what mnext says it used");
     let (args, _) = asked(None);
     assert!(args.contains("--workers auto --max-workers 1"), "three frames are too few for two: {args}");
+}
+
+#[test]
+fn one_word_and_the_distinct_renderers_say_what_drew_the_webgl() {
+    let used = |s: Value| {
+        let (w, r) = webgl_used(&s);
+        (w.map(String::from), r)
+    };
+    let (cpu, card) =
+        (json!({ "webgl": "swiftshader", "webgl_renderer": "SwiftShader" }), json!({ "webgl": "gpu", "webgl_renderer": "Iris" }));
+    let none = json!({ "webgl": "none" });
+    assert_eq!(used(Value::Null), (None, None));
+    assert_eq!(used(json!([{}])), (None, None), "an mnext that does not say");
+    assert_eq!(used(json!([none])), (Some("none".into()), None));
+    assert_eq!(used(json!([none, card, card])), (Some("gpu".into()), Some(json!("Iris"))));
+    assert_eq!(used(json!([cpu, card])), (Some("gpu".into()), Some(json!(["SwiftShader", "Iris"]))));
+    assert_eq!(used(json!([none, { "webgl": "lavapipe" }])), (Some("lavapipe".into()), None), "any word is passed on");
+}
+
+#[cfg(unix)]
+#[test]
+fn the_result_says_what_drew_the_webgl() {
+    let d = tempfile::tempdir().unwrap();
+    let body = |scenes: &str| format!(r#"echo video > "$out"; echo '{{"rendered": true, "frames": 3, "scene_stats": {scenes}}}'"#);
+    let v = render_with(d.path(), &body(r#"[{"webgl": "gpu", "webgl_renderer": "ANGLE (Intel)"}, {"webgl": "none"}]"#)).unwrap();
+    let r = &v["execution"]["renderer"];
+    assert_eq!((&r["engine"], &r["webgl"], &r["webgl_renderer"]), (&json!("mnext"), &json!("gpu"), &json!("ANGLE (Intel)")));
+    assert!(v["execution"]["stats"].get("scene_stats").is_none());
+    let v = render_with(d.path(), &body(r#"[{"webgl": "none"}]"#)).unwrap();
+    assert!(v["execution"]["renderer"].get("webgl_renderer").is_none(), "{v}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_card_asked_for_by_name_is_used_or_the_render_stops() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = tempfile::tempdir().unwrap();
+    let bin = d.path().join("mnext");
+    let says = |line: &str| {
+        std::fs::write(&bin, format!("#!/bin/sh\n{line}\n")).unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    let asked = Some(std::ffi::OsStr::new("radeon"));
+    says(r#"echo '{"webgl": "none", "error": "no card named radeon: Intel Iris Xe, NVIDIA RTX 3060"}'"#);
+    let e = format!("{:#}", card_asked_for(&bin, asked).unwrap_err());
+    assert!(e.starts_with("E_GL_ADAPTER: no card named radeon: Intel Iris Xe, NVIDIA RTX 3060"), "{e}");
+    // nobody asked: mnext is not even started
+    card_asked_for(Path::new("/nonexistent/mnext"), None).unwrap();
+    card_asked_for(Path::new("/nonexistent/mnext"), Some(std::ffi::OsStr::new(""))).unwrap();
+    says(r#"echo '{"webgl": "gpu", "renderer": "ANGLE (AMD, Radeon)", "adapters": []}'"#);
+    card_asked_for(&bin, asked).unwrap();
+    // an mnext from before the choice existed would ignore it without a word
+    says("echo unknown command >&2; exit 2");
+    let e = format!("{:#}", card_asked_for(&bin, asked).unwrap_err());
+    assert!(e.starts_with("E_GL_ADAPTER: MNEXT_GL_ADAPTER is set and mnext did not say"), "{e}");
+}
+
+#[test]
+fn only_mnext_gets_its_own_settings() {
+    for k in GL_VARS {
+        assert!(!childenv::keep(k.as_ref()), "{k} would reach Chromium and FFmpeg");
+    }
+    // tests of this process share its environment: what is set is passed on, what is not stays unset
+    let cmd = command(Path::new("mnext"));
+    for k in GL_VARS {
+        let given = cmd.get_envs().find(|(n, _)| *n == k).and_then(|(_, v)| v.map(ToOwned::to_owned));
+        assert_eq!(given, std::env::var_os(k), "{k}");
+    }
 }
 
 #[cfg(unix)]

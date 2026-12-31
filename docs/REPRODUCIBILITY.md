@@ -48,7 +48,7 @@ software environments, and nothing here claims that.
 - `mosio render --gl cpu`, or `MNEXT_GL_DEVICE=cpu`, keeps WebGL on the processor (SwiftShader). Use it where the
   frames of one machine are compared with those of another. What is open above about processors of different
   generations is open here too.
-- The result says which it was: `execution.stats.webgl` is `gpu` or `swiftshader`, and `webgl_renderer` names the card and
+- The result says which it was: `execution.renderer.webgl` is `gpu` or `swiftshader`, and `webgl_renderer` names the card and
   its driver.
 - macOS (Metal) and Windows (Direct3D 11) draw WebGL on the card, and nothing is claimed across machines there.
 

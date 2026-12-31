@@ -281,11 +281,6 @@ pub fn run(args: &[String]) -> ! {
         }
         stats["join_ms"] = json!(t.elapsed().as_secs_f64() * 1e3);
     }
-    // what drew the scenes with WebGL, first of all the graphics card: its frames are not the same on every machine
-    let drew: Vec<(&str, &Value)> = stats["scene_stats"].as_array().into_iter().flatten().filter_map(|s| Some((s["webgl"].as_str()?, &s["webgl_renderer"]))).collect();
-    let (webgl, renderer) = drew.iter().find(|d| d.0 == "gpu").or(drew.iter().find(|d| d.0 != "none")).map_or((json!("none"), Value::Null), |d| (json!(d.0), d.1.clone()));
-    stats["webgl"] = webgl;
-    stats["webgl_renderer"] = renderer;
     if !audio.is_empty() {
         match crate::sound::add(&out, &audio, total, fps, measure) {
             Ok(report) => for (k, v) in report { stats[k] = v; },

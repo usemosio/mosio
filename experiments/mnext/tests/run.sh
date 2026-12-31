@@ -38,6 +38,7 @@ export -f one
 cut -f1 expected.tsv | { [ -n "$FILTER" ] && grep -- "$FILTER" || cat; } | xargs -P "${JOBS:-3}" -I{} bash -c 'one {}' | sort > .work/got.tsv
 awk -F'\t' 'NR==FNR{e[$1]=$2; next} {
   g=$2; x=e[$1]; n++
+  if (g=="noref" && ENVIRON["NOREF_FAILS"]!="") { print "NO REFERENCE", $1; bad++; next }
   if (g=="skipped"||g=="noref") { sk++; next }
   if (g=="none") { if (x!="none") { print "WORSE (now refused)", $1, x; bad++ } else r++; next }
   if (g>=0.99) ok++

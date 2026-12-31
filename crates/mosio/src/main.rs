@@ -34,6 +34,7 @@ mod daemon;
 #[cfg(test)]
 mod dedupe_report;
 mod doctor;
+mod doctor_gpu;
 mod durable;
 mod editfile;
 mod encode;

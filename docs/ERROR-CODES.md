@@ -230,6 +230,7 @@ time and name the field or file involved.
 | `E_GLTF_EXTENSION_UNSUPPORTED` | `crates/mosio/src/gltf.rs` |  |
 | `E_GLTF_PARSE` | `crates/mosio/src/cli/commands.rs` | GLB version |
 | `E_GLTF_PATH` | `crates/mosio/src/gltf.rs` |  |
+| `E_GL_ADAPTER` | `crates/mosio/src/cli/engine.rs` | MNEXT_GL_ADAPTER is set and mnext did not say which card it would use: |
 | `E_GPU_CONTEXT_LOST` | `crates/mosio/src/adapters/mosio-three.js` |  |
 | `E_GPU_FALLBACK` | `crates/mosio/src/adapters/mosio-three.js` |  |
 | `E_GRADE` | `crates/mosio/src/project/check.rs` |  |

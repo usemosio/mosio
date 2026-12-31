@@ -484,13 +484,17 @@ impl<'b> ScenePage<'b> {
             self.page().eval(&format!("window.__mosio._seek({f}{})", if cheap { ", true" } else { "" }), seek_budget(self.ctx.timeout_ms));
         // a frame that seeked a <video> is always captured: its new picture may reach the compositor after a probe
         let video = r.as_ref().is_ok_and(|v| v["video"].as_bool() == Some(true));
+        let settle = settle::wanted(&r);
         self.check(r, Some(f))?;
         if video {
             self.probe = false;
         }
         self.times.seek_barrier_ms += t0.elapsed().as_secs_f64() * 1000.0;
         let t1 = Instant::now();
-        self.begin_frame(Some(f), cheap)?;
+        match settle {
+            Some(want) => self.settled_frame(f, want)?,
+            None => self.begin_frame(Some(f), cheap)?,
+        }
         self.times.capture_ms += t1.elapsed().as_secs_f64() * 1000.0;
         self.sequential = self.sequential && self.last.map_or(f == 0, |l| f == l + 1);
         self.last = Some(f);
@@ -570,9 +574,13 @@ impl<'b> ScenePage<'b> {
     fn seek_sub(&mut self, sub: f64, f: u32) -> Result<()> {
         crate::lifecycle::checkpoint(self.b.token(), "frame")?;
         let r = self.page().eval(&format!("window.__mosio._seek({sub})"), seek_budget(self.ctx.timeout_ms));
+        let settle = settle::wanted(&r);
         self.check(r, Some(f))?;
         self.probe = false;
-        self.begin_frame(Some(f), false)
+        match settle {
+            Some(want) => self.settled_frame(f, want),
+            None => self.begin_frame(Some(f), false),
+        }
     }
 
     fn add_shot(&mut self, acc: &mut crate::motion_blur::Acc, png: Option<Arc<[u8]>>, f: u32) -> Result<()> {
@@ -753,6 +761,7 @@ impl Env {
 mod profile;
 mod screenshot;
 mod seek;
+mod settle;
 mod sticker;
 pub use profile::{GPU_WEBGL_ANGLE, gpu_raster_flags, profile_flags};
 pub use sticker::Shot;

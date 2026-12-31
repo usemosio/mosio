@@ -4,22 +4,46 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
-### Added
-
-- **mnext runs pages that use `DOMParser`** (SVG loaders, icon sets, d3), `XMLSerializer`, `createHTMLDocument` and
-  `createContextualFragment` instead of leaving them to Chromium.
-
 ### Changed
 
 - **mnext draws WebGL on the graphics card by itself on Linux** when the machine has one that works; `mosio render --gl cpu`
   keeps to the processor, for the same frames on every machine.
+
+## [0.2.2] - 2026-12-31
+
+### Added
+
+- **mnext runs pages that use `DOMParser`** (SVG loaders, icon sets, d3), `XMLSerializer`, `createHTMLDocument` and
+  `createContextualFragment` instead of leaving them to Chromium.
+- **mnext's report names the graphics card that drew a page's WebGL** (`webgl_renderer`, beside `webgl`).
+- **`mnext gl-info` says what WebGL is drawn with on this machine**, and on Windows which graphics cards there are.
+- **mnext can be told which graphics card to draw WebGL on, on Windows**: `--gl-adapter nvidia`, or `MNEXT_GL_ADAPTER`.
+  Without it the card is the same as before.
+- **The result of `mosio render` says what drew the WebGL when mnext rendered**: `webgl` and `webgl_renderer` (the card's
+  name) in `execution.renderer`. `MNEXT_GL_DEVICE`, `MNEXT_GL_ADAPTER` and `MNEXT_GL_INFO` now reach mnext.
+- **A graphics card asked for with `MNEXT_GL_ADAPTER` is used or `mosio render` stops** (`E_GL_ADAPTER`, with the cards
+  there are), where it would have rendered with Chromium on another card.
+- **`mosio doctor` says what mnext draws WebGL with** (`mnext.webgl`), and that `gpu.adapter` is Chromium's card: on a
+  laptop with two cards they can differ.
+
+### Changed
+
 - **mnext renders with several workers on Windows too**; before, it always used one there. On Windows and macOS, and for
   WebGL on Linux, `mosio render` without `--workers` starts others only when the first frames show that it pays: a short
   video is drawn by one. `--workers N` is N, as before.
 
 ### Fixed
 
+- **`W_ENGINE_FALLBACK` no longer says that nothing is wrong with a video Chromium has yet to render.** It names the files
+  the project lacks (`missing_files`).
 - **The Windows programs start on a Windows without the Visual C++ redistributable.** Nothing has to be installed first.
+- **Every frame with a `<video>` shows the video's picture of that frame, on a busy machine too (Chromium engine on
+  Linux and Windows).** The first frame of a clip could be captured empty, a later one could repeat the picture before
+  it, and the first frame of a scene could show a clip that starts later. A frame is now captured only after its
+  pictures reached the compositor, and a capture that Chromium gave up is taken again instead of repeating the last
+  image. macOS is not covered: Chromium cannot be driven frame by frame there, so its frames are captured as before.
+- **In the mnext engine a clip shows its own picture from its first frame on.** The second frame of a clip showed the
+  first picture, and a clip with a `poster` showed the poster on its first frame, as Chromium used to.
 
 ## [0.2.1] - 2026-12-30
 
