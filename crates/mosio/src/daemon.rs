@@ -35,6 +35,7 @@ pub const SERVE_ARG: &str = "__daemon";
 const ENV_KEYS: &[&str] = &[
     "MOSIO_",
     "MNEXT_GL",
+    "MNEXT_GL_",
     "PATH",
     "HOME",
     "USERPROFILE",

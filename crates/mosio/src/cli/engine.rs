@@ -55,6 +55,37 @@ fn beside(exe: &Path) -> PathBuf {
     exe.with_file_name(format!("mnext{}", std::env::consts::EXE_SUFFIX))
 }
 
+/// What a user sets for mnext's WebGL: where ANGLE is, on what it draws, which card, and whether it says so on stderr.
+const GL_VARS: [&str; 4] = ["MNEXT_GL", "MNEXT_GL_DEVICE", "MNEXT_GL_ADAPTER", "MNEXT_GL_INFO"];
+
+/// mnext with only the allowlisted environment (a page's scripts run in this program) and its own settings. They are
+/// named here, not in `childenv`'s list, because that one also feeds Chromium and FFmpeg, which have no use for them.
+pub(crate) fn command(bin: &Path) -> std::process::Command {
+    let mut cmd = childenv::command(bin);
+    cmd.envs(GL_VARS.iter().filter_map(|k| Some((k, std::env::var_os(k)?))));
+    cmd
+}
+
+/// What drew the video's WebGL, of mnext's stats per scene: one word for the video (`gpu` when any scene was drawn on a
+/// card, else the first scene's that used WebGL, else `none`), and the distinct renderers (a string when there is one).
+fn webgl_used(scenes: &Value) -> (Option<&str>, Option<Value>) {
+    let of = |key: &'static str| scenes.as_array().into_iter().flatten().filter_map(move |s| s[key].as_str());
+    let used = || of("webgl").filter(|w| *w != "none");
+    let word = used().find(|w| *w == "gpu").or_else(|| used().next()).or_else(|| of("webgl").next());
+    let mut names: Vec<&str> = Vec::new();
+    for n in of("webgl_renderer").filter(|n| !n.is_empty()) {
+        if !names.contains(&n) {
+            names.push(n);
+        }
+    }
+    let renderer = match names[..] {
+        [] => None,
+        [one] => Some(json!(one)),
+        _ => Some(json!(names)),
+    };
+    (word, renderer)
+}
+
 /// Why mnext did not render: the error code of `--engine mnext`, and the reasons.
 #[derive(Debug)]
 pub(super) struct Miss {
@@ -232,8 +263,7 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     }
     let reads_file = std::path::absolute(work.path())?.join("reads.json");
     std::fs::write(&reads_file, serde_json::to_vec(&reads)?).with_context(|| format!("E_OUTPUT: cannot write {}", reads_file.display()))?;
-    // only the allowlisted environment: the page's scripts run in this program
-    let mut cmd = childenv::command(j.bin);
+    let mut cmd = command(j.bin);
     cmd.arg("project").arg(std::path::absolute(j.dir)?).arg("--out").arg(&video).arg("--reads").arg(&reads_file);
     cmd.arg("--lib").arg(lib_dir(j.lock)?).args(count);
     if j.preset.name != "default" {
@@ -241,9 +271,6 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     }
     if j.preset.audio.loudness.mode == "measure" {
         cmd.args(["--loudness", "measure"]);
-    }
-    if let Some(gl) = std::env::var_os("MNEXT_GL") {
-        cmd.env("MNEXT_GL", gl);
     }
     // as long as Chromium's frame barrier would allow for every frame: only a page that never ends gets there
     let limit = Duration::from_millis(DEFAULT_TIMEOUT_MS.saturating_mul(total.max(4)));
@@ -273,6 +300,18 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
         let _ = std::fs::remove_file(side);
     }
     staged.publish_or_keep(j.out)?;
+    // what was asked for with it is on mnext's stderr
+    if std::env::var_os("MNEXT_GL_INFO").is_some() {
+        String::from_utf8_lossy(&done.stderr).lines().for_each(stderr_line);
+    }
+    let mut renderer = json!({ "engine": "mnext", "binary": j.bin, "sandbox": "none" });
+    let (webgl, names) = webgl_used(&stats["scene_stats"]);
+    if let Some(w) = webgl {
+        renderer["webgl"] = json!(w);
+    }
+    if let Some(n) = names {
+        renderer["webgl_renderer"] = n;
+    }
     // the most any scene was drawn by (a scene drawn by one does not say so)
     let scenes = stats["scene_stats"].as_array().into_iter().flatten();
     let workers = scenes.filter_map(|s| s["workers"].as_u64()).max().unwrap_or(1);
@@ -282,7 +321,7 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     Ok(Ok(json!({
         "ok": true, "output": j.out, "total_frames": total, "frames_rendered": total, "frames_reused": 0, "workers": workers,
         "encoder": "libx264", "fast": false,
-        "execution": { "renderer": { "engine": "mnext", "binary": j.bin, "sandbox": "none" }, "stats": stats },
+        "execution": { "renderer": renderer, "stats": stats },
         "profile": { "wall_ms": t0.elapsed().as_secs_f64() * 1000.0 },
     })))
 }

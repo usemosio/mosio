@@ -197,6 +197,49 @@ fn mnext_is_told_the_workers_asked_for_and_otherwise_decides_itself() {
     assert!(args.contains("--workers auto --max-workers 1"), "three frames are too few for two: {args}");
 }
 
+#[test]
+fn one_word_and_the_distinct_renderers_say_what_drew_the_webgl() {
+    let used = |s: Value| {
+        let (w, r) = webgl_used(&s);
+        (w.map(String::from), r)
+    };
+    let (cpu, card) =
+        (json!({ "webgl": "swiftshader", "webgl_renderer": "SwiftShader" }), json!({ "webgl": "gpu", "webgl_renderer": "Iris" }));
+    let none = json!({ "webgl": "none" });
+    assert_eq!(used(Value::Null), (None, None));
+    assert_eq!(used(json!([{}])), (None, None), "an mnext that does not say");
+    assert_eq!(used(json!([none])), (Some("none".into()), None));
+    assert_eq!(used(json!([none, card, card])), (Some("gpu".into()), Some(json!("Iris"))));
+    assert_eq!(used(json!([cpu, card])), (Some("gpu".into()), Some(json!(["SwiftShader", "Iris"]))));
+    assert_eq!(used(json!([none, { "webgl": "lavapipe" }])), (Some("lavapipe".into()), None), "any word is passed on");
+}
+
+#[cfg(unix)]
+#[test]
+fn the_result_says_what_drew_the_webgl() {
+    let d = tempfile::tempdir().unwrap();
+    let body = |scenes: &str| format!(r#"echo video > "$out"; echo '{{"rendered": true, "frames": 3, "scene_stats": {scenes}}}'"#);
+    let v = render_with(d.path(), &body(r#"[{"webgl": "gpu", "webgl_renderer": "ANGLE (Intel)"}, {"webgl": "none"}]"#)).unwrap();
+    let r = &v["execution"]["renderer"];
+    assert_eq!((&r["engine"], &r["webgl"], &r["webgl_renderer"]), (&json!("mnext"), &json!("gpu"), &json!("ANGLE (Intel)")));
+    assert!(v["execution"]["stats"].get("scene_stats").is_none());
+    let v = render_with(d.path(), &body(r#"[{"webgl": "none"}]"#)).unwrap();
+    assert!(v["execution"]["renderer"].get("webgl_renderer").is_none(), "{v}");
+}
+
+#[test]
+fn only_mnext_gets_its_own_settings() {
+    for k in GL_VARS {
+        assert!(!childenv::keep(k.as_ref()), "{k} would reach Chromium and FFmpeg");
+    }
+    // tests of this process share its environment: what is set is passed on, what is not stays unset
+    let cmd = command(Path::new("mnext"));
+    for k in GL_VARS {
+        let given = cmd.get_envs().find(|(n, _)| *n == k).and_then(|(_, v)| v.map(ToOwned::to_owned));
+        assert_eq!(given, std::env::var_os(k), "{k}");
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn a_run_that_never_ends_is_a_failure() {

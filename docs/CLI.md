@@ -92,6 +92,15 @@ mnext refuses a page that uses something it would not draw as Chromium does. `au
 `reasons`. `mnext` stops instead (`E_ENGINE_REFUSED`, or `E_ENGINE_FAILED` when it broke off). Without the program,
 `auto` is Chromium with no notice and `mnext` is `E_ENGINE_MISSING`. The result's `engine` says which one rendered.
 
+What drew the WebGL is in the result of a video mnext rendered, under `execution.renderer`:
+
+- `webgl`: `gpu` when any scene was drawn on a graphics card; else the word of the first scene that used WebGL
+  (`swiftshader` is the processor); `none` when no scene used it. Other words are possible.
+- `webgl_renderer`: the renderer's own name, which names the card. A list when the scenes had different ones; absent
+  when no scene used WebGL.
+
+An mnext that does not report them leaves them out.
+
 - **What it takes:** `-o FILE.mp4`, `--workers`, `--preset` (h264 yuv420p at full size; `crf` and `preset` of the output
   are used), `--no-cache`, `--no-canary` (it has no canary), `-m`, `--video`, `--base-tree`, `--base-rev`, `--share`.
 - **What is always Chromium's:** `--draft` (unless the project's own `draft` is full size), `--quality` other than `high`,
@@ -720,6 +729,8 @@ mosio kit diff                        # your edits, by section
 | `MOSIO_BLENDER` | Use this Blender binary. |
 | `MOSIO_ENGINE` | The `--engine` of `mosio render` when none is given: `auto` (default), `mnext` or `chromium`. |
 | `MOSIO_MNEXT` | The mnext program for `--engine mnext` and `auto` (default: `mnext` next to `mosio`). `MNEXT_GL` is passed on to it: the folder of the ANGLE libraries that WebGL pages need. |
+| `MNEXT_GL_DEVICE`, `MNEXT_GL_ADAPTER` | Passed on to mnext only: what it draws WebGL on, and which graphics card. |
+| `MNEXT_GL_INFO` | Set: `mosio render` prints what mnext writes to stderr, with the WebGL renderer among it, also when the render succeeds. |
 | `MOSIO_KIT` | The Mosio kit (checkout or `<prefix>/share/mosio`) that `mosio mcp` uses for primitives, recipes and the skill, and `mosio studio` for the built Studio. |
 | `MOSIO_NODE` | The `node` that `mosio mcp` runs for primitives (absolute path). `mosio studio` does not need Node. |
 | `MOSIO_STUDIO_HOST` | Ignored when `rust`; `node` is an error (the Node Studio host was removed). |
