@@ -136,7 +136,7 @@ egl_fns! {
 }
 
 /// ANGLE on SwiftShader (Linux), Metal (macOS) or Direct3D 11 (Windows), loaded once.
-pub struct Driver { egl: Egl, f: Fns, dpy: H, current: u32, /* on the graphics card, not on the processor */ pub gpu: bool, /* what ANGLE says it draws with, once there is a WebGL context */ pub renderer: String, /* the card asked for */ card: Option<adapter::Adapter>, _libs: (Library, Library) }
+pub struct Driver { egl: Egl, f: Fns, dpy: H, current: u32, /* on the graphics card, not on the processor */ pub gpu: bool, /* what ANGLE says it draws with, once there is a WebGL context */ pub renderer: String, /* the card asked for */ card: Option<adapter::Adapter>, /* the frame is gone through and not shown: see `Gl::left_out` */ pub skim: bool, /* what was left out was needed */ pub missed: bool, /* the script draws into framebuffers of its own */ pub passes: bool, _libs: (Library, Library) }
 impl Driver {
     pub fn load(dir: &std::path::Path) -> Result<Self, String> {
         // SAFETY: setting the environment before any other thread exists; the Vulkan loader reads it to find SwiftShader
@@ -177,7 +177,7 @@ impl Driver {
             eprintln!("mnext: no graphics card to draw with; drawing on the processor");
             gpu = false;
         };
-        Ok(Driver { egl, f, dpy, current: 0, gpu, renderer: String::new(), card, _libs: (le, lg) })
+        Ok(Driver { egl, f, dpy, current: 0, gpu, renderer: String::new(), card, skim: false, missed: false, passes: false, _libs: (le, lg) })
     }
 }
 
@@ -239,7 +239,12 @@ impl Driver {
     }
 }
 
-pub struct Gl { ctx: H, surf: H, cfg: H, pub w: i32, pub h: i32, alpha: bool, premul: bool, flip_y: bool, premul_upload: bool, pub dirty: bool, pub id: u32 }
+pub struct Gl { ctx: H, surf: H, cfg: H, pub w: i32, pub h: i32, alpha: bool, premul: bool, flip_y: bool, premul_upload: bool, pub dirty: bool, pub id: u32, two: bool, /* the buffers that drawings are missing from, as the bits of `clear` */ gone: u32 }
+
+/// The buffers of a canvas, as `clear` names them.
+const COLORS: u32 = 0x4000;
+const DEPTHS: u32 = 0x100;
+const STENCILS: u32 = 0x400;
 
 impl Gl {
     /// `version` 1 or 2 (WebGL 1 is GLES 2, WebGL 2 is GLES 3), in ANGLE's WebGL compatibility mode.
@@ -261,7 +266,7 @@ impl Gl {
             // (a texture or renderbuffer made without data is all zeros, as WebGL says, not what the memory held)
             let ctx = (d.egl.CreateContext)(d.dpy, cfg, std::ptr::null_mut(), [0x3098, if version == 2 { 3 } else { 2 }, 0x30FB, 0, 0x33AC, 1, 0x3453, 1, 0x3038].as_ptr());
             if ctx.is_null() { return Err(format!("ANGLE: no context (EGL error {:#x})", (d.egl.GetError)())); }
-            let mut g = Gl { ctx, surf: std::ptr::null_mut(), cfg, w: 0, h: 0, alpha, premul, flip_y: false, premul_upload: false, dirty: true, id };
+            let mut g = Gl { ctx, surf: std::ptr::null_mut(), cfg, w: 0, h: 0, alpha, premul, flip_y: false, premul_upload: false, dirty: true, id, two: version == 2, gone: 0 };
             g.resize(d, w, h);
             if d.renderer.is_empty() {
                 (d.egl.MakeCurrent)(d.dpy, g.surf, g.surf, g.ctx); d.current = id;
@@ -296,6 +301,7 @@ impl Gl {
             self.surf = surf;
         }
         (self.w, self.h) = (w, h);
+        self.gone = 0;
         d.current = self.id;
     }
     fn make_current(&self, d: &mut Driver) {
@@ -305,6 +311,40 @@ impl Gl {
             d.current = self.id;
         }
     }
+
+    /// Whether a call that draws (or reads what was drawn) is not to be made, because the frame is only gone through
+    /// (`Driver::skim`) and this would only draw into the canvas itself. That is where the time of most WebGL pages goes,
+    /// and the next frame nearly always draws all of the canvas again. Drawings into the script's own framebuffers and
+    /// buffers are made, since later frames go on from them.
+    /// What the canvas then lacks is in `gone` until a `clear` of all of it. If its colours are seen before that, they
+    /// have to be found the same as another worker's (`Pieces::seam`). Noted here in `Driver::missed` is what no
+    /// comparison shows: a script that reads such a canvas, and a drawing tested against depths or stencils it lacks.
+    fn left_out(&mut self, d: &mut Driver, op: &str, draws: bool, mask: u32) -> bool {
+        // SAFETY: each asks for one number, or four at most
+        let get = |name: u32| { let mut x = [0i32; 4]; unsafe { (d.f.GetIntegerv)(name, x.as_mut_ptr()) }; x };
+        let to = get(0x8CA6)[0];
+        let from = if self.two { get(0x8CAA)[0] } else { to };
+        if self.gone & COLORS != 0 && from == 0 && (!draws || op == "blitFramebuffer") { d.missed = true; }
+        if !draws || to != 0 { return false; }
+        if d.skim {
+            // (transform feedback writes into the script's buffers)
+            if self.two && get(0x8E24)[0] != 0 { return false; }
+            self.gone = COLORS | DEPTHS | STENCILS;
+            return true;
+        }
+        if op == "clear" {
+            if get(0x0C11)[0] == 0 {
+                if !get(0x0C23).contains(&0) { self.gone &= !(mask & COLORS); }
+                if get(0x0B72)[0] != 0 { self.gone &= !(mask & DEPTHS); }
+                if get(0x0B98)[0] & 0xFF == 0xFF { self.gone &= !(mask & STENCILS); }
+            }
+        } else if (self.gone & DEPTHS != 0 && get(0x0B71)[0] != 0) || (self.gone & STENCILS != 0 && get(0x0B90)[0] != 0) {
+            d.missed = true;
+        }
+        false
+    }
+    /// Whether drawings are missing from the colours of the canvas, as far as this worker can tell.
+    pub fn lacks(&self) -> bool { self.gone & COLORS != 0 }
 
     /// Whether the drawing buffer holds colours multiplied by their alpha.
     pub fn premultiplied(&self) -> bool { self.alpha && self.premul }
@@ -338,6 +378,10 @@ impl Gl {
     /// One WebGL call. `canvas` gives the pixels (unpremultiplied RGBA8, top row first) of a 2D canvas used as a texture source.
     pub fn call(&mut self, d: &mut Driver, op: &str, a: &[Arg], canvas: &mut dyn FnMut(u32) -> Option<(i32, i32, Vec<u8>)>) -> Ret {
         self.make_current(d);
+        let draws = matches!(op, "clear" | "drawArrays" | "drawElements" | "drawArraysInstanced" | "drawElementsInstanced" | "drawRangeElements" | "multiDrawArrays" | "multiDrawElements" | "multiDrawArraysInstanced" | "multiDrawElementsInstanced" | "blitFramebuffer" | "clearBufferfv" | "clearBufferiv" | "clearBufferuiv" | "clearBufferfi");
+        if (d.skim || self.gone != 0) && (draws || matches!(op, "readPixels" | "copyTexImage2D" | "copyTexSubImage2D")) && self.left_out(d, op, draws, num(a.first()) as u32) { return Ret::None; }
+        self.dirty |= draws;
+        d.passes |= op == "bindFramebuffer" && num(a.get(1)) != 0.0;
         let f = &d.f;
         let n = |i: usize| num(a.get(i));
         let s = |i: usize| match a.get(i) { Some(Arg::Str(s)) => CString::new(s.replace('\0', "")).unwrap(), _ => CString::default() };
@@ -351,7 +395,6 @@ impl Gl {
             $( $name => { let mut it = a.iter(); unsafe { (f.$func)($( <$t as FromArg>::from(it.next()) ),*) }; Ret::None } )*
             _ => $rest,
         } } }
-        if matches!(op, "clear" | "drawArrays" | "drawElements" | "drawArraysInstanced" | "drawElementsInstanced" | "drawRangeElements" | "multiDrawArrays" | "multiDrawElements" | "multiDrawArraysInstanced" | "multiDrawElementsInstanced" | "blitFramebuffer" | "clearBufferfv" | "clearBufferiv" | "clearBufferuiv" | "clearBufferfi") { self.dirty = true; }
         // SAFETY (for the blocks below): out-pointers are locals of the right size; strings are NUL-terminated
         plain! {
             "activeTexture" => ActiveTexture(u32); "attachShader" => AttachShader(u32, u32); "bindBuffer" => BindBuffer(u32, u32); "bindFramebuffer" => BindFramebuffer(u32, u32);

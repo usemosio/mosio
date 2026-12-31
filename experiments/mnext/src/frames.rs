@@ -3,7 +3,7 @@ use crate::page::st;
 use crate::report::NOTES;
 use crate::scripts::run;
 use crate::machine::cpu_ms;
-use crate::workers::{HISTORY, TIMED, pieces, straight};
+use crate::workers::{HISTORY, TIMED, hash, pieces, straight};
 use crate::{fold, guard, light_x264, still, yuv};
 use anyrender::ImageRenderer;
 use serde_json::{Value, json};
@@ -132,16 +132,25 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
     // (there may be no table yet: a range that is cut short starts one)
     let seams = || pieces().filter(|p| p.look);
     let mut next = ranges();
+    // the frame this worker jumped to last
+    let mut from = 0;
     while let Some((lo, mut hi, out)) = next.take() {
     let t = Instant::now();
     let history = HISTORY.load(std::sync::atomic::Ordering::Relaxed);
     let jumped = lo != done;
+    if jumped { from = lo; }
     // The scripts of the frames between always run, in order: what a page keeps from one frame to the next (GSAP's
     // `svgOrigin`, a tween's first values) is then as with one worker. Style and layout are settled for them only where the
-    // look depends on it, or when a script asks. WebGL and WebGPU pages still jump: their scripts are their drawing.
+    // look depends on it, or when a script asks. Where the pieces of a WebGL page are compared, what its scripts only
+    // draw into the canvas itself is left out: `skim` in src/gl.rs.
     let settle = straight() || history || TIMED.load(std::sync::atomic::Ordering::Relaxed) || blitz_dom::util::has_animations();
-    if lo > done && (settle || (st().driver.is_none() && st().gpu.is_none())) {
+    if lo > done {
         for f in done..lo {
+            if let (Some(p), Some(d)) = (seams(), st().driver.as_mut()) {
+                if d.missed { p.spoil(); }
+                if p.bad() { break; }
+                d.skim = !settle;
+            }
             let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
             let st = st();
             st.apply(&ops);
@@ -151,6 +160,7 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
             st.fresh();
             if history { st.check.layers(&mut st.doc); }
         }
+        if let Some(d) = st().driver.as_mut() { d.skim = false; }
     }
     t_skip += t.elapsed().as_secs_f64() * 1e3;
     done = hi;
@@ -170,7 +180,7 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
             if arg("--range").is_none() { return Value::Null; }
             unsafe { libc::_exit(7) }
         }
-        let (t0, resolved) = (Instant::now(), st().resolve_ms);
+        let (t0, resolved, canvas0) = (Instant::now(), st().resolve_ms, st().canvas_ms);
         let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
         let st = st();
         st.apply(&ops);
@@ -184,6 +194,7 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
             st.redraw = false;
             let t2 = Instant::now();
             if !st.layers {
+                if let Some(p) = seams.as_ref() { p.needed(from, st.canvases_lacking(None)); }
                 stale = None;
                 target.frame(false, &mut buf, |scene| blitz_paint::paint_scene(scene, &mut st.doc, scale, rw, rh, 0, 0));
             } else {
@@ -191,6 +202,7 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
                 let mut rec = anyrender::Scene::new();
                 blitz_paint::paint_scene(&mut rec, &mut st.doc, scale, rw, rh, 0, 0);
                 let mut cmds = std::mem::take(&mut rec.commands);
+                if let Some(p) = seams.as_ref() { p.needed(from, st.canvases_lacking(Some(&cmds))); }
                 same_patterns(&mut cmds, &mut patterns);
                 fold::layers(&mut cmds, kurbo::Rect::new(0.0, 0.0, rw as f64, rh as f64));
                 // the same drawing as the last one: `buf` holds its pixels already
@@ -266,7 +278,8 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
             t_paint += t2.elapsed().as_secs_f64() * 1e3;
             drawn += 1;
         }
-        if let Some(p) = seams.as_ref().filter(|_| f == hi || f == lo && jumped) { p.seam(f, f == lo && jumped, &buf); }
+        if let Some(p) = seams.as_ref().filter(|_| f == hi || f == lo && jumped) { p.seam(f, f == lo && jumped, hash(&buf), &st.canvas_looks(), st.canvases_lacking(None), from); }
+        if let Some(p) = seams.as_ref().filter(|_| st.driver.as_ref().is_some_and(|d| d.missed)) { p.spoil(); }
         if f == hi { break; }
         if let Some(g) = guard.as_mut() { if let Err(e) = g.frame(f, &buf, w, h) { st.unsup.push(e); } }
         let t3 = Instant::now();
@@ -284,8 +297,9 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
         }
         t_enc += t3.elapsed().as_secs_f64() * 1e3;
         f += 1;
-        // a page with WebGL or WebGPU jumps over the frames before a range (see above)
-        let skip_ms = if settle { script_ms + st.resolve_ms - resolved } else if st.driver.is_none() && st.gpu.is_none() { script_ms } else { 0.0 };
+        // going through a WebGL frame leaves out the drawing, but not what is drawn into framebuffers of the script's own
+        let passes = st.driver.as_mut().is_none_or(|d| std::mem::take(&mut d.passes)) || st.gpu.is_some();
+        let skip_ms = if settle { script_ms + st.resolve_ms - resolved } else if passes { script_ms } else { (script_ms - (st.canvas_ms - canvas0)).max(0.0) };
         if f < hi { if let Some(end) = cut(Step { at: f, frame_ms: t0.elapsed().as_secs_f64() * 1e3, skip_ms }) { hi = end.clamp(f, hi); done = hi; } }
     }
     // this range's encoder finishes while the next range is drawn

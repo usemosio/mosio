@@ -4,6 +4,12 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+
+- **mnext draws a WebGL page with several workers as it does with one.** A worker went straight to its part of the video,
+  past the scripts of the frames before it, so a page that sets something once, or goes on from the frame before, could
+  have wrong frames. This was noticed only where it showed in the first frame of a part.
+
 ## [0.2.2] - 2026-12-31
 
 ### Added

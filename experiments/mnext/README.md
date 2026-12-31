@@ -68,6 +68,11 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   (the driver has threads of its own): there every worker opens the page itself. On macOS and Windows every worker does,
   for any page: it is a process of its own, and the table of which piece of the video is next is in a file they all map.
   On Windows they are in a job (`src/job.rs`) and end when the mnext that started them does.
+- **A worker goes through the frames before its own**: their scripts run in order, so what a page keeps from one frame to
+  the next is as with one worker. Of a WebGL page only the drawing into the canvas itself is left out there, which is
+  most of the time such a page takes; what is drawn into framebuffers and buffers of its own is drawn. Where two pieces
+  meet, the frame has to be the same from both workers, and so has every canvas that is shown later without having been
+  cleared. Where they are not, or a script reads a canvas that lacks drawings, the video is made again with all of them.
 - **`--workers auto`** (with `--max-workers N`, no more than N): where the process forks, one worker per core. Where a
   worker opens the page itself (`src/auto.rs`) the video begins with one process, which measures what opening the page
   took, what a frame takes, what a frame takes that is only gone through, and how many cores it keeps busy. Others start
