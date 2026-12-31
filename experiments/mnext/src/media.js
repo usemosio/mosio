@@ -115,13 +115,7 @@
       if (v.hasAttribute('poster')) { if (v.__poster !== v.__id) { v.__poster = v.__id; host('poster', v.__id, v.getAttribute('poster')); } return false; }
     }
     const at = !clip.on ? 0 : Math.min(clip.at + 0.5 / fps, Math.max(0, m[2] - 0.5 / fps)), moved = v.__t !== undefined && Math.abs(at - v.__t) > 1e-6;
-    const st = +v.getAttribute('data-start') || 0;
-    // A video with a `poster` still shows that (nothing, if the clip kept it hidden) at the first frame of its clip.
-    if (v.hasAttribute('poster') && st > 0 && t >= st && t - 1 / fps < st - 1e-9) return false;
-    // A clip that was hidden until it began (only one with a duration is) still shows its first picture at its second
-    // frame in Chromium: the picture of that seek is not there yet when the frame is drawn.
-    const late = v.__vid && st > 0 && v.hasAttribute('data-duration') && t - 1.5 / fps < st && t - 0.5 / fps >= st;
-    v.__t = at; v.__vid = v.__vid || nextVid++; if (!late) host('seek', v.__vid, v.__id, v.__attrs.src, at);
+    v.__t = at; v.__vid = v.__vid || nextVid++; host('seek', v.__vid, v.__id, v.__attrs.src, at);
     if (moved) later(v, 'seeking', 'timeupdate', 'seeked');
     return true; };
   // before the page's own code runs for the frame: clips outside their window are hidden
