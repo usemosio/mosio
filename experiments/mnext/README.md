@@ -427,7 +427,9 @@ WebGL calls and reading the picture; the reading, `webgl_read_ms`, waits until i
 there), `encode_ms` (converting frames and waiting for FFmpeg, which encodes beside them) and `page_ms` (all else:
 scripts, layout, Skia). `webgl_share` is WebGL's part of `frames_ms`.
 
-`tests/gpu.sh` checks all of this on a machine with a card; `tests/gpu-bundle.sh` packs what it needs.
+`tests/gpu.sh` checks all of this on a machine with a card. `tests/measure.sh` measures how long pages take on the
+processor and on the card by number of workers, with the split of the time, and needs no card for the processor's half
+(`QUICK=1` for a first look). `tests/gpu-bundle.sh` packs what both need.
 
 Several workers on a card, an experiment. `--workers auto` keeps to one process when a card draws the WebGL. A count given
 by hand (`--workers 3`) starts that many, each with a context of its own on the card, but one that cannot open the card
