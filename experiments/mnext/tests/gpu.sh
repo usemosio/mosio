@@ -7,7 +7,8 @@
 # Exit code 0: all good; 1: auto did not take a card that passed the test, a frame has an SSIM under 0.97, a page with
 # WebGL takes over 10% longer than on the processor, a page without WebGL is not the same, or a render failed; 2: there is
 # no card here that a program can open; 3: there is a card and no Vulkan driver that draws with it (the reason is printed).
-# With 2 and 3 nothing about cards was tested, only that two pages have the frames of the processor, untimed.
+# Times are compared only where auto drew on the card. With 2 and 3 nothing about cards was tested, only that two pages
+# have the frames of the processor.
 #   WORK=<directory for the videos, default a new one in /tmp>  RUNS=3
 # Needs FFmpeg (with libx264) on PATH and nothing else. tests/gpu-bundle.sh packs it with all it reads.
 WEBGL="w_3d/s02_materials w_3d/s06_instanced w_3d/s09_bloom w_3d/s13_gl2 w_3d/s15_gl2adv w_pixi/s11_displace"
@@ -82,8 +83,8 @@ page() { # <case> <1 with WebGL> [<1 where the picture is not judged>]
   else
     [ "$on" = none ] && [ "$one" = "$(hash "$name-cpu")" ] || fail "$1: a page without WebGL is not the same"
   fi
-  # (without a card both are the same render)
-  [ -n "$card" ] || return
+  # (a page with WebGL that auto drew on the processor is the same render twice: its times say nothing)
+  [ -n "$card" ] && { [ -z "$2" ] || [ "$on" = gpu ]; } || return
   for _ in $(seq "${RUNS:-3}"); do
     render "$dir" "$name-time" cpu default || return; cpu+=("$ms")
     render "$dir" "$name-time" auto default || return; auto+=("$ms")
