@@ -417,8 +417,8 @@ for WebGL:
 - For a project the checks before the render draw on the processor everywhere, and the test runs beside them, once for
   all scenes. A scene that then fails on the card is drawn again on the processor.
 - The report says `webgl` (`gpu` or `swiftshader`), `webgl_renderer` and `webgl_probe`: `card`, `what` (its name, or a
-  sentence that says why there is none), `ms` and, without a card, `case`: `no-device`, `no-driver`, `no-icd`, `software`,
-  `failed` or `timeout`. `mnext gl-info` has the same in `probe`, and `MNEXT_GL_INFO=1` prints the sentence to stderr.
+  sentence that says why there is none), `ms` and, without a card, `case`: `no-device`, `no-driver`, `no-icd`,
+  `no-library` (an ICD file names a driver that is not installed, as where only CUDA is), `software`, `failed` or `timeout`. `mnext gl-info` has the same in `probe`, and `MNEXT_GL_INFO=1` prints the sentence to stderr.
   `tests/card.sh <lib>` goes through the cases on a machine without a card.
 
 `tests/gpu.sh` checks all of this on a machine with a card; `tests/gpu-bundle.sh` packs what it needs.

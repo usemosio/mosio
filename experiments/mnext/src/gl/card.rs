@@ -3,7 +3,7 @@
 //! A driver that crashes or hangs ends that program, not the render, which is then drawn on the processor.
 //! What was found is a line of JSON: `card`, `what` (the card's name, or a sentence that says why there is none), `ms`, and
 //! without a card `case`: `no-device`, `no-driver`, `no-icd` (an NVIDIA card without its Vulkan file, see nvidia.rs),
-//! `software`, `failed` or `timeout`.
+//! `no-library` (the file is there and the driver it names is not), `software`, `failed` or `timeout`.
 use super::{Driver, Gl, NO_DISPLAY, On, nvidia};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
@@ -159,8 +159,14 @@ fn without_icd(dir: &Path, since: Instant, first: &Value) -> Value {
             }
         }
     }
-    let (case, why) = no_icd(nvidia::icd(nvidia::root().as_deref()).as_deref(), &tried, (first["case"] == "software").then(|| first["what"].as_str()).flatten());
+    let icd = nvidia::icd(nvidia::root().as_deref());
+    // (a machine that has the driver for computing alone can have its ICD file all the same)
+    if let Some(name) = icd.as_deref().filter(|_| libraries.is_empty()).and_then(nvidia::missing) { return no("no-library", no_library(&name), since); }
+    let (case, why) = no_icd(icd.as_deref(), &tried, (first["case"] == "software").then(|| first["what"].as_str()).flatten());
     no(case, why, since)
+}
+fn no_library(name: &str) -> String {
+    format!("NVIDIA card found, but its graphics driver ({name}) is not installed here: this machine has only the compute part of the driver (CUDA), so WebGL is drawn on the processor")
 }
 fn no_icd(file: Option<&Path>, tried: &[String], software: Option<&str>) -> (&'static str, String) {
     let tried = if tried.is_empty() { format!("libEGL_nvidia.so.0 is not in {}", nvidia::places()) } else { format!("tried {}", tried.join("; ")) };
@@ -279,6 +285,10 @@ mod tests {
         // with a file the driver is there, and does not work
         let (case, why) = no_icd(Some(Path::new("/etc/vulkan/icd.d/nvidia_icd.json")), &[], None);
         assert!(case == "no-driver" && why.starts_with("NVIDIA card found, but its Vulkan driver (/etc/vulkan/icd.d/nvidia_icd.json) does not start; "), "{why}");
+    }
+    #[test]
+    fn a_card_for_computing_alone_is_said_plainly() {
+        assert!(no_library("libGLX_nvidia.so.0").starts_with("NVIDIA card found, but its graphics driver (libGLX_nvidia.so.0) is not installed here: "));
     }
     #[test]
     fn a_driver_on_the_processor_is_known_by_its_name() {

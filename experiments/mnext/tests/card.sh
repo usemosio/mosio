@@ -73,6 +73,15 @@ if command -v cc > /dev/null; then
 fi
 root file; mkdir -p "$MNEXT_GL_ROOT/etc/vulkan/icd.d"; echo '{}' > "$MNEXT_GL_ROOT/etc/vulkan/icd.d/nvidia_icd.json"
 same "an ICD file and no library" no-driver "NVIDIA card found, but its Vulkan driver ($MNEXT_GL_ROOT/etc/vulkan/icd.d/nvidia_icd.json) does not start"
+# a machine that has the driver for computing alone (CUDA) can have the ICD file all the same
+for name in libGLX_nvidia.so.0 /usr/lib/gone/libGLX_nvidia.so.0; do
+  root compute; mkdir -p "$MNEXT_GL_ROOT/usr/share/vulkan/icd.d"
+  echo '{"file_format_version": "1.0.1", "ICD": {"library_path": "'$name'", "api_version": "1.4.312"}}' > "$MNEXT_GL_ROOT/usr/share/vulkan/icd.d/nvidia_icd.json"
+  same "an ICD file for $name, which is not there" no-library "NVIDIA card found, but its graphics driver ($name) is not installed here: this machine has only the compute part of the driver (CUDA), so WebGL is drawn on the processor"
+done
+# the driver without X beside it is used
+cp "$MNEXT_GL/libvk_swiftshader.so" "$(driver)"; : > "$MNEXT_GL_ROOT/any-driver"
+render; is "an ICD file for a library that is not there, and the driver without X" "r.rendered && s.webgl == 'gpu' && p.card === true"
 root software; cp "$MNEXT_GL/libvk_swiftshader.so" "$(driver)"
 same "a driver on the processor" no-icd "through a temporary ICD file: the Vulkan driver draws on the processor: ANGLE (Google, Vulkan"
 

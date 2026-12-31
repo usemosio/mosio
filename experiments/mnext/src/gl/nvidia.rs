@@ -38,23 +38,33 @@ pub fn icd(root: Option<&Path>) -> Option<PathBuf> {
     })
 }
 
-/// Every copy of the library there is: in the system's cache of libraries (`cache`, what `ldconfig -p` prints), in the
-/// directories of LD_LIBRARY_PATH, and in the usual ones.
-pub fn find(root: Option<&Path>, cache: &str, path: Option<&OsStr>) -> Vec<PathBuf> {
-    let cached = cache.lines().filter(|l| l.split_whitespace().next() == Some(LIB)).filter_map(|l| Some(PathBuf::from(l.split_once(" => ")?.1.trim())));
-    let named = path.into_iter().flat_map(std::env::split_paths).filter(|d| d.is_absolute()).map(|d| d.join(LIB));
+/// Every copy there is of the library `name`: in the system's cache of libraries (`cache`, what `ldconfig -p` prints), in
+/// the directories of LD_LIBRARY_PATH, and in the usual ones.
+pub fn find(name: &str, root: Option<&Path>, cache: &str, path: Option<&OsStr>) -> Vec<PathBuf> {
+    let cached = cache.lines().filter(|l| l.split_whitespace().next() == Some(name)).filter_map(|l| Some(PathBuf::from(l.split_once(" => ")?.1.trim())));
+    let named = path.into_iter().flat_map(std::env::split_paths).filter(|d| d.is_absolute()).map(|d| d.join(name));
     let (mut found, mut seen) = (vec![], vec![]);
-    for f in cached.chain(named).chain(DIRS.iter().map(|d| at(root, d).join(LIB))) {
+    for f in cached.chain(named).chain(DIRS.iter().map(|d| at(root, d).join(name))) {
         // (one file by several names is one)
         let Ok(real) = f.canonicalize() else { continue };
         if real.is_file() && !seen.contains(&real) { seen.push(real); found.push(f); }
     }
     found
 }
-pub fn libraries() -> Vec<PathBuf> {
+/// The copies of the driver's library.
+pub fn libraries() -> Vec<PathBuf> { copies(LIB) }
+fn copies(name: &str) -> Vec<PathBuf> {
     let root = root();
     let cache = if root.is_some() { String::new() } else { cache() };
-    find(root.as_deref(), &cache, std::env::var_os("LD_LIBRARY_PATH").as_deref())
+    find(name, root.as_deref(), &cache, std::env::var_os("LD_LIBRARY_PATH").as_deref())
+}
+/// The library that an ICD file names, when it is not on this machine. As the Vulkan loader does: a bare name is looked for
+/// like any library, a path is that file, from the directory of the ICD file when it is relative.
+pub fn missing(icd: &Path) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(icd).ok()?).ok()?;
+    let name = v["ICD"]["library_path"].as_str().filter(|n| !n.is_empty())?;
+    let there = if name.contains('/') { icd.parent()?.join(name).exists() } else { !copies(name).is_empty() };
+    (!there).then(|| name.to_string())
 }
 /// What `ldconfig -p` prints; nothing when it is not there or takes over a second.
 fn cache() -> String {
@@ -148,13 +158,13 @@ mod tests {
     #[test]
     fn the_library_is_found_in_the_cache_the_path_and_the_usual_places_once_each() {
         let d = tree("find");
-        assert!(find(Some(&d), "", None).is_empty());
+        assert!(find(LIB, Some(&d), "", None).is_empty());
         let (cached, named, usual) = (library(d.join("cached")), library(d.join("named")), library(d.join("usr/lib64-nvidia")));
         std::fs::create_dir_all(d.join("usr/lib64")).unwrap();
         std::os::unix::fs::symlink(&usual, d.join("usr/lib64").join(LIB)).unwrap();
         let cache = format!("2 libs found in cache `/etc/ld.so.cache'\n\tlibEGL.so.1 (libc6,x86-64) => /x/libEGL.so.1\n\t{LIB} (libc6,x86-64) => {}\n\t{LIB} (libc6) => /gone/{LIB}\n", cached.display());
         let path = std::env::join_paths([Path::new("relative"), named.parent().unwrap(), cached.parent().unwrap()]).unwrap();
-        assert_eq!(find(Some(&d), &cache, Some(&path)), [cached, named, usual]);
+        assert_eq!(find(LIB, Some(&d), &cache, Some(&path)), [cached, named, usual]);
         std::fs::remove_dir_all(d).unwrap();
     }
     #[test]
@@ -167,6 +177,18 @@ mod tests {
         assert_eq!(icd(Some(&d)), None);
         std::fs::write(dir.join("nvidia_icd.x86_64.json"), "{}").unwrap();
         assert_eq!(icd(Some(&d)), Some(dir.join("nvidia_icd.x86_64.json")));
+        std::fs::remove_dir_all(d).unwrap();
+    }
+    #[test]
+    fn a_library_that_an_icd_file_names_and_is_not_there_is_named() {
+        let d = tree("missing");
+        let icd = d.join("nvidia_icd.json");
+        let says = |name: &str| { std::fs::write(&icd, json!({ "ICD": { "library_path": name } }).to_string()).unwrap(); missing(&icd) };
+        std::fs::write(d.join("here.so"), "").unwrap();
+        for gone in ["libmnext_no_such_driver.so.0", "/no/such/driver.so", "./gone.so"] { assert_eq!(says(gone).as_deref(), Some(gone)); }
+        for there in ["./here.so", d.join("here.so").to_str().unwrap()] { assert_eq!(says(there), None, "{there}"); }
+        std::fs::write(&icd, "no JSON").unwrap();
+        assert_eq!(missing(&icd), None);
         std::fs::remove_dir_all(d).unwrap();
     }
     #[test]
