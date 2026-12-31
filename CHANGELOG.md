@@ -8,6 +8,9 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 - **mnext draws WebGL on the graphics card by itself on Linux** when the machine has one that works; `mosio render --gl cpu`
   keeps to the processor, for the same frames on every machine.
+- **An NVIDIA card is also used where Vulkan does not know its driver**, as on Google Colab: when no ICD file names the
+  driver, mnext looks for `libEGL_nvidia.so.0` and makes such a file for the time of the render.
+- **Without a usable graphics card on Linux mnext says why**, in `mnext gl-info` and in `webgl_probe` of the report.
 
 ## [0.2.2] - 2026-12-31
 

@@ -145,7 +145,7 @@ pub fn run(args: &[String]) -> ! {
     let once = std::env::temp_dir().join(format!("mnext-gl-{}", std::process::id()));
     let _ = std::fs::remove_file(&once);
     let mut probe = Value::Null;
-    let checks: Vec<_> = scenes.iter().map(|s| scene_cmd(s).arg("--check").env("MNEXT_GL_ONCE", &once).stderr(Stdio::null()).stdout(Stdio::piped()).spawn()).collect();
+    let checks: Vec<_> = scenes.iter().map(|s| scene_cmd(s).arg("--check").env("MNEXT_GL_ONCE", &once).env("MNEXT_GL_OWNER", std::process::id().to_string()).stderr(Stdio::null()).stdout(Stdio::piped()).spawn()).collect();
     for (s, c) in scenes.iter().zip(checks) {
         let o = c.and_then(|c| c.wait_with_output());
         let j = o.as_ref().ok().and_then(|o| last_json(&o.stdout));
@@ -158,10 +158,14 @@ pub fn run(args: &[String]) -> ! {
         }
     }
     let _ = std::fs::remove_file(&once);
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let shown = { crate::gl::card::say(&probe); crate::gl::card::shown(probe.clone()) };
+    #[cfg(any(target_os = "macos", windows))]
+    let shown = probe.clone();
     let check_ms = t_check.elapsed().as_secs_f64() * 1e3;
     if !why.is_empty() { give_up(&why); }
     if check_only {
-        println!("{}", json!({ "engine": "mnext", "rendered": false, "unsupported": [], "scenes": scenes.len(), "check_ms": check_ms, "webgl_probe": probe }));
+        println!("{}", json!({ "engine": "mnext", "rendered": false, "unsupported": [], "scenes": scenes.len(), "check_ms": check_ms, "webgl_probe": shown }));
         std::process::exit(0)
     }
     let out = out.unwrap();
@@ -184,6 +188,8 @@ pub fn run(args: &[String]) -> ! {
             let mut c = scene_cmd(s);
             with(&mut c);
             if let Some(f) = found { c.env("MNEXT_GL_FOUND", f); }
+            #[cfg(not(any(target_os = "macos", windows)))]
+            if found == Some("gpu") { crate::gl::card::use_found(&mut c, &probe); }
             c.stderr(Stdio::inherit()).output().unwrap()
         };
         let card = probe["card"].as_bool();
@@ -192,7 +198,7 @@ pub fn run(args: &[String]) -> ! {
         eprintln!("mnext: scene {} did not finish on the graphics card ({}); drawing it on the processor", s.id, o.status);
         on(Some("cpu"))
     };
-    let mut stats = json!({ "engine": "mnext", "scenes": scenes.len(), "frames": total, "check_ms": check_ms, "webgl_probe": probe });
+    let mut stats = json!({ "engine": "mnext", "scenes": scenes.len(), "frames": total, "check_ms": check_ms, "webgl_probe": shown });
     let ffmpeg = std::env::var("FFMPEG").unwrap_or("ffmpeg".into());
     if scenes.len() == 1 {
         // one scene is the video: rendered straight into the file

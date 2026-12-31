@@ -90,7 +90,8 @@ without the browser's sandbox: where a sandbox is required (`--sandbox`), Chromi
 the engine.
 
 On Linux mnext draws WebGL on the graphics card by itself where there is one: a card with a Vulkan driver that draws a
-small test picture right, and not a driver that draws on the processor (llvmpipe, SwiftShader). A page without WebGL
+small test picture right, and not a driver that draws on the processor (llvmpipe, SwiftShader). Where an NVIDIA driver
+lacks the file that tells Vulkan of it (an ICD file; common in containers), mnext makes one for the time of the render. A page without WebGL
 never asks. Everywhere else, and when the driver fails, hangs for more than five seconds or stops in the middle of the
 video, it draws on the processor (SwiftShader). Cards do not all draw the same: `--gl cpu` (or `MNEXT_GL_DEVICE=cpu`)
 keeps to the processor, where the frames must be the same on every machine. Frames drawn on the card come from one
@@ -114,7 +115,8 @@ What drew the WebGL is in the result of a video mnext rendered, under `execution
   when no scene used WebGL.
 
 An mnext that does not report them leaves them out. On Linux `execution.stats.webgl_probe` is what the test of the card
-found and how long it took; `null` when nothing was tested.
+found and how long it took; `null` when nothing was tested. Without a card its `what` is a sentence that says why;
+`mosio doctor` prints it too (`mnext.webgl`).
 
 - **What it takes:** `-o FILE.mp4`, `--workers`, `--preset` (h264 yuv420p at full size; `crf` and `preset` of the output
   are used), `--no-cache`, `--no-canary` (it has no canary), `-m`, `--video`, `--base-tree`, `--base-rev`, `--share`.

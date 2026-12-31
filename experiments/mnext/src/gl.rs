@@ -8,6 +8,8 @@ use std::ffi::{c_char, c_void, CStr, CString};
 
 #[cfg(not(any(target_os = "macos", windows)))]
 pub mod card;
+#[cfg(not(any(target_os = "macos", windows)))]
+pub mod nvidia;
 
 pub enum Arg { Num(f64), Str(String), Bytes(*mut u8, usize), Null }
 pub enum Ret { None, Num(f64), Str(String) }
@@ -144,12 +146,23 @@ pub struct Driver { egl: Egl, f: Fns, dpy: H, current: u32, /* on the graphics c
 #[cfg(not(any(target_os = "macos", windows)))]
 #[derive(PartialEq)]
 enum On { Processor, Card, CardOnly }
+/// ANGLE found no Vulkan device.
+#[cfg(not(any(target_os = "macos", windows)))]
+const NO_DISPLAY: &str = "ANGLE: no display";
 impl Driver {
     pub fn load(dir: &std::path::Path) -> Result<Self, String> {
         #[cfg(any(target_os = "macos", windows))]
         return Self::open(dir);
         #[cfg(not(any(target_os = "macos", windows)))]
-        return Self::open(dir, card::choose(dir));
+        {
+            let on = card::choose(dir);
+            let asked = on == On::Card;
+            let d = Self::open(dir, on)?;
+            // (the processes this one starts are to draw as it does)
+            // SAFETY: as in `open`
+            if asked && !d.gpu { unsafe { std::env::set_var(card::FOUND, "cpu") }; }
+            Ok(d)
+        }
     }
     fn open(dir: &std::path::Path, #[cfg(not(any(target_os = "macos", windows)))] on: On) -> Result<Self, String> {
         // SAFETY: setting the environment before any other thread exists; the Vulkan loader reads it to find SwiftShader
@@ -186,7 +199,7 @@ impl Driver {
             // SAFETY: dpy came from EGL
             if !dpy.is_null() && unsafe { (egl.Initialize)(dpy, std::ptr::null_mut(), std::ptr::null_mut()) } != 0 { break dpy; }
             if !gpu && icd.take().is_some() { eprintln!("mnext: the driver of MNEXT_ICD does not start; drawing with SwiftShader"); continue; }
-            if !gpu || on == On::CardOnly { return Err("ANGLE: no display".into()); }
+            if !gpu || on == On::CardOnly { return Err(NO_DISPLAY.into()); }
             eprintln!("mnext: no graphics card to draw with; drawing on the processor");
             gpu = false;
         };

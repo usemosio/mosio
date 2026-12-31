@@ -135,7 +135,7 @@ It prints one JSON line: time per phase, `rendered`, and `unsupported`. `webgl` 
 WebGL has no `webgl_renderer`. `mnext project` has both for each scene, in `scene_stats`. `MNEXT_GL_INFO=1` prints the
 name to stderr as well. `tests/gl.sh <lib>` checks this.
 
-`mnext gl-info [--gl <dir>] [--gl-adapter <text>]` says the same without a page: one line of JSON on stdout, exit code 0.
+`mnext gl-info [--gl <dir>] [--gl-device auto|cpu|gpu] [--gl-adapter <text>]` says the same without a page: one line of JSON on stdout, exit code 0.
 
 ```json
 {"adapters":[],"renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","webgl":"swiftshader"}
@@ -143,7 +143,7 @@ name to stderr as well. `tests/gl.sh <lib>` checks this.
 
 `adapters` are the graphics cards Windows lists, each with its `name`, whether it is `software` (Windows' own
 rasterizer) and whether it is the one that draws (`chosen`); on Linux and macOS the list is empty. Where WebGL cannot
-be drawn the line is `{"error":"...","webgl":"none"}`.
+be drawn the line is `{"error":"...","webgl":"none"}`. On Linux `probe` says what was found out about the graphics card.
 
 **Which graphics card, on Windows.** ANGLE draws on the first card Windows lists; on a laptop with two that is often the
 one in the processor. `--gl-adapter <text>`, or `MNEXT_GL_ADAPTER`, chooses another by a part of its name, in any case of
@@ -403,13 +403,23 @@ for WebGL:
 
 - Without a device file of a card (`/dev/dri/renderD*`, `/dev/nvidiactl`, ...) there is no test, unless
   `VK_ICD_FILENAMES` or `VK_DRIVER_FILES` names a driver. A page without WebGL does not get here.
-- The test is a process of its own (`mnext gl-probe <gl dir>`, which can be run by hand): it opens the driver through
+- The test is a process of its own (`mnext gl-probe <gl dir>`; `mnext gl-info` runs it and what follows): it opens the driver through
   ANGLE as a page would, refuses one that draws on the processor (llvmpipe, lavapipe, SwiftShader), draws a triangle and
   compares the pixels, and opens Skia's context. It is a process because a broken driver can take the one it is loaded in
   down with it. One that crashes, fails or has not ended after 5 s means the processor.
+- An NVIDIA card (`/dev/nvidiactl`) that Vulkan does not find, with no driver named in the environment: containers often
+  have the driver without the file that tells Vulkan of it (`nvidia_icd.json`). `libEGL_nvidia.so.0` is then looked for
+  (`ldconfig -p`, `LD_LIBRARY_PATH`, `/usr/lib64-nvidia` and other usual places) and tested with an ICD file made for this
+  render (`src/gl/nvidia.rs`). All tests together have the same 5 s, and one more where `ldconfig` hangs. When it
+  draws, the processes of the render get the file through `VK_ICD_FILENAMES`. It is in a directory of its own in the
+  temporary one, closed to other users, and a small process (`mnext gl-keep`) takes it away when the render has ended,
+  also when it was killed.
 - For a project the checks before the render draw on the processor everywhere, and the test runs beside them, once for
   all scenes. A scene that then fails on the card is drawn again on the processor.
-- The report says `webgl` (`gpu` or `swiftshader`), `webgl_renderer` and `webgl_probe`.
+- The report says `webgl` (`gpu` or `swiftshader`), `webgl_renderer` and `webgl_probe`: `card`, `what` (its name, or a
+  sentence that says why there is none), `ms` and, without a card, `case`: `no-device`, `no-driver`, `no-icd`, `software`,
+  `failed` or `timeout`. `mnext gl-info` has the same in `probe`, and `MNEXT_GL_INFO=1` prints the sentence to stderr.
+  `tests/card.sh <lib>` goes through the cases on a machine without a card.
 
 `tests/gpu.sh` checks all of this on a machine with a card; `tests/gpu-bundle.sh` packs what it needs.
 
