@@ -301,7 +301,8 @@ jobs:
           $left = Running
           "3 s later: $($left.Count) of them left"
           $left | Format-Table Id, Name
-          Remove-Item ports/out/stopped* -ErrorAction Ignore
+          # (its folder of parts stays on Windows: src/stop.rs)
+          Remove-Item ports/out/stopped* -Recurse -Force -ErrorAction Ignore
           if ($left.Count) { throw 'processes outlived the render' }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
