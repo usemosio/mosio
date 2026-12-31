@@ -10,7 +10,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   keeps to the processor, for the same frames on every machine.
 - **An NVIDIA card is also used where Vulkan does not know its driver**, as on Google Colab: when no ICD file names the
   driver, mnext looks for `libEGL_nvidia.so.0` and makes such a file for the time of the render.
-- **Without a usable graphics card on Linux mnext says why**, in `mnext gl-info` and in `webgl_probe` of the report.
+- **Without a usable graphics card on Linux mnext says why**, in `mnext gl-info` and in `webgl_probe` of the report,
+  and so does `mosio doctor` (`mnext.webgl`).
 
 ## [0.2.2] - 2026-12-31
 

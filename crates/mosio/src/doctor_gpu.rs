@@ -9,8 +9,8 @@ use std::time::Duration;
 /// Status and detail of a check.
 type Line = (&'static str, String);
 
-/// mnext starts, opens ANGLE and lists the cards.
-const LIMIT: Duration = Duration::from_secs(5);
+/// mnext starts, opens ANGLE and lists the cards. On Linux it tests the card first, for up to 5 seconds.
+const LIMIT: Duration = Duration::from_secs(10);
 
 /// `gpu.adapter`: the card Chromium's WebGL GPU profile would use.
 pub(crate) fn chromium(s: &Selection) -> Line {
@@ -54,6 +54,12 @@ fn describe(v: &Value) -> Line {
     if cards.len() > 1 {
         detail += &format!("; cards: {}; MNEXT_GL_ADAPTER chooses another", cards.join(", "));
     }
+    // (Linux) why it is not a graphics card
+    if v["probe"]["card"] == false
+        && let Some(why) = v["probe"]["what"].as_str()
+    {
+        detail += &format!("; {why}");
+    }
     ("ok", detail)
 }
 
@@ -69,6 +75,13 @@ mod tests {
         assert_eq!(describe(&two), ("ok", want.into()));
         let one = json!({ "webgl": "swiftshader", "renderer": "SwiftShader", "adapters": [] });
         assert_eq!(describe(&one), ("ok", "mnext draws WebGL with SwiftShader (swiftshader)".into()));
+        let why = "NVIDIA card found, but no Vulkan driver file (ICD)";
+        let probe = json!({ "card": false, "case": "no-icd", "what": why, "ms": 40.0 });
+        let linux = json!({ "webgl": "swiftshader", "renderer": "SwiftShader", "adapters": [], "probe": probe });
+        assert_eq!(describe(&linux), ("ok", format!("mnext draws WebGL with SwiftShader (swiftshader); {why}")));
+        let card =
+            json!({ "webgl": "gpu", "renderer": "ANGLE (NVIDIA)", "adapters": [], "probe": { "card": true, "what": "ANGLE (NVIDIA)" } });
+        assert_eq!(describe(&card), ("ok", "mnext draws WebGL with ANGLE (NVIDIA) (gpu)".into()));
         assert_eq!(describe(&json!({ "webgl": "none", "error": "no ANGLE" })), ("info", "mnext cannot draw WebGL: no ANGLE".into()));
     }
 
