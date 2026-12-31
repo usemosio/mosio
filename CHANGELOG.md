@@ -4,6 +4,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-31
+
 ### Added
 
 - **mnext runs pages that use `DOMParser`** (SVG loaders, icon sets, d3), `XMLSerializer`, `createHTMLDocument` and
