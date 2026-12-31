@@ -2746,25 +2746,28 @@ diff -ruN a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/ele
                  QuirksMode::NoQuirks,
                  CssRuleType::Style,
              )))
-@@ -935,6 +948,9 @@
+@@ -935,6 +948,11 @@
      pub height: u32,
      /// The raw image data in RGBA8 format
      pub data: Blob<u8>,
 +    /// mnext: the colours are already multiplied by their alpha, as a WebGL canvas has them; a colour may then be
 +    /// brighter than its alpha allows, and is added to what is under it
 +    pub premultiplied: bool,
++    /// mnext: blue first, as Skia takes it without a change
++    pub bgra: bool,
  }
  impl RasterImageData {
      pub fn new(width: u32, height: u32, data: Arc<Vec<u8>>) -> Self {
-@@ -942,6 +958,7 @@
+@@ -942,6 +960,8 @@
              width,
              height,
              data: Blob::new(data),
 +            premultiplied: false,
++            bgra: false,
          }
      }
  }
-@@ -1013,6 +1030,8 @@
+@@ -1013,6 +1033,8 @@
  #[derive(Clone)]
  pub struct ListItemLayout {
      pub marker: Marker,
@@ -3013,7 +3016,7 @@ diff -ruN a/vendor/blitz-dom/src/node/serialize.rs b/vendor/blitz-dom/src/node/s
 +        if let Some(v) = seen.get(&key) { return v.1.clone(); }
 +        // a page that restyles all the time would otherwise keep every style it ever had
 +        if seen.len() >= 8192 { seen.clear(); }
-+        let values: SvgValues = std::rc::Rc::new(std::array::from_fn(|i| IDS[i].map(|l| style.computed_value_to_string(PropertyDeclarationId::Longhand(l)))));
++        let values: SvgValues = std::rc::Rc::new(std::array::from_fn(|i| IDS[i].filter(|_| i != D).map(|l| style.computed_value_to_string(PropertyDeclarationId::Longhand(l)))));
 +        seen.insert(key, (style.clone(), values.clone()));
 +        values
 +    })
@@ -3115,7 +3118,7 @@ diff -ruN a/vendor/blitz-dom/src/node/serialize.rs b/vendor/blitz-dom/src/node/s
  impl Node {
      /// Renders the HTML of this node and all its children as a `String` without extra whitespace.
      ///
-@@ -160,19 +335,383 @@
+@@ -160,19 +335,387 @@
      /// `currentColor` resolved against each element's computed `color`.
      #[cfg(feature = "svg")]
      pub fn svg_source(&self) -> String {
@@ -3168,7 +3171,7 @@ diff -ruN a/vendor/blitz-dom/src/node/serialize.rs b/vendor/blitz-dom/src/node/s
 +    fn computed(&self, name: &str) -> Option<String> {
 +        use style::properties::{PropertyDeclarationId, PropertyId};
 +        let style = self.primary_styles()?;
-+        if let Some(i) = PROPS.iter().position(|p| p.0 == name) { return svg_values(&style)[i].clone(); }
++        if let Some(i) = PROPS.iter().position(|p| p.0 == name).filter(|i| *i != D) { return svg_values(&style)[i].clone(); }
 +        let id = PropertyId::parse_enabled_for_all_content(name).ok()?;
 +        let Err(PropertyDeclarationId::Longhand(l)) = id.as_shorthand() else { return None };
 +        Some(style.computed_value_to_string(PropertyDeclarationId::Longhand(l)))
@@ -3283,8 +3286,12 @@ diff -ruN a/vendor/blitz-dom/src/node/serialize.rs b/vendor/blitz-dom/src/node/s
 +
 +    /// mnext: the computed `d` of a path, when it is not what its attribute says
 +    fn css_path(&self) -> Option<String> {
-+        let values = svg_values(&*self.primary_styles()?);
-+        let value = values[D].as_deref()?;
++        use style::values::specified::svg_path::SVGPathData;
++        let style = self.primary_styles()?;
++        // the same commands: nothing but the attribute gave them (writing both out to compare the text took far longer)
++        let style::values::specified::DProperty::Path(path) = &style.get_svg().get_d() else { return None };
++        if self.data.attr(local_name!("d")).is_some_and(|d| SVGPathData::parse_bytes(d.as_bytes()).0 == *path) { return None; }
++        let value = self.computed("d")?;
 +        let path = value.strip_prefix("path(\"")?.strip_suffix("\")")?;
 +        let written = self.data.attr(local_name!("d")).map(|d| style::values::specified::svg_path::SVGPathData::parse_bytes(d.as_bytes()).0.to_css_string());
 +        (written.as_deref() != Some(&format!("\"{path}\""))).then(|| path.to_string())
@@ -3503,7 +3510,7 @@ diff -ruN a/vendor/blitz-dom/src/node/serialize.rs b/vendor/blitz-dom/src/node/s
          const INDENT: &str = "  ";
          let style = opts.style;
          let has_children = !self.children.is_empty();
-@@ -221,11 +760,45 @@
+@@ -221,11 +764,45 @@
                  }
              }
              NodeData::Element(data) => {
@@ -3549,7 +3556,7 @@ diff -ruN a/vendor/blitz-dom/src/node/serialize.rs b/vendor/blitz-dom/src/node/s
                  writer.push('<');
                  writer.push_str(&data.name.local);
  
-@@ -246,11 +819,102 @@
+@@ -246,11 +823,102 @@
                      }
                  }
  
@@ -3653,7 +3660,7 @@ diff -ruN a/vendor/blitz-dom/src/node/serialize.rs b/vendor/blitz-dom/src/node/s
                      {
                          continue;
                      }
-@@ -264,31 +928,54 @@
+@@ -264,31 +932,54 @@
                          write_attr_name(&attr.name, writer);
                      }
                      writer.push_str("=\"");
@@ -3724,7 +3731,7 @@ diff -ruN a/vendor/blitz-dom/src/node/serialize.rs b/vendor/blitz-dom/src/node/s
                  }
                  if !has_children {
                      writer.push_str(" /");
-@@ -300,6 +987,7 @@
+@@ -300,6 +991,7 @@
  
                  if has_children {
                      for &child_id in &self.children {
@@ -3732,7 +3739,7 @@ diff -ruN a/vendor/blitz-dom/src/node/serialize.rs b/vendor/blitz-dom/src/node/s
                          self.tree()[child_id].write_outer_html_in_style(writer, opts, nesting + 1);
                      }
  
-@@ -320,6 +1008,247 @@
+@@ -320,6 +1012,247 @@
      }
  }
  
@@ -4540,7 +4547,22 @@ diff -ruN a/vendor/blitz-dom/src/util.rs b/vendor/blitz-dom/src/util.rs
          }
          ImageData::Svg(svg) => Some(usvg::ImageKind::SVG((*svg.tree).clone())),
          ImageData::None => None,
-@@ -328,3 +341,403 @@
+@@ -204,7 +217,13 @@
+     encoder.set_depth(png::BitDepth::Eight);
+     encoder.set_compression(png::Compression::Fastest);
+     let mut writer = encoder.write_header().ok()?;
+-    writer.write_image_data(image.data.data()).ok()?;
++    if image.bgra {
++        let mut px = image.data.data().to_vec();
++        for p in px.as_chunks_mut::<4>().0 { p.swap(0, 2); }
++        writer.write_image_data(&px).ok()?;
++    } else {
++        writer.write_image_data(image.data.data()).ok()?;
++    }
+     writer.finish().ok()?;
+     Some(png)
+ }
+@@ -328,3 +347,414 @@
          ::core::matches!(*$tag, $($crate::local_name!($name))|+)
      };
  }
@@ -4643,15 +4665,26 @@ diff -ruN a/vendor/blitz-dom/src/util.rs b/vendor/blitz-dom/src/util.rs
 +    let mut h = std::collections::hash_map::DefaultHasher::new();
 +    bytes.hash(&mut h);
 +    let key = h.finish();
-+    if let Some(p) = PICTURES.lock().unwrap().get_or_insert_with(Default::default).get(&key) { return p.clone(); }
++    // (another thread may be at it: see `decode_ahead`)
++    {
++        let mut busy = AT_WORK.0.lock().unwrap();
++        loop {
++            if let Some(p) = PICTURES.lock().unwrap().get_or_insert_with(Default::default).get(&key) { return p.clone(); }
++            if busy.insert(key) { break; }
++            busy = AT_WORK.1.wait(busy).unwrap();
++        }
++    }
 +    let p = if bytes.len() > 16 && &bytes[4..8] == b"ftyp" && matches!(&bytes[8..12], b"avif" | b"avis") {
 +        decode_avif(bytes, key).map_err(image_error_of).ok()
 +    } else {
 +        decode_animated(bytes).map(Some).unwrap_or_else(|e| { image_error_of(e); None }).flatten().or_else(|| decode_still(bytes))
 +    };
 +    PICTURES.lock().unwrap().get_or_insert_with(Default::default).insert(key, p.clone());
++    AT_WORK.0.lock().unwrap().remove(&key);
++    AT_WORK.1.notify_all();
 +    p
 +}
++static AT_WORK: std::sync::LazyLock<(std::sync::Mutex<std::collections::HashSet<u64>>, std::sync::Condvar)> = std::sync::LazyLock::new(Default::default);
 +fn image_error_of(e: &'static str) { image_error(e) }
 +
 +/// A photo is shown the way its EXIF orientation says, as a browser shows it (not a WebP file's: Chromium does not

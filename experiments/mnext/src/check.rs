@@ -151,12 +151,16 @@ pub struct Checker { tline: Option<LonghandId>, owidth: Option<LonghandId>, rule
     hinted: bool,
     /// What the last scans learnt about each element and text, good for as long as its computed values are the same
     /// ones (an element the style engine does not restyle keeps them, and they never change in place).
-    styled: HashMap<blitz_dom::NodeId, Styled>, texts: HashMap<blitz_dom::NodeId, Text>, sheets: HashMap<String, Sheet>, scans: u32 }
+    styled: HashMap<blitz_dom::NodeId, Styled>, texts: HashMap<blitz_dom::NodeId, Text>, sheets: HashMap<String, Sheet>, scans: u32,
+    /// elements whose attributes were set since the last scan; `all`: something that can change what any element is
+    pub touched: std::collections::HashSet<blitz_dom::NodeId>, pub all: bool, pub why: HashMap<String, u32>, style_nodes: Vec<blitz_dom::NodeId> }
 
 /// What an element's computed values alone say: which of the other checks it needs, and whether the checks that
 /// read nothing else found nothing (`clean`), so they need not be made again.
 #[derive(Clone)]
-struct Styled { cv: Arc<ComputedValues>, at: u32, clean: bool, display: Rc<str>, will_change: bool, hyphens: bool, offset: Option<Rc<str>>, svg_css: bool, non_scaling: bool, clip_url: Option<Rc<str>>, line_clamp: bool, abs_inset: bool, url_filter: bool, vertical: bool }
+struct Styled { cv: Arc<ComputedValues>, at: u32, clean: bool, /* nothing was found, and nothing but its own values and attributes can change that */ quiet: bool,
+    /// whether boxes inside are placed against it, and whether it is inline: `abs_inset` elements ask their ancestors
+    host: (bool, bool), display: Rc<str>, will_change: bool, hyphens: bool, offset: Option<Rc<str>>, svg_css: bool, non_scaling: bool, clip_url: Option<Rc<str>>, line_clamp: bool, abs_inset: bool, url_filter: bool, vertical: bool }
 /// A text that had all its glyphs, in this style, with this many font files in the page.
 struct Text { cv: Arc<ComputedValues>, at: u32, faces: usize, text: String }
 /// What a <style> sheet's text holds: `line-clamp`, a container style query, and the selectors that hide content.
@@ -224,6 +228,12 @@ impl Checker {
         self.scans += 1;
         let scans = self.scans;
         self.hinted = false;
+        let brief = std::env::var_os("UJI_QUIET").is_some();
+        let all = std::mem::take(&mut self.all) || !brief || scans == 1;
+        let touched = std::mem::take(&mut self.touched);
+        let (mut seen, mut hosts) = (0, false);
+        let dbg = std::env::var_os("UJI_DBG").is_some();
+        if dbg { *self.why.entry(format!("scan all={all}")).or_default() += 1; }
         let mut stack = vec![doc.root_node().id];
         while let Some(id) = stack.pop() {
             let Some(n) = doc.get_node(id) else { continue };
@@ -232,12 +242,26 @@ impl Checker {
                     let hides = |css: &str| css.contains("content-visibility") && css.split_whitespace().collect::<String>().contains("content-visibility:hidden");
                     let Some(cv) = n.primary_styles() else { stack.extend(n.children.iter().copied()); continue };
                     let cv: &Arc<ComputedValues> = &cv;
+                    seen += 1;
+                    if !all {
+                        if let Some(k) = self.styled.get_mut(&id).filter(|k| k.quiet && Arc::ptr_eq(&k.cv, cv) && !(hosts && k.abs_inset)) {
+                            if !touched.contains(&id) {
+                                k.at = scans;
+                                if &*k.display != "none" { stack.extend(n.children.iter().copied()); }
+                                continue;
+                            }
+                        }
+                    }
+                    let had = self.found.len();
+                    if dbg { let k = self.styled.get(&id); let w = if all { "all" } else if k.is_none() { "new" } else if !Arc::ptr_eq(&k.unwrap().cv, cv) { "restyled" } else if touched.contains(&id) { "touched" } else { "not quiet" }; *self.why.entry(format!("{w} <{}>", el.name.local)).or_default() += 1; }
                     let get = |l: LonghandId| cv.computed_value_to_string(PropertyDeclarationId::Longhand(l));
                     let known = self.styled.get_mut(&id).filter(|k| Arc::ptr_eq(&k.cv, cv)).map(|k| { k.at = scans; k.clone() });
+                    let was = self.styled.get(&id).map(|k| k.host);
                     let mut now = known.unwrap_or_else(|| {
                         let tag = el.name.local.as_ref() as &str;
                         let value = |p: &str| longhand(p).map(get).unwrap_or_default();
-                        Styled { cv: cv.clone(), at: scans, clean: false,
+                        Styled { cv: cv.clone(), at: scans, clean: false, quiet: false,
+                            host: (cv.get_box().position != style::computed_values::position::T::Static || !cv.get_box().transform.0.is_empty(), cv.get_box().display.is_inline_flow()),
                             display: self.display.map(get).unwrap_or_default().into(),
                             will_change: moves(cv),
                             vertical: cv.writing_mode.is_vertical(),
@@ -256,8 +280,10 @@ impl Checker {
                             abs_inset: value("position") == "absolute" && ["top", "right", "bottom", "left"].iter().any(|s| longhand(s).map(get).is_some_and(|v| v != "auto")),
                         }
                     });
-                    let display: &str = &now.display;
-                    if display == "none" { self.styled.insert(id, now); continue; }
+                    // (an element is looked at before what is in it)
+                    hosts |= was != Some(now.host);
+                    let display = now.display.clone(); let display: &str = &display;
+                    if display == "none" { now.quiet = true; self.styled.insert(id, now); continue; }
                     // the checks that read nothing but the computed values (and the element's name): made again only
                     // when those are others, or when they found something the last time
                     let mut style_found: Vec<String> = vec![];
@@ -489,6 +515,10 @@ impl Checker {
                         }
                     }
                     now.clean = style_found.is_empty();
+                    now.quiet = now.clean && self.found.len() == had && !now.will_change && !now.hyphens && now.offset.is_none() && !now.svg_css && !now.non_scaling && now.clip_url.is_none()
+                        && !now.line_clamp && !now.url_filter && !now.vertical && !display.contains("grid") && el.list_item_data.is_none()
+                        && !matches!(tag, "use" | "foreignObject" | "fePointLight" | "feSpotLight") && el.attr(blitz_dom::local_name!("filter")).is_none()
+                        && n.before().is_none() && n.after().is_none() && n.try_stylo_element_data().and_then(|d| d.get()).is_none_or(|d| d.styles.pseudos.is_empty());
                     self.found.extend(style_found);
                     self.styled.insert(id, now);
                     stack.extend(n.children.iter().copied());
@@ -498,7 +528,7 @@ impl Checker {
                     let Some(cv) = n.parent.and_then(|p| doc.get_node(p)).and_then(|p| p.primary_styles()) else { continue };
                     let cv: &Arc<ComputedValues> = &cv;
                     // a tab depends on what else is on the line, so it is looked at every time (at no cost without one)
-                    if n.parent.and_then(|p| doc.get_node(p)).and_then(|p| blitz_dom::util::leading_tabs(n, p)).is_some_and(|t| t.1) { self.found.insert("text: a tab after other text on its line, in text that keeps its white space".into()); }
+                    if t.content.contains('\t') && n.parent.and_then(|p| doc.get_node(p)).and_then(|p| blitz_dom::util::leading_tabs(n, p)).is_some_and(|t| t.1) { self.found.insert("text: a tab after other text on its line, in text that keeps its white space".into()); }
                     if let Some(k) = self.texts.get_mut(&id).filter(|k| Arc::ptr_eq(&k.cv, cv) && k.faces == fonts.faces.len() && k.text == t.content) { k.at = scans; continue; }
                     let family = self.family.map(|l| cv.computed_value_to_string(PropertyDeclarationId::Longhand(l))).unwrap_or_default();
                     let names: Vec<String> = family.split(',').map(|x| x.trim().trim_matches('"').trim_matches('\'').to_lowercase()).collect();
@@ -528,7 +558,10 @@ impl Checker {
         }
         if blitz_dom::util::CLONE_BESIDE_FLOAT.load(std::sync::atomic::Ordering::Relaxed) { self.found.insert("css: box-decoration-break: clone in lines beside a float".into()); }
         // the <style> sheets, which are in the <head> the walk above does not go into
-        for id in doc.query_selector_all("style").unwrap_or_default() {
+        if all { self.style_nodes = doc.query_selector_all("style").unwrap_or_default().to_vec(); }
+        // (their text is looked at when it can have changed; what is hidden by a selector, every time)
+        let asked = if all || self.sheets.values().any(|s| !s.hidden.is_empty()) { self.style_nodes.clone() } else { vec![] };
+        for id in asked {
             let Some(css) = doc.get_node(id).map(|n| n.text_content()) else { continue };
             // the text is read once; which of its selectors match is asked every time
             let sheet = self.sheets.entry(css).or_insert_with_key(|css| Sheet {
@@ -546,7 +579,7 @@ impl Checker {
             }
         }
         // what is no longer on the page is forgotten
-        self.styled.retain(|_, k| k.at == scans);
+        if seen != self.styled.len() { self.styled.retain(|_, k| k.at == scans); }
         self.texts.retain(|_, k| k.at == scans);
         self.ms += t.elapsed().as_secs_f64() * 1e3;
     }

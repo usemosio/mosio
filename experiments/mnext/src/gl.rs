@@ -324,6 +324,15 @@ impl Gl {
             (f.BindFramebuffer)(0x8CA8, read_fb as u32); (f.BindBuffer)(0x88EB, pack_buf as u32); (f.PixelStorei)(0x0D05, align); (f.PixelStorei)(0x0D02, row_len);
             while (f.GetError)() != 0 {}
         }
+        // on the screen it goes blue first, which saves Skia a turn over all of it
+        if raw && crate::frames::uji("UJI_BGRA") {
+            let mut out: Vec<u8> = Vec::with_capacity(w * h * 4);
+            let opaque = if self.alpha { 0 } else { 0xff000000u32 };
+            for y in (0..h).rev() {
+                out.extend(buf[y * w * 4..(y + 1) * w * 4].as_chunks::<4>().0.iter().flat_map(|p| { let v = u32::from_le_bytes(*p) | opaque; (v & 0xff00ff00 | (v & 0xff) << 16 | v >> 16 & 0xff).to_le_bytes() }));
+            }
+            return out;
+        }
         let mut out = vec![0u8; w * h * 4];
         for y in 0..h { out[y * w * 4..(y + 1) * w * 4].copy_from_slice(&buf[(h - 1 - y) * w * 4..(h - y) * w * 4]); }
         for px in out.chunks_exact_mut(4) {

@@ -134,7 +134,7 @@ pub fn run(args: &[String]) -> ! {
     };
     // every scene is checked before any is rendered
     let t_check = Instant::now();
-    let checks: Vec<_> = scenes.iter().map(|s| scene_cmd(s).arg("--check").stderr(Stdio::null()).stdout(Stdio::piped()).spawn()).collect();
+    let checks: Vec<_> = scenes.iter().filter(|_| cfg!(not(unix)) || std::env::var("UJI_ONECHECK").is_err()).map(|s| scene_cmd(s).arg("--check").stderr(Stdio::null()).stdout(Stdio::piped()).spawn()).collect();
     for (s, c) in scenes.iter().zip(checks) {
         let o = c.and_then(|c| c.wait_with_output());
         let j = o.as_ref().ok().and_then(|o| last_json(&o.stdout));

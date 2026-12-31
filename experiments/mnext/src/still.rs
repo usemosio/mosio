@@ -228,7 +228,7 @@ fn add(rects: &mut Vec<Rect>, mut r: Rect) {
 
 /// The rectangles outside which no pixel changes, what each item of the new drawing covers, and whether drawing only
 /// those rectangles is less work than the whole frame.
-pub struct Plan { items: Vec<Item>, bounds: Vec<Option<Rect>>, pub rects: Vec<Rect>, pub less: bool }
+pub struct Plan { items: Vec<Item>, pub bounds: Vec<Option<Rect>>, pub rects: Vec<Rect>, pub less: bool }
 
 /// What is to be drawn to turn the pixels of `old` into those of `new`, or `None` where that is not known. The first `kept` commands of `new` are pixels already (the still layer), here as for a whole frame.
 pub fn plan(renderer: &mut SkiaImageRenderer, old: &[C], new: &[C], w: u32, h: u32, kept: usize) -> Option<Plan> {

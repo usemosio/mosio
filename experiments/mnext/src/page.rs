@@ -22,6 +22,11 @@ pub(crate) static mut ST: *mut State = std::ptr::null_mut();
 /// The page's state. `main` sets it once, before the first script runs; a call before that is a bug and stops loudly.
 pub(crate) fn st() -> &'static mut State { unsafe { ST.as_mut() }.expect("the page state is set before it is used") }
 
+/// Attributes that say how one element of a drawing looks, and are named by no style sheet's selector in practice.
+/// (A real version has to ask the page's sheets whether a selector names one.)
+const SHAPE: [&str; 54] = ["display", "visibility", "clip-path", "mask", "href", "text-anchor", "stroke-linecap", "font-weight", "d", "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "ry", "fx", "fy", "width", "height", "points", "transform", "fill", "stroke", "opacity", "fill-opacity", "stroke-opacity", "stroke-width",
+    "stroke-dasharray", "stroke-dashoffset", "offset", "stop-color", "stop-opacity", "dx", "dy", "scale", "stdDeviation", "values", "k1", "k2", "k3", "k4", "seed", "baseFrequency", "filter", "viewBox", "gradientTransform", "patternTransform", "letter-spacing", "font-size"];
+
 fn nid(s: &str) -> NodeId { NodeId::from_u64(s.parse().unwrap()) }
 fn qual(name: &str, svg: bool) -> QualName { QualName::new(None, if svg { ns!(svg) } else { ns!(html) }, LocalName::from(name)) }
 fn attr_name(name: &str) -> QualName { QualName::new(None, ns!(), LocalName::from(name)) }
@@ -103,7 +108,7 @@ impl State {
             let (px, premultiplied) = (g.pixels(d, true), g.premultiplied());
             self.canvas_ms += t.elapsed().as_secs_f64() * 1e3;
             let Some(el) = self.doc.get_node_mut(NodeId::from_u64(node)).and_then(|n| n.element_data_mut()) else { continue };
-            el.special_data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData { premultiplied, ..RasterImageData::new(g.w as u32, g.h as u32, Arc::new(px)) })));
+            el.special_data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData { premultiplied, bgra: crate::frames::uji("UJI_BGRA"), ..RasterImageData::new(g.w as u32, g.h as u32, Arc::new(px)) })));
             self.dirty = true;
         }
     }
@@ -138,6 +143,13 @@ impl State {
             let id = NodeId::from_u64(c[0].as_u64().unwrap());
             let name = c[1].as_str().unwrap();
             if name != "#node" { self.queries.attribute(name); }
+            // what the next look at the page has to look at again (src/check.rs)
+            match name {
+                "#node" => {}
+                "style" => if c[2].as_str().is_some_and(|v| v.contains("content-visibility") || v.contains("line-clamp")) { self.check.touched.insert(id); }
+                _ if SHAPE.contains(&name) => { self.check.touched.insert(id); }
+                _ => { self.check.all = true; if std::env::var_os("UJI_DBG").is_some() { *self.check.why.entry(format!("attr {name}")).or_default() += 1; } }
+            }
             match (name, c[2].as_str()) {
                 ("#node", Some(v)) => m.set_node_text(id, v),
                 (_, Some(v)) => { m.set_attribute(id, attr_name(name), v); if name == "src" || name == "srcset" { srcs.push(id); } }
@@ -268,7 +280,7 @@ impl State {
     }
     /// `id` comes, goes or moves: a text node changes no selector's result that is kept.
     fn queries_moved(&mut self, id: NodeId) {
-        if !self.doc.get_node(id).is_some_and(|n| matches!(n.data, NodeData::Text(_))) { self.queries.moved(); }
+        if !self.doc.get_node(id).is_some_and(|n| matches!(n.data, NodeData::Text(_))) { self.queries.moved(); self.check.all = true; }
     }
     fn place(&mut self, id: NodeId, at: &str) {
         let (p, before) = at.split_once(',').unwrap();
@@ -468,9 +480,10 @@ impl State {
             "box" => { self.fresh(); let l = self.doc.get_node(id()).unwrap().final_layout(); format!("{},{},{},{}", l.location.x, l.location.y, l.size.width, l.size.height) }
             "text" => self.doc.get_node(id()).map(|n| n.text_content()).unwrap_or_default(),
             // a copy of a node of a <template>, with nodes of its own, so that it can be searched before it is put in
-            "clone" => { self.queries.moved(); let mut m = self.doc.mutate(); m.deep_clone_node(id()).as_u64().to_string() }
+            "clone" => { self.queries.moved(); self.check.all = true; let mut m = self.doc.mutate(); m.deep_clone_node(id()).as_u64().to_string() }
             "settext" => {
-                if !self.doc.get_node(id()).is_some_and(|n| n.children.iter().all(|k| self.doc.get_node(*k).is_some_and(|k| matches!(k.data, NodeData::Text(_))))) { self.queries.moved(); }
+                if !self.doc.get_node(id()).is_some_and(|n| n.children.iter().all(|k| self.doc.get_node(*k).is_some_and(|k| matches!(k.data, NodeData::Text(_))))) { self.queries.moved(); self.check.all = true; }
+                if self.doc.get_node(id()).and_then(|n| n.element_data()).is_some_and(|e| &*e.name.local == "style") { self.check.all = true; }
                 let mut m = self.doc.mutate();
                 m.remove_and_drop_all_children(id());
                 // an element emptied of its text keeps an empty text node (the page does not see it): without one the

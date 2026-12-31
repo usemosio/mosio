@@ -43,7 +43,13 @@ pub(crate) fn join(out: &str, frames: u32, parts: &[Part], reports: &[Value], fa
     // a piece whose frames are all a transition's has no file
     let edges = std::env::var("MNEXT_EDGES").ok().and_then(|e| { let mut p = e.splitn(3, ':'); Some((p.next()?.parse::<u32>().ok()?, p.next()?.parse::<u32>().ok()?)) }).unwrap_or((0, frames));
     std::fs::write(&list, parts.iter().filter(|p| p.0.max(edges.0) < p.1.min(edges.1)).map(|p| format!("file '{}'\n", std::path::Path::new(&p.2).file_name().unwrap().to_string_lossy())).collect::<String>()).unwrap();
-    let ok = Command::new(std::env::var("FFMPEG").unwrap_or("ffmpeg".into())).args(["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", &list, "-c", "copy", out]).status().unwrap().success();
+    let ok = if crate::h264::wanted() { {
+        let parts: Vec<_> = parts.iter().filter_map(|p| std::fs::read(&p.2).ok()).collect();
+        let args: Vec<String> = std::env::args().collect();
+        let arg = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
+        let size = arg("--size").and_then(|s| s.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?)))).unwrap_or((1920, 1080));
+        crate::h264::film(&parts, size.0, size.1, arg("--fps").and_then(|f| f.parse().ok()).unwrap_or(30), out).is_ok()
+    } } else { Command::new(std::env::var("FFMPEG").unwrap_or("ffmpeg".into())).args(["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", &list, "-c", "copy", out]).status().unwrap().success() };
     for p in parts { remove(&p.2); }
     remove(&list);
     let sum = |key: &str| reports.iter().map(|p| p[key].as_f64().unwrap_or(0.0)).sum::<f64>();

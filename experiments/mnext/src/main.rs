@@ -14,6 +14,8 @@ mod fonts;
 mod frames;
 mod gl;
 mod gpu;
+#[cfg_attr(not(target_arch = "x86_64"), path = "h264/none.rs")]
+mod h264;
 mod guard;
 #[cfg(windows)]
 mod job;
@@ -54,6 +56,18 @@ use workers::{HISTORY, Pieces, TIMED, Table, note_history, note_timed, remove, s
 /// the same picture (measured on 187 pages). Other speeds are the caller's choice and stay as given.
 pub fn light_x264(speed: &str) -> Vec<String> {
     if speed == "faster" { vec!["-x264-params".into(), "trellis=0:subme=1:ref=1:b-adapt=0:me=dia:deadzone-inter=11:deadzone-intra=6".into()] } else { vec![] }
+}
+
+/// V8 marks its memory MADV_DONTFORK, so a copy of this process would not have the heap: turns that off for every
+/// mapping there is now. To be called before every fork.
+fn copyable() {
+    // (MADV_DONTFORK is Linux's alone)
+    #[cfg(target_os = "linux")]
+    for l in std::fs::read_to_string("/proc/self/maps").unwrap().lines() {
+        let (x, y) = l.split(' ').next().unwrap().split_once('-').unwrap();
+        let (x, y) = (usize::from_str_radix(x, 16).unwrap(), usize::from_str_radix(y, 16).unwrap());
+        unsafe { libc::madvise(x as *mut libc::c_void, y - x, libc::MADV_DOFORK) };
+    }
 }
 
 fn main() {
@@ -119,6 +133,27 @@ fn main() {
       if html.contains("style=") { styles.push_str(&html); } note_timed(styles.as_bytes()); note_history(&html); }
 
     let t_open = Instant::now();
+    // (trial) the project's pictures are decoded on the other cores while the page is read and its scripts start
+    let mut ahead: Vec<std::thread::JoinHandle<()>> = vec![];
+    if std::env::var_os("UJI_PRE").is_some() && opt("--range").is_none() {
+        fn all(dir: &std::path::Path, to: &mut Vec<(u64, PathBuf)>) {
+            for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+                let p = e.path();
+                if p.is_dir() { all(&p, to); }
+                else if p.extension().is_some_and(|x| ["webp", "png", "jpg", "jpeg"].iter().any(|e| x.eq_ignore_ascii_case(e))) { to.push((e.metadata().map_or(0, |m| m.len()), p)); }
+            }
+        }
+        let mut found = vec![];
+        all(&PathBuf::from(opt("--project").unwrap()).join("assets"), &mut found);
+        found.sort_by(|a, b| b.cmp(a));
+        let next = Arc::new((found, std::sync::atomic::AtomicUsize::new(0)));
+        for _ in 0..std::thread::available_parallelism().map_or(1, |n| n.get()).saturating_sub(1).min(next.0.len()) {
+            let next = next.clone();
+            ahead.push(std::thread::spawn(move || while let Some((_, p)) = next.0.get(next.1.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                if let Ok(b) = std::fs::read(p) { blitz_dom::util::decode_picture(&b); }
+            }));
+        }
+    }
     let mut font_ctx = FontContext::new();
     let font_files: Vec<Vec<u8>> = all("--font").iter().map(|f| std::fs::read(f).unwrap()).collect();
     for f in &font_files { font_ctx.collection.register_fonts(f.clone().into(), None); }
@@ -213,6 +248,8 @@ fn main() {
         let enc = match want.as_str() { "x264" => "x264", "nvenc" => "nvenc", "auto" => if (cfg!(windows) || std::path::Path::new("/dev/nvidiactl").exists()) && works() { "nvenc" } else { "x264" }, e => panic!("--encoder {e}: x264, nvenc or auto") };
         unsafe { std::env::set_var("MNEXT_ENC", enc) };
     }
+    // (a copy of the process has none of its threads)
+    for t in ahead { let _ = t.join(); }
     // Before any frame is drawn or encoded: the page at a few moments, and whether it can be rendered at all.
     // --check stops there and only reports.
     // (macOS and Windows: a worker does it too, so that its page has been through the same frames as with one worker)
@@ -233,13 +270,40 @@ fn main() {
         if !blocking.is_empty() { refuse(&blocking, out.as_deref()); }
         if flag("--check") { println!("{}", json!({ "rendered": false, "unsupported": st().blocking(), "checked_frames": 9.min(frames) })); return; }
     }
+    #[allow(unused_mut, unused_assignments)]
+    let mut checked: Option<i32> = None;
+    // what the copy that looks for things mnext cannot draw has found
+    let look_file = format!("{}.look.json", out.as_deref().unwrap_or("mnext"));
+    #[cfg(not(unix))]
+    let checker: Option<i32> = None;
+    #[cfg(unix)]
+    let checker = (std::env::var("UJI_ONECHECK").is_ok() && opt("--range").is_none()).then(|| {
+        copyable();
+        let pid = unsafe { libc::fork() };
+        if pid == 0 {
+            for i in 1..=8 {
+                let f = (frames - 1) * i / 8;
+                let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
+                let st = st();
+                st.apply(&ops);
+                st.step(f as f64 / fps as f64);
+                st.animate(f, fps);
+                st.show_canvases();
+                st.inspect();
+            }
+            let found = st().blocking();
+            if !found.is_empty() { std::fs::write(&look_file, json!(found).to_string()).unwrap(); }
+            unsafe { libc::_exit(if found.is_empty() { 0 } else { 9 }) }
+        }
+        pid
+    });
     // --workers N, or auto: where a worker is a copy of this process, one per core with at least 15 frames each, or
     // --max-workers N of them; where it opens the page itself, up to that many, when they are found to be worth it
     // (src/auto.rs); and one where the graphics card draws WebGL, since every process would open a device of its own.
     // ANGLE has threads of its own, which a copy of the process would not have: with WebGL every worker opens the page
     // itself. macOS: its frameworks do not work in a copy of a process (CoreText's list of fonts crashes there), and
     // Windows has no fork, so every worker opens the page itself there too.
-    let fork = st().driver.is_none() && st().gpu.is_none() && !cfg!(any(target_os = "macos", windows));
+    let fork = (st().driver.is_none() || std::env::var("UJI_FORK").is_ok()) && st().gpu.is_none() && !cfg!(any(target_os = "macos", windows));
     let (workers, max): (u32, u32) = match opt("--workers").as_deref() {
         Some("auto") if opt("--range").is_none() => {
             let most = opt("--max-workers").map(|v| v.parse().unwrap()).unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get() as u32).min(frames / 15));
@@ -287,15 +351,8 @@ fn main() {
         let mut one = Some((lo, hi, out.clone()));
         stats = frames_range(scope, &mut || one.take(), &mut |_| None, w, h, fps, &enc_args);
     } else {
-        // One opened page, one copy of the process per core. V8 marks its memory MADV_DONTFORK, so a child would not
-        // have the heap: turn that off for every mapping first.
-        // (MADV_DONTFORK is Linux's alone)
-        #[cfg(target_os = "linux")]
-        for l in std::fs::read_to_string("/proc/self/maps").unwrap().lines() {
-            let (x, y) = l.split(' ').next().unwrap().split_once('-').unwrap();
-            let (x, y) = (usize::from_str_radix(x, 16).unwrap(), usize::from_str_radix(y, 16).unwrap());
-            unsafe { libc::madvise(x as *mut libc::c_void, y - x, libc::MADV_DOFORK) };
-        }
+        // One opened page, one copy of the process per core.
+        copyable();
         let out = out.clone().expect("--workers needs --out");
         let seg = |k: u32| format!("{out}.seg{k}.mp4");
         #[cfg(unix)]
@@ -308,10 +365,14 @@ fn main() {
         } else {
             (0..workers).map(|k| (frames * k / workers, frames * (k + 1) / workers)).collect()
         };
+        workers::stamp("before fork");
         let table = format!("{out}.pieces");
         let shared = (!fork && pieces).then(|| Table::create(frames, table.as_ref()).unwrap_or_else(|e| panic!("{table}: {e}")));
+        let uji_share = fork && pieces && scale == 1.0 && std::env::var_os("UJI_SHARE").is_some() && opt("--guard").is_none();
         #[cfg(unix)]
-        let all = fork.then(|| set_pieces(Some(Pieces::forked(frames))).unwrap());
+        if uji_share { workers::Share::start(frames, len, (w * h * 3 / 2) as usize, workers as usize); }
+        #[cfg(unix)]
+        let all = fork.then(|| set_pieces(Some(Pieces::forked(frames, uji_share && kind().look))).unwrap());
         for k in 0..workers {
             let (lo, hi) = (frames * k / workers, frames * (k + 1) / workers);
             if !fork {
@@ -319,38 +380,70 @@ fn main() {
                 continue;
             }
             #[cfg(unix)]
-            let pid = unsafe { libc::fork() };
+            pids.push((k, 0));
             #[cfg(unix)]
+            let _ = (lo, hi);
+        }
+        #[cfg(unix)]
+        let mut begin = |k: u32| {
+            let (lo, hi) = (frames * k.min(workers - 1) / workers, frames * (k.min(workers - 1) + 1) / workers);
+            let pid = unsafe { libc::fork() };
             if pid == 0 {
+                if uji_share {
+                    // side by side stretches for pages that can start anywhere
+                    let first = if st().driver.is_some() && k < workers { (k * ranges.len() as u32 / workers) * len } else { 0 };
+                    let _ = workers::PLACE.set((first, format!("{out}.seg")));
+                }
                 let mut own = Some((k, lo, hi));
                 let mut next = || (if pieces { all.as_ref().unwrap().take(len, frames) } else { own.take() }).map(|(i, lo, hi)| (lo, hi, Some(seg(i))));
                 let mut r = frames_range(scope, &mut next, &mut |_| None, w, h, fps, &enc_args);
                 gl::report(&mut r, crate::st().driver.as_ref().map(gl::Driver::drew));
                 std::fs::write(format!("{}.json", seg(k)), r.to_string()).unwrap();
-                unsafe { libc::_exit(0) };
+                unsafe { libc::_exit(if workers::RETIRED.load(std::sync::atomic::Ordering::SeqCst) { 9 } else { 0 }) };
             }
-            #[cfg(unix)]
-            pids.push(pid);
-        }
+            pid
+        };
+        #[cfg(unix)]
+        for p in &mut pids { p.1 = begin(p.0); }
         #[cfg_attr(windows, allow(unused_mut))]
         let (mut reports, mut failed) = join::reports(children);
         #[cfg(unix)]
-        for (k, pid) in (0..workers).zip(pids) {
+        let mut made = workers;
+        #[cfg(unix)]
+        while !pids.is_empty() {
             let mut st = 0;
-            unsafe { libc::waitpid(pid, &mut st, 0) };
-            if st != 0 { failed += 1; }
+            let pid = unsafe { libc::waitpid(-1, &mut st, 0) };
+            if pid < 0 { failed += pids.len() as u32; break; }
+            if Some(pid) == checker { checked = Some(st); continue; }
+            let Some(i) = pids.iter().position(|p| p.1 == pid) else { continue };
+            let k = pids.swap_remove(i).0;
             let file = format!("{}.json", seg(k));
             reports.extend(std::fs::read(&file).ok().and_then(|r| serde_json::from_slice(&r).ok()));
             remove(&file);
+            if libc::WIFEXITED(st) && libc::WEXITSTATUS(st) == 9 { pids.push((made, begin(made))); made += 1; workers::stamp("a new copy"); } else if st != 0 { failed += 1; if let Some(s) = workers::share() { s.stop(); } }
         }
+        if std::env::var_os("UJI_TIME").is_some() { for r in &reports { eprintln!("uji-r {}", ["script_ms", "canvas_ms", "check_ms", "resolve_ms", "paint_ms", "encode_ms", "busy_ms", "cpu_ms", "drawn", "part_frames", "part_share", "still_built", "still_frames", "held_frames"].map(|k| format!("{k}={:.2}", r[k].as_f64().unwrap_or(0.0))).join(" ")); } }
         let bad = shared.as_ref().is_some_and(Table::bad);
+        #[cfg(unix)]
+        let bad = bad || all.as_ref().is_some_and(|p| p.bad());
         // (Windows does not take away a file that is still mapped)
         drop(shared);
         if !fork && pieces { remove(&table); }
         let parts: Vec<join::Part> = ranges.iter().zip(0..).map(|(r, k)| (r.0, r.1, seg(k))).collect();
         if bad { join::start_over(&parts); }
+        workers::stamp("before join");
         stats = join::join(&out, frames, &parts, &reports, failed);
+        workers::stamp("joined");
         stats["workers"] = json!(workers); stats["own_page_per_worker"] = json!(!fork); stats["pieces"] = json!(if pieces { parts.len() } else { 0 });
+    }
+    if let Some(pid) = checker {
+        let mut code = 0;
+        #[cfg(unix)]
+        match checked { Some(c) => code = c, None => unsafe { libc::waitpid(pid, &mut code, 0); } }
+        let found: Vec<String> = std::fs::read(&look_file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        remove(&look_file);
+        if !found.is_empty() { refuse(&found, out.as_deref()); }
+        if code != 0 { refuse(&[format!("the copy that checks the page's look stopped (status {code:#x})")], out.as_deref()); }
     }
     let st = st();
     let blocking = st.blocking();

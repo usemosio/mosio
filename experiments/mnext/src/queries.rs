@@ -35,6 +35,12 @@ impl Queries {
         if name.eq_ignore_ascii_case("class") || name.eq_ignore_ascii_case("id") { return self.0.clear(); }
         if self.0.is_empty() { return; }
         let name = name.to_ascii_lowercase();
-        self.0.retain(|s, _| !s.to_ascii_lowercase().contains(&name));
+        if std::env::var_os("UJI_SEL").is_none() { self.0.retain(|s, _| !s.to_ascii_lowercase().contains(&name)); return; }
+        // an attribute's name is in a selector only after a bracket (more brackets in a quoted value forget more)
+        self.0.retain(|s, _| !s.split('[').skip(1).any(|p| {
+            let p = p.trim_start();
+            let end = p.find(|c: char| "=~|^$*] ".contains(c)).unwrap_or(p.len());
+            p[..end].eq_ignore_ascii_case(&name) || p[..end].is_empty() || p[end..].starts_with('|') && !p[end..].starts_with("|=")
+        }));
     }
 }

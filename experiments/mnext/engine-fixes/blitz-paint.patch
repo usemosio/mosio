@@ -1984,8 +1984,12 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
      fn element_cx(
          &'dom self,
          node: &'dom Node,
-@@ -870,7 +1331,7 @@
-             format: peniko::ImageFormat::Rgba8,
+@@ -867,10 +1328,10 @@
+     peniko::ImageBrush {
+         image: ImageData {
+             data: image.data.clone(),
+-            format: peniko::ImageFormat::Rgba8,
++            format: if image.bgra { peniko::ImageFormat::Bgra8 } else { peniko::ImageFormat::Rgba8 },
              width: image.width,
              height: image.height,
 -            alpha_type: peniko::ImageAlphaType::Alpha,

@@ -1211,7 +1211,7 @@ diff -ruN a/vendor/anyrender_skia/src/image_renderer.rs b/vendor/anyrender_skia/
 diff -ruN a/vendor/anyrender_skia/src/kept.rs b/vendor/anyrender_skia/src/kept.rs
 --- a/vendor/anyrender_skia/src/kept.rs
 +++ b/vendor/anyrender_skia/src/kept.rs
-@@ -0,0 +1,417 @@
+@@ -0,0 +1,459 @@
 +//! mnext: filtered layers kept between frames. A recorded scene says what is drawn in a layer, so a layer drawn with the
 +//! same content as before is the same picture: the filter runs once and its picture is put down again. The layer's
 +//! opacity, blending and clip are not part of the picture. It is kept from the second request: a layer that changes
@@ -1509,7 +1509,10 @@ diff -ruN a/vendor/anyrender_skia/src/kept.rs b/vendor/anyrender_skia/src/kept.r
 +    fn make(&mut self, l: &LayerCommand, cmds: &[C], tolerance: f64, need: IRect, bounds: Option<IRect>) -> Option<Option<(Image, IRect)>> {
 +        let made = match self.make_blurred(l, cmds, tolerance, need, bounds) {
 +            Some(made) => made,
-+            None => Some((self.make_kept(l, cmds, tolerance, need)?, need)),
++            None => match self.make_once(l, cmds, tolerance, need) {
++                Some(made) => made,
++                None => Some((self.make_kept(l, cmds, tolerance, need)?, need)),
++            },
 +        };
 +        Some(made.and_then(trimmed))
 +    }
@@ -1599,6 +1602,45 @@ diff -ruN a/vendor/anyrender_skia/src/kept.rs b/vendor/anyrender_skia/src/kept.r
 +        made.canvas().draw_image(surface.image_snapshot(), (whole.left - out.left, whole.top - out.top), None);
 +        let image = made.image_snapshot();
 +        Some(Some((image, out)))
++    }
++
++    /// The same pixels as `make_kept` of a layer whose filter uses a result more than once: each is made once here
++    /// (`filter_once.rs`). The layer has its own surface, as large as what is blurred. `None`: Skia has to do it.
++    fn make_once(&mut self, l: &LayerCommand, cmds: &[C], tolerance: f64, r: IRect) -> Option<Option<(Image, IRect)>> {
++        if std::env::var_os("UJI_GOO").is_none() { return None; }
++        let drawn = self.layer_queue.front().and_then(|q| q.drawn)?;
++        let once = crate::filter_once::Once::new(l.filter.as_ref()?, l.transform)?;
++        let rest = match once.rest() { Some(f) => Some(crate::scene::skia_filter(&f)?), None => None };
++        // what the rest of the filter reads to make these pixels
++        let layer = match &rest { Some(f) => crate::scene::filter_reach(f, l.transform, r), None => r };
++        let rect = |r: &IRect| kurbo::Rect::new(r.left.into(), r.top.into(), r.right.into(), r.bottom.into());
++        let n = once.needs(drawn, rect(&layer));
++        if n.width() > 16384.0 || n.height() > 16384.0 || n.area() > f64::from(1 << 25) { return None; }
++        let n = IRect::new(n.x0 as i32, n.y0 as i32, n.x1 as i32, n.y1 as i32);
++        let info = ImageInfo::new_n32_premul((n.width(), n.height()), self.inner.image_info().color_space());
++        let mut surface = self.inner.new_surface(&info, None)?;
++        surface.peek_pixels()?;
++        with_origin((n.left, n.top), || SkiaScenePainter::new(surface.canvas(), &mut *self.cache).replay_commands(&cmds[1..cmds.len() - 1], tolerance));
++        {
++            let mut pixels = surface.peek_pixels()?;
++            let (row, red) = (pixels.row_bytes(), pixels.info().color_type() == skia_safe::ColorType::RGBA8888);
++            let (w, h) = (n.width() as usize, n.height() as usize);
++            once.run(pixels.bytes_mut()?, row, (w, h), (n.left, n.top), red);
++        }
++        let Some(rest) = rest else {
++            let Some(at) = IRect::intersect(&n, &r) else { return Some(None) };
++            return Some(Some((surface.image_snapshot_with_bounds(at.with_offset((-n.left, -n.top)))?, at)));
++        };
++        let mut made = self.inner.new_surface(&info.with_dimensions((r.width(), r.height())), None)?;
++        let image = surface.image_snapshot();
++        with_origin((r.left, r.top), || {
++            let canvas: &Canvas = made.canvas();
++            SkiaScenePainter::new(canvas, &mut *self.cache).open_with(rest, l.transform);
++            canvas.reset_matrix();
++            canvas.draw_image(&image, (n.left - r.left, n.top - r.top), None);
++            canvas.restore();
++        });
++        Some(Some((made.image_snapshot(), r)))
 +    }
 +
 +    /// The filtered layer alone, without its clip, opacity and blending: the pixels `r` of the frame.
@@ -2317,6 +2359,15 @@ diff -ruN a/vendor/anyrender_skia/src/scene.rs b/vendor/anyrender_skia/src/scene
              let picture = recorder.finish_recording_as_picture(None);
              let image = picture.and_then(|picture| image_filters::picture(picture, None));
              // The content is drawn in sRGB.
+@@ -1380,7 +1603,7 @@
+     )
+ }
+ 
+-mod sk_peniko {
++pub(crate) mod sk_peniko {
+     use peniko::color::{AlphaColor, ColorSpaceTag, HueDirection, Srgb};
+     use peniko::{
+         BlendMode, Compose, Extend, Gradient, GradientKind, ImageAlphaType, ImageData, ImageFormat,
 @@ -1406,22 +1629,32 @@
      };
  
@@ -2397,7 +2448,7 @@ diff -ruN a/vendor/anyrender_skia/src/scene.rs b/vendor/anyrender_skia/src/scene
          let m = affine.as_coeffs();
          let scale_x = m[0] as f32;
          let shear_y = m[1] as f32;
-@@ -1918,3 +2152,36 @@
+@@ -1918,3 +2152,50 @@
          assert!(weak.upgrade().is_none(), "blob outlived the cache");
      }
  }
@@ -2413,8 +2464,22 @@ diff -ruN a/vendor/anyrender_skia/src/scene.rs b/vendor/anyrender_skia/src/scene
 +    Some(filter.filter_bounds(need, &m, skia_safe::image_filter::MapDirection::Reverse, None).with_outset((1, 1)))
 +}
 +
++pub(crate) fn skia_filter(f: &Filter) -> Option<ImageFilter> { convert_filter(f) }
++
++/// The pixels `filter` reads to make `need`.
++pub(crate) fn filter_reach(filter: &ImageFilter, at: kurbo::Affine, need: skia_safe::IRect) -> skia_safe::IRect {
++    filter.filter_bounds(need, &sk_kurbo::m44_from_affine(at).to_m33(), skia_safe::image_filter::MapDirection::Reverse, None).with_outset((1, 1))
++}
++
 +/// mnext: the parts of a layer, for `kept.rs`.
 +impl SkiaScenePainter<'_> {
++    /// A layer with this filter and nothing else. The caller restores it.
++    pub(crate) fn open_with(&mut self, filter: ImageFilter, at: kurbo::Affine) {
++        self.reset_paint();
++        self.set_paint_filter(filter);
++        self.set_matrix(at);
++        self.inner.save_layer(&SaveLayerRec::default().paint(&self.cache.paint));
++    }
 +    /// The clip `push_layer` gives a layer.
 +    pub(crate) fn layer_clip(&mut self, l: &anyrender::recording::LayerCommand, bounds: Option<skia_safe::IRect>) {
 +        self.clip_to_bounds(bounds);
