@@ -53,3 +53,13 @@ echo '{"rendered": true, "frames": 3, "scene_stats": [{"webgl": "gpu", "webgl_re
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(o.status.success() && err.lines().any(|l| l == line), "{err}");
 }
+
+#[test]
+fn a_missing_project_file_is_named_when_mnext_gives_the_video_up() {
+    let (_d, p) = project(r#"echo '{"rendered": false, "unsupported": ["scene a: missing file: /assets/a.woff2"]}'; exit 3"#);
+    std::fs::remove_file(p.join("assets/a.woff2")).unwrap();
+    let o = render(&p, &[]);
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success(), "there is no browser");
+    assert!(err.contains("the project does not have assets/a.woff2") && !err.contains("nothing is wrong"), "{err}");
+}

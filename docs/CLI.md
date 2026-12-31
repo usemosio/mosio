@@ -92,6 +92,10 @@ mnext refuses a page that uses something it would not draw as Chromium does. `au
 `reasons`. `mnext` stops instead (`E_ENGINE_REFUSED`, or `E_ENGINE_FAILED` when it broke off). Without the program,
 `auto` is Chromium with no notice and `mnext` is `E_ENGINE_MISSING`. The result's `engine` says which one rendered.
 
+The warning comes before Chromium starts, so it does not say that the video is fine. Its `fix` goes by the reason: mnext
+refused the video, or it broke off. When the project names files it does not have, `missing_files` lists them (as
+`mosio check` does, `E_ASSET_MISSING`): Chromium fails on a page that needs one.
+
 What drew the WebGL is in the result of a video mnext rendered, under `execution.renderer`:
 
 - `webgl`: `gpu` when any scene was drawn on a graphics card; else the word of the first scene that used WebGL

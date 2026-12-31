@@ -135,6 +135,32 @@ fn auto_falls_back_with_a_warning_and_mnext_stops_with_the_reasons() {
     assert!(e.starts_with("E_ENGINE_REFUSED:") && e.contains("four"), "{e}");
 }
 
+#[test]
+fn the_warning_never_says_the_video_is_fine_before_chromium_rendered_it() {
+    let warn = |miss: Miss| {
+        let mut c = Choice { asked: None, installed: true, mnext: Some("/mnext".into()), warning: None };
+        c.give_up(&miss, None).unwrap();
+        c.warning.unwrap()
+    };
+    let why = || vec!["css x".to_string()];
+    let (refused, failed) = (warn(Miss::refused(why())), warn(Miss::failed(why())));
+    assert!(refused["fix"].as_str().unwrap().contains("if Chromium renders"), "{refused}");
+    assert!(failed["fix"].as_str().unwrap().contains("if it fails too"), "{failed}");
+    assert!(refused.get("missing_files").is_none());
+
+    let d = tempfile::tempdir().unwrap();
+    let p = manifest(r#", "assets": ["there.png", "gone.png"]"#);
+    std::fs::write(d.path().join("there.png"), "").unwrap();
+    std::fs::write(d.path().join("a.html"), r#"<img src="/there.png"><style>@font-face{font-family:F;src:url("/f.woff2")}</style>"#)
+        .unwrap();
+    for miss in [Miss::refused(why()), Miss::failed(why())] {
+        let w = warn(miss.of_project(&p, d.path()));
+        assert_eq!(w["missing_files"], json!(["f.woff2", "gone.png"]), "declared, and read by the page");
+        let fix = w["fix"].as_str().unwrap();
+        assert!(fix.contains("f.woff2; gone.png") && fix.contains("fails in Chromium too"), "{fix}");
+    }
+}
+
 /// A stand-in for mnext that runs `body` with `$out` set to the `--out` file.
 #[cfg(unix)]
 fn render_with(dir: &Path, body: &str) -> std::result::Result<Value, Miss> {

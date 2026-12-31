@@ -25,6 +25,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ### Fixed
 
+- **`W_ENGINE_FALLBACK` no longer says that nothing is wrong with a video Chromium has yet to render.** It names the files
+  the project lacks (`missing_files`).
 - **The Windows programs start on a Windows without the Visual C++ redistributable.** Nothing has to be installed first.
 
 ## [0.2.1] - 2026-12-30

@@ -91,21 +91,60 @@ fn webgl_used(scenes: &Value) -> (Option<&str>, Option<Value>) {
 pub(super) struct Miss {
     code: &'static str,
     why: Vec<String>,
+    /// files the project names and does not have: Chromium may fail on them too
+    missing: Vec<String>,
 }
 
 impl Miss {
     pub(super) fn refused(why: Vec<String>) -> Miss {
-        Miss { code: "E_ENGINE_REFUSED", why }
+        Miss { code: "E_ENGINE_REFUSED", why, missing: vec![] }
     }
     fn failed(why: Vec<String>) -> Miss {
-        Miss { code: "E_ENGINE_FAILED", why }
+        Miss { code: "E_ENGINE_FAILED", why, missing: vec![] }
+    }
+    /// The same, knowing the project at `dir`.
+    pub(super) fn of_project(self, p: &project::Project, dir: &Path) -> Miss {
+        Miss { missing: missing_files(p, dir), ..self }
     }
     /// The first `n` reasons in one line.
     fn first(&self, n: usize) -> String {
-        let more = self.why.len().saturating_sub(n);
-        let tail = if more > 0 { format!(" (and {more} more)") } else { String::new() };
-        format!("{}{tail}", self.why.iter().take(n).cloned().collect::<Vec<_>>().join("; "))
+        first(&self.why, n)
     }
+    /// What to do about it. Chromium has not rendered yet, so this never says that the video is fine.
+    fn fix(&self) -> String {
+        if !self.missing.is_empty() {
+            return format!(
+                "the project does not have {}: put the files there (`mosio check` lists them); a page that needs one fails in Chromium too",
+                first(&self.missing, 5)
+            );
+        }
+        match self.code {
+            "E_ENGINE_FAILED" => {
+                "mnext broke off, so Chromium is tried; if it fails too, look for the cause in the project (`mosio check`)"
+            }
+            _ => "nothing has to change if Chromium renders the video; --engine chromium renders it without this notice",
+        }
+        .into()
+    }
+}
+
+/// The first `n` of `list` in one line.
+fn first(list: &[String], n: usize) -> String {
+    let more = list.len().saturating_sub(n);
+    let tail = if more > 0 { format!(" (and {more} more)") } else { String::new() };
+    format!("{}{tail}", list.iter().take(n).cloned().collect::<Vec<_>>().join("; "))
+}
+
+/// The files `mosio check` reports as missing (`E_ASSET_MISSING`): declared, or read by a scene, and not there.
+fn missing_files(p: &project::Project, dir: &Path) -> Vec<String> {
+    let mut files: std::collections::BTreeSet<String> = p.assets.iter().chain(p.shared.iter()).cloned().collect();
+    for s in &p.scenes {
+        files.insert(s.src.clone());
+        if let Ok(d) = compile::scene_deps(p, dir, s) {
+            files.extend(d.reads);
+        }
+    }
+    files.into_iter().filter(|f| !dir.join(f).is_file()).collect()
 }
 
 /// The engine of one render: what was asked for, and mnext's program while it is still a candidate.
@@ -139,10 +178,13 @@ impl Choice {
             bail!("{}: mnext did not render this video: {}", miss.code, miss.first(8));
         }
         self.mnext = None;
-        let w = json!({ "code": "W_ENGINE_FALLBACK",
-            "message": format!("rendered with Chromium instead of mnext: {}", miss.first(3)),
-            "fix": "nothing is wrong with the video; --engine chromium renders it without this notice",
+        let mut w = json!({ "code": "W_ENGINE_FALLBACK",
+            "message": format!("Chromium renders this video instead of mnext: {}", miss.first(3)),
+            "fix": miss.fix(),
             "reasons": miss.why });
+        if !miss.missing.is_empty() {
+            w["missing_files"] = json!(miss.missing);
+        }
         warn_stderr(&w, emit);
         self.warning = Some(w);
         Ok(())

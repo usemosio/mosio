@@ -157,7 +157,7 @@ pub(crate) fn render_cmd(
                 add_render_warnings(&mut v, &p, project, None, &out, emit.as_ref())?;
                 return Ok(v);
             }
-            Err(miss) => engine.give_up(&miss, emit.as_ref())?,
+            Err(miss) => engine.give_up(&miss.of_project(&p, project), emit.as_ref())?,
         }
     }
     // external renders (Blender) of the snapshot's manifest; part of the Env and of every scene key
