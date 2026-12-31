@@ -24,6 +24,7 @@ The two videos match: SSIM 0.9952 on average, 0.9856 in the lowest frame.
 - Same output: H.264, yuv420p, x264 preset `fast`, CRF 18, 30 fps, AAC sound. Each tool brings its own remaining x264 settings, which we did not change: Mosio writes B-frames and a keyframe every 60 frames, Hyperframes no B-frames, a keyframe every 250 frames and another adaptive quantisation.
 - Every Mosio run had to report its own engine, `mnext`, and no fallback to a browser. The script stops otherwise. The runs that use Chromium on purpose are marked.
 - The film was timed with placeholder figures in its Speed and Edit scenes, because the real ones did not exist yet. The final cut differs from the timed film in those figures, in the counters and bars that follow them, and in when two sounds play.
+- After the timing, one command and one note in the Edit scene were given shorter words. The pictures were compared again (section 6); the times are those of the film as it stands in commit `70d3efc`.
 - Particles are part of Mosio. Hyperframes has nothing like them, so its project loads the same particle script and draws on a plain canvas.
 
 ## Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores
@@ -80,7 +81,7 @@ One word of one line in the third scene is changed and the film is rendered agai
 | Hyperframes | **69.86** | 59.15 to 74.89 | 1800 | 0 |
 
 - **Mosio keeps finished scenes.** A film is a list of scenes and transitions, and each one is stored under a hash of everything it was made from. After the edit it drew `transition:speed>edit`, `body:edit`, `transition:edit>agents` again and took the rest from the store. The first render with this engine, which fills the store, took 53.86 s.
-- **This store works with Mosio's Chromium engine only.** Mosio's own engine, the one that is measured everywhere else in this report, does not read or write it in version 0.2.1: after an edit it draws the whole film again. No single run was both without a browser and incremental.
+- **This store works with Mosio's Chromium engine only.** Mosio's own engine, the one that is measured everywhere else in this report, does not read or write it in version 0.2.1: after an edit it draws the whole film again. No single run was both without a browser and incremental. The film shows the command as `mosio render`, which does the same once `MOSIO_ENGINE=chromium` is set; without it, expect the time in the second row.
 - **Hyperframes draws the whole film again**, too. It can store finished segments (`HF_SEGMENTED_CAPTURE=true` with `--keep-segments` and `--resume`), made to continue a render that was stopped. We tried whether that helps after an edit, with 6 segments of 300 frames, one run each: first render 64.57 s, the unchanged film again 21.79 s, the film with one word changed 63.88 s, for which it drew 6 of 6 segments. All stored segments belong to one exact version of the whole composition, so an edit anywhere makes every one of them useless.
 
 ### 3. Each scene by itself
@@ -146,18 +147,18 @@ SSIM of every frame, Mosio against Hyperframes, 1 is identical. Three moments of
 | Title to Speed | 0.9995 | 0.9982 (frame 194) | 0.9995 |
 | Speed | 0.9881 | 0.9856 (frame 435) | 0.9879 |
 | Speed to Edit | 0.9991 | 0.9985 (frame 479) | 0.9997 |
-| Edit | 0.9967 | 0.9939 (frame 657) | 0.9963 |
-| Edit to Agents | 0.9989 | 0.9976 (frame 764) | 0.9987 |
+| Edit | 0.9970 | 0.9944 (frame 657) | 0.9967 |
+| Edit to Agents | 0.9989 | 0.9976 (frame 764) | 0.9986 |
 | Agents | 0.9976 | 0.9947 (frame 1154) | 0.9973 |
 | Agents to Engine | 0.9987 | 0.9982 (frame 1199) | 0.9989 |
-| Engine | 0.9956 | 0.9927 (frame 1395) | 0.9963 |
+| Engine | 0.9956 | 0.9926 (frame 1395) | 0.9963 |
 | Engine to Outro | 0.9998 | 0.9996 (frame 1514) | 0.9999 |
 | Outro | 0.9974 | 0.9930 (frame 1647) | 0.9974 |
-| **Whole film** | **0.9952** | 0.9856 (frame 435) | 0.9951 |
+| **Whole film** | **0.9952** | 0.9856 (frame 435) | 0.9952 |
 
 What is left are soft edges of letters and shapes, and flat colours that differ by about 2 of 255 because the two tools hand their pictures to the encoder differently (Hyperframes takes them from the browser as JPEG). In the side by side frames nothing sits in another place.
 
-**Still frames.** 138 of the 1,800 frames (8%) show the same picture as the frame before. Both tools save work on such frames. We made the pauses in the film truly still on purpose, for both. A film that never rests will show other numbers.
+**Still frames.** 120 of the 1,800 frames (7%) show the same picture as the frame before. Both tools save work on such frames. We made the pauses in the film truly still on purpose, for both. A film that never rests will show other numbers.
 
 ### 7. How many workers
 

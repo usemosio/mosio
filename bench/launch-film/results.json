@@ -5084,8 +5084,8 @@
          480,
          749
         ],
-        "mean": 0.9967,
-        "min": 0.9939,
+        "mean": 0.997,
+        "min": 0.9944,
         "min_at": 657
        },
        {
@@ -5125,7 +5125,7 @@
          1499
         ],
         "mean": 0.9956,
-        "min": 0.9927,
+        "min": 0.9926,
         "min_at": 1395
        },
        {
@@ -5152,7 +5152,7 @@
      },
      "film, Mosio with Chromium": {
       "frames": 1800,
-      "mean": 0.9951,
+      "mean": 0.9952,
       "min": 0.9851,
       "min_at": 435,
       "parts": [
@@ -5202,8 +5202,8 @@
          480,
          749
         ],
-        "mean": 0.9963,
-        "min": 0.9916,
+        "mean": 0.9967,
+        "min": 0.9921,
         "min_at": 632
        },
        {
@@ -5212,8 +5212,8 @@
          750,
          764
         ],
-        "mean": 0.9987,
-        "min": 0.9977,
+        "mean": 0.9986,
+        "min": 0.9976,
         "min_at": 764
        },
        {
@@ -5233,8 +5233,8 @@
          1199
         ],
         "mean": 0.9989,
-        "min": 0.9983,
-        "min_at": 1199
+        "min": 0.9984,
+        "min_at": 1198
        },
        {
         "part": "engine",
@@ -5364,14 +5364,14 @@
      }
     },
     "still_frames": {
-     "film": 138,
+     "film": 120,
      "of": 1800,
      "by_scene": {
       "hook": 9,
       "speed": 42,
-      "edit": 31,
+      "edit": 17,
       "agents": 10,
-      "engine": 14,
+      "engine": 10,
       "outro": 50
      },
      "rule": "no pixel's brightness differs from the frame before by more than 2 of 255, in Mosio's output"

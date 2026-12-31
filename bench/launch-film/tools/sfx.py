@@ -54,7 +54,7 @@ hit("pop-small", 8, -14); hit("pop-round", 24, -10); hit("swish-flick", 44, -10)
 hit("whoosh-tight", 171, -7)
 hit("swish-soft", 198, -13); run("ticks-counter", "tick-ui", 220, list(range(0, 96, 4)), -11); hit("confirm-pluck", 318, -8); hit("whoosh-short", 340, -10)
 hit("pop-round", 220, -6); cues[-1]["race"] = ["full", 98]  # the first tool over the line; build.mjs adds its share of the 98 frames
-hit("whoosh-tight", 452, -8); hit("swish-soft", 490, -12); hit("swish-blade", 505, -11); hit("pop-round", 524, -9); run("typing-command", "click-plastic", 532, list(range(0, 31, 3)), -11)
+hit("whoosh-tight", 452, -8); hit("swish-soft", 490, -12); hit("swish-blade", 505, -11); hit("pop-round", 524, -9); run("typing-command", "click-plastic", 532, list(range(0, 25, 3)), -11)
 hit("click-thock", 570, -4); hit("swish-bright", 587, -12); hit("confirm-pluck", 669, -9)
 hit("pop-round", 621, -7); cues[-1]["race"] = ["edit", 48]
 hit("whoosh-crisp", 735, -7)

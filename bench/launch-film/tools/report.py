@@ -82,7 +82,7 @@ def machine(key, d):
            ("Mosio, own engine (the default)", f"**{mf['median_s']:.2f}**", span(mf), edit["frames"], 0), ("Hyperframes", f"**{hf['median_s']:.2f}**", span(hf), edit["frames"], 0)])
     w(f"- **Mosio keeps finished scenes.** A film is a list of scenes and transitions, and each one is stored under a hash of everything it was made from. After the edit it drew {', '.join('`' + u + '`' for u in again)} again and took the rest from the store. "
       f"The first render with this engine, which fills the store, took {d['edit_base']['mosio_chromium_first_s']:.2f} s.",
-      f"- **This store works with Mosio's Chromium engine only.** Mosio's own engine, the one that is measured everywhere else in this report, does not read or write it in version {v['mosio']}: after an edit it draws the whole film again. No single run was both without a browser and incremental.")
+      f"- **This store works with Mosio's Chromium engine only.** Mosio's own engine, the one that is measured everywhere else in this report, does not read or write it in version {v['mosio']}: after an edit it draws the whole film again. No single run was both without a browser and incremental. The film shows the command as `mosio render`, which does the same once `MOSIO_ENGINE=chromium` is set; without it, expect the time in the second row.")
     return edit
 
 
@@ -187,6 +187,7 @@ def main():
       "- Same output: H.264, yuv420p, x264 preset `fast`, CRF 18, 30 fps, AAC sound. Each tool brings its own remaining x264 settings, which we did not change: Mosio writes B-frames and a keyframe every 60 frames, Hyperframes no B-frames, a keyframe every 250 frames and another adaptive quantisation.",
       "- Every Mosio run had to report its own engine, `mnext`, and no fallback to a browser. The script stops otherwise. The runs that use Chromium on purpose are marked.",
       "- The film was timed with placeholder figures in its Speed and Edit scenes, because the real ones did not exist yet. The final cut differs from the timed film in those figures, in the counters and bars that follow them, and in when two sounds play.",
+      "- After the timing, one command and one note in the Edit scene were given shorter words. The pictures were compared again (section 6); the times are those of the film as it stands in commit `70d3efc`.",
       "- Particles are part of Mosio. Hyperframes has nothing like them, so its project loads the same particle script and draws on a plain canvas.", "")
     for k in keys:
         machine(k, ALL[k]); rest(k, ALL[k], segments_text(ALL[k]))

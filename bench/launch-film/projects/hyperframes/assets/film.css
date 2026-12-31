@@ -80,7 +80,7 @@
 .s-edit .strike { position: absolute; left: -10px; top: 112px; width: 520px; height: 18px; border-radius: 9px; background: var(--change); transform-origin: 0 50%; }
 .s-edit .cmd { position: absolute; left: 120px; top: 412px; height: 92px; padding: 0 36px; display: flex; align-items: center; border-radius: 24px; background: var(--ink-2); font-size: 40px; color: var(--white); white-space: pre; }
 .s-edit .cmd .p { color: var(--sky-2); }
-.s-edit .cmdnote { position: absolute; left: 1080px; top: 437px; font-size: 32px; font-weight: 500; color: #a9b9ea; white-space: nowrap; }
+.s-edit .cmdnote { position: absolute; right: 120px; top: 437px; font-size: 32px; font-weight: 500; color: #a9b9ea; white-space: nowrap; }
 /* the scene lane of Mosio Studio, close up */
 .s-edit .tl { position: absolute; left: 120px; top: 552px; width: 1680px; height: 316px; border: 2px solid transparent; }
 .s-edit .rul { position: absolute; top: 18px; font-size: 22px; color: #8b8f9b; }
