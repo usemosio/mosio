@@ -1,0 +1,290 @@
+diff --git a/src/Device/Renderer.cpp b/src/Device/Renderer.cpp
+index 4d072b0..39a947a 100644
+--- a/src/Device/Renderer.cpp
++++ b/src/Device/Renderer.cpp
+@@ -25,6 +25,7 @@
+ #include "System/Half.hpp"
+ #include "System/Math.hpp"
+ #include "System/Memory.hpp"
++#include "System/SwiftConfig.hpp"
+ #include "System/Timer.hpp"
+ #include "Vulkan/VkConfig.hpp"
+ #include "Vulkan/VkDescriptorSet.hpp"
+@@ -575,7 +576,7 @@ void DrawCall::run(vk::Device *device, const marl::Loan<DrawCall> &draw, marl::T
+ 			batch->clusterTickets[cluster] = std::move(clusterQueues[cluster].take());
+ 		}
+ 
+-		marl::schedule([device, draw, batch, finally] {
++		sw::schedule([device, draw, batch, finally] {
+ 			processVertices(device, draw.get(), batch.get());
+ 
+ 			if(!draw->data->rasterizerDiscard)
+@@ -651,13 +652,23 @@ void DrawCall::processPixels(vk::Device *device, const marl::Loan<DrawCall> &dra
+ 	auto data = std::make_shared<Data>(draw, batch, finally);
+ 	for(int cluster = 0; cluster < MaxClusterCount; cluster++)
+ 	{
+-		batch->clusterTickets[cluster].onCall([device, data, cluster] {
++		auto drawCluster = [device, data, cluster] {
+ 			auto &draw = data->draw;
+ 			auto &batch = data->batch;
+ 			MARL_SCOPED_EVENT("PIXEL draw %d, batch %d, cluster %d", draw->id, batch->id, cluster);
+ 			draw->pixelRoutine(device, &batch->primitives.front(), batch->numVisible, cluster, MaxClusterCount, draw->data);
+ 			batch->clusterTickets[cluster].done();
+-		});
++		};
++
++		if(runsInline())
++		{
++			// The batches before this one are finished.
++			drawCluster();
++		}
++		else
++		{
++			batch->clusterTickets[cluster].onCall(std::move(drawCluster));
++		}
+ 	}
+ }
+ 
+diff --git a/src/Pipeline/ComputeProgram.cpp b/src/Pipeline/ComputeProgram.cpp
+index a26f3f4..1d9125e 100644
+--- a/src/Pipeline/ComputeProgram.cpp
++++ b/src/Pipeline/ComputeProgram.cpp
+@@ -16,6 +16,7 @@
+ 
+ #include "Constants.hpp"
+ #include "System/Debug.hpp"
++#include "System/SwiftConfig.hpp"
+ #include "Vulkan/VkDevice.hpp"
+ #include "Vulkan/VkPipelineLayout.hpp"
+ 
+@@ -225,7 +226,7 @@ void ComputeProgram::run(
+ 	for(uint32_t batchID = 0; batchID < batchCount && batchID < groupCount; batchID++)
+ 	{
+ 		wg.add(1);
+-		marl::schedule([this, batchID, groupCount, groupCountX, groupCountY,
++		sw::schedule([this, batchID, groupCount, groupCountX, groupCountY,
+ 		                baseGroupZ, baseGroupY, baseGroupX, wg, subgroupsPerWorkgroup,
+ 		                &data] {
+ 			// Workaround for the fact that some compilers don't allow batchCount to be captured.
+diff --git a/src/Reactor/LLVMJIT.cpp b/src/Reactor/LLVMJIT.cpp
+index 6db6ca1..ba85cf1 100644
+--- a/src/Reactor/LLVMJIT.cpp
++++ b/src/Reactor/LLVMJIT.cpp
+@@ -272,6 +272,9 @@ JITGlobals *JITGlobals::get()
+ 		jitTargetMachineBuilder.setCPU(llvm::sys::getHostCPUName());
+ #endif
+ 
++		// Multiplies and adds stay two operations: with FMA the last bits would depend on the processor.
++		jitTargetMachineBuilder.getOptions().AllowFPOpFusion = llvm::FPOpFusion::Strict;
++
+ 		// Reactor's MemorySanitizer support depends on intercepting __emutls_get_address calls.
+ #if LLVM_VERSION_MAJOR < 17
+ 		ASSERT(!__has_feature(memory_sanitizer) || (jitTargetMachineBuilder.getOptions().ExplicitEmulatedTLS &&
+diff --git a/src/Reactor/LLVMReactor.cpp b/src/Reactor/LLVMReactor.cpp
+index c3ed18d..0884d61 100644
+--- a/src/Reactor/LLVMReactor.cpp
++++ b/src/Reactor/LLVMReactor.cpp
+@@ -2902,11 +2902,8 @@ Type *Half::type()
+ 
+ bool HasRcpApprox()
+ {
+-#if defined(__i386__) || defined(__x86_64__)
+-	return true;
+-#else
++	// rcpps and rsqrtps give other bits on another processor.
+ 	return false;
+-#endif
+ }
+ 
+ RValue<Float4> RcpApprox(RValue<Float4> x, bool exactAtPow2)
+@@ -2943,11 +2940,8 @@ RValue<Float> RcpApprox(RValue<Float> x, bool exactAtPow2)
+ 
+ bool HasRcpSqrtApprox()
+ {
+-#if defined(__i386__) || defined(__x86_64__)
+-	return true;
+-#else
++	// rcpps and rsqrtps give other bits on another processor.
+ 	return false;
+-#endif
+ }
+ 
+ RValue<Float4> RcpSqrtApprox(RValue<Float4> x)
+diff --git a/src/System/SwiftConfig.cpp b/src/System/SwiftConfig.cpp
+index 9e00a5d..f724ed8 100644
+--- a/src/System/SwiftConfig.cpp
++++ b/src/System/SwiftConfig.cpp
+@@ -19,7 +19,10 @@
+ #include "Debug.hpp"
+ #include "marl/scheduler.h"
+ 
++#include <xmmintrin.h>
++
+ #include <algorithm>
++#include <cstdlib>
+ 
+ namespace {
+ 
+@@ -123,10 +126,40 @@ const Configuration &getConfiguration()
+ 	return config;
+ }
+ 
++static uint32_t requestedThreads()
++{
++	static const uint32_t threads = [] {
++		const char *value = getenv("MNEXT_GL_THREADS");
++		return value ? static_cast<uint32_t>(strtoul(value, nullptr, 10)) : 0u;
++	}();
++	return threads;
++}
++
++bool runsInline()
++{
++	return requestedThreads() == 0;
++}
++
++FlushDenormals::FlushDenormals()
++    : before(_mm_getcsr())
++{
++	sw::CPUID::setFlushToZero(true);
++	sw::CPUID::setDenormalsAreZero(true);
++}
++
++FlushDenormals::~FlushDenormals()
++{
++	_mm_setcsr(before);
++}
++
+ marl::Scheduler::Config getSchedulerConfiguration(const Configuration &config)
+ {
+-	uint32_t threadCount = (config.threadCount == 0) ? std::min<size_t>(marl::Thread::numLogicalCPUs(), 16)
+-	                                                 : config.threadCount;
++	if(runsInline())
++	{
++		return marl::Scheduler::Config().setWorkerThreadCount(0);
++	}
++
++	uint32_t threadCount = std::min<uint32_t>(requestedThreads(), 16);
+ 	auto affinity = getAffinityFromMask(config.affinityMask);
+ 	auto affinityPolicy = getAffinityPolicy(std::move(affinity), config.affinityPolicy);
+ 
+diff --git a/src/System/SwiftConfig.hpp b/src/System/SwiftConfig.hpp
+index a6945b5..63843d4 100644
+--- a/src/System/SwiftConfig.hpp
++++ b/src/System/SwiftConfig.hpp
+@@ -20,6 +20,8 @@
+ 
+ #include <stdint.h>
+ 
++#include <utility>
++
+ namespace sw {
+ 
+ struct Configuration
+@@ -53,6 +55,36 @@ struct Configuration
+ // Get the configuration as parsed from a configuration file.
+ const Configuration &getConfiguration();
+ 
++// Whether work runs on the thread that submits it: the default of this build, which then starts no thread at all.
++// The environment variable MNEXT_GL_THREADS gives the number of worker threads to start instead.
++bool runsInline();
++
++// Denormals are flushed to zero while this lives, as they are on the worker threads.
++class FlushDenormals
++{
++public:
++	FlushDenormals();
++	~FlushDenormals();
++
++private:
++	unsigned int before;
++};
++
++// Runs a function on a worker thread or, without them, at once.
++template<typename Function>
++void schedule(Function &&function)
++{
++	if(runsInline())
++	{
++		FlushDenormals flush;
++		function();
++	}
++	else
++	{
++		marl::schedule(std::forward<Function>(function));
++	}
++}
++
+ // Get the scheduler configuration given a configuration.
+ marl::Scheduler::Config getSchedulerConfiguration(const Configuration &config);
+ 
+diff --git a/src/Vulkan/VkQueue.cpp b/src/Vulkan/VkQueue.cpp
+index a0d143d..f4765f2 100644
+--- a/src/Vulkan/VkQueue.cpp
++++ b/src/Vulkan/VkQueue.cpp
+@@ -21,6 +21,7 @@
+ #include "VkStructConversion.hpp"
+ #include "VkTimelineSemaphore.hpp"
+ #include "Device/Renderer.hpp"
++#include "System/SwiftConfig.hpp"
+ #include "WSI/VkSwapchainKHR.hpp"
+ 
+ #include "marl/defer.h"
+@@ -35,7 +36,10 @@ namespace vk {
+ Queue::Queue(Device *device, marl::Scheduler *scheduler, VkDeviceQueueCreateFlags flags)
+     : device(device)
+ {
+-	queueThread = std::thread(&Queue::taskLoop, this, scheduler);
++	if(!sw::runsInline())
++	{
++		queueThread = std::thread(&Queue::taskLoop, this, scheduler);
++	}
+ 	if (((int)flags & VK_DEVICE_QUEUE_CREATE_INTERNALLY_SYNCHRONIZED_BIT_KHR) != 0)
+ 	{
+ 		internalMutex.reset(new marl::mutex);
+@@ -44,11 +48,14 @@ Queue::Queue(Device *device, marl::Scheduler *scheduler, VkDeviceQueueCreateFlag
+ 
+ Queue::~Queue()
+ {
+-	Task task;
+-	task.type = Task::KILL_THREAD;
+-	pending.put(task);
++	if(queueThread.joinable())
++	{
++		Task task;
++		task.type = Task::KILL_THREAD;
++		pending.put(task);
+ 
+-	queueThread.join();
++		queueThread.join();
++	}
+ 	ASSERT_MSG(pending.count() == 0, "queue has work after worker thread shutdown");
+ 
+ 	garbageCollect();
+@@ -67,6 +74,12 @@ VkResult Queue::submit(uint32_t submitCount, SubmitInfo *pSubmits, Fence *fence)
+ 		task.events->add();
+ 	}
+ 
++	if(sw::runsInline())
++	{
++		submitQueue(task);
++		return VK_SUCCESS;
++	}
++
+ 	pending.put(task);
+ 
+ 	return VK_SUCCESS;
+@@ -168,6 +181,13 @@ void Queue::taskLoop(marl::Scheduler *scheduler)
+ 
+ VkResult Queue::waitIdle()
+ {
++	if(sw::runsInline())
++	{
++		// Everything submitted has been drawn.
++		garbageCollect();
++		return VK_SUCCESS;
++	}
++
+ 	// Wait for task queue to flush.
+ 	auto event = std::make_shared<sw::CountedEvent>();
+ 	event->add();  // done() is called at the end of submitQueue()

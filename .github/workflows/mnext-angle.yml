@@ -1,16 +1,22 @@
 # Builds ANGLE for the mnext experiment (experiments/mnext): the libraries mnext draws WebGL with. On Linux it draws on
 # SwiftShader, on macOS (Apple silicon, and Intel built on Apple silicon) through Metal, on Windows (x64) through Direct3D 11.
-# A Chrome download cannot give them: Chrome links ANGLE into its own binary. Runs only when this file changes.
+# A Chrome download cannot give them: Chrome links ANGLE into its own binary. Runs only when this file changes, or the
+# patches the Linux build has (experiments/mnext/gl-driver): there the driver starts no threads and its shaders are
+# compiled by LLVM.
 name: mnext-angle
 
 on:
   push:
     branches: [main]
-    paths: [.github/workflows/mnext-angle.yml]
+    paths: [.github/workflows/mnext-angle.yml, "experiments/mnext/gl-driver/*.patch"]
   workflow_dispatch:
     inputs:
       linux:
         description: Build the Linux libraries too
+        type: boolean
+        default: true
+      ports:
+        description: Build the macOS and Windows libraries too
         type: boolean
         default: true
 
@@ -31,6 +37,11 @@ jobs:
     runs-on: blacksmith-32vcpu-ubuntu-2204
     timeout-minutes: 150
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: mosio
+          persist-credentials: false
+
       - name: depot_tools
         run: |
           git clone -q --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools "$RUNNER_TEMP/depot_tools"
@@ -46,6 +57,9 @@ jobs:
           python3 scripts/bootstrap.py
           gclient sync --no-history --shallow -j 32
           df -h . | tail -1
+          patches=$GITHUB_WORKSPACE/mosio/experiments/mnext/gl-driver
+          git apply --verbose "$patches/angle.patch"
+          git -C third_party/SwiftShader apply --verbose "$patches/swiftshader.patch"
 
       - name: Build dependencies
         run: cd angle && sudo ./build/install-build-deps.sh --no-prompt --no-chromeos-fonts --no-arm --no-nacl || true
@@ -53,7 +67,7 @@ jobs:
       - name: Build
         run: |
           cd angle
-          gn gen out/Release --args='is_debug=false is_component_build=false symbol_level=0 dcheck_always_on=false angle_build_tests=false angle_enable_vulkan=true angle_enable_swiftshader=true angle_enable_gl=false angle_enable_null=false angle_enable_wgpu=false angle_enable_cl=false use_remoteexec=false'
+          gn gen out/Release --args='is_debug=false is_component_build=false symbol_level=0 dcheck_always_on=false angle_build_tests=false angle_enable_vulkan=true angle_enable_swiftshader=true angle_enable_gl=false angle_enable_null=false angle_enable_wgpu=false angle_enable_cl=false use_remoteexec=false use_swiftshader_with_subzero=false'
           gn ls out/Release | grep -i -E "swiftshader.*(libvulkan|icd)|vulkan-loader.*:libvulkan" || true
           time autoninja -C out/Release libEGL libGLESv2
           autoninja -C out/Release third_party/SwiftShader/src/Vulkan:swiftshader_libvulkan third_party/SwiftShader/src/Vulkan:icd_file || true
@@ -70,18 +84,33 @@ jobs:
           strip pkg/gl/*.so pkg/gl/*.so.1 2>/dev/null || true
           cp angle/LICENSE pkg/LICENSE.angle
           cp angle/third_party/SwiftShader/LICENSE.txt pkg/LICENSE.swiftshader
+          # the licence of LLVM, which libc++ has too: SwiftShader's copy of LLVM comes without the file
+          cp angle/third_party/libc++/src/LICENSE.TXT pkg/LICENSE.llvm
           { echo "angle $ANGLE_REVISION"; echo "swiftshader $(git -C angle/third_party/SwiftShader rev-parse HEAD)"; } > pkg/REVISIONS
           ls -la pkg pkg/gl
           nm -D --defined-only pkg/gl/libGLESv2.so | wc -l
           test -s pkg/gl/libEGL.so && test -s pkg/gl/libGLESv2.so && test -s pkg/gl/libvk_swiftshader.so
+          cd pkg && sha256sum gl/* LICENSE.* | tee SHA256SUMS
 
+      # one thread, a copy of the process that draws, and the same bytes on every processor
+      - name: Check
+        run: |
+          grep -m1 "model name" /proc/cpuinfo
+          python3 mosio/experiments/mnext/tests/driver.py pkg/gl --print
+          MNEXT_GL_THREADS=4 python3 mosio/experiments/mnext/tests/driver.py pkg/gl --print
+          time python3 mosio/experiments/mnext/tests/driver.py pkg/gl
+          time MNEXT_GL_THREADS=4 python3 mosio/experiments/mnext/tests/driver.py pkg/gl
+
+      # (the name alone is what the release takes its libraries by: those of a branch have the branch in theirs)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && hashFiles('pkg/SHA256SUMS') != '' }}
         with:
-          name: mnext-angle-linux-x64
+          name: mnext-angle-linux-x64${{ github.ref_name != 'main' && format('-{0}', github.ref_name) || '' }}
           path: pkg
           retention-days: 90   # npm-package.yml takes the libraries of a release from here
 
   ports:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.ports }}
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
