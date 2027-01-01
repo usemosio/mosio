@@ -44,7 +44,7 @@ REPORT='
   const all = f => s.map(f).join("+"), n = s.map(x => x.workers || 1);
   const again = s.some(x => x.rendered_again) ? ", rendered again without jumps" : "";
   console.log(Math.round(r.total_ms), Math.max(...n), "workers " + n.join("+") + ", pieces " + all(x => x.pieces || 0) +
-    ", drawn " + all(x => (x.workers_drawn || [x.drawn]).join("/")) + again + ", webgl " + s[0].webgl +
+    ", drawn " + all(x => (x.workers_drawn || [x.drawn]).join("/")) + again + ", left " + all(x => x.left_frames || 0) + ", webgl " + s[0].webgl +
     ", cpu " + Math.round(s.reduce((t, x) => t + (x.cpu_ms || 0), 0)) + " on " + s[0].cores + " cores" +
     s.map(x => x.auto ? ", auto " + JSON.stringify(x.auto, (k, v) => typeof v === "number" ? Math.round(v * 10) / 10 : v) : "").join("") +
     ["preroll", "script", "resolve", "paint", "encode"].map(k => ", " + k + " " + Math.round(s.reduce((t, x) => t + (x[k + "_ms"] || 0), 0))).join(""));
@@ -130,7 +130,7 @@ for dir in "$@"; do same "$dir" "webgl-$(basename "$dir")"; done
 
 # WebGL pages that keep something from one frame to the next, which shows only between the places where workers meet
 # (scenes/jumps.html). Where there are WebGL projects to draw there is something to draw these with.
-for kind in ${1:+once on-change adds-up trails copies reads depths act act-again covers resizes discards particles}; do
+for kind in ${1:+once on-change adds-up trails copies reads depths act act-again covers resizes discards late particles}; do
   page jumps 240
   mv "$WORK/pages/jumps" "$WORK/pages/jumps-$kind"
   sed "s/\"KIND\"/\"$kind\"/" scenes/jumps.html > "$WORK/pages/jumps-$kind/scenes/s.html"
@@ -138,6 +138,7 @@ for kind in ${1:+once on-change adds-up trails copies reads depths act act-again
   # (a page that failed to draw would be the same everywhere)
   [ "$(sort -u "$WORK/jumps-$kind-1.md5" | wc -l)" -ge 5 ] || fail "jumps-$kind: the page does not move"
   for n in 3 4; do render "$WORK/pages/jumps-$kind" "jumps-$kind-$n" $n ref && compare "$WORK/pages/jumps-$kind" "jumps-$kind" "jumps-$kind-$n" "$n workers" && say "- jumps-$kind: $n workers: identical, $ms ms ($how)"; done
+  [ $kind != late ] || [[ "$how" == *", left "[1-9]* ]] || fail "jumps-late: no worker drew a part of another's piece ($how)"
 done
 
 # for the time, pages of which every frame is drawn: the canvas page made four times as long, and forty cards that

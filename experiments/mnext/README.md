@@ -69,14 +69,20 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   for any page: it is a process of its own, and the table of which piece of the video is next is in a file they all map.
 - **A worker goes through the frames before its own**: their scripts run in order, so what a page keeps from one frame to
   the next is as with one worker. Of a WebGL page only the drawing into the canvas itself is left out there, which is
-  most of the time such a page takes; what is drawn into framebuffers and buffers of its own is drawn. Where two pieces
+  most of the time such a page takes; what is drawn into framebuffers and buffers of its own is drawn. So that little is
+  gone through twice, each worker of a WebGL page draws a long run of frames and not every third or fourth piece
+  (`src/share.rs`): who begins later in the video gets fewer, and who is done takes the second part of another's run, as
+  long as it lies ahead, for a page cannot go back. The video is encoded in the same pieces as ever: frames that are drawn
+  by another worker than the one that began their piece go to that one in files. The process
+  that starts the workers is one of them, since it has the page open. Where two runs
   meet, the frame has to be the same from both workers, and so has every canvas that is shown later without having been
   cleared. Where they are not, or a script reads a canvas that lacks drawings, the video is made again with all of them.
 - **`--workers auto`** (with `--max-workers N`, no more than N): where the process forks, one worker per core. Where a
   worker opens the page itself (`src/auto.rs`) the video begins with one process, which measures what opening the page
   took, what a frame takes, what a frame takes that is only gone through, and how many cores it keeps busy. Others start
   when they would end the rest sooner by more than opening the page once took, where the rest is taken to need no more
-  than half the time drawn so far (an entrance is often a page's only heavy part). They take the pieces that are left or, on a page with CSS animations or a canvas, one share each, shorter the more frames there
+  than half the time drawn so far (an entrance is often a page's only heavy part), or twice that time for a page with
+  WebGL. They take the pieces that are left, or runs of a WebGL page, or, on a page with CSS animations or a canvas, one share each, shorter the more frames there
   are to go through before it. WebGL on a graphics card stays with one.
 - **A render that is stopped leaves nothing behind** (`src/stop.rs`), whichever of its processes is stopped and however,
   `kill -9` too: scenes, workers and FFmpeg end with the process that started them (Linux: `PR_SET_PDEATHSIG`; macOS: an

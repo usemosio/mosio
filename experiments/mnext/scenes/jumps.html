@@ -47,6 +47,8 @@ const kinds = {
   "resizes"() { let last = -1; return (f) => { if (f === 70) canvas.width = 300; const n = Math.floor(f / 47); if (n !== last) { last = n; clear(); draw(n * .3 - .8, 0, 0, .2, 1, .6, 0, 1); } }; },
   // drawn on only when something changed, and cleared in every frame while drawings are discarded, which does nothing
   "discards"() { let last = -1; return (f) => { const n = Math.floor(f / 47); if (n !== last) { last = n; clear(); draw(n * .3 - .8, 0, 0, .2, 1, .6, 0, 1); } gl.enable(gl.RASTERIZER_DISCARD); clear(); gl.disable(gl.RASTERIZER_DISCARD); }; },
+  // nothing is kept, but the last frames take long: whoever is done before helps there, with parts of one piece
+  "late"() { return (f) => { clear(); for (let i = f < 180 ? 1 : 150; i--;) draw(0, 0, 0, 1, f / 240, i / 150, .5, 1); draw(x(f), 0, 0, .2, 1, .6, 0, 1); }; },
   // points that a shader moves on from where they were
   "particles"() {
     const move = program("in vec2 p; out vec2 q; void main() { q = p + vec2(.004, .002) * (1. + float(gl_VertexID % 7)); q = mix(q, q - 2., step(1., q)); }", "out vec4 o; void main() { o = vec4(1); }", ["q"]);

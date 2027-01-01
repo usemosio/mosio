@@ -27,6 +27,7 @@ mod project;
 mod queries;
 mod report;
 mod scripts;
+mod share;
 mod sound;
 mod still;
 mod stop;
@@ -49,6 +50,7 @@ use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Instant;
+use share::Out;
 use workers::{HISTORY, Pieces, TIMED, Table, note_history, note_timed, remove, set_pieces, straight};
 
 /// The default speed, made lighter: a fifth less encoding time for files about a fifth larger and
@@ -281,18 +283,25 @@ fn main() {
         let (len, file) = p.split_once(':').unwrap();
         let (len, out) = (len.parse().unwrap(), out.clone().unwrap());
         let table = Table::open(frames, file.as_ref()).unwrap_or_else(|e| panic!("{file}: {e}"));
-        let all = set_pieces(Some(Pieces::of(table, kind().look || cfg!(target_os = "linux")))).unwrap();
-        stats = frames_range(scope, &mut || all.take(len, frames).map(|(i, lo, hi)| (lo, hi, Some(format!("{out}.seg{i}.mp4")))), &mut |_| None, w, h, fps, &enc_args);
+        let all = set_pieces(Some(Pieces::of(table))).unwrap();
+        stats = frames_range(scope, &mut |pace| all.next(&out, len, frames, pace), &mut |_| None, w, h, fps, &enc_args);
     } else if let (2.., false, Some(out)) = (max, straight(), out.as_deref()) {
         let auto = std::cell::RefCell::new(Auto::new(out, frames, piece(max), max, open_ms, Box::new(kind)));
-        let mut own = Some((0, frames, out.to_string()));
-        let mut next = || own.take().or_else(|| auto.borrow().next()).map(|(lo, hi, out)| (lo, hi, Some(out)));
+        let mut own = Some((0, frames, Out::File(out.to_string())));
+        let mut next = |pace| own.take().or_else(|| auto.borrow().next(pace));
         let own = frames_range(scope, &mut next, &mut |s| auto.borrow_mut().cut(s), w, h, fps, &enc_args);
         stats = auto.into_inner().end(own);
+    } else if let (2.., false, Kind { pieces: true, look: true }, Some(out)) = (workers, fork, kind(), out.as_deref()) {
+        // each worker opens the page itself, and this process has it open: it is one of them
+        let mut all = Auto::new(out, frames, piece(workers), workers, open_ms, Box::new(kind));
+        all.hand_out(0, workers, true, share::Guess::blind(open_ms, piece(workers)));
+        let all = std::cell::RefCell::new(all);
+        let own = frames_range(scope, &mut |pace| all.borrow().next(pace), &mut |s| all.borrow_mut().cut(s), w, h, fps, &enc_args);
+        stats = all.into_inner().end(own);
     } else if workers == 1 {
         let (lo, hi) = opt("--range").map(|r| { let (a, b) = r.split_once(':').unwrap(); (a.parse().unwrap(), b.parse().unwrap()) }).unwrap_or((0, frames));
-        let mut one = Some((lo, hi, out.clone()));
-        stats = frames_range(scope, &mut || one.take(), &mut |_| None, w, h, fps, &enc_args);
+        let mut one = Some((lo, hi, out.clone().map_or(Out::Nowhere, Out::File)));
+        stats = frames_range(scope, &mut |_| one.take(), &mut |_| None, w, h, fps, &enc_args);
     } else {
         // One opened page, one copy of the process per core. V8 marks its memory MADV_DONTFORK, so a child would not
         // have the heap: turn that off for every mapping first.
@@ -316,7 +325,7 @@ fn main() {
             (0..workers).map(|k| (frames * k / workers, frames * (k + 1) / workers)).collect()
         };
         let table = format!("{out}.pieces");
-        let shared = (!fork && pieces).then(|| Table::create(frames, table.as_ref()).unwrap_or_else(|e| panic!("{table}: {e}")));
+        let shared = (!fork && pieces).then(|| Table::create(frames, table.as_ref()).unwrap_or_else(|e| panic!("{table}: {e}")).begin(len, 0, None));
         #[cfg(unix)]
         let all = fork.then(|| set_pieces(Some(Pieces::forked(frames))).unwrap());
         #[cfg(target_os = "linux")]
@@ -333,8 +342,8 @@ fn main() {
             if pid == 0 {
                 #[cfg(target_os = "linux")]
                 if !stop::tie(this, libc::SIGKILL) { unsafe { libc::_exit(1) } }
-                let mut own = Some((k, lo, hi));
-                let mut next = || (if pieces { all.as_ref().unwrap().take(len, frames) } else { own.take() }).map(|(i, lo, hi)| (lo, hi, Some(seg(i))));
+                let mut own = Some((lo, hi, Out::File(seg(k))));
+                let mut next = |pace| if pieces { all.as_ref().unwrap().next(&out, len, frames, pace) } else { own.take() };
                 let mut r = frames_range(scope, &mut next, &mut |_| None, w, h, fps, &enc_args);
                 gl::report(&mut r, crate::st().driver.as_ref().map(gl::Driver::drew));
                 std::fs::write(format!("{}.json", seg(k)), r.to_string()).unwrap();

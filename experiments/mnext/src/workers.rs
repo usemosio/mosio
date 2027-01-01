@@ -1,4 +1,5 @@
 //! What decides how a video is shared out among workers, and what the workers share while they draw it.
+use crate::share::{self, Guess, Out, Pace, Runs};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 
@@ -10,9 +11,9 @@ pub(crate) static HISTORY: std::sync::atomic::AtomicBool = std::sync::atomic::At
 pub(crate) fn note_history(text: &str) { if text.contains("will-change") || text.contains("willChange") { HISTORY.store(true, std::sync::atomic::Ordering::Relaxed); } }
 pub(crate) fn note_timed(text: &[u8]) { let t = String::from_utf8_lossy(text); note_history(&t); if t.contains("@keyframes") || t.contains("transition") || t.contains("animation") { TIMED.store(true, std::sync::atomic::Ordering::Relaxed); } }
 
-/// What the workers that take pieces of a video share: the number of the next piece and, for a page whose pieces are
-/// checked where they meet (`look`), what the first frame of each piece looked like to the worker that jumped to it and
-/// to the one that came to it from the frame before (`Seam`).
+/// What the workers that take pieces of a video share: the number of the next piece or, for a page whose workers are
+/// compared where they meet (`look`), who draws which frames (src/share.rs) and what the first frame of each run looked
+/// like to the worker that jumped to it and to the one that came to it from the frame before (`Seam`).
 pub(crate) struct Pieces { words: Words, pub(crate) look: bool }
 enum Words { #[cfg(unix)] Forked(&'static [AtomicU64]), File(Table) }
 static PIECES: std::sync::RwLock<Option<std::sync::Arc<Pieces>>> = std::sync::RwLock::new(None);
@@ -32,19 +33,25 @@ impl Pieces {
         }) }
     }
     /// In a file that every worker maps.
-    pub(crate) fn of(table: Table, look: bool) -> Pieces { Pieces { words: Words::File(table), look } }
+    pub(crate) fn of(table: Table) -> Pieces { Pieces { look: table.words()[LOOK].load(SeqCst) != 0, words: Words::File(table) } }
     fn words(&self) -> &[AtomicU64] { match &self.words { #[cfg(unix)] Words::Forked(w) => w, Words::File(t) => t.words() } }
     /// Whether it is known by now that a worker drew something wrong.
-    pub(crate) fn bad(&self) -> bool { self.words()[1].load(SeqCst) != 0 }
+    pub(crate) fn bad(&self) -> bool { self.words()[BAD].load(SeqCst) != 0 }
     /// The same when all workers are done, and nothing is left to be found.
     pub(crate) fn wrong(&self) -> bool { wrong(self.words()) }
     /// A worker needed something of a frame it only went through: no other can be right about it either.
-    pub(crate) fn spoil(&self) { self.words()[1].store(1, SeqCst); }
-    pub(crate) fn take(&self, len: u32, frames: u32) -> Option<(u32, u32, u32)> {
-        let i = self.words()[0].fetch_add(1, SeqCst) as u32;
+    pub(crate) fn spoil(&self) { self.words()[BAD].store(1, SeqCst); }
+    fn take(&self, len: u32, frames: u32) -> Option<(u32, u32, u32)> {
+        let i = self.words()[NEXT].fetch_add(1, SeqCst) as u32;
         (i < frames.div_ceil(len)).then(|| (i, i * len, ((i + 1) * len).min(frames)))
     }
-    /// Frame `f`, the first of a piece, as drawn after a jump or after the frame before it: the hash of its picture and
+    /// What a worker draws next, for the video `out`.
+    pub(crate) fn next(&self, out: &str, len: u32, frames: u32, pace: Pace) -> Option<(u32, u32, Out)> {
+        if self.look { return self.runs().next(pace).map(|lo| (lo, frames, Out::Pieces(out.into()))); }
+        self.take(len, frames).map(|(i, lo, hi)| (lo, hi, Out::File(format!("{out}.seg{i}.mp4"))))
+    }
+    pub(crate) fn runs(&self) -> Runs<'_> { runs(self.words()) }
+    /// Frame `f`, the first of a run, as drawn after a jump or after the frame before it: the hash of its picture and
     /// of each WebGL canvas, and a bit for each canvas that drawings are missing from, which it can only be since `from`,
     /// the frame this worker jumped to last.
     pub(crate) fn seam(&self, f: u32, jumped: bool, look: u64, canvases: &[u64], lacking: u64, from: u32) {
@@ -69,6 +76,22 @@ impl Pieces {
     pub(crate) fn needed(&self, f: u32, canvases: u64) { Seam::of(self.words(), f).0[Seam::NEEDED].fetch_or(canvases, SeqCst); }
 }
 
+/// The words the table begins with: the next piece;
+const NEXT: usize = 0;
+/// whether it is known that something was drawn wrong;
+const BAD: usize = 1;
+/// whether the workers draw runs, and not one piece after the other;
+const LOOK: usize = 2;
+/// and the frames of a piece and of the video.
+const LEN: usize = 3;
+const FRAMES: usize = 4;
+const HEAD: usize = 5;
+/// After those come the words of `Seam` for every frame, and then those of `Runs`.
+fn runs(words: &[AtomicU64]) -> Runs<'_> {
+    let frames = (words.len() - HEAD) / (Seam::WORDS + share::WORDS);
+    Runs { words: &words[HEAD + frames * Seam::WORDS..], frames: words[FRAMES].load(SeqCst) as u32, len: words[LEN].load(SeqCst) as u32 }
+}
+
 /// How many WebGL canvases are told apart where two workers meet.
 const CANVASES: usize = 12;
 /// The bit of the `k`th canvas.
@@ -85,7 +108,7 @@ impl<'a> Seam<'a> {
     const FROM: usize = 5;
     const LOOKS: usize = 6;
     const WORDS: usize = Seam::LOOKS + 2 * CANVASES;
-    fn of(words: &'a [AtomicU64], f: u32) -> Seam<'a> { Seam(&words[2 + f as usize * Seam::WORDS..][..Seam::WORDS]) }
+    fn of(words: &'a [AtomicU64], f: u32) -> Seam<'a> { Seam(&words[HEAD + f as usize * Seam::WORDS..][..Seam::WORDS]) }
     fn get(&self, i: usize) -> u64 { self.0[i].load(SeqCst) }
 }
 /// Whether canvas `k` was right for the worker that jumped to frame `f`: the same as for the worker that came there from
@@ -98,14 +121,14 @@ fn right(words: &[AtomicU64], f: u32, k: usize) -> bool {
 }
 /// Whether the workers, all done, drew something wrong.
 fn wrong(words: &[AtomicU64]) -> bool {
-    let frames = ((words.len() - 2) / Seam::WORDS) as u32;
+    let frames = ((words.len() - HEAD) / (Seam::WORDS + share::WORDS)) as u32;
     let differs = |f: u32, k: usize| {
         let (s, bit) = (Seam::of(words, f), canvas_bit(k));
         // a canvas that both have whole has to be the same, seen or not
         let whole = s.get(Seam::WHOLE) & !s.get(Seam::LACKING) & bit != 0 && s.get(0) != 0 && s.get(Seam::LOOKS + 2 * k) != s.get(Seam::LOOKS + 2 * k + 1);
         whole || s.get(Seam::NEEDED) & bit != 0 && !right(words, f, k)
     };
-    words[1].load(SeqCst) != 0 || (0..frames).any(|f| (0..CANVASES).any(|k| differs(f, k)))
+    words[BAD].load(SeqCst) != 0 || (0..frames).any(|f| (0..CANVASES).any(|k| differs(f, k)))
 }
 /// The hash of a picture's pixels.
 pub(crate) fn hash(pixels: &[u8]) -> u64 {
@@ -119,7 +142,7 @@ pub(crate) fn hash(pixels: &[u8]) -> u64 {
     h
 }
 /// How many words the table of a video has: see `Pieces`.
-fn words(frames: u32) -> usize { 2 + Seam::WORDS * frames as usize }
+fn words(frames: u32) -> usize { HEAD + (Seam::WORDS + share::WORDS) * frames as usize }
 
 /// The table of the pieces in a file, for workers that are not copies of this process: each maps the file.
 pub(crate) struct Table { map: memmap2::MmapRaw, len: usize }
@@ -143,8 +166,15 @@ impl Table {
     }
     /// Whether the workers, all done, drew something wrong.
     pub(crate) fn wrong(&self) -> bool { wrong(self.words()) }
-    /// The first piece to hand out.
-    pub(crate) fn from(self, piece: u32) -> Table { self.words()[0].store(piece as u64, SeqCst); self }
+    /// For pieces of `len` frames from piece `first` on. `look`: for that many workers, which are compared where they
+    /// meet.
+    pub(crate) fn begin(self, len: u32, first: u32, look: Option<(u32, Guess)>) -> Table {
+        let w = self.words();
+        let frames = (w.len() - HEAD) / (Seam::WORDS + share::WORDS);
+        for (i, v) in [(NEXT, first), (LOOK, look.is_some() as u32), (LEN, len), (FRAMES, frames as u32)] { w[i].store(v as u64, SeqCst); }
+        if let Some((n, guess)) = look { runs(w).lay(first * len, n, guess); }
+        self
+    }
 }
 
 /// Takes a file of a worker away. On Windows a file stays while another process has it open, and an encoder whose
