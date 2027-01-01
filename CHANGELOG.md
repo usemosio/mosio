@@ -4,6 +4,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.2.3] - 2027-01-01
+
 ### Added
 
 - **A render with mnext uses the cache.** After an edit only the scenes it concerns and their transitions are rendered
