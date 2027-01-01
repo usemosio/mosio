@@ -131,13 +131,16 @@ pub(crate) fn glcall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArgu
         eprintln!("gl {op} {}", a.iter().map(|x| match x { gl::Arg::Num(n) => n.to_string(), gl::Arg::Str(s) => format!("{:?}", &s[..s.len().min(40)]), gl::Arg::Bytes(_, l) => format!("<{l} bytes>"), gl::Arg::Null => "null".into() }).collect::<Vec<_>>().join(" "));
     }
     let num = |i: usize| match a.get(i) { Some(gl::Arg::Num(n)) => *n, _ => 0.0 };
-    let State { gl_dir, driver, gls, gl_nodes, canvases, unsup, canvas_ms, gr, skia_with_webgl, media, .. } = st();
+    let State { gl_dir, driver, gls, gl_nodes, canvases, unsup, canvas_ms, webgl_ms, gr, skia_with_webgl, media, .. } = st();
     let ret = match op.as_str() {
         "unsup" => { if let Some(gl::Arg::Str(s)) = a.first() { unsup.push(s.clone()); } gl::Ret::None }
         "new" => {
             if driver.is_none() { match gl::Driver::load(gl_dir) { Ok(d) => *driver = Some(d), Err(e) => { rv.set(v8::String::new(scope, &e).unwrap().into()); return; } } }
             // the page draws on the card: Skia joins it there, the device being open already
-            if *skia_with_webgl && gr.is_none() && driver.as_ref().unwrap().gpu { *gr = driver.as_mut().unwrap().skia().ok(); }
+            if *skia_with_webgl && gr.is_none() && driver.as_ref().unwrap().gpu {
+                // (one worker whose page the processor draws, among others on the card, would show)
+                *gr = driver.as_mut().unwrap().skia().map_err(|e| if gl::several() { unsup.push(format!("webgl: {e}")) }).ok();
+            }
             match gl::Gl::new(driver.as_mut().unwrap(), cid, num(0) as u32, num(2) as i32, num(3) as i32, num(4) != 0.0, num(5) != 0.0, num(6) != 0.0, num(7) != 0.0, num(8) != 0.0) {
                 Ok(g) => { gls.insert(cid, g); if num(1) >= 0.0 { gl_nodes.insert(cid, num(1) as u64); } gl::Ret::Str(String::new()) }
                 Err(e) => gl::Ret::Str(e),
@@ -158,7 +161,8 @@ pub(crate) fn glcall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArgu
             _ => gl::Ret::None,
         },
     };
-    *canvas_ms += t.elapsed().as_secs_f64() * 1e3;
+    let ms = t.elapsed().as_secs_f64() * 1e3;
+    *canvas_ms += ms; webgl_ms.0 += ms;
     match ret {
         gl::Ret::None => {}
         gl::Ret::Num(n) => rv.set(v8::Number::new(scope, n).into()),

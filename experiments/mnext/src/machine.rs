@@ -19,6 +19,11 @@ pub(crate) fn cpu_ms() -> f64 {
     t[2..].iter().map(|t| ((t.dwHighDateTime as u64) << 32 | t.dwLowDateTime as u64) as f64 / 1e4).sum()
 }
 
+/// The threads this process has now; 0 where the system does not say (only Linux does here).
+pub(crate) fn threads() -> usize {
+    if cfg!(target_os = "linux") { std::fs::read_dir("/proc/self/task").map_or(0, |d| d.count()) } else { 0 }
+}
+
 /// The cores of the processor, not its hardware threads: two threads that draw on one core are each about as slow as
 /// if they took turns. All the threads there are when the system does not say.
 pub(crate) fn cores() -> usize {

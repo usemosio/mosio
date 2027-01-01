@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use std::io::Write;
 use std::path::Path;
 use crate::stop::{self, command};
-use std::process::Stdio;
+use std::process::{Command, Stdio};
 use std::time::Instant;
 
 /// Mosio's blend of frame `k` of `n` between the end of one scene and the start of the next (export/stitch.rs).
@@ -52,9 +52,16 @@ pub fn run(args: &[String]) -> ! {
     let opt = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned());
     let flag = |k: &str| args.iter().any(|a| a == k);
     let Some(dir) = args.first().filter(|a| !a.starts_with("--")).cloned() else {
-        eprintln!("usage: mnext project <dir> --out f.mp4 [--lib dir] [--workers N|auto [--max-workers N]] [--output name] [--check] [--allow ...] [--draft] [--fallback cmd args...]");
+        eprintln!("usage: mnext project <dir> --out f.mp4 [--lib dir] [--workers N|auto [--max-workers N]] [--output name] [--gl-device auto|cpu|gpu] [--check] [--allow ...] [--draft] [--fallback cmd args...]");
         std::process::exit(2)
     };
+    // (the checks say nothing of a mistake in it)
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        // SAFETY: no other thread is there yet
+        if let Some(d) = opt("--gl-device") { unsafe { std::env::set_var("MNEXT_GL_DEVICE", d) }; }
+        if let Err(e) = crate::gl::card::mode() { eprintln!("mnext: {e}"); std::process::exit(2); }
+    }
     let out = opt("--out");
     let check_only = flag("--check");
     if out.is_none() && !check_only { eprintln!("mnext project: --out is missing"); std::process::exit(2); }
@@ -127,28 +134,40 @@ pub fn run(args: &[String]) -> ! {
         c.arg(format!("{dir}/{}", s.src)).args(["--project", &dir, "--size", &format!("{w}x{h}"), "--fps", &fps.to_string(), "--frames", &s.frames.to_string()]);
         if !lib.is_empty() { c.args(["--lib", &lib]); }
         for f in &fonts { c.args(["--font", f]); }
-        for k in ["--allow", "--gl"] { if let Some(v) = opt(k) { c.args([k, &v]); } }
+        for k in ["--allow", "--gl", "--gl-device"] { if let Some(v) = opt(k) { c.args([k, &v]); } }
         if let Some(v) = opt("--reads") { c.args(["--reads", &v, "--scene-id", &s.id]); }
         // as Mosio gives a page: a seed made of the project's and the scene's name, and no WebGPU (a project that asks for it is not rendered here)
         let seed = blake3::hash(format!("{}/{}", p["seed"].as_u64().unwrap_or(0), s.id).as_bytes());
         c.args(["--seed", &u32::from_le_bytes(seed.as_bytes()[..4].try_into().unwrap()).to_string(), "--no-webgpu"]);
         c
     };
-    // every scene is checked before any is rendered
+    // Every scene is checked before any is rendered. The checks draw on the processor on every machine; meanwhile the
+    // first of them that meets WebGL finds out whether the graphics card can be used (src/gl/card.rs, Linux).
     let t_check = Instant::now();
-    let checks: Vec<_> = scenes.iter().map(|s| scene_cmd(s).arg("--check").stderr(Stdio::null()).stdout(Stdio::piped()).spawn()).collect();
+    let once = std::env::temp_dir().join(format!("mnext-gl-{}", std::process::id()));
+    let _ = std::fs::remove_file(&once);
+    let mut probe = Value::Null;
+    let checks: Vec<_> = scenes.iter().map(|s| scene_cmd(s).arg("--check").env("MNEXT_GL_ONCE", &once).env("MNEXT_GL_OWNER", std::process::id().to_string()).stderr(Stdio::null()).stdout(Stdio::piped()).spawn()).collect();
     for (s, c) in scenes.iter().zip(checks) {
         let o = c.and_then(|c| c.wait_with_output());
         let j = o.as_ref().ok().and_then(|o| last_json(&o.stdout));
         match j {
-            Some(j) => for u in j["unsupported"].as_array().into_iter().flatten() { why.push(format!("scene {}: {}", s.id, u.as_str().unwrap_or("?"))); },
+            Some(mut j) => {
+                for u in j["unsupported"].as_array().into_iter().flatten() { why.push(format!("scene {}: {}", s.id, u.as_str().unwrap_or("?"))); }
+                if !j["webgl_probe"].is_null() { probe = j["webgl_probe"].take(); }
+            }
             None => why.push(format!("scene {}: the check did not finish", s.id)),
         }
     }
+    let _ = std::fs::remove_file(&once);
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let shown = { crate::gl::card::say(&probe); crate::gl::card::shown(probe.clone()) };
+    #[cfg(any(target_os = "macos", windows))]
+    let shown = probe.clone();
     let check_ms = t_check.elapsed().as_secs_f64() * 1e3;
     if !why.is_empty() { give_up(&why); }
     if check_only {
-        println!("{}", json!({ "engine": "mnext", "rendered": false, "unsupported": [], "scenes": scenes.len(), "check_ms": check_ms }));
+        println!("{}", json!({ "engine": "mnext", "rendered": false, "unsupported": [], "scenes": scenes.len(), "check_ms": check_ms, "webgl_probe": shown }));
         std::process::exit(0)
     }
     let out = out.unwrap();
@@ -162,18 +181,35 @@ pub fn run(args: &[String]) -> ! {
         if why.is_empty() { why.push(format!("scene {}: mnext stopped with {}", s.id, o.status)); }
         give_up(&why)
     };
-    let mut stats = json!({ "engine": "mnext", "scenes": scenes.len(), "frames": total, "check_ms": check_ms });
+    // A scene, on the graphics card when that was found good. A driver can still fall over in the middle of a video:
+    // then the scene is drawn again, on the processor.
+    let render = |s: &Scene, with: &dyn Fn(&mut Command)| {
+        let on = |found: Option<&str>| {
+            let mut c = scene_cmd(s);
+            with(&mut c);
+            if let Some(f) = found { c.env("MNEXT_GL_FOUND", f); }
+            #[cfg(not(any(target_os = "macos", windows)))]
+            if found == Some("gpu") { crate::gl::card::use_found(&mut c, &probe); }
+            c.stderr(Stdio::inherit()).output().unwrap()
+        };
+        let card = probe["card"].as_bool();
+        let o = on(card.map(|c| if c { "gpu" } else { "cpu" }));
+        if o.status.success() || card != Some(true) { return o; }
+        eprintln!("mnext: scene {} did not finish on the graphics card ({}); drawing it on the processor", s.id, o.status);
+        on(Some("cpu"))
+    };
+    let mut stats = json!({ "engine": "mnext", "scenes": scenes.len(), "frames": total, "check_ms": check_ms, "webgl_probe": shown });
     let ffmpeg = std::env::var("FFMPEG").unwrap_or("ffmpeg".into());
     // everything is made in a folder of its own, and the video goes from there to `out` when it is whole (src/stop.rs)
     let (parts, video) = stop::begin(&out).unwrap_or_else(|e| give_up(&[format!("output: {e}")]));
     if scenes.len() == 1 {
         // one scene is the video: rendered straight into the file
         let s = &scenes[0];
-        let mut c = scene_cmd(s);
-        c.args(["--out", &video, "--workers", &workers, "--crf", &crf, "--preset", &speed]);
-        if let Some(n) = &most { c.args(["--max-workers", n]); }
-        if flag("--draft") { c.arg("--draft"); }
-        let o = c.stderr(Stdio::inherit()).output().unwrap();
+        let o = render(s, &|c| {
+            c.args(["--out", &video, "--workers", &workers, "--crf", &crf, "--preset", &speed]);
+            if let Some(n) = &most { c.args(["--max-workers", n]); }
+            if flag("--draft") { c.arg("--draft"); }
+        });
         if !o.status.success() { scene_failed(s, &o); }
         stats["scene_stats"] = json!([last_json(&o.stdout)]);
     } else {
@@ -189,12 +225,12 @@ pub fn run(args: &[String]) -> ! {
             let _ = std::fs::create_dir_all(&edge_dir);
             // every worker needs a frame of its own to encode
             let n = asked.min(s.frames / (s.head.0.max(s.tail.0) + 1)).max(1);
-            let mut c = scene_cmd(s);
-            c.args(["--out", &format!("{parts}/{i}.mp4"), "--crf", &crf, "--preset", &speed]);
-            if most.is_some() { c.args(["--workers", "auto", "--max-workers", &n.to_string()]); } else { c.args(["--workers", &n.to_string()]); }
-            c.env("MNEXT_EDGES", format!("{}:{}:{edge_dir}", s.head.0, s.frames - s.tail.0));
-            if flag("--draft") { c.arg("--draft"); }
-            let o = c.stderr(Stdio::inherit()).output().unwrap();
+            let o = render(s, &|c| {
+                c.args(["--out", &format!("{parts}/{i}.mp4"), "--crf", &crf, "--preset", &speed]);
+                if most.is_some() { c.args(["--workers", "auto", "--max-workers", &n.to_string()]); } else { c.args(["--workers", &n.to_string()]); }
+                c.env("MNEXT_EDGES", format!("{}:{}:{edge_dir}", s.head.0, s.frames - s.tail.0));
+                if flag("--draft") { c.arg("--draft"); }
+            });
             if !o.status.success() { scene_failed(s, &o); }
             scene_stats.push(last_json(&o.stdout));
         }

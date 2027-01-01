@@ -36,6 +36,8 @@ const ENV_KEYS: &[&str] = &[
     "MOSIO_",
     "MNEXT_GL",
     "MNEXT_GL_",
+    "VK_",
+    "LD_LIBRARY_PATH",
     "PATH",
     "HOME",
     "USERPROFILE",

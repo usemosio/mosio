@@ -164,11 +164,11 @@ fn the_warning_never_says_the_video_is_fine_before_chromium_rendered_it() {
 /// A stand-in for mnext that runs `body` with `$out` set to the `--out` file.
 #[cfg(unix)]
 fn render_with(dir: &Path, body: &str) -> std::result::Result<Value, Miss> {
-    render_by(dir, body, Some(1))
+    render_by(dir, body, Some(1), None)
 }
 
 #[cfg(unix)]
-fn render_by(dir: &Path, body: &str, workers: Option<usize>) -> std::result::Result<Value, Miss> {
+fn render_by(dir: &Path, body: &str, workers: Option<usize>, gl: Option<Gl>) -> std::result::Result<Value, Miss> {
     use std::os::unix::fs::PermissionsExt;
     let bin = dir.join("mnext");
     std::fs::write(&bin, format!("#!/bin/sh\nout=$4\n{body}\n")).unwrap();
@@ -179,7 +179,7 @@ fn render_by(dir: &Path, body: &str, workers: Option<usize>) -> std::result::Res
     let preset = encode::OutputPreset::from_project(&p.output, "default", 30).unwrap();
     let out = dir.join("out/v.mp4");
     let lock = dir.join("toolchain.lock.json");
-    render(&Job { bin: &bin, lock: Some(&lock), p: &p, dir, out: &out, preset: &preset, workers, base: None }).unwrap()
+    render(&Job { bin: &bin, lock: Some(&lock), p: &p, dir, out: &out, preset: &preset, workers, gl, base: None }).unwrap()
 }
 
 #[cfg(unix)]
@@ -213,7 +213,7 @@ fn mnext_is_told_the_workers_asked_for_and_otherwise_decides_itself() {
     let d = tempfile::tempdir().unwrap();
     let body = r#"echo "$*" > "$(dirname "$0")/args"; echo video > "$out"; echo '{"rendered": true, "frames": 3, "unsupported": [], "scene_stats": [{"workers": 2}, {}]}'"#;
     let asked = |n| {
-        let v = render_by(d.path(), body, n).unwrap();
+        let v = render_by(d.path(), body, n, None).unwrap();
         (std::fs::read_to_string(d.path().join("args")).unwrap(), v["workers"].as_u64())
     };
     let (args, workers) = asked(Some(3));
@@ -288,6 +288,17 @@ fn only_mnext_gets_its_own_settings() {
     for k in GL_VARS {
         let given = cmd.get_envs().find(|(n, _)| *n == k).and_then(|(_, v)| v.map(ToOwned::to_owned));
         assert_eq!(given, std::env::var_os(k), "{k}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn mnext_is_told_what_to_draw_webgl_with_when_that_was_asked_for() {
+    let d = tempfile::tempdir().unwrap();
+    let body = r#"echo "$MNEXT_GL_DEVICE" > "$(dirname "$0")/device"; echo video > "$out"; echo '{"rendered": true, "frames": 3, "unsupported": []}'"#;
+    for (gl, want) in [(Gl::Cpu, "cpu\n"), (Gl::Auto, "auto\n")] {
+        render_by(d.path(), body, Some(1), Some(gl)).unwrap();
+        assert_eq!(std::fs::read_to_string(d.path().join("device")).unwrap(), want);
     }
 }
 

@@ -1,17 +1,37 @@
-//! `mnext gl-info [--gl <dir>] [--gl-adapter <text>]`: what WebGL would be drawn with here, without a page. One line of JSON, exit code 0:
+//! `mnext gl-info [--gl <dir>] [--gl-device auto|cpu|gpu] [--gl-adapter <text>]`: what WebGL would be drawn with here, without a page. One line of JSON, exit code 0:
 //! `{"webgl": <as in a report>, "renderer": <ANGLE's name for it>, "adapters": [{"name", "chosen", "software"}]}`, or
-//! `{"webgl": "none", "error": <why>}`. `mosio doctor` reads it.
+//! `{"webgl": "none", "error": <why>}`. On Linux `probe` is what was found out about the graphics card (card.rs), and
+//! with a card that is the answer. `mosio doctor` reads it.
 use super::{Driver, Gl, adapter};
 use serde_json::{Value, json};
 use std::path::Path;
 
+#[cfg(any(target_os = "macos", windows))]
+pub fn info(dir: &Path) -> Value { opened(dir) }
+#[cfg(not(any(target_os = "macos", windows)))]
 pub fn info(dir: &Path) -> Value {
+    use super::card;
+    if let Err(e) = card::mode() { return failed(&e); }
+    let Some(found) = card::ask(dir) else { return opened(dir) };
+    let mut v = if found["card"] == true { said("gpu", found["what"].as_str().unwrap_or_default(), &[], None) } else { opened(dir) };
+    if v["error"].is_null() { v["probe"] = card::shown(found); }
+    v
+}
+fn opened(dir: &Path) -> Value {
     // (WebGL 1 where a card has no WebGL 2)
     let made = Driver::load(dir).and_then(|mut d| {
         Gl::new(&mut d, 1, 2, 16, 16, true, true, false, false, true).or_else(|_| Gl::new(&mut d, 1, 1, 16, 16, true, true, false, false, true))?;
         Ok(d)
     });
-    match made { Ok(d) => { let (what, name) = d.drew(); said(what, name, &adapter::list(), d.card.as_ref()) } Err(e) => failed(&e) }
+    match made {
+        Ok(d) => {
+            let (what, name) = d.drew();
+            let mut v = said(what, name, &adapter::list(), d.card.as_ref());
+            if cfg!(target_os = "linux") { v["threads"] = crate::machine::threads().into(); }
+            v
+        }
+        Err(e) => failed(&e),
+    }
 }
 fn said(what: &str, renderer: &str, all: &[adapter::Adapter], asked: Option<&adapter::Adapter>) -> Value {
     // (of two cards of one kind, ANGLE's name does not tell which)

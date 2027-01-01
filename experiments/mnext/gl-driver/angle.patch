@@ -1,0 +1,71 @@
+diff --git a/src/common/WorkerThread.cpp b/src/common/WorkerThread.cpp
+index 1ff4766..524d9c9 100644
+--- a/src/common/WorkerThread.cpp
++++ b/src/common/WorkerThread.cpp
+@@ -299,11 +299,22 @@ bool DelegateWorkerPool::isAsync()
+ }
+ #endif
+ 
++bool UsesThreads()
++{
++    static const bool usesThreads = atoi(GetEnvironmentVar("MNEXT_GL_THREADS").c_str()) > 0;
++    return usesThreads;
++}
++
+ // static
+ std::shared_ptr<WorkerThreadPool> WorkerThreadPool::Create(ThreadPoolType type,
+                                                            size_t numThreads,
+                                                            PlatformMethods *platform)
+ {
++    if (!UsesThreads())
++    {
++        return std::make_shared<SingleThreadedWorkerPool>();
++    }
++
+     // A Synchronous pool must have a threadcount of 0
+     ASSERT(type != ThreadPoolType::Synchronous || numThreads == 0);
+ 
+diff --git a/src/common/WorkerThread.h b/src/common/WorkerThread.h
+index 609aeaf..5409d81 100644
+--- a/src/common/WorkerThread.h
++++ b/src/common/WorkerThread.h
+@@ -108,6 +108,9 @@ enum class ThreadPoolType
+     Synchronous  = 1,
+ };
+ 
++// Whether threads may be started: not in this build, unless the environment variable MNEXT_GL_THREADS is over 0.
++bool UsesThreads();
++
+ // Request WorkerThreads from the WorkerThreadPool. Each pool can keep worker threads around so
+ // we avoid the costly spin up and spin down time.
+ class WorkerThreadPool : angle::NonCopyable
+diff --git a/src/libANGLE/renderer/vulkan/CommandQueue.cpp b/src/libANGLE/renderer/vulkan/CommandQueue.cpp
+index 6175f00..55a44cd 100644
+--- a/src/libANGLE/renderer/vulkan/CommandQueue.cpp
++++ b/src/libANGLE/renderer/vulkan/CommandQueue.cpp
+@@ -433,7 +433,11 @@ angle::Result CleanUpThread::processTasksImpl(bool *exitThread)
+ 
+ angle::Result CleanUpThread::init()
+ {
+-    mTaskThread = std::thread(&CleanUpThread::processTasks, this);
++    // Without asyncGarbageCleanup nothing is ever asked of the thread.
++    if (mRenderer->getFeatures().asyncGarbageCleanup.enabled)
++    {
++        mTaskThread = std::thread(&CleanUpThread::processTasks, this);
++    }
+ 
+     return angle::Result::Continue;
+ }
+diff --git a/src/libANGLE/renderer/vulkan/vk_renderer.cpp b/src/libANGLE/renderer/vulkan/vk_renderer.cpp
+index dca0f29..11774ab 100644
+--- a/src/libANGLE/renderer/vulkan/vk_renderer.cpp
++++ b/src/libANGLE/renderer/vulkan/vk_renderer.cpp
+@@ -6196,7 +6196,7 @@ void Renderer::initFeatures(const vk::ExtensionNameList &deviceExtensionNames,
+     ANGLE_FEATURE_CONDITION(&mFeatures, preferSkippingInvalidateForEmulatedFormats,
+                             isImmediateModeRenderer);
+ 
+-    ANGLE_FEATURE_CONDITION(&mFeatures, asyncGarbageCleanup, true);
++    ANGLE_FEATURE_CONDITION(&mFeatures, asyncGarbageCleanup, angle::UsesThreads());
+     // reset sometimes gets blocked by mutex lock inside vulkan driver and runs in small core while
+     // main thread gets blocked by command pool lock. FOr now dont call reset in garbage clean up
+     // thread on ARM proprietary driver.

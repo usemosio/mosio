@@ -22,6 +22,7 @@ Used by `frames`, `plan`, `render`, `preview`, `inspect`, `inspect3d`, and `medi
 |---|---|
 | `--encoder NAME` | `mosio render` on this machine: `libx264` (default, deterministic; `auto` with `--fast`), `auto` (the first hardware H.264 encoder that works here), `nvenc`, `vaapi`, `qsv` or `videotoolbox`. A missing one falls back to libx264 with `W_ENCODER_FALLBACK`; the result's `encoder` says which ran. Mosio's own FFmpeg has no hardware encoders: the encode runs in `$MOSIO_HW_FFMPEG`, else the system's `ffmpeg` (e.g. Ubuntu's, built with NVENC), while the frame conversion stays on Mosio's. VAAPI opens `$MOSIO_VAAPI_DEVICE` (default `/dev/dri/renderD128`). Hardware output differs per GPU and driver, so its segments are cached apart (the encoder is in the key); only H.264 yuv420p presets, not split renders, and never the cloud's default. Projects with video tracks (the hybrid path) encode their windows with it too. It frees the CPU for Chromium: useful on a laptop with a GPU. |
 | `--engine chromium\|mnext\|auto` | `mosio render` on this machine only; see [Render engines](#render-engines). `auto` (default: mnext when its program is installed and takes the video, else Chromium), `mnext` (the renderer without a browser; stops with its reasons when it does not take the video) or `chromium`. `$MOSIO_ENGINE` sets the default. mnext runs page scripts without the browser's sandbox: use it for your own compositions only. |
+| `--gl auto\|cpu` | `mosio render` on this machine, with mnext: what draws WebGL. `auto` (default): on Linux the graphics card where there is one that passes a test, else the processor. `cpu`: the processor, for the same frames on every machine (Linux). `$MNEXT_GL_DEVICE` sets the default. See [Render engines](#render-engines). |
 | `--fast` | `mosio render` on this machine: a faster encode that looks the same but is not bit-exact (see [Fast renders](#fast-renders)). The capture is unchanged; where swscale converts to YUV it skips the exact rounding (JPEG captures to the default `yuv420p` output convert the same with and without it), x264 runs `veryfast`, and the encode moves to a hardware encoder when one works here (`--encoder auto`, libx264 otherwise without a warning; an explicit `--encoder` wins). The result says `"fast": true`. Not for split renders (`E_SPLIT_ARGS`). |
 | `--preset NAME` | Output preset from `mosio.json` `output` (default `default`). `draft` is built in when the project defines none: half size, quick encode. |
 | `--draft` | `mosio render` only: the same as `--preset draft` (half size, quick encode) at the default quality, a quick preview while iterating; the result says `"draft": true`. It takes about 45 % of a full-size render at `high` (the page's paint does not shrink with the output size); a project with video tracks or captions is halved too (captions keep the line breaks of the full size), unless its width or height is not a multiple of 4, which drafts at full size; with `--cloud` the cloud renders the draft. Render the final once, at the end. |
@@ -88,6 +89,16 @@ and starts others only when that ends the render sooner; the result's `workers` 
 without the browser's sandbox: where a sandbox is required (`--sandbox`), Chromium renders. A project can not choose
 the engine.
 
+On Linux mnext draws WebGL on the graphics card by itself where there is one: a card with a Vulkan driver that draws a
+small test picture right, and not a driver that draws on the processor (llvmpipe, SwiftShader). Where an NVIDIA driver
+lacks the file that tells Vulkan of it (an ICD file; common in containers), mnext makes one for the time of the render. A page without WebGL
+never asks. Everywhere else, and when the driver fails, hangs for more than five seconds or stops in the middle of the
+video, it draws on the processor (SwiftShader). Cards do not all draw the same: `--gl cpu` (or `MNEXT_GL_DEVICE=cpu`)
+keeps to the processor, where the frames must be the same on every machine. Frames drawn on the card come from one
+worker. On macOS WebGL is always drawn through Metal. On Windows it is Direct3D 11 on the card, and `--gl cpu` is
+Windows' own rasterizer on the processor; which card, where there are two, is another setting (`MNEXT_GL_ADAPTER`).
+Chromium does not read these options: there the project's `renderer.webgl` decides.
+
 mnext refuses a page that uses something it would not draw as Chromium does. `auto` then renders with Chromium and says why: `W_ENGINE_FALLBACK` on stderr and in `warnings`, with every reason in
 `reasons`. `mnext` stops instead (`E_ENGINE_REFUSED`, or `E_ENGINE_FAILED` when it broke off). Without the program,
 `auto` is Chromium with no notice and `mnext` is `E_ENGINE_MISSING`. The result's `engine` says which one rendered.
@@ -103,7 +114,9 @@ What drew the WebGL is in the result of a video mnext rendered, under `execution
 - `webgl_renderer`: the renderer's own name, which names the card. A list when the scenes had different ones; absent
   when no scene used WebGL.
 
-An mnext that does not report them leaves them out.
+An mnext that does not report them leaves them out. On Linux `execution.stats.webgl_probe` is what the test of the card
+found and how long it took; `null` when nothing was tested. Without a card its `what` is a sentence that says why;
+`mosio doctor` prints it too (`mnext.webgl`).
 
 - **What it takes:** `-o FILE.mp4`, `--workers`, `--preset` (h264 yuv420p at full size; `crf` and `preset` of the output
   are used), `--no-cache`, `--no-canary` (it has no canary), `-m`, `--video`, `--base-tree`, `--base-rev`, `--share`.
@@ -733,7 +746,8 @@ mosio kit diff                        # your edits, by section
 | `MOSIO_BLENDER` | Use this Blender binary. |
 | `MOSIO_ENGINE` | The `--engine` of `mosio render` when none is given: `auto` (default), `mnext` or `chromium`. |
 | `MOSIO_MNEXT` | The mnext program for `--engine mnext` and `auto` (default: `mnext` next to `mosio`). `MNEXT_GL` is passed on to it: the folder of the ANGLE libraries that WebGL pages need. |
-| `MNEXT_GL_DEVICE`, `MNEXT_GL_ADAPTER` | Passed on to mnext only: what it draws WebGL on, and which graphics card (Windows; a part of its name). A card that is asked for and cannot be used stops the render with `E_GL_ADAPTER`: Chromium is not tried, because it would draw on another one. |
+| `MNEXT_GL_DEVICE` | The `--gl` of `mosio render` when none is given: `auto` (default) or `cpu`; also `gpu`, on Linux the machine's Vulkan driver without the test. |
+| `MNEXT_GL_ADAPTER` | Passed on to mnext only: which graphics card it draws WebGL on (Windows; a part of its name). A card that is asked for and cannot be used stops the render with `E_GL_ADAPTER`: Chromium is not tried, because it would draw on another one. |
 | `MNEXT_GL_INFO` | Set: `mosio render` prints what mnext writes to stderr, with the WebGL renderer among it, also when the render succeeds. |
 | `MOSIO_KIT` | The Mosio kit (checkout or `<prefix>/share/mosio`) that `mosio mcp` uses for primitives, recipes and the skill, and `mosio studio` for the built Studio. |
 | `MOSIO_NODE` | The `node` that `mosio mcp` runs for primitives (absolute path). `mosio studio` does not need Node. |

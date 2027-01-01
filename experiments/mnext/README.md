@@ -12,7 +12,10 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
 - **Canvas 2D** is the same Skia: the page's context (`src/canvas2d.js`) writes its calls into a buffer that
   `src/canvas2d.rs` plays when the frame ends.
 - **WebGL 1 and 2** go to ANGLE on SwiftShader, the software driver Chromium itself draws WebGL with
-  (`src/webgl.js`, `src/gl.rs`), in ANGLE's WebGL mode, so shaders are checked as a browser checks them.
+  (`src/webgl.js`, `src/gl.rs`), in ANGLE's WebGL mode, so shaders are checked as a browser checks them. The Linux
+  build is mnext's own (`gl-driver/`): it starts no threads, and LLVM compiles its shaders.
+- **On Linux WebGL goes to the graphics card** where there is one that works (`--gl-device auto`, the default;
+  `src/gl/card.rs`), see "With a graphics card" below.
 - **WebGPU** goes to wgpu (`src/webgpu.js`, `src/gpu.rs`): `navigator.gpu` keeps the page's objects and sends each
   call to wgpu, on SwiftShader's Vulkan or, with `--gpu`, the machine's.
 - **CSS animations and transitions** are Stylo's, on a clock that is the time of the frame. One that a frame starts
@@ -64,8 +67,9 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
 - **ES modules** (`<script type=module>`, relative imports, import maps) are loaded by V8.
 - **ICU's data** is in the binary (10 MB), so `Intl` formats and segments text as Chromium does.
 - **One opened page, one copy of the process per core** (`--workers N`): the page is opened and its scripts run once,
-  then the process forks and each copy seeks to its own range of frames. A page with WebGL or WebGPU cannot be forked
-  (the driver has threads of its own): there every worker opens the page itself. On macOS and Windows every worker does,
+  then the process forks and each copy seeks to its own range of frames. A page with WebGL or WebGPU is not
+  forked: there every worker opens the page itself. (The Linux driver leaves the process with one thread, which is what
+  a fork of such a page needs; it is not done yet. A process with more than one thread is never forked.) On macOS and Windows every worker does,
   for any page: it is a process of its own, and the table of which piece of the video is next is in a file they all map.
 - **A worker goes through the frames before its own**: their scripts run in order, so what a page keeps from one frame to
   the next is as with one worker. Of a WebGL page only the drawing into the canvas itself is left out there, which is
@@ -77,7 +81,7 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   took, what a frame takes, what a frame takes that is only gone through, and how many cores it keeps busy. Others start
   when they would end the rest sooner by more than opening the page once took, where the rest is taken to need no more
   than half the time drawn so far (an entrance is often a page's only heavy part). They take the pieces that are left or, on a page with CSS animations or a canvas, one share each, shorter the more frames there
-  are to go through before it. WebGL on a graphics card stays with one.
+  are to go through before it. WebGL on a graphics card stays with one (see `MNEXT_GL_CARD_WORKERS` below).
 - **A render that is stopped leaves nothing behind** (`src/stop.rs`), whichever of its processes is stopped and however,
   `kill -9` too: scenes, workers and FFmpeg end with the process that started them (Linux: `PR_SET_PDEATHSIG`; macOS: an
   mnext looks every 0.2 s whether its parent is there; Windows: a job, `src/job.rs`). All files are made in
@@ -128,7 +132,7 @@ target/release/mnext scenes/moderncss.html \
 WebGL needs ANGLE's libraries in one directory, named with `--gl <dir>` or `MNEXT_GL` (default: `gl/` beside the
 program): `libEGL.so`, `libGLESv2.so`, `libvk_swiftshader.so`, `vk_swiftshader_icd.json`. They must come from an ANGLE
 build: the files of those names in a Chrome or chrome-headless-shell download are stubs, because Chrome links ANGLE
-into its own binary. The workflow `.github/workflows/mnext-angle.yml` builds them (13 MB, about five minutes on a
+into its own binary. The workflow `.github/workflows/mnext-angle.yml` builds them (29 MB on Linux, about five minutes on a
 32-core runner) at the ANGLE revision of the Chromium Mosio pins and keeps them as the artifact
 `mnext-angle-linux-x64`; the WebGL results below are the same with that build. Without them a page that asks for WebGL gets `null` and the reason is in `unsupported`.
 
@@ -144,22 +148,29 @@ It prints one JSON line: time per phase, `rendered`, and `unsupported`. `webgl` 
 WebGL has no `webgl_renderer`. `mnext project` has both for each scene, in `scene_stats`. `MNEXT_GL_INFO=1` prints the
 name to stderr as well. `tests/gl.sh <lib>` checks this.
 
-`mnext gl-info [--gl <dir>] [--gl-adapter <text>]` says the same without a page: one line of JSON on stdout, exit code 0.
+`mnext gl-info [--gl <dir>] [--gl-device auto|cpu|gpu] [--gl-adapter <text>]` says the same without a page: one line of JSON on stdout, exit code 0.
 
 ```json
-{"adapters":[],"renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","webgl":"swiftshader"}
+{"adapters":[],"renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","threads":1,"webgl":"swiftshader"}
 ```
 
 `adapters` are the graphics cards Windows lists, each with its `name`, whether it is `software` (Windows' own
 rasterizer) and whether it is the one that draws (`chosen`); on Linux and macOS the list is empty. Where WebGL cannot
-be drawn the line is `{"error":"...","webgl":"none"}`.
+be drawn the line is `{"error":"...","webgl":"none"}`. On Linux `probe` says what was found out about the graphics card, and `threads` is the number of threads the process has
+with WebGL started.
+
+The Linux libraries are built with the patches in `gl-driver/`, whose README says what they change. Without more the driver
+draws on the thread that asks. Where one process draws the video or begins it (`--workers 1` and `auto`), mnext sets
+`MNEXT_GL_THREADS` to the number of hardware threads, and SwiftShader draws with as many; with `--workers 2` and more each
+worker has one. A value already in the environment is kept. The frames are the same. `threads` in the report of a render is the number
+the process had before its workers started. `tests/driver.py <gl dir>` checks the libraries alone.
 
 **Which graphics card, on Windows.** ANGLE draws on the first card Windows lists; on a laptop with two that is often the
 one in the processor. `--gl-adapter <text>`, or `MNEXT_GL_ADAPTER`, chooses another by a part of its name, in any case of
 letters: `--gl-adapter nvidia`, `--gl-adapter "rtx 3060"`; of several that fit, the first. When none fits, mnext lists
 the cards and ends with exit code 2, and a card that does not start is an error too: another one is never taken in its
-place. Two cards do not draw exactly the same frames. The option is refused on Linux and macOS. On Linux WebGL is drawn
-on the processor unless `--gpu` or `MNEXT_GL_DEVICE=gpu` is given; the card is then one of the Vulkan driver's
+place. Two cards do not draw exactly the same frames. The option is refused on Linux and macOS. On Linux
+`--gl-device` says whether a card is used at all (see "With a graphics card"); the card is one of the Vulkan driver's
 (`VK_ICD_FILENAMES` names another driver, `ANGLE_PREFERRED_DEVICE` a card by its whole Vulkan name).
 
 ### A page it cannot draw right is not rendered
@@ -345,7 +356,7 @@ Measured on a 4-core machine without a GPU, 1280x720, against a lossless Chromiu
 
 The three.js and PixiJS scenes are not in `scenes/` (they need the libraries). In the PixiJS scene the remaining
 difference is the text: Chromium drew it before the page's font had loaded and used a fallback, mnext has the font from
-the start. WebGL scenes gain little from more processes: SwiftShader already uses every core, and every worker opens
+the start. WebGL scenes gain little from more processes: one process already draws on every core, and every worker opens
 the page again.
 
 Images and video, same machine (worst-frame SSIM against a Chromium render made by one browser; wall time with
@@ -409,7 +420,58 @@ stays put: in `still` the time spent drawing falls from 7.1 s to 0.4 s in one pr
 frame is one canvas, it does nothing. Only what comes first in the drawing can be kept: a still element drawn above a
 moving one is drawn again every frame.
 
-With a graphics card (`--gpu`), on a rented NVIDIA RTX PRO 6000 with 8 cores, `--workers auto`, wall time:
+With a graphics card. `--gl-device auto|cpu|gpu` (or `MNEXT_GL_DEVICE`; `--gl` is the directory of ANGLE's libraries)
+says what draws WebGL on Linux. `cpu` is SwiftShader, whose frames are the same on every machine; `gpu` is `--gpu`, the
+machine's Vulkan driver whatever it is. `auto`, the default, uses the card only after a test, made when a page first asks
+for WebGL:
+
+- Without a device file of a card (`/dev/dri/renderD*`, `/dev/nvidiactl`, ...) there is no test, unless
+  `VK_ICD_FILENAMES` or `VK_DRIVER_FILES` names a driver. A page without WebGL does not get here.
+- The test is a process of its own (`mnext gl-probe <gl dir>`; `mnext gl-info` runs it and what follows): it opens the driver through
+  ANGLE as a page would, refuses one that draws on the processor (llvmpipe, lavapipe, SwiftShader), draws a triangle and
+  compares the pixels, and opens Skia's context. It is a process because a broken driver can take the one it is loaded in
+  down with it. One that crashes, fails or has not ended after 5 s means the processor.
+- An NVIDIA card (`/dev/nvidiactl`) that Vulkan does not find, with no driver named in the environment: containers often
+  have the driver without the file that tells Vulkan of it (`nvidia_icd.json`). `libEGL_nvidia.so.0` is then looked for
+  (`ldconfig -p`, `LD_LIBRARY_PATH`, `/usr/lib64-nvidia` and other usual places) and tested with an ICD file made for this
+  render (`src/gl/nvidia.rs`). All tests together have the same 5 s, and one more where `ldconfig` hangs. When it
+  draws, the processes of the render get the file through `VK_ICD_FILENAMES`. It is in a directory of its own in the
+  temporary one, closed to other users, and a small process (`mnext gl-keep`) takes it away when the render has ended,
+  also when it was killed.
+- For a project the checks before the render draw on the processor everywhere, and the test runs beside them, once for
+  all scenes. A scene that then fails on the card is drawn again on the processor.
+- The report says `webgl` (`gpu` or `swiftshader`), `webgl_renderer` and `webgl_probe`: `card`, `what` (its name, or a
+  sentence that says why there is none), `ms` and, without a card, `case`: `no-device`, `no-driver`, `no-icd`,
+  `no-library` (an ICD file names a driver that is not installed, as where only CUDA is), `software`, `failed` or `timeout`. `mnext gl-info` has the same in `probe`, and `MNEXT_GL_INFO=1` prints the sentence to stderr.
+  `tests/card.sh <lib>` goes through the cases on a machine without a card.
+
+Where the time went is in `time` of a page's report (`scene_stats` of a project), in milliseconds and summed over its
+processes: `open_ms` (opening the page), `frames_ms` (their time on frames) and its three parts: `webgl_ms` (the page's
+WebGL calls and reading the picture; the reading, `webgl_read_ms`, waits until it is drawn, so on a card nearly all is
+there), `encode_ms` (converting frames and waiting for FFmpeg, which encodes beside them) and `page_ms` (all else:
+scripts, layout, Skia). `webgl_share` is WebGL's part of `frames_ms`.
+
+`tests/gpu.sh` checks all of this on a machine with a card. `tests/measure.sh` measures how long pages take on the
+processor and on the card by number of workers, with the split of the time, and needs no card for the processor's half
+(`QUICK=1` for a first look). `tests/gpu-bundle.sh` packs what both need.
+
+Several workers on a card, an experiment. `--workers auto` keeps to one process when a card draws the WebGL. A count given
+by hand (`--workers 3`) starts that many, each with a context of its own on the card, but one that cannot open the card
+draws its share on the processor, whose pictures are not quite the same. `MNEXT_GL_CARD_WORKERS=1` in the environment
+(Linux) changes this, and without it nothing is different:
+
+- `auto` may start others with a card too, up to `--max-workers`. Its estimate knows the cores of the processor and not how
+  busy the card is, so a measurement should ask for a count.
+- The workers take pieces from the shared table and compare the frames where they meet, as on the processor; a page that
+  goes on from its last frame is done again in order.
+- The card is still tested once for all processes, and the temporary ICD file is there until the render ends.
+- A process that is told of the card draws on it or stops: no display, no context, no context for Skia, a lost context and
+  `GL_OUT_OF_MEMORY` (every process has its own copy of the page's textures) end the render. `mnext project` then
+  draws the scene again on the processor, with the same workers; `mnext <page>` stops with an error.
+- With a count given by hand the process that starts the workers has the page open as well: N workers are N + 1 contexts.
+- A driver that hangs in the middle of a video hangs the render, as with one worker.
+
+With `--gpu`, on a rented NVIDIA RTX PRO 6000 with 8 cores, `--workers auto`, wall time:
 
 | Scene | Processor | `--gpu` | `--gpu --draft` | Worst-frame SSIM on the card |
 |---|---|---|---|---|
@@ -421,7 +483,7 @@ With a graphics card (`--gpu`), on a rented NVIDIA RTX PRO 6000 with 8 cores, `-
 What `--gpu` does, and why no more than that:
 
 - WebGL goes to the machine's Vulkan driver in place of SwiftShader. On a page that uses WebGL Skia draws there too
-  (through the same ANGLE), the device being open already. Without a card it says so and uses the processor.
+  (through the same ANGLE), the device being open already. Without a driver it says so and uses the processor.
 - A page without WebGL stays on the processor. Opening the device costs about 0.4 s, and at 1280x720 the card then
   draws CSS no faster than one core does: `cssfx` took 1.04 s on the card against 0.46 s on the processor with a
   process per core. `--skia-gl` puts Skia on the card regardless, which pays for large frames: at 3840x2160, one

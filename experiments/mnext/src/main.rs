@@ -57,7 +57,21 @@ pub fn light_x264(speed: &str) -> Vec<String> {
     if speed == "faster" { vec!["-x264-params".into(), "trellis=0:subme=1:ref=1:b-adapt=0:me=dia:deadzone-inter=11:deadzone-intra=6".into()] } else { vec![] }
 }
 
+/// What was found out about the machine's graphics card, where this process asked; `all` of it for `mnext project`.
+fn webgl_probe(all: bool) -> serde_json::Value {
+    #[cfg(not(any(target_os = "macos", windows)))]
+    return { let v = json!(gl::card::verdict()); if all { v } else { gl::card::shown(v) } };
+    #[cfg(any(target_os = "macos", windows))]
+    { let _ = all; json!(null) }
+}
+
 fn main() {
+    #[cfg(not(any(target_os = "macos", windows)))]
+    if std::env::args().nth(1).as_deref() == Some("gl-probe") { gl::card::child(&PathBuf::from(std::env::args_os().nth(2).unwrap())); }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    if std::env::args().nth(1).as_deref() == Some("gl-find") { gl::card::find(&PathBuf::from(std::env::args_os().nth(2).unwrap())); }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    if std::env::args().nth(1).as_deref() == Some("gl-keep") { gl::nvidia::keep(std::env::args().nth(2).unwrap().parse().unwrap(), &PathBuf::from(std::env::args_os().nth(3).unwrap())); }
     // Skia picks its code for newer processors (AVX2, AVX-512) only when told to; without this it draws with SSE2.
     skia_safe::graphics::init();
     // Windows gives the main thread 1 MB of stack, an eighth of what Linux and macOS give. V8 and the layout of
@@ -80,8 +94,10 @@ fn main() {
     // --gl-adapter (src/gl/adapter.rs), but not one of the command after --fallback
     let own = args.split(|a| a == "--fallback").next().unwrap();
     let adapter = gl::adapter::option(own);
-    // `mnext gl-info [--gl <dir>] [--gl-adapter <text>]`: what WebGL is drawn with here (src/gl/info.rs)
+    // `mnext gl-info [--gl <dir>] [--gl-device auto|cpu|gpu] [--gl-adapter <text>]`: what WebGL is drawn with here (src/gl/info.rs)
     if args.get(1).map(String::as_str) == Some("gl-info") {
+        // SAFETY: no other thread is there yet
+        if let Some(d) = own.iter().position(|a| a == "--gl-device").and_then(|i| own.get(i + 1)) { unsafe { std::env::set_var("MNEXT_GL_DEVICE", d) }; }
         let dir = gl::dir(own.iter().position(|a| a == "--gl").and_then(|i| own.get(i + 1).cloned()));
         println!("{}", adapter.map_or_else(|e| gl::info::failed(&e), |()| gl::info::info(&dir)));
         return;
@@ -109,8 +125,19 @@ fn main() {
     // --gpu: WebGL on the machine's graphics card (through ANGLE on its Vulkan driver) in place of the processor, and
     // on a page that uses WebGL Skia too. A page without WebGL stays on the processor: opening the device costs more
     // than the card saves at this size.
-    let gpu = flag("--gpu");
-    if gpu { unsafe { std::env::set_var("MNEXT_GL_DEVICE", "gpu") }; }
+    // --gl-device auto|cpu|gpu (or MNEXT_GL_DEVICE): `gpu` is --gpu, `cpu` never the card, and `auto`, the default, on
+    // Linux the card where there is one that passes a test (src/gl/card.rs), else the processor.
+    let device = if flag("--gpu") { Some("gpu".into()) } else { opt("--gl-device") };
+    let gpu = device.as_deref() == Some("gpu");
+    if let Some(d) = &device { unsafe { std::env::set_var("MNEXT_GL_DEVICE", d) }; }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let skia_with_webgl = {
+        if let Err(e) = gl::card::mode() { eprintln!("mnext: {e}"); std::process::exit(2); }
+        if flag("--check") { gl::card::later(); }
+        gpu || gl::card::mode() == Ok("auto")
+    };
+    #[cfg(any(target_os = "macos", windows))]
+    let skia_with_webgl = gpu;
     // --skia-gl: Skia draws through ANGLE from the start, whatever the page uses (worth it for large frames)
     let skia_gl = flag("--skia-gl");
     let fps: u32 = opt("--fps").map(|v| v.parse().unwrap()).unwrap_or(30);
@@ -125,6 +152,15 @@ fn main() {
     let html = std::fs::read_to_string(&args[1]).unwrap();
     { let mut styles = String::new(); let mut rest = html.as_str(); while let Some(i) = rest.find("<style") { let j = rest[i..].find("</style>").map(|j| i + j).unwrap_or(rest.len()); styles.push_str(&rest[i..j]); rest = &rest[j..]; }
       if html.contains("style=") { styles.push_str(&html); } note_timed(styles.as_bytes()); note_history(&html); }
+
+    // The Linux driver of WebGL starts no threads (gl-driver/README.md). That is right where several workers share the
+    // cores; a video that one process draws, or begins with (auto), gets as many as there are. The workers are told
+    // through the environment.
+    let several = opt("--workers").and_then(|v| v.parse().ok()).is_some_and(|n: u32| n > 1);
+    if cfg!(target_os = "linux") && !several && opt("--range").is_none() && std::env::var_os("MNEXT_GL_THREADS").is_none() {
+        // SAFETY: no other thread exists yet
+        unsafe { std::env::set_var("MNEXT_GL_THREADS", std::thread::available_parallelism().map_or(1, |n| n.get()).to_string()) };
+    }
 
     let t_open = Instant::now();
     let mut font_ctx = FontContext::new();
@@ -143,7 +179,7 @@ fn main() {
     // ANGLE's libraries (libEGL.so, libGLESv2.so, libvk_swiftshader.so, vk_swiftshader_icd.json; macOS and Windows: libEGL and libGLESv2), from an ANGLE build
     let gl_dir: PathBuf = gl::dir(opt("--gl"));
     MOD_FILES.with(|f| *f.borrow_mut() = Some(files.clone()));
-    let state = Box::leak(Box::new(State { queries: Default::default(), css_waiting: Vec::new(), gpu: None, real_gpu: gpu, baselined: false, check: check::Checker::new(), page_fonts: Default::default(), allow: opt("--allow").map(|a| a.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(), media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl: gpu, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files, &system), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, redraw: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
+    let state = Box::leak(Box::new(State { queries: Default::default(), css_waiting: Vec::new(), gpu: None, real_gpu: gpu, baselined: false, check: check::Checker::new(), page_fonts: Default::default(), allow: opt("--allow").map(|a| a.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(), media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files, &system), canvas_ms: 0.0, webgl_ms: (0.0, 0.0), doc, containers: vec![], w, h, dirty: true, redraw: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
     for f in &font_files { state.page_fonts.add(None, f); }
     for (name, bytes) in &system { state.page_fonts.add(Some(name), bytes); }
     unsafe { ST = state };
@@ -238,19 +274,22 @@ fn main() {
         st().media.videos.values_mut().for_each(|v| v.close());
         let blocking = st().blocking();
         if !blocking.is_empty() { refuse(&blocking, out.as_deref()); }
-        if flag("--check") { println!("{}", json!({ "rendered": false, "unsupported": st().blocking(), "checked_frames": 9.min(frames) })); return; }
+        if flag("--check") { let bad = st().blocking(); println!("{}", json!({ "rendered": false, "unsupported": bad, "checked_frames": 9.min(frames), "webgl": st().driver.as_ref().map_or("none", |d| d.drew().0), "webgl_probe": if bad.is_empty() { webgl_probe(true) } else { json!(null) } })); return; }
     }
     // --workers N, or auto: where a worker is a copy of this process, one per core with at least 15 frames each, or
     // --max-workers N of them; where it opens the page itself, up to that many, when they are found to be worth it
-    // (src/auto.rs); and one where the graphics card draws WebGL, since every process would open a device of its own.
-    // ANGLE has threads of its own, which a copy of the process would not have: with WebGL every worker opens the page
-    // itself. macOS: its frameworks do not work in a copy of a process (CoreText's list of fonts crashes there), and
+    // (src/auto.rs); and one where the graphics card draws WebGL, since every process would open a device of its own
+    // (more with MNEXT_GL_CARD_WORKERS=1, see src/gl.rs).
+    // A copy of a process has only the thread that made it, and whatever the others held stays held: a process that is
+    // not alone in itself is not copied, and every worker opens the page itself. So does a worker of a page with WebGL.
+    // macOS: its frameworks do not work in a copy of a process (CoreText's list of fonts crashes there), and
     // Windows has no fork, so every worker opens the page itself there too.
-    let fork = st().driver.is_none() && st().gpu.is_none() && !cfg!(any(target_os = "macos", windows));
+    let threads = machine::threads();
+    let fork = st().driver.is_none() && st().gpu.is_none() && threads == 1 && !cfg!(any(target_os = "macos", windows));
     let (workers, max): (u32, u32) = match opt("--workers").as_deref() {
         Some("auto") if opt("--range").is_none() => {
             let most = opt("--max-workers").map(|v| v.parse().unwrap()).unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get() as u32).min(frames / 15));
-            if st().driver.as_ref().is_some_and(|d| d.gpu) { (1, 1) } else if fork { (most, 1) } else { (1, most) }
+            if st().driver.as_ref().is_some_and(|d| d.gpu) && !gl::several() { (1, 1) } else if fork { (most, 1) } else { (1, most) }
         }
         Some(v) => (v.parse().unwrap(), 1),
         None => (1, 1),
@@ -269,7 +308,7 @@ fn main() {
         let (st, no_gl) = (st(), st().driver.is_none() && st().gpu.is_none());
         let timed = TIMED.load(std::sync::atomic::Ordering::Relaxed) || HISTORY.load(std::sync::atomic::Ordering::Relaxed) || blitz_dom::util::has_animations();
         let canvas = !st.canvases.is_empty() || !st.canvas_nodes.is_empty();
-        Kind { pieces: !timed && !straight() && if no_gl { !canvas } else { !gpu && st.gpu.is_none() }, look: !no_gl }
+        Kind { pieces: !timed && !straight() && if no_gl { !canvas } else { (gl::several() || !gpu && !(cfg!(target_os = "linux") && st.driver.as_ref().is_some_and(|d| d.gpu))) && st.gpu.is_none() }, look: !no_gl }
     };
     // (MNEXT_PIECE: another length, to try a page with many pieces)
     let piece = |workers: u32| std::env::var("MNEXT_PIECE").ok().and_then(|v| v.parse().ok()).unwrap_or(2 * fps).min(frames.div_ceil(workers)).max(1);
@@ -372,9 +411,11 @@ fn main() {
     }
     let st = st();
     let blocking = st.blocking();
-    stats["frames"] = json!(frames); stats["cores"] = json!(machine::cores()); stats["open_doc_ms"] = json!(doc_ms); stats["open_script_ms"] = json!(script_ms);
+    // (the workers that opened the page themselves have said how long that took)
+    stats["open_ms"] = json!(open_ms + stats["open_ms"].as_f64().unwrap_or(0.0)); stats["time"] = join::split(&stats);
+    stats["frames"] = json!(frames); stats["cores"] = json!(machine::cores()); stats["threads"] = json!(threads); stats["open_doc_ms"] = json!(doc_ms); stats["open_script_ms"] = json!(script_ms);
     stats["frames_wall_ms"] = json!(t_all.elapsed().as_secs_f64() * 1e3); stats["total_ms"] = json!(t_open.elapsed().as_secs_f64() * 1e3);
-    stats["encoder"] = json!(std::env::var("MNEXT_ENC").unwrap_or_default()); gl::report(&mut stats, st.driver.as_ref().map(gl::Driver::drew)); stats["skia"] = json!(if st.gr.is_some() { "gl" } else { "cpu" }); stats["host_calls"] = json!(st.calls); stats["unsupported"] = json!(st.unsup); stats["check_ms"] = json!(st.check.ms);
+    stats["encoder"] = json!(std::env::var("MNEXT_ENC").unwrap_or_default()); gl::report(&mut stats, st.driver.as_ref().map(gl::Driver::drew)); stats["webgl_probe"] = webgl_probe(false); stats["skia"] = json!(if st.gr.is_some() { "gl" } else { "cpu" }); stats["host_calls"] = json!(st.calls); stats["unsupported"] = json!(st.unsup); stats["check_ms"] = json!(st.check.ms);
     // a worker of another mnext reports; the one the user started decides
     if !blocking.is_empty() && opt("--range").is_none() { refuse(&blocking, out.as_deref()); }
     if stats["failed_workers"].as_u64().unwrap_or(0) > 0 || stats["joined"].as_bool() == Some(false) {

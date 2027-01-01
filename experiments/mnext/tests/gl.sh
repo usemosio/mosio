@@ -44,6 +44,14 @@ said=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8").t
 info() { "$MNEXT" gl-info "$@" > "$WORK/out" 2> "$WORK/err" || { echo "FAILED  gl-info $* ended with $?"; failed=1; }; }
 export said
 info; is "gl-info says what a render says" "l.length == 1 && r.webgl != 'none' && r.renderer == process.env.said && Array.isArray(r.adapters)"
+# The Linux driver (gl-driver/) leaves the process with one thread, which is what fork() needs; where one process draws the
+# video it has more. Not on a graphics card, whose driver has its own.
+if [ "$(uname)" = Linux ] && grep -q '"webgl":"swiftshader"' "$WORK/out"; then
+  is "one thread after WebGL has started" "r.threads == 1"
+  render webgl 3; is "3 workers: one thread each, by the report" "r.rendered && s.threads == 1"
+  render webgl 1; is "1 worker: threads that draw" "r.rendered && s.threads > 1"
+  render none 3; is "3 workers without WebGL are copies of one process" "r.rendered && s.threads == 1 && s.own_page_per_worker == false"
+fi
 info --gl "$WORK/no such folder"; is "gl-info without ANGLE says why" "l.length == 1 && r.webgl == 'none' && r.error.length > 0 && Object.keys(r).length == 2"
 
 info --gl-adapter "no such card"; is "gl-info for a card that is not there says why" "r.webgl == 'none' && r.error.includes('--gl-adapter')"

@@ -63,7 +63,7 @@ pub(crate) fn render_cmd(
     base: &BaseArgs,
     video: Option<&str>,
     r: &RenderArgs,
-    engine: Option<Engine>,
+    engine_args: EngineArgs,
     split: &SplitArgs,
     emit: Option<export::Progress>,
 ) -> Result<Value> {
@@ -87,7 +87,7 @@ pub(crate) fn render_cmd(
     if defaulted {
         apply_quality(&mut o, quality)?;
     }
-    let mut engine = engine::Choice::new(engine)?;
+    let mut engine = engine::Choice::new(engine_args.engine)?;
     if engine.mnext().is_some() {
         let sandbox = crate::sandbox::mode() == crate::sandbox::Mode::Required;
         let why = engine::unsupported_options(r, split, (fresh, emit.is_some()), quality, out, sandbox);
@@ -144,6 +144,7 @@ pub(crate) fn render_cmd(
             out: &out,
             preset: &preset,
             workers: r.workers,
+            gl: engine_args.gl,
             base: base.as_ref(),
         };
         match engine::render(&job)? {

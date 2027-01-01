@@ -123,7 +123,7 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
     let arg = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
     let mut guard = arg("--guard").map(|d| guard::Guard::open(std::path::Path::new(&d), arg("--guard-min").and_then(|v| v.parse().ok()).unwrap_or(0.97), arg("--guard-min-part").and_then(|v| v.parse().ok()).unwrap_or(0.8)))
         .and_then(|g| g.map_err(|e| st().unsup.push(format!("guard: {e}"))).ok());
-    let resolve0 = st().resolve_ms;
+    let (resolve0, webgl0) = (st().resolve_ms, st().webgl_ms);
     let (busy, cpu0) = (Instant::now(), cpu_ms());
     // how many frames the page has been through, and the encoders that may still be writing
     let (mut done, mut encoders): (u32, std::collections::VecDeque<std::process::Child>) = (0, Default::default());
@@ -312,6 +312,6 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
     for mut e in encoders { e.wait().unwrap(); }
     t_enc += t3.elapsed().as_secs_f64() * 1e3;
     let _ = st().blocking();
-    json!({ "preroll_ms": t_skip, "busy_ms": busy.elapsed().as_secs_f64() * 1e3, "cpu_ms": cpu_ms() - cpu0, "guard": guard.map(|g| g.seen).unwrap_or_default(), "notes": *NOTES.lock().unwrap(), "webgpu_ms": st().gpu.as_ref().map(|g| g.ms).unwrap_or(0.0), "unsupported": st().unsup, "check_ms": st().check.ms, "drawn": drawn, "script_ms": t_script, "resolve_ms": st().resolve_ms - resolve0, "paint_ms": t_paint, "encode_ms": t_enc, "canvas_ms": st().canvas_ms, "media_ms": st().media_ms,
+    json!({ "preroll_ms": t_skip, "busy_ms": busy.elapsed().as_secs_f64() * 1e3, "cpu_ms": cpu_ms() - cpu0, "guard": guard.map(|g| g.seen).unwrap_or_default(), "notes": *NOTES.lock().unwrap(), "webgpu_ms": st().gpu.as_ref().map(|g| g.ms).unwrap_or(0.0), "unsupported": st().unsup, "check_ms": st().check.ms, "drawn": drawn, "script_ms": t_script, "resolve_ms": st().resolve_ms - resolve0, "paint_ms": t_paint, "encode_ms": t_enc, "canvas_ms": st().canvas_ms, "webgl_ms": st().webgl_ms.0 - webgl0.0, "webgl_read_ms": st().webgl_ms.1 - webgl0.1, "media_ms": st().media_ms,
         "held_frames": held, "part_frames": part_frames, "part_share": if part_frames > 0 { part_pixels / part_frames as f64 } else { 0.0 }, "part_bad": part_bad, "still_frames": still_frames, "still_built": still_built, "still_share": if all_cmds > 0 { still_cmds as f64 / all_cmds as f64 } else { 0.0 } })
 }

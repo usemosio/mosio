@@ -50,7 +50,7 @@ fn find(text: &str) -> Result<Adapter, String> {
 #[cfg(not(windows))]
 fn find(_: &str) -> Result<Adapter, String> {
     Err(format!("--gl-adapter ({ASKED}) chooses a graphics card on Windows only{}", if cfg!(target_os = "macos") { "; on macOS WebGL is drawn on the card macOS gives" } else {
-        "; on Linux WebGL is drawn on the processor, or with MNEXT_GL_DEVICE=gpu on the card of the Vulkan driver (VK_ICD_FILENAMES names another driver, ANGLE_PREFERRED_DEVICE a card by its whole Vulkan name)" }))
+        "; on Linux --gl-device (MNEXT_GL_DEVICE) chooses between the card of the Vulkan driver and the processor (VK_ICD_FILENAMES names another driver, ANGLE_PREFERRED_DEVICE a card by its whole Vulkan name)" }))
 }
 /// The first card with `text` in its name, in any case of letters.
 #[cfg_attr(not(windows), allow(dead_code))]
