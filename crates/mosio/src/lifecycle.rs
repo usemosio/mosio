@@ -264,7 +264,10 @@ impl TempDir {
 }
 
 /// Temp-directory prefixes this crate creates (as `<prefix><pid>-<random>`).
-pub const TEMP_PREFIXES: &[&str] = &["mosio-chrome-", "mosio-work-", "mosio-clean-"];
+pub const TEMP_PREFIXES: &[&str] = &["mosio-chrome-", "mosio-work-", "mosio-clean-", MNEXT_PREFIX];
+
+/// Prefix of the folder an mnext render works in, which is beside its output (`cli/engine.rs`).
+pub const MNEXT_PREFIX: &str = ".tmp-mosio-mnext-";
 
 fn pid_of(name: &str) -> Option<u32> {
     let rest = TEMP_PREFIXES.iter().find_map(|p| name.strip_prefix(p))?;

@@ -10,6 +10,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   processes was stopped, with `kill` or for want of memory, the workers drew on to the end, and even Ctrl-C left the parts
   of the video beside the output. Now everything ends with it, when `mosio render` is killed too. On Windows the processes
   already did; a render that is killed there still leaves its folder of parts.
+- **`mosio render` takes away the folder an mnext render left beside the video** when that render was killed with all its
+  processes at once (a container that was stopped, or Windows). One that is still running is left alone.
 - **An mnext render stops at once when one of its workers dies** instead of drawing the rest first.
 - **mnext writes its `--out` only when the video is whole.** A render that fails or is stopped leaves the file that was
   there before.

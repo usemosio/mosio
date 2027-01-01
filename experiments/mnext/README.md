@@ -85,6 +85,8 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   On Linux and macOS a small process of its own waits for the last one and takes the folder away. When a worker dies the
   others are stopped and nothing is rendered. Not covered: on Windows a render that is killed leaves the folder, and on
   macOS an FFmpeg that joins the parts or adds the sound ends when it is done. `tests/stopped.sh <lib>` checks this.
+  When every process is killed at once the folder stays too; `mosio render` takes such a one away before it renders into
+  the same directory (`lifecycle::sweep_stale_temp`; a render that is still running holds a lock in its own).
 - **The still layer**: the drawing of a frame is recorded first and compared with the last frame's. What the page
   draws first and draws the same way again (a background, cards that do not move) is kept as pixels, and only the rest
   is drawn. Nothing has to be marked in the page; `--no-layers` turns it off.

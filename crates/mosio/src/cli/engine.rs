@@ -282,7 +282,9 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     std::fs::create_dir_all(parent).with_context(|| format!("E_OUTPUT: cannot create the output directory {}", parent.display()))?;
     // next to the output, so publishing is a rename; everything mnext writes is in it and goes with it. The name is one
     // the revision store ignores (`revision::ignored`)
-    let work = lifecycle::TempDir::new_in(parent, ".tmp-mosio-mnext-")?;
+    // a render that was killed with all its processes left its own there; one that still runs holds the lock of its folder
+    lifecycle::sweep_stale_temp(parent);
+    let work = lifecycle::TempDir::new_in(parent, lifecycle::MNEXT_PREFIX)?;
     let video = std::path::absolute(work.path())?.join("video.mp4");
     let total = j.p.total_frames();
     let cpus = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
