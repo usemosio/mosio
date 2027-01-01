@@ -26,7 +26,7 @@ mosio render P --video vertical -o out/vertical.mp4
 ## Output presets
 
 `output` in `mosio.json` holds named presets; `mosio render P --preset NAME` picks one (default `default`).
-`draft` is built in when the project defines none: half size and a quick encode (`{ "scale": 0.5, "preset": "veryfast",
+`draft` is built in when the project defines none: half size and a quick encode (`{ "scale": 0.5, "preset": "ultrafast",
 "crf": 23 }`), about 3x faster than the default, for previews while iterating; `mosio render P --draft` is the same as
 `--preset draft`, rendered with the default quality. Hybrid projects keep their full size. Deliver with the default (or the delivery preset), never the draft.
 

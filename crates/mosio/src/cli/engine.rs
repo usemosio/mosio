@@ -328,11 +328,12 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     let mut cmd = command(j.bin);
     cmd.arg("project").arg(std::path::absolute(j.dir)?).arg("--out").arg(&video).arg("--reads").arg(&reads_file);
     cmd.arg("--lib").arg(lib_dir(j.lock)?).args(count);
-    if j.preset.builtin_draft {
-        // (mosio.json does not have it)
-        cmd.arg("--crf").arg(j.preset.crf.to_string()).arg("--preset").arg(&j.preset.preset);
-    } else if j.preset.name != "default" {
+    // (mosio.json does not have the draft that is built in)
+    if j.preset.name != "default" && !j.preset.builtin_draft {
         cmd.arg("--output").arg(&j.preset.name);
+    }
+    if j.preset.name == encode::DRAFT {
+        cmd.arg("--crf").arg(j.preset.crf.to_string()).arg("--preset").arg(&j.preset.preset);
     }
     if j.preset.scale != 1.0 {
         cmd.arg("--scale").arg(j.preset.scale.to_string());

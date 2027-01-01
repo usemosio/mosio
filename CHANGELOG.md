@@ -12,6 +12,14 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   beside the pieces of the whole size, and after an edit only the scenes it concerns are drawn again. What a video at
   full size looks like is unchanged.
 
+### Changed
+
+- **A draft is encoded with x264 `ultrafast`** (`veryfast` before, and `faster` with `mnext project --draft`), at the same
+  crf, by both engines, also where the project's own `draft` names a slower `preset`. It takes less processor time, and
+  the files are bigger: `mosio render --draft` of the film in `experiments/mnext/tests/film` went from
+  1.9 to 7.3 MB for 6 % less processor time, and `mnext project --draft` of it (crf 18) from 9 to 23 MB. Only the
+  preset `draft` and `--draft` change; `--fast` and `--quality fast` stay at `veryfast`.
+
 ## [0.2.3] - 2027-01-01
 
 ### Added

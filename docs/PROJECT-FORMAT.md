@@ -62,8 +62,9 @@ by the asset origin nor tracked by revisions, and `mosio check` reports them as 
 - Transition kinds (v0, composited outside the page): `crossfade`, `wipe-left`, `push-left`.
 - Every scene's time is **scene-local**: frame 0 is the first frame of that scene, whatever comes before it.
 - `output` names encoder presets for `mosio render --preset NAME` (`default` when omitted). `draft` is built in when
-  the project defines none: `scale` 0.5 (half width and height), x264 `veryfast`, `crf` 23, for a fast preview
-  (measured on a 10 s 1080x1920 scene: 25.0 s to 9.2 s with one worker). A hybrid project keeps 1x for it.
+  the project defines none: `scale` 0.5 (half width and height), x264 `ultrafast`, `crf` 23, for a fast preview
+  (measured on a 10 s 1080x1920 scene: 25.0 s to 9.2 s with one worker). A `draft` of the project's own is
+  encoded with `ultrafast` too, whatever `preset` it names; every other field of it is used. A hybrid project keeps 1x for it.
 
 ## Scene order and duration
 

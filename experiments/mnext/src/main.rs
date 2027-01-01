@@ -213,7 +213,7 @@ fn main() {
     let script_ms = t_js.elapsed().as_secs_f64() * 1e3;
     if let Some(js) = opt("--eval") { println!("{}", run(scope, &js, "eval")); st().inspect(); eprintln!("{:?}", st().blocking()); return; }
 
-    let enc_args = (opt("--preset").unwrap_or(if draft { "veryfast" } else { "faster" }.into()), opt("--crf").unwrap_or(if draft { "23" } else { "18" }.into()));
+    let enc_args = (opt("--preset").unwrap_or(if draft { "ultrafast" } else { "faster" }.into()), opt("--crf").unwrap_or(if draft { "23" } else { "18" }.into()));
     // --encoder x264 (default) | nvenc | auto: the card's H.264 encoder where FFmpeg has it and it starts. It takes
     // about a second to start and was no quicker than x264 at 720p, so nothing turns it on by itself.
     // Asked once; the workers are told through the environment.

@@ -232,7 +232,7 @@ impl OutputPreset {
         // a quicker, lighter encode, unless the project defines its own `draft`
         let builtin_draft = o.is_null() && name == DRAFT;
         if builtin_draft {
-            o = serde_json::json!({ "scale": 0.5, "preset": "veryfast", "crf": 23 });
+            o = serde_json::json!({ "scale": 0.5, "crf": 23 });
         }
         if o.is_null() && name != "default" {
             bail!("E_PRESET: output preset '{name}' not found in mosio.json");
@@ -249,7 +249,12 @@ impl OutputPreset {
         Ok(OutputPreset {
             name: name.into(),
             crf: o["crf"].as_u64().unwrap_or(18) as u32,
-            preset: o["preset"].as_str().unwrap_or(DEFAULT_X264_PRESET).to_string(),
+            // a draft is encoded as fast as x264 goes, also where the project's own `draft` names a slower preset
+            preset: match o["preset"].as_str() {
+                _ if name == DRAFT && codec == "h264" => X264_SPEEDS[0],
+                named => named.unwrap_or(DEFAULT_X264_PRESET),
+            }
+            .to_string(),
             pix_fmt: o["pix_fmt"].as_str().unwrap_or(pix_default).to_string(),
             gop_frames: o["gop_frames"].as_u64().unwrap_or(2 * fps as u64) as u32,
             scale: o["scale"].as_f64().unwrap_or(1.0),
@@ -1122,11 +1127,16 @@ mod tests {
         let none = std::collections::BTreeMap::new();
         let d = OutputPreset::from_project(&none, "draft", 30).unwrap();
         assert!(d.builtin_draft);
-        assert_eq!((d.scale, d.preset.as_str(), d.crf), (0.5, "veryfast", 23));
+        assert_eq!((d.scale, d.preset.as_str(), d.crf), (0.5, "ultrafast", 23));
         let own = std::collections::BTreeMap::from([("draft".to_string(), serde_json::json!({ "crf": 30 }))]);
         let d = OutputPreset::from_project(&own, "draft", 30).unwrap();
         assert!(!d.builtin_draft);
-        assert_eq!((d.scale, d.crf), (1.0, 30));
+        assert_eq!((d.scale, d.preset.as_str(), d.crf), (1.0, "ultrafast", 30));
+        // a slower preset is replaced in the draft only
+        let slow = serde_json::json!({ "preset": "slow" });
+        let own = std::collections::BTreeMap::from([("draft".to_string(), slow.clone()), ("web".to_string(), slow)]);
+        let speed = |name| OutputPreset::from_project(&own, name, 30).unwrap().preset;
+        assert_eq!((speed("draft"), speed("web"), speed("default")), ("ultrafast".into(), "slow".into(), DEFAULT_X264_PRESET.into()));
     }
 
     #[test]

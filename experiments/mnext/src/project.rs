@@ -8,7 +8,8 @@
 //! so one command always ends in a video.
 //!
 //! `--scale S` makes the video S times the size of the project, as an output's `scale` does in Mosio (here it is only done
-//! when it is asked for); only sizes that come out whole and even are made. `--crf` and `--preset` win over the output's.
+//! when it is asked for); only sizes that come out whole and even are made. `--crf` and `--preset` win over the output's, and a
+//! `--draft` is encoded with `ultrafast` whatever the output names.
 //!
 //! `--units DIR` is how `mosio render` keeps what did not change. DIR/have.json names pieces of an earlier render, which
 //! are taken as they are: {"scenes": {id: video}, "transitions": {id of the first scene: video}, "sound": file}. Of a
@@ -111,7 +112,7 @@ pub fn run(args: &[String]) -> ! {
         if preset["codec"].as_str().unwrap_or("h264") != "h264" || preset["pix_fmt"].as_str().unwrap_or("yuv420p") != "yuv420p" { why.push(format!("project: output {} {}", preset["codec"], preset["pix_fmt"])); }
         (preset["crf"].as_u64().unwrap_or(18).to_string(), preset["preset"].as_str().unwrap_or("faster").to_string())
     };
-    let (crf, speed) = (opt("--crf").unwrap_or(crf), opt("--preset").unwrap_or(speed));
+    let (crf, speed) = (opt("--crf").unwrap_or(crf), opt("--preset").unwrap_or(if flag("--draft") { "ultrafast".into() } else { speed }));
     let scale = opt("--scale").filter(|s| s.parse() != Ok(1.0));
     // the size of the video
     let (vw, vh) = match &scale {

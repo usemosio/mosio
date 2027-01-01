@@ -124,7 +124,7 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   other 110, 109 are closer than Chromium's to its render at the whole size, brought down to half (0.988 against 0.960 on
   average).
 - **Draft** (`--draft`): the frame is drawn at half size and scaled up by the encoder, with a quicker encode
-  (`veryfast`, crf 23). `--scale S` sets the size alone. A 2D canvas is drawn at the smaller size too; a WebGL one is not.
+  (`ultrafast`, crf 23; `mnext project` takes the crf of the output). `--scale S` sets the size alone. A 2D canvas is drawn at the smaller size too; a WebGL one is not.
 
 Chromium stays the judge: a scene counts as rendered when every frame matches a Chromium render of it.
 

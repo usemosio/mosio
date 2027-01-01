@@ -260,11 +260,11 @@ fn mnext_is_told_the_size_and_quality_of_a_draft_and_has_to_make_it() {
         (std::fs::read_to_string(d.path().join("args")).unwrap(), r)
     };
     let (args, r) = told("", "draft", r#""size": [32, 32],"#);
-    assert!(args.contains("--crf 23 --preset veryfast --scale 0.5") && !args.contains("--output"), "{args}");
+    assert!(args.contains("--crf 23 --preset ultrafast --scale 0.5") && !args.contains("--output"), "{args}");
     r.unwrap();
-    let own = r#", "output": {"draft": {"scale": 2, "crf": 30}}"#;
+    let own = r#", "output": {"draft": {"scale": 2, "crf": 30, "preset": "slow"}}"#;
     let (args, r) = told(own, "draft", r#""size": [128, 128],"#);
-    assert!(args.contains("--output draft --scale 2") && !args.contains("--crf"), "mosio.json has the rest: {args}");
+    assert!(args.contains("--output draft --crf 30 --preset ultrafast --scale 2"), "{args}");
     r.unwrap();
     // one that does not know --scale
     for size in ["", r#""size": [64, 64],"#] {
