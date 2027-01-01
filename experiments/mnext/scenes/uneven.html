@@ -11,7 +11,7 @@ canvas{position:absolute;left:0;top:0}#n{position:absolute;left:40px;top:30px}#f
 const kind = "KIND", N = 360;
 const x = document.getElementById("c").getContext("2d"), n = document.getElementById("n"), box = document.getElementById("cards"), fade = document.getElementById("fade");
 // "moves": the box fades by itself when its opacity is set, which the text of the page does not say, so mnext learns of it
-// only when it runs: a worker that jumps into the middle of it has another picture, and the video has to be made again
+// only when it runs: a worker that begins in the middle of it has another picture, and the video has to be made again
 if (kind === "moves") fade.style["trans" + "ition"] = "opacity 3s linear";
 const cards = Array.from({ length: 8 }, () => { const c = document.createElement("div"); c.className = "c"; box.appendChild(c); return c; });
 let at = -1, px = 640, py = 360;

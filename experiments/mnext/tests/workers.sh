@@ -6,7 +6,7 @@
 # with the video shared in any case, and three times left to itself, timed against one worker. Then longer pages are
 # timed, at the quality videos are made with. A crash, another frame, another number of workers than asked for or a file
 # left behind fails the run, and so does an automatic count that is slower than one worker by more than a quarter.
-# A page with a 2D canvas and a heavy part is compared too, and one whose pieces do not fit together.
+# A page with a 2D canvas and a heavy part is compared too, and one whose parts do not fit together.
 # With projects named, WebGL pages that keep something from frame to frame are compared too.
 #   MNEXT=<mnext binary>  WORK=<directory for the videos>
 # FFmpeg on PATH; node reads the reports.
@@ -142,8 +142,9 @@ for kind in ${1:+once on-change adds-up trails copies reads depths act act-again
 done
 
 # A page whose 2D canvas goes on from the frame before and whose second quarter is many times as heavy as the rest
-# (scenes/uneven.html): the pieces are handed out and fit together. With a fade that only the page's state knows of they
-# do not, which has to be seen. (Where workers open the page themselves it is split into shares, which are not compared.)
+# (scenes/uneven.html): a worker that is done takes some of another's frames, and all fit together. With a fade that the
+# page's text does not tell of they do not, which has to be seen. (Where workers open the page themselves each keeps its
+# share, and they are not compared.)
 for kind in trails $([ "$(uname)" != Linux ] || echo moves); do
   page uneven 360
   rm -rf "$WORK/pages/uneven-$kind"; mv "$WORK/pages/uneven" "$WORK/pages/uneven-$kind"
@@ -155,9 +156,10 @@ for kind in trails $([ "$(uname)" != Linux ] || echo moves); do
     say "- uneven-$kind: $n workers: identical, $ms ms ($how)"
     [ "$(uname)" = Linux ] || continue
     case "$kind $how" in
-      trails*"rendered again"* | trails*"pieces 0,"*) fail "uneven-$kind, $n workers: not drawn in pieces that fit" ;;
-      moves*"rendered again"* | trails*) ;;
-      *) fail "uneven-$kind, $n workers: pieces that do not fit were not seen" ;;
+      moves*"rendered again"*) ;;
+      moves*) fail "uneven-$kind, $n workers: frames that do not fit were not seen" ;;
+      *"rendered again"*) fail "uneven-$kind, $n workers: frames that fit were drawn again" ;;
+      *) [ "$(sed 's/.*pieces \([0-9]*\).*/\1/' <<< "$how")" -gt "$got" ] || fail "uneven-$kind, $n workers: nobody took over frames" ;;
     esac
   done
 done

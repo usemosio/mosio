@@ -11,9 +11,9 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ### Changed
 
-- **mnext shares the frames of a page with a 2D canvas out in pieces (Linux, without WebGL)**, the next one to the worker
-  that is done, where each worker had an equal part and some had nothing to do while the heavy part was drawn. Where the
-  pieces meet they are compared, so a page whose frames depend on the ones drawn before gets the right ones.
+- **On a page with a 2D canvas an mnext worker that is done helps one that is not (Linux, without WebGL).** Each worker had
+  an equal part of the frames, and some had nothing to do while another drew the heavy part. Where two workers meet, their
+  frames are compared now, so a page whose frames depend on the ones drawn before gets the right ones.
 
 ### Fixed
 
