@@ -38,17 +38,41 @@ fn parse(a: &str) -> Result<Track, String> {
     Ok(t)
 }
 
+type Report = Vec<(&'static str, Value)>;
+
 /// Mixes `clips` and puts the mix under the pictures of `o`. The fields for the report, or why there is no sound.
-pub fn add(o: &str, clips: &[String], frames: u64, fps: u32, measure_only: bool) -> Result<Vec<(&'static str, Value)>, String> {
-    let tracks = clips.iter().map(|c| parse(c)).collect::<Result<Vec<_>, _>>()?;
-    let (wav, norm, tmp) = (format!("{o}.mix.wav"), format!("{o}.norm.wav"), format!("{o}.sound.mp4"));
-    let r = mix(o, &tracks, frames, fps, measure_only, (&wav, &norm, &tmp));
-    for f in [&wav, &norm, &tmp] { let _ = std::fs::remove_file(f); }
+pub fn add(o: &str, clips: &[String], frames: u64, fps: u32, measure_only: bool) -> Result<Report, String> {
+    let tmp = format!("{o}.sound.mp4");
+    let r = encoded(&tmp, &["-i", o], &["-map", "0:v", "-map", "1:a", "-c:v", "copy", "-movflags", "+faststart"], clips, frames, fps, measure_only)
+        .and_then(|r| std::fs::rename(&tmp, o).map(|()| r).map_err(|e| format!("the sound could not be put under the pictures: {e}")));
+    let _ = std::fs::remove_file(&tmp);
     r
 }
 
-fn mix(o: &str, tracks: &[Track], frames: u64, fps: u32, measure_only: bool, (wav, norm, tmp): (&str, &str, &str)) -> Result<Vec<(&'static str, Value)>, String> {
+/// The same sound as a file of its own (`to`, an .m4a), to be put under pictures without encoding it again.
+pub fn track(to: &str, clips: &[String], frames: u64, fps: u32, measure_only: bool) -> Result<Report, String> {
+    encoded(to, &[], &["-map", "0:a"], clips, frames, fps, measure_only)
+}
+
+/// Writes `to`: the mix of `clips`, encoded, after the input `before` and with the options `how`.
+fn encoded(to: &str, before: &[&str], how: &[&str], clips: &[String], frames: u64, fps: u32, measure_only: bool) -> Result<Report, String> {
     let t0 = std::time::Instant::now();
+    let tracks = clips.iter().map(|c| parse(c)).collect::<Result<Vec<_>, _>>()?;
+    let (wav, norm) = (format!("{to}.mix.wav"), format!("{to}.norm.wav"));
+    let r = mix(&tracks, frames, fps, measure_only, (&wav, &norm)).and_then(|(mixed, mut report)| {
+        let r = command(std::env::var("FFMPEG").unwrap_or("ffmpeg".into())).args(["-v", "error", "-nostdin", "-y"]).args(before).args(["-i", mixed]).args(how)
+            .args(["-c:a", "aac", "-b:a", "192k", to]).output().map_err(|e| e.to_string())?;
+        if !r.status.success() { return Err(format!("the sound could not be encoded: {}", String::from_utf8_lossy(&r.stderr).trim())); }
+        report.push(("audio_tracks", json!(tracks.len())));
+        report.push(("audio_ms", json!(t0.elapsed().as_secs_f64() * 1e3)));
+        Ok(report)
+    });
+    for f in [&wav, &norm] { let _ = std::fs::remove_file(f); }
+    r
+}
+
+/// The mix of `tracks`, in one of the two files.
+fn mix<'a>(tracks: &[Track], frames: u64, fps: u32, measure_only: bool, (wav, norm): (&'a str, &'a str)) -> Result<(&'a str, Report), String> {
     let mut report = vec![];
     let ffmpeg = std::env::var("FFMPEG").unwrap_or("ffmpeg".into());
     let mut cmd = command(&ffmpeg);
@@ -106,9 +130,5 @@ fn mix(o: &str, tracks: &[Track], frames: u64, fps: u32, measure_only: bool, (wa
             mixed = norm;
         }
     }
-    let r = command(&ffmpeg).args(["-v", "error", "-nostdin", "-y", "-i", o, "-i", mixed, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", tmp]).output().map_err(|e| e.to_string())?;
-    if !r.status.success() || std::fs::rename(tmp, o).is_err() { return Err(format!("the sound could not be put under the pictures: {}", String::from_utf8_lossy(&r.stderr).trim())); }
-    report.push(("audio_tracks", json!(tracks.len())));
-    report.push(("audio_ms", json!(t0.elapsed().as_secs_f64() * 1e3)));
-    Ok(report)
+    Ok((mixed, report))
 }

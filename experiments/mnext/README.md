@@ -94,7 +94,8 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   reads `mosio.json`, checks every scene first, and only when all of them pass renders them, joins them with the
   project's transitions (`crossfade`, `wipe-left`, `push-left`: Mosio's own blends, on the same frames) and adds the
   project's sound. A scene encodes its own frames; only the frames a transition blends are kept as drawn, blended
-  and encoded apart, and the pieces are joined without encoding anything twice. A scene gets what Mosio gives it:
+  and encoded apart (as soon as both scenes are drawn, beside the next one; the sound is made beside them all), and the
+  pieces are joined without encoding anything twice. A scene gets what Mosio gives it:
   `Math.random` seeded from the project's seed and the scene's id (mulberry32, the same numbers), and no WebGPU.
   A project mnext does not do (media tracks, native captions, external renders, more than one video, project
   inputs, `timing.json`, a transparent background, an output that is not H.264 4:2:0) or a scene with a finding is
@@ -109,6 +110,11 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   fixed), and a scene that animates the attributes of an SVG filter from `__mosio.onSeek` differs from Mosio's
   render because that render stands still on its first frame while mnext's moves as the script says (worst 0.947,
   left as it is).
+- **Pieces of an earlier render** (`mnext project ... --units DIR`, which is how `mosio render` uses its cache): the scenes,
+  transitions and sound that DIR/have.json names are taken as they are, neither checked nor drawn, and the others are
+  put in DIR when the video is whole. What the project itself holds is looked at every time. Which pieces still fit is
+  Mosio's to know (`crates/mosio/src/cli/engine_cache.rs`): its keys hold all a scene is made of, this program, the WebGL
+  libraries and FFmpeg. `tests/cache.sh <lib>` changes one thing after the other and compares with a render without.
 - **Draft** (`--draft`): the frame is drawn at half size and scaled up by the encoder, with a quicker encode
   (`veryfast`, crf 23). `--scale S` sets the size alone. A 2D canvas is drawn at the smaller size too; a WebGL one is not.
 

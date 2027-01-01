@@ -90,7 +90,7 @@ pub(crate) fn render_cmd(
     let mut engine = engine::Choice::new(engine)?;
     if engine.mnext().is_some() {
         let sandbox = crate::sandbox::mode() == crate::sandbox::Mode::Required;
-        let why = engine::unsupported_options(r, split, (fresh, emit.is_some()), quality, out, sandbox);
+        let why = engine::unsupported_options(r, split, emit.is_some(), quality, out, sandbox);
         if !why.is_empty() {
             engine.give_up(&engine::Miss::refused(why), emit.as_ref())?;
         }
@@ -145,6 +145,7 @@ pub(crate) fn render_cmd(
             preset: &preset,
             workers: r.workers,
             base: base.as_ref(),
+            o: &o,
         };
         match engine::render(&job)? {
             Ok(mut v) => {
@@ -560,6 +561,7 @@ pub(crate) fn opts(r: &RenderArgs, no_cache: bool, canary: bool) -> Result<expor
         timeline_audio: false,
         direct_seek: false,
         range: None,
+        scene_keys: BTreeMap::new(),
     })
 }
 

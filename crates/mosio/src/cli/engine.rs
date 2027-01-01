@@ -60,7 +60,7 @@ const GL_VARS: [&str; 4] = ["MNEXT_GL", "MNEXT_GL_DEVICE", "MNEXT_GL_ADAPTER", "
 
 /// mnext with only the allowlisted environment (a page's scripts run in this program) and its own settings. They are
 /// named here, not in `childenv`'s list, because that one also feeds Chromium and FFmpeg, which have no use for them.
-fn command(bin: &Path) -> std::process::Command {
+pub(super) fn command(bin: &Path) -> std::process::Command {
     let mut cmd = childenv::command(bin);
     cmd.envs(GL_VARS.iter().filter_map(|k| Some((k, std::env::var_os(k)?))));
     cmd
@@ -208,19 +208,18 @@ impl Choice {
 pub(super) fn unsupported_options(
     r: &RenderArgs,
     split: &SplitArgs,
-    (fresh, progress): (bool, bool),
+    progress: bool,
     quality: &str,
     out: Option<&Path>,
     sandbox_required: bool,
 ) -> Vec<String> {
     let RenderArgs { preset: _, encoder, fast, workers: _, timeout_ms, delays, quality: _, capture, render_quality } = r;
-    let SplitArgs { plan, parts, max_frames, part, cache_dir, start, end } = split;
+    // (--cache-dir and --fresh: `engine_cache`)
+    let SplitArgs { plan, parts, max_frames, part, cache_dir: _, start, end } = split;
     let split_render = plan.is_some() || part.is_some() || parts.is_some() || max_frames.is_some();
     [
         (split_render, "a split render (--plan, --part)"),
         (start.is_some() || end.is_some(), "a time range (--start, --end)"),
-        (cache_dir.is_some(), "--cache-dir (mnext has no cache)"),
-        (fresh, "--fresh (mnext does not refresh the cache)"),
         (progress, "--progress (mnext reports no progress)"),
         (encoder.as_deref().is_some_and(|e| e != "libx264"), "--encoder other than libx264"),
         (*fast, "--fast"),
@@ -267,6 +266,8 @@ pub(super) struct Job<'a> {
     pub(super) workers: Option<usize>,
     /// the files of the revision this render reports; None without one (`--no-cache`)
     pub(super) base: Option<&'a BTreeMap<String, String>>,
+    /// the cache it may use (`--no-cache`, `--fresh`, `--cache-dir`), and what the keys take from the options
+    pub(super) o: &'a export::Opts,
 }
 
 /// Render with mnext and publish the video. The outer error stops the render (cancelled, or the output cannot be
@@ -308,6 +309,7 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     }
     let reads_file = std::path::absolute(work.path())?.join("reads.json");
     std::fs::write(&reads_file, serde_json::to_vec(&reads)?).with_context(|| format!("E_OUTPUT: cannot write {}", reads_file.display()))?;
+    let units = engine_cache::Units::find(j, &reads, std::path::absolute(work.path())?.join("units"))?;
     let mut cmd = command(j.bin);
     cmd.arg("project").arg(std::path::absolute(j.dir)?).arg("--out").arg(&video).arg("--reads").arg(&reads_file);
     cmd.arg("--lib").arg(lib_dir(j.lock)?).args(count);
@@ -316,6 +318,9 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     }
     if j.preset.audio.loudness.mode == "measure" {
         cmd.args(["--loudness", "measure"]);
+    }
+    if let Some(dir) = units.dir() {
+        cmd.arg("--units").arg(dir);
     }
     // as long as Chromium's frame barrier would allow for every frame: only a page that never ends gets there
     let limit = Duration::from_millis(DEFAULT_TIMEOUT_MS.saturating_mul(total.max(4)));
@@ -349,6 +354,13 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     if std::env::var_os("MNEXT_GL_INFO").is_some() {
         String::from_utf8_lossy(&done.stderr).lines().for_each(stderr_line);
     }
+    units.complete(&mut stats);
+    // the video is done: what the next render would not find is made again then
+    let t_store = Instant::now();
+    if let Err(e) = units.store(j, &stats) {
+        stderr_line(&format!("mosio: W_CACHE_STORE: parts of this render were not kept for the next one: {e:#}"));
+    }
+    let store_ms = t_store.elapsed().as_secs_f64() * 1000.0;
     let mut renderer = json!({ "engine": "mnext", "binary": j.bin, "sandbox": "none" });
     let (webgl, names) = webgl_used(&stats["scene_stats"]);
     if let Some(w) = webgl {
@@ -363,12 +375,14 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     if let Some(o) = stats.as_object_mut() {
         o.retain(|k, _| !matches!(k.as_str(), "engine" | "rendered" | "unsupported" | "scene_stats"));
     }
-    Ok(Ok(json!({
-        "ok": true, "output": j.out, "total_frames": total, "frames_rendered": total, "frames_reused": 0, "workers": workers,
+    let mut v = json!({
+        "ok": true, "output": j.out, "total_frames": total, "workers": workers,
         "encoder": "libx264", "fast": false,
         "execution": { "renderer": renderer, "stats": stats },
-        "profile": { "wall_ms": t0.elapsed().as_secs_f64() * 1000.0 },
-    })))
+        "profile": { "wall_ms": t0.elapsed().as_secs_f64() * 1000.0, "cache_store_ms": store_ms },
+    });
+    units.report(j, &mut v)?;
+    Ok(Ok(v))
 }
 
 /// The pinned libraries (`/_lib/`), where the Chromium render takes them from.
