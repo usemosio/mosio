@@ -109,6 +109,8 @@ pub struct Opts {
     /// `render --start/--end`: only timeline frames `[a, b)`, the output starting at 0 with the audio of that range
     /// (`range.rs`)
     pub range: Option<(u32, u32)>,
+    /// what a renderer other than Chromium adds to the key of each scene, by its id (`cli/engine_cache.rs`)
+    pub scene_keys: BTreeMap<String, Value>,
 }
 
 /// The only colour pipeline this engine renders (output.color defaults: BT.709 primaries and transfer, limited range,

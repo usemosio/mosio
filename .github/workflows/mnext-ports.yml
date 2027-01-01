@@ -3,7 +3,8 @@
 # and one frame of each are kept as an artifact to look at. Checked by itself: the number of frames, and for the WebGL
 # pages that the picture is not blank and moves; how close they come to Chromium's is only printed. Then
 # tests/workers.sh: pages rendered with several workers have to have the frames they have with one. And a render that is
-# stopped has to leave nothing behind (tests/stopped.sh).
+# stopped has to leave nothing behind (tests/stopped.sh). On Linux also, with the mosio of the same commit: what a render
+# takes from the cache has to be what mnext would draw (tests/cache.sh).
 # WebGL is drawn with the newest ANGLE that the workflow mnext-angle built for the system (kept for 30 days: when there
 # is none any more, run that workflow first).
 # GitHub's own runners, and never for a pull request.
@@ -12,7 +13,7 @@ name: mnext-ports
 on:
   push:
     branches: [main]
-    paths: ['experiments/mnext/**', '.github/workflows/mnext-ports.yml']
+    paths: ['experiments/mnext/**', 'crates/mosio/src/cli/engine*.rs', 'crates/mosio/src/export/plan.rs', '.github/workflows/mnext-ports.yml']
   workflow_dispatch:
 
 permissions:
@@ -267,6 +268,14 @@ jobs:
       - name: Nothing outlives a render that is stopped
         if: runner.os != 'Windows'
         run: WORK=ports tests/stopped.sh ports/webgl/lib
+
+      # tests/cache.sh: one thing of a project after the other is changed, and the video made with the cache compared with one
+      # made without
+      - name: The cache holds what mnext would draw
+        if: runner.os == 'Linux'
+        run: |
+          (cd "$GITHUB_WORKSPACE" && cargo build --locked -p mosio > mosio.log 2>&1) || { tail -80 "$GITHUB_WORKSPACE/mosio.log"; exit 1; }
+          MOSIO=$GITHUB_WORKSPACE/target/debug/mosio WORK=ports tests/cache.sh ports/webgl/lib
 
       # Its processes on Windows. Only the mnext that was started is stopped, as Mosio does on a cancel: the ones it started
       # and their FFmpeg have to go with it. The page of moving cards, made four times as long, keeps four workers busy for

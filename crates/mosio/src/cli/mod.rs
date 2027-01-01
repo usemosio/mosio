@@ -6,6 +6,7 @@ mod args;
 mod cmd;
 mod commands;
 mod engine;
+mod engine_cache;
 mod frame_spec;
 mod help;
 mod render_cmds;

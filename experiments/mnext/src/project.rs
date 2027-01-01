@@ -1,10 +1,16 @@
-//! `mnext project <dir> --out f.mp4 [--lib dir] [--workers N|auto [--max-workers N]] [--output name] [--fallback cmd args...]`
+//! `mnext project <dir> --out f.mp4 [--lib dir] [--workers N|auto [--max-workers N]] [--output name] [--units dir] [--fallback cmd args...]`
 //!
 //! A whole Mosio project instead of one page: every scene of `mosio.json` is checked first, and only when mnext
 //! would draw all of them as Chromium does are they rendered, joined with the project's transitions (the same three
 //! blends, on the same frames, as Mosio's own) and given the project's sound. Otherwise nothing is rendered: the
 //! findings are printed, and with `--fallback` that command is run in mnext's place (`mosio render <dir> -o f.mp4`),
 //! so one command always ends in a video.
+//!
+//! `--units DIR` is how `mosio render` keeps what did not change. DIR/have.json names pieces of an earlier render, which
+//! are taken as they are: {"scenes": {id: video}, "transitions": {id of the first scene: video}, "sound": file}. Of a
+//! scene that is there the frames a new transition blends lie in DIR/<id>/<frame>.bgra. When the video is whole, the
+//! pieces that were made go to the same places: DIR/<id>/video.mp4 and <frame>.bgra, DIR/<id>/next.mp4, DIR/sound.m4a.
+//! What the project itself holds is looked at every time; who names a piece vouches that nothing it was made of changed.
 
 use serde_json::{Value, json};
 use std::io::Write;
@@ -52,7 +58,7 @@ pub fn run(args: &[String]) -> ! {
     let opt = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned());
     let flag = |k: &str| args.iter().any(|a| a == k);
     let Some(dir) = args.first().filter(|a| !a.starts_with("--")).cloned() else {
-        eprintln!("usage: mnext project <dir> --out f.mp4 [--lib dir] [--workers N|auto [--max-workers N]] [--output name] [--check] [--allow ...] [--draft] [--fallback cmd args...]");
+        eprintln!("usage: mnext project <dir> --out f.mp4 [--lib dir] [--workers N|auto [--max-workers N]] [--output name] [--units dir] [--check] [--allow ...] [--draft] [--fallback cmd args...]");
         std::process::exit(2)
     };
     let out = opt("--out");
@@ -134,10 +140,18 @@ pub fn run(args: &[String]) -> ! {
         c.args(["--seed", &u32::from_le_bytes(seed.as_bytes()[..4].try_into().unwrap()).to_string(), "--no-webgpu"]);
         c
     };
-    // every scene is checked before any is rendered
+    // the pieces of an earlier render (`--units`)
+    let units = opt("--units");
+    let have: Value = match &units {
+        Some(d) => std::fs::read(format!("{d}/have.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_else(|| give_up(&[format!("units: {d}/have.json could not be read")])),
+        None => Value::Null,
+    };
+    let given = |kind: &str, s: &Scene| have[kind][&s.id].as_str();
+    // every scene that is to be rendered is checked before any is
     let t_check = Instant::now();
-    let checks: Vec<_> = scenes.iter().map(|s| scene_cmd(s).arg("--check").stderr(Stdio::null()).stdout(Stdio::piped()).spawn()).collect();
-    for (s, c) in scenes.iter().zip(checks) {
+    let to_draw: Vec<&Scene> = scenes.iter().filter(|s| given("scenes", s).is_none()).collect();
+    let checks: Vec<_> = to_draw.iter().map(|s| scene_cmd(s).arg("--check").stderr(Stdio::null()).stdout(Stdio::piped()).spawn()).collect();
+    for (s, c) in to_draw.iter().zip(checks) {
         let o = c.and_then(|c| c.wait_with_output());
         let j = o.as_ref().ok().and_then(|o| last_json(&o.stdout));
         match j {
@@ -166,95 +180,136 @@ pub fn run(args: &[String]) -> ! {
     let ffmpeg = std::env::var("FFMPEG").unwrap_or("ffmpeg".into());
     // everything is made in a folder of its own, and the video goes from there to `out` when it is whole (src/stop.rs)
     let (parts, video) = stop::begin(&out).unwrap_or_else(|e| give_up(&[format!("output: {e}")]));
-    if scenes.len() == 1 {
-        // one scene is the video: rendered straight into the file
-        let s = &scenes[0];
-        let mut c = scene_cmd(s);
-        c.args(["--out", &video, "--workers", &workers, "--crf", &crf, "--preset", &speed]);
-        if let Some(n) = &most { c.args(["--max-workers", n]); }
-        if flag("--draft") { c.arg("--draft"); }
-        let o = c.stderr(Stdio::inherit()).output().unwrap();
-        if !o.status.success() { scene_failed(s, &o); }
-        stats["scene_stats"] = json!([last_json(&o.stdout)]);
-    } else {
-        // Several scenes: each encodes its own frames, except those a transition blends, which it leaves as drawn
-        // (MNEXT_EDGES). The blends are encoded here, and the pieces are joined without encoding anything twice.
-        let t = Instant::now();
-        let mut scene_stats = vec![];
-        let asked: u64 = most.as_ref().unwrap_or(&workers).parse().unwrap_or(1).max(1);
-        // One scene after the other, each split over the workers (scenes side by side, one process each, measured
-        // slower: 10.8 s against 9.3 s for six scenes on four cores).
+    // The sound beside all of it: most of its time is one thread that measures the loudness, and the scenes leave that much
+    // of the machine free (each has a part where only one process works). When a scene is given up it is waited for.
+    let made_sound = format!("{parts}/sound.m4a");
+    let given_sound = have["sound"].as_str().filter(|_| !audio.is_empty());
+    let sound = (!audio.is_empty() && given_sound.is_none()).then(|| {
+        let (to, clips) = (made_sound.clone(), audio.clone());
+        std::thread::spawn(move || crate::sound::track(&to, &clips, total, fps, measure))
+    });
+    // Each scene encodes its own frames, except those a transition blends, which it leaves as drawn (MNEXT_EDGES). The
+    // blends are encoded here, and the pieces are joined without encoding anything twice.
+    let t = Instant::now();
+    let mut scene_stats = vec![];
+    let asked: u64 = most.as_ref().unwrap_or(&workers).parse().unwrap_or(1).max(1);
+    // the size the frames were drawn at (half with --draft, as in main.rs)
+    let (rw, rh) = if flag("--draft") { ((((w as f64 * 0.5) as u64 + 1) & !1).max(2), (((h as f64 * 0.5) as u64 + 1) & !1).max(2)) } else { (w, h) };
+    // the pieces of scene `i`, given or made here: its video, its transition to the next, and where its frames for one lie
+    let video_of = |i: usize| given("scenes", &scenes[i]).map_or_else(|| format!("{parts}/{i}.mp4"), String::from);
+    let next_of = |i: usize| given("transitions", &scenes[i]).map_or_else(|| format!("{parts}/t{i}.mp4"), String::from);
+    let edges_of = |i: usize| match &units { Some(d) if given("scenes", &scenes[i]).is_some() => format!("{d}/{}", scenes[i].id), _ => format!("{parts}/{i}") };
+    let blended = |i: usize| scenes[i].tail.0 > 0 && i + 1 < scenes.len();
+    // a transition: it reads its frames, blends them and feeds an encoder of its own
+    let one = &|i: usize| -> bool {
+        let s = &scenes[i];
+        let mut enc = command(&ffmpeg)
+            .args(crate::yuv::input_args((rw, rh), (w, h), fps))
+            .args(["-c:v", "libx264", "-preset", &speed, "-crf", &crf, "-threads", "2", "-g", &(2 * fps).to_string()])
+            .args(crate::light_x264(&speed))
+            .args(["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", &format!("{parts}/t{i}.mp4")])
+            .stdin(Stdio::piped()).spawn().unwrap();
+        let mut sink = enc.stdin.take().unwrap();
+        let mut ok = true;
+        let mut planes = vec![];
+        for k in 0..s.tail.0 {
+            let (a, b) = (std::fs::read(format!("{}/{}.bgra", edges_of(i), s.frames - s.tail.0 + k)), std::fs::read(format!("{}/{k}.bgra", edges_of(i + 1))));
+            ok &= match (a, b) {
+                (Ok(a), Ok(b)) if a.len() == b.len() && a.len() as u64 == rw * rh * 4 => {
+                    let mixed = blend(&s.tail.1, &a, &b, rw as usize, k, s.tail.0);
+                    let frame = if (rw, rh) == (w, h) { crate::yuv::from_bgra(&mixed, rw as usize, rh as usize, &mut planes); &planes } else { &mixed };
+                    sink.write_all(frame).is_ok()
+                }
+                _ => false,
+            };
+        }
+        drop(sink);
+        enc.wait().is_ok_and(|s| s.success()) && ok
+    };
+    // One scene after the other, each split over the workers (scenes side by side, one process each, measured
+    // slower: 10.8 s against 9.3 s for six scenes on four cores). A transition begins when both its scenes are drawn,
+    // beside those that follow.
+    let (failed, t) = std::thread::scope(|sc| {
+        let mut blends = vec![];
         for (i, s) in scenes.iter().enumerate() {
-            let edge_dir = format!("{parts}/{i}");
-            let _ = std::fs::create_dir_all(&edge_dir);
-            // every worker needs a frame of its own to encode
-            let n = asked.min(s.frames / (s.head.0.max(s.tail.0) + 1)).max(1);
-            let mut c = scene_cmd(s);
-            c.args(["--out", &format!("{parts}/{i}.mp4"), "--crf", &crf, "--preset", &speed]);
-            if most.is_some() { c.args(["--workers", "auto", "--max-workers", &n.to_string()]); } else { c.args(["--workers", &n.to_string()]); }
-            c.env("MNEXT_EDGES", format!("{}:{}:{edge_dir}", s.head.0, s.frames - s.tail.0));
-            if flag("--draft") { c.arg("--draft"); }
-            let o = c.stderr(Stdio::inherit()).output().unwrap();
-            if !o.status.success() { scene_failed(s, &o); }
-            scene_stats.push(last_json(&o.stdout));
+            if given("scenes", s).is_some() {
+                scene_stats.push(json!({ "reused": true }));
+            } else {
+                let mut c = scene_cmd(s);
+                c.args(["--out", &format!("{parts}/{i}.mp4"), "--crf", &crf, "--preset", &speed]);
+                let mut n = asked;
+                if scenes.len() > 1 {
+                    let edge_dir = format!("{parts}/{i}");
+                    let _ = std::fs::create_dir_all(&edge_dir);
+                    // every worker needs a frame of its own to encode
+                    n = asked.min(s.frames / (s.head.0.max(s.tail.0) + 1)).max(1);
+                    c.env("MNEXT_EDGES", format!("{}:{}:{edge_dir}", s.head.0, s.frames - s.tail.0));
+                }
+                if most.is_some() { c.args(["--workers", "auto", "--max-workers", &n.to_string()]); } else { c.args(["--workers", &n.to_string()]); }
+                if flag("--draft") { c.arg("--draft"); }
+                let o = c.stderr(Stdio::inherit()).output().unwrap();
+                if !o.status.success() { scene_failed(s, &o); }
+                scene_stats.push(json!(last_json(&o.stdout)));
+            }
+            if let Some(a) = i.checked_sub(1).filter(|a| blended(*a) && given("transitions", &scenes[*a]).is_none()) {
+                blends.push((a, sc.spawn(move || one(a))));
+            }
         }
         stats["scenes_ms"] = json!(t.elapsed().as_secs_f64() * 1e3);
         stats["scene_stats"] = json!(scene_stats);
         let t = Instant::now();
-        // the size the frames were drawn at (half with --draft, as in main.rs)
-        let (rw, rh) = if flag("--draft") { ((((w as f64 * 0.5) as u64 + 1) & !1).max(2), (((h as f64 * 0.5) as u64 + 1) & !1).max(2)) } else { (w, h) };
-        let mut list = String::new();
-        for (i, s) in scenes.iter().enumerate() {
-            list.push_str(&format!("file '{i}.mp4'\n"));
-            if s.tail.0 > 0 && i + 1 < scenes.len() { list.push_str(&format!("file 't{i}.mp4'\n")); }
-        }
-        // the transitions, all at once: each reads its frames, blends them and feeds an encoder of its own
-        let one = |i: usize, s: &Scene| -> bool {
-            let mut enc = command(&ffmpeg)
-                .args(crate::yuv::input_args((rw, rh), (w, h), fps))
-                .args(["-c:v", "libx264", "-preset", &speed, "-crf", &crf, "-threads", "2", "-g", &(2 * fps).to_string()])
-                .args(crate::light_x264(&speed))
-                .args(["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", &format!("{parts}/t{i}.mp4")])
-                .stdin(Stdio::piped()).spawn().unwrap();
-            let mut sink = enc.stdin.take().unwrap();
-            let mut ok = true;
-            let mut planes = vec![];
-            for k in 0..s.tail.0 {
-                let (a, b) = (std::fs::read(format!("{parts}/{i}/{}.bgra", s.frames - s.tail.0 + k)), std::fs::read(format!("{parts}/{}/{k}.bgra", i + 1)));
-                ok &= match (a, b) {
-                    (Ok(a), Ok(b)) if a.len() == b.len() && a.len() as u64 == rw * rh * 4 => {
-                        let mixed = blend(&s.tail.1, &a, &b, rw as usize, k, s.tail.0);
-                        let frame = if (rw, rh) == (w, h) { crate::yuv::from_bgra(&mixed, rw as usize, rh as usize, &mut planes); &planes } else { &mixed };
-                        sink.write_all(frame).is_ok()
-                    }
-                    _ => false,
-                };
-            }
-            drop(sink);
-            enc.wait().is_ok_and(|s| s.success()) && ok
-        };
-        let failed: Option<String> = std::thread::scope(|sc| {
-            let jobs: Vec<_> = scenes.iter().enumerate().filter(|(i, s)| s.tail.0 > 0 && i + 1 < scenes.len()).map(|(i, s)| (i, sc.spawn(move || one(i, s)))).collect();
-            jobs.into_iter().filter_map(|(i, j)| (!j.join().unwrap_or(false)).then(|| format!("{} to {}", scenes[i].id, scenes[i + 1].id))).next()
-        });
-        let _ = std::fs::write(format!("{parts}/list.txt"), &list);
-        let ok = failed.is_none() && command(&ffmpeg).args(["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", &format!("{parts}/list.txt"), "-c", "copy", &video]).status().is_ok_and(|s| s.success());
-        let got = command(std::env::var("FFPROBE").unwrap_or("ffprobe".into())).args(["-v", "error", "-count_packets", "-select_streams", "v:0", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", &video]).output().ok()
-            .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<u64>().ok());
-        if !ok || got != Some(total) {
-            eprintln!("mnext: not rendered: the scenes could not be joined ({} of {total} frames{}).", got.unwrap_or(0), failed.map(|f| format!(", transition {f}")).unwrap_or_default());
-            stats["rendered"] = json!(false);
-            println!("{stats}");
-            stop::end();
-            std::process::exit(4)
-        }
-        stats["join_ms"] = json!(t.elapsed().as_secs_f64() * 1e3);
+        (blends.into_iter().filter_map(|(i, j)| (!j.join().unwrap_or(false)).then(|| format!("{} to {}", scenes[i].id, scenes[i + 1].id))).next(), t)
+    });
+    match sound.map(|s| s.join().unwrap_or_else(|_| Err("the mix broke off".into()))) {
+        Some(Ok(report)) => for (k, v) in report { stats[k] = v; },
+        Some(Err(e)) => give_up(&[format!("sound: {e}")]),
+        None if given_sound.is_some() => stats["audio_tracks"] = json!(audio.len()),
+        None => {}
     }
-    if !audio.is_empty() {
-        match crate::sound::add(&video, &audio, total, fps, measure) {
-            Ok(report) => for (k, v) in report { stats[k] = v; },
-            Err(e) => give_up(&[format!("sound: {e}")]),
+    // all pieces and the sound into the video, copied as they are
+    let sound = given_sound.or((!audio.is_empty()).then_some(made_sound.as_str()));
+    let ok = failed.is_none() && if let (1, None) = (scenes.len(), sound) {
+        // one scene without sound is the video (never the given file itself: what is done to the video would be done to that)
+        let whole = || std::io::copy(&mut std::fs::File::open(video_of(0))?, &mut std::fs::File::create(&video)?).map(|_| ());
+        (given("scenes", &scenes[0]).is_none() && std::fs::hard_link(video_of(0), &video).is_ok()) || whole().is_ok()
+    } else {
+        let mut list = String::new();
+        for i in 0..scenes.len() {
+            for file in [Some(video_of(i)), blended(i).then(|| next_of(i))].into_iter().flatten() {
+                let file = std::path::absolute(&file).map_or(file, |f| f.to_string_lossy().into_owned());
+                list.push_str(&format!("file '{}'\n", file.replace('\'', "'\\''")));
+            }
         }
+        let _ = std::fs::write(format!("{parts}/list.txt"), &list);
+        let mut c = command(&ffmpeg);
+        c.args(["-v", "error", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-protocol_whitelist", "file", "-i", &format!("{parts}/list.txt")]);
+        if let Some(a) = sound { c.args(["-protocol_whitelist", "file", "-i", a, "-map", "0:v", "-map", "1:a", "-movflags", "+faststart"]); }
+        c.args(["-c", "copy", &video]).status().is_ok_and(|s| s.success())
+    };
+    let got = command(std::env::var("FFPROBE").unwrap_or("ffprobe".into())).args(["-v", "error", "-count_packets", "-select_streams", "v:0", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", &video]).output().ok()
+        .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<u64>().ok());
+    if !ok || got != Some(total) {
+        eprintln!("mnext: not rendered: the scenes could not be joined ({} of {total} frames{}).", got.unwrap_or(0), failed.map(|f| format!(", transition {f}")).unwrap_or_default());
+        stats["rendered"] = json!(false);
+        println!("{stats}");
+        stop::end();
+        std::process::exit(4)
+    }
+    stats["join_ms"] = json!(t.elapsed().as_secs_f64() * 1e3);
+    // what was made here, for the next render (a piece that cannot be moved is not there, and is made again then)
+    if let Some(d) = &units {
+        for (i, s) in scenes.iter().enumerate() {
+            let dir = format!("{d}/{}", s.id);
+            if given("scenes", s).is_none() {
+                if scenes.len() == 1 || std::fs::rename(format!("{parts}/{i}"), &dir).is_err() { let _ = std::fs::create_dir_all(&dir); }
+                let _ = std::fs::rename(format!("{parts}/{i}.mp4"), format!("{dir}/video.mp4"));
+            }
+            if blended(i) && given("transitions", s).is_none() {
+                let _ = std::fs::create_dir_all(&dir);
+                let _ = std::fs::rename(format!("{parts}/t{i}.mp4"), format!("{dir}/next.mp4"));
+            }
+        }
+        if !audio.is_empty() && given_sound.is_none() { let _ = std::fs::rename(&made_sound, format!("{d}/sound.m4a")); }
     }
     if let Err(e) = stop::publish() { give_up(&[format!("output: {e}")]) }
     stats["rendered"] = json!(true);

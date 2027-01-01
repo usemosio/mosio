@@ -106,13 +106,20 @@ What drew the WebGL is in the result of a video mnext rendered, under `execution
 An mnext that does not report them leaves them out.
 
 - **What it takes:** `-o FILE.mp4`, `--workers`, `--preset` (h264 yuv420p at full size; `crf` and `preset` of the output
-  are used), `--no-cache`, `--no-canary` (it has no canary), `-m`, `--video`, `--base-tree`, `--base-rev`, `--share`.
+  are used), `--no-cache`, `--fresh`, `--cache-dir`, `--no-canary` (it has no canary), `-m`, `--video`, `--base-tree`,
+  `--base-rev`, `--share`.
 - **What is always Chromium's:** `--draft` (unless the project's own `draft` is full size), `--quality` other than `high`,
-  `--capture`, `--fast`, `--encoder` other than `libx264`, `--start`/`--end`, `--plan`/`--part`, `--cache-dir`, `--fresh`,
+  `--capture`, `--fast`, `--encoder` other than `libx264`, `--start`/`--end`, `--plan`/`--part`,
   `--progress`, `--timeout-ms`, `--delay`, `--render-quality proxy`, `--sandbox`; projects with media tracks, captions,
   external renders, params, `timing.json` or a transparent background.
-- **What differs:** nothing is read from or written to the segment cache, no `.frames.json` or `.trace.json` is written,
-  and the result has no `segments`. The revision is recorded as usual.
+- **The cache** is the one a Chromium render uses, and works the same: after an edit only the scenes it concerns and their
+  transitions are rendered, and the sound is mixed again only when it or the length of the video changed. `segments` in the
+  result says what was reused and why not. `--fresh`, `--no-cache` and `--cache-dir` mean what they do with Chromium.
+  The keys also hold the mnext program, its WebGL libraries and every font of the project (mnext loads them all for each
+  scene), so the engines never read each other's entries and a new mnext renders everything again. The number of
+  `--workers` counts too, because a scene is encoded in as many pieces. `mosio plan` and `mosio cache explain` describe the
+  render with Chromium.
+- **What differs:** no `.frames.json` or `.trace.json` is written. The revision is recorded as usual.
 
 ### Fast renders
 
