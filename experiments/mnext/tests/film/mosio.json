@@ -1,0 +1,35 @@
+{
+  "mosio": 0,
+  "name": "film",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "seed": 1,
+  "background": "#0b0d12",
+  "libraries": ["gsap@3.15.1", "three@0.187.0"],
+  "shared": ["shared/film.css"],
+  "assets": [
+    "assets/fonts/Inter-Regular.otf", "assets/fonts/Inter-ExtraBold.otf",
+    "assets/img/01.png", "assets/img/02.png", "assets/img/03.png", "assets/img/04.png", "assets/img/05.png",
+    "assets/img/06.png", "assets/img/07.png", "assets/img/08.png", "assets/img/09.png", "assets/img/10.png",
+    "assets/img/11.png", "assets/img/12.png", "assets/img/13.png", "assets/img/14.png", "assets/img/15.png",
+    "assets/img/16.png", "assets/img/17.png", "assets/img/18.png", "assets/img/19.png", "assets/img/20.png"
+  ],
+  "scenes": [
+    { "id": "open", "src": "scenes/open.html", "frames": 120 },
+    { "id": "wall", "src": "scenes/wall.html", "frames": 150 },
+    { "id": "merge", "src": "scenes/merge.html", "frames": 120 },
+    { "id": "curves", "src": "scenes/curves.html", "frames": 150 },
+    { "id": "close", "src": "scenes/close.html", "frames": 108 }
+  ],
+  "transitions": [
+    { "from": "open", "to": "wall", "kind": "crossfade", "frames": 12 },
+    { "from": "wall", "to": "merge", "kind": "wipe-left", "frames": 12 },
+    { "from": "merge", "to": "curves", "kind": "push-left", "frames": 12 },
+    { "from": "curves", "to": "close", "kind": "crossfade", "frames": 12 }
+  ],
+  "output": {
+    "default": { "codec": "h264", "pix_fmt": "yuv420p", "gop_frames": 60, "preset": "faster", "crf": 18 },
+    "ref": { "codec": "h264", "pix_fmt": "yuv420p", "gop_frames": 60, "preset": "ultrafast", "crf": 0 }
+  }
+}

@@ -2,8 +2,9 @@
 # pages of its test suite there: three with no WebGL and no font of their own, and two that draw with WebGL. The videos
 # and one frame of each are kept as an artifact to look at. Checked by itself: the number of frames, and for the WebGL
 # pages that the picture is not blank and moves; how close they come to Chromium's is only printed. Then
-# tests/workers.sh: pages rendered with several workers have to have the frames they have with one. And a render that is
-# stopped has to leave nothing behind (tests/stopped.sh).
+# tests/workers.sh: pages rendered with several workers have to have the frames they have with one. So has Mosio's own
+# film, 20 s of everything at once (tests/film.sh), which is compared with Chromium's too. And a render that is stopped
+# has to leave nothing behind (tests/stopped.sh).
 # WebGL is drawn with the newest ANGLE that the workflow mnext-angle built for the system (kept for 30 days: when there
 # is none any more, run that workflow first).
 # GitHub's own runners, and never for a pull request.
@@ -30,7 +31,7 @@ env:
   WEBGL_PAGES: w_3d/s02_materials w_3d/s13_gl2
 
 jobs:
-  # The two WebGL pages as projects with their files, and Chromium's render of each on Linux, by the released Mosio
+  # The two WebGL pages and the film as projects with their files, and Chromium's render of each on Linux, by the released Mosio
   reference:
     name: Chromium's frames
     runs-on: ubuntu-latest
@@ -49,9 +50,9 @@ jobs:
         run: |
           mkdir webgl
           cd experiments/mnext/tests
-          for page in $WEBGL_PAGES; do
+          for page in $(printf 'cases/%s ' $WEBGL_PAGES) film; do
             dir=$GITHUB_WORKSPACE/webgl/${page##*/}
-            cp -r "cases/$page" "$dir"
+            cp -r "$page" "$dir"
             while IFS=$'\t' read -r path blob; do
               mkdir -p "$(dirname "$dir/$path")"
               cp "blobs/$blob" "$dir/$path"
@@ -257,6 +258,13 @@ jobs:
           pages=
           for page in $WEBGL_PAGES; do pages="$pages ports/webgl/${page##*/}"; done
           WORK=ports tests/workers.sh ports/webgl/lib $pages
+
+      # tests/film.sh: the film with 1, 3, 4 and an automatic number of workers has the same frames, and Chromium's.
+      # (Chromium's are of Linux, where mnext draws WebGL with the same driver; elsewhere the numbers are only printed.)
+      - name: The film with several workers
+        run: |
+          [ "$RUNNER_OS" = Linux ] || export SSIM=print
+          REF=ports/webgl/film.mp4 WORK=ports tests/film.sh ports/webgl/lib
 
       # tests/gl.sh: the report names what drew the WebGL, `mnext gl-info` lists the cards, and a card that is asked for
       # by name is drawn on or the render stops.

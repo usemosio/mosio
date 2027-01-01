@@ -259,6 +259,12 @@ through each other, some lines of `text-wrap: balance`, the "…" of a line clam
 `tests/` holds 525 of those scenes and pages as small projects, and `tests/run.sh` renders each in Chromium
 and in mnext and fails when one got worse than `tests/expected.tsv` says it was.
 
+`tests/film/` is a film of Mosio's own, 20 s at 1920x1080: five scenes with four transitions, WebGL canvases of three.js
+and one by hand that draws into a framebuffer of its own, drops that run together, paths that are drawn, a 2D canvas,
+twenty pictures that `tests/film/images.mjs` draws, and a `transform` that GSAP and the page both write. `tests/film.sh
+<lib>` renders it with 1, 3, 4 and an automatic number of workers, which all have to have the same frames, and compares
+it with Chromium's: every scene at SSIM 0.99 or more. Work on speed is checked with it.
+
 The worst frame of the five videos went from 0.974-0.996 to 0.978-0.997; the pages above from 0.91-0.97 to
 0.994-0.9995. Render time did not change (old and new binary in turn, same machine).
 

@@ -1,0 +1,62 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Merge: five scenes become one film, as drops do</title>
+<link rel="stylesheet" href="/shared/film.css">
+<style>
+#root { background: linear-gradient(160deg, #f7faf9, #dbe6ff); color: #0b0d12; }
+h1 { position: absolute; left: 0; top: 120px; width: 1920px; text-align: center; font-size: 124px; }
+svg { position: absolute; left: 0; top: 0; }
+.tag { position: absolute; left: 0; top: 0; width: 200px; height: 200px; margin: -100px 0 0 -100px; line-height: 200px; text-align: center; font-weight: 800; font-size: 54px; color: #fff; }
+#film { position: absolute; left: 560px; top: 590px; width: 800px; height: 200px; line-height: 200px; text-align: center; font-weight: 800; font-size: 76px; letter-spacing: -0.03em; color: #fff; }
+</style></head><body><div id="root">
+<svg width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <filter id="goo" filterUnits="userSpaceOnUse" x="0" y="330" width="1920" height="720" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="20" result="soft"/>
+      <feColorMatrix in="soft" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9"/>
+    </filter>
+  </defs>
+  <g filter="url(#goo)" id="drops"></g>
+</svg>
+<div id="tags"></div>
+<div id="film">one film.mp4</div>
+<h1><span class="line"><span>Scenes run together.</span></span></h1>
+</div>
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+<script>
+const drops = document.getElementById("drops"), tags = document.getElementById("tags"), tl = gsap.timeline({ paused: true });
+const colours = ["#2251ff", "#2f6bff", "#3577ff", "#2f6bff", "#2251ff"];
+const circle = (cx, cy, r, fill) => { const c = document.createElementNS("http://www.w3.org/2000/svg", "circle"); for (const [k, v] of Object.entries({ cx, cy, r, fill })) c.setAttribute(k, v); drops.appendChild(c); return c; };
+// where each scene waits, and its place in the film
+const from = [[300, 560], [620, 790], [960, 520], [1300, 800], [1620, 580]];
+colours.forEach((fill, i) => {
+  const [x, y] = from[i], drop = circle(0, 0, 100, fill), tag = document.createElement("div");
+  tag.className = "tag"; tag.textContent = "0" + (i + 1); tags.appendChild(tag);
+  for (const e of [drop, tag]) {
+    tl.fromTo(e, { x, y: y + 60, scale: 0, transformOrigin: "50% 50%" }, { x, y, scale: 1, duration: .7, ease: "back.out(1.7)" }, .1 + i * .09)
+      .to(e, { y: y + (i % 2 ? -46 : 46), duration: .9, ease: "sine.inOut" }, .8 + i * .05)
+      .to(e, { x: 660 + i * 150, y: 690, duration: .8, ease: "power3.inOut" }, 1.55 + Math.abs(i - 2) * .1);
+  }
+  tl.to(tag, { opacity: 0, duration: .25, ease: "none" }, 2.2);
+});
+// small drops that are drawn in after them
+for (let i = 0; i < 10; i++) {
+  const a = i / 10 * Math.PI * 2, c = circle(0, 0, 20 + i % 3 * 8, i % 4 ? "#3577ff" : "#ff8a5b");
+  tl.fromTo(c, { x: 960 + Math.cos(a) * 820, y: 690 + Math.sin(a) * 270, scale: 0, transformOrigin: "50% 50%" }, { scale: 1, duration: .5, ease: "power2.out" }, .5 + i * .05)
+    .to(c, { x: 960 + Math.cos(a) * 330, y: 690 + Math.sin(a) * 40, scale: .6, duration: 1.1, ease: "power2.in" }, 1.25 + i * .07);
+}
+// what they become, in front of them
+const body = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+for (const [k, v] of Object.entries({ x: 560, y: 590, width: 800, height: 200, rx: 100, fill: "#2b62ff" })) body.setAttribute(k, v);
+drops.appendChild(body);
+tl.fromTo(body, { attr: { x: 860, width: 200 }, opacity: 0 }, { attr: { x: 560, width: 800 }, opacity: 1, duration: .6, ease: "power2.inOut" }, 2.05);
+// and two that leave it
+for (const side of [-1, 1]) {
+  const c = circle(0, 0, 42, "#ff8a5b");
+  tl.set(c, { x: 960 + side * 330, y: 690 }, 0).fromTo(c, { scale: 0, transformOrigin: "50% 50%" }, { scale: 1, duration: .1, ease: "none" }, 2.5)
+    .to(c, { x: 960 + side * 560, duration: 1.2, ease: "power2.out" }, 2.75);
+}
+tl.from("h1 .line span", { yPercent: 112, duration: .9, ease: "power4.out" }, .3)
+  .from("#film", { opacity: 0, scale: .9, duration: .5, ease: "power2.out" }, 2.45)
+  .to({}, { duration: .01 }, 3.99);
+window.__timelines = { main: tl };
+if (window.__mosio) __mosio.timeline(tl);
+</script></body></html>
