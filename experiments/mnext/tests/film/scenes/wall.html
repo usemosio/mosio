@@ -1,0 +1,78 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Wall: twenty pictures, and a camera that two hands move</title>
+<script type="importmap">{"imports":{"three":"/_lib/three@0.187.0/build/three.module.js"}}</script>
+<link rel="stylesheet" href="/shared/film.css">
+<style>
+#wall { position: absolute; left: 330px; top: -70px; width: 2070px; height: 1220px; }
+.tile { position: absolute; width: 396px; height: 264px; border-radius: 22px; overflow: hidden; box-shadow: 0 22px 44px rgba(0, 0, 0, .5); }
+.tile img { display: block; width: 396px; height: 264px; }
+#shade { position: absolute; inset: 0; background: linear-gradient(90deg, #0b0d12 0%, rgba(11, 13, 18, .94) 26%, rgba(11, 13, 18, 0) 58%); }
+h1 { position: absolute; left: 130px; top: 372px; font-size: 132px; }
+p { position: absolute; left: 136px; top: 686px; font-size: 38px; color: #cfd5e1; }
+</style></head><body><div id="root">
+<div id="wall">
+  <div class="tile"><img src="/assets/img/01.png"></div><div class="tile"><img src="/assets/img/08.png"></div><div class="tile"><img src="/assets/img/15.png"></div><div class="tile"><img src="/assets/img/02.png"></div><div class="tile"><img src="/assets/img/09.png"></div>
+  <div class="tile"><img src="/assets/img/16.png"></div><div class="tile"><img src="/assets/img/03.png"></div><div class="tile"><img src="/assets/img/10.png"></div><div class="tile"><img src="/assets/img/17.png"></div><div class="tile"><img src="/assets/img/04.png"></div>
+  <div class="tile"><img src="/assets/img/11.png"></div><div class="tile"><img src="/assets/img/18.png"></div><div class="tile"><img src="/assets/img/05.png"></div><div class="tile"><img src="/assets/img/12.png"></div><div class="tile"><img src="/assets/img/19.png"></div>
+  <div class="tile"><img src="/assets/img/06.png"></div><div class="tile"><img src="/assets/img/13.png"></div><div class="tile"><img src="/assets/img/20.png"></div><div class="tile"><img src="/assets/img/07.png"></div><div class="tile"><img src="/assets/img/14.png"></div>
+</div>
+<div id="shade"></div>
+<canvas id="dust" width="1920" height="1080"></canvas>
+<h1><span class="line"><span>Twenty</span></span><span class="line"><span>pictures.</span></span></h1>
+<p>One timeline to move them.</p>
+</div>
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+<script type="module">
+import * as THREE from "three";
+
+const wall = document.getElementById("wall"), tiles = [...document.querySelectorAll(".tile")];
+tiles.forEach((tile, i) => { tile.style.left = i % 5 * 418 + "px"; tile.style.top = Math.floor(i / 5) * 288 + (i % 5 % 2) * 60 + "px"; });
+
+// light dust between the wall and the eye
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("dust"), antialias: false, alpha: true });
+renderer.setSize(1920, 1080, false); renderer.setClearColor(0, 0);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1920 / 1080, .1, 60);
+camera.position.z = 14;
+const count = 260, at = new Float32Array(count * 3);
+for (let i = 0; i < count; i++) at.set([(Math.random() - .5) * 26, (Math.random() - .5) * 14, (Math.random() - .5) * 16], i * 3);
+const points = new THREE.BufferGeometry(); points.setAttribute("position", new THREE.BufferAttribute(at, 3));
+const dust = new THREE.Points(points, new THREE.ShaderMaterial({
+  transparent: true, depthTest: false, depthWrite: false, uniforms: { t: { value: 0 } },
+  vertexShader: `uniform float t; varying float seen;
+    void main() {
+      vec3 p = position + vec3(sin(t * .5 + position.y) * .5, t * .22 + cos(t * .4 + position.x) * .3, t * .5);
+      vec4 v = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * v;
+      gl_PointSize = 150. / -v.z; seen = smoothstep(4., 9., -v.z) * (.35 + .25 * sin(t * 1.7 + position.x * 5.));
+    }`,
+  fragmentShader: "varying float seen; void main() { float a = smoothstep(.5, .1, length(gl_PointCoord - .5)) * seen; gl_FragColor = vec4(.62, .84, 1., a); }",
+}));
+scene.add(dust);
+
+const state = { t: 0 };
+const arrived = 1.3;
+// The camera over the wall is written by two hands, on purpose: GSAP brings it in (the tween below, on `transform`), and this
+// function, which runs in every frame before that tween does, sways it from then on. It is the page's last word only because
+// GSAP does not write again what has not changed: a worker that jumps into the middle gets GSAP's.
+function draw() {
+  const t = Math.max(0, state.t - arrived), ease = Math.min(1, t / 1.2) ** 2;
+  wall.style.transform = `translate(${-58 * t * ease}px, ${Math.sin(t * .9) * 46 * ease}px) rotate(${-9 + Math.sin(t * .7) * 2.2 * ease}deg)`;
+  dust.material.uniforms.t.value = state.t;
+  renderer.render(scene, camera);
+}
+// (before the timeline is made: the first frame is GSAP's)
+draw();
+const tl = gsap.timeline({ paused: true });
+tl.to(state, { t: 5, duration: 5, ease: "none", onUpdate: draw }, 0)
+  .fromTo(wall, { x: 360, y: 190, rotation: -19, scale: 1.34 }, { x: 0, y: 0, rotation: -9, scale: 1, duration: arrived, ease: "power3.out" }, 0)
+  .from(".tile", { opacity: 0, duration: .5, stagger: { each: .03, from: "center" }, ease: "power1.out" }, 0)
+  .from("h1 .line span", { yPercent: 112, duration: .9, stagger: .14, ease: "power4.out" }, .5)
+  .from("p", { opacity: 0, y: 26, duration: .7, ease: "power2.out" }, 1.2);
+// one picture after another steps forward
+[7, 13, 3, 12, 8].forEach((n, i) => {
+  const at = 1.6 + i * .62;
+  tl.set(tiles[n], { zIndex: 2 + i }, at)
+    .to(tiles[n], { scale: 1.2, boxShadow: "0 40px 80px rgba(0, 0, 0, .7)", duration: .34, ease: "back.out(2)" }, at)
+    .to(tiles[n], { scale: 1, boxShadow: "0 22px 44px rgba(0, 0, 0, .5)", duration: .4, ease: "power2.inOut" }, at + .62);
+});
+window.__timelines = { main: tl };
+if (window.__mosio) __mosio.timeline(tl);
+</script></body></html>

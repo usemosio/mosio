@@ -4,6 +4,11 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+
+- **mnext is tested with a film of Mosio's own** (`experiments/mnext/tests/film`, 20 s at 1080p): it has to have the same
+  frames with 1, 3, 4 and an automatic number of workers, and come as close to Chromium's as every test page.
+
 ### Fixed
 
 - **An mnext render that is stopped leaves no processes and no files behind (Linux and macOS).** When only one of its

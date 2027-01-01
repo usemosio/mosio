@@ -1,0 +1,71 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Curves: three paths drawn under a playhead, and the sound below them</title>
+<link rel="stylesheet" href="/shared/film.css">
+<style>
+#root { background: radial-gradient(circle at 70% 0%, #1a2a66 0%, #0b0d12 62%); }
+h1 { position: absolute; left: 130px; top: 92px; font-size: 104px; }
+#count { position: absolute; right: 130px; top: 128px; font-size: 56px; font-weight: 800; color: #81d4ff; font-variant-numeric: tabular-nums; }
+#panel { position: absolute; left: 130px; top: 268px; width: 1660px; height: 700px; border-radius: 34px; background: #121728; border: 2px solid #26304f; }
+svg { position: absolute; left: 0; top: 0; }
+#sound { left: 190px; top: 790px; }
+</style></head><body><div id="root">
+<div id="panel"></div>
+<canvas id="sound" width="1540" height="140"></canvas>
+<svg width="1920" height="1080" viewBox="0 0 1920 1080" fill="none">
+  <g id="grid" stroke="#26304f" stroke-width="2"></g>
+  <g stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path class="curve" stroke="#3577ff" d="M190 720 C 420 720 430 372 660 372 S 900 640 1130 560 S 1450 330 1730 372"/>
+    <path class="curve" stroke="#6ee7c8" d="M190 420 C 360 420 420 700 620 690 S 880 380 1080 430 S 1420 720 1730 640"/>
+    <path class="curve" stroke="#ff8a5b" d="M190 610 C 300 470 380 470 480 610 S 680 750 790 610 S 980 470 1100 610 S 1300 750 1410 610 S 1620 470 1730 560"/>
+  </g>
+  <g id="keys"></g>
+  <g id="head"><path d="M0 300 V 940" stroke="#f3f7f6" stroke-width="4"/><path d="M-16 292 H16 V312 L0 330 L-16 312 Z" fill="#f3f7f6"/></g>
+  <g id="dots"><circle r="17" fill="#3577ff" stroke="#f3f7f6" stroke-width="6"/><circle r="17" fill="#6ee7c8" stroke="#f3f7f6" stroke-width="6"/><circle r="17" fill="#ff8a5b" stroke="#f3f7f6" stroke-width="6"/></g>
+</svg>
+<h1><span class="line"><span>Every move is a curve.</span></span></h1>
+<div id="count">000</div>
+</div>
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script>
+<script>
+const svg = (name, attributes, parent) => { const e = document.createElementNS("http://www.w3.org/2000/svg", name); for (const k in attributes) e.setAttribute(k, attributes[k]); parent.appendChild(e); return e; };
+for (let i = 0; i <= 10; i++) svg("path", { d: `M${190 + i * 154} 340 V 760` }, document.getElementById("grid"));
+const curves = [...document.querySelectorAll(".curve")], dots = [...document.querySelectorAll("#dots circle")], head = document.getElementById("head"), count = document.getElementById("count");
+// how far along its path each curve is when the playhead is at x
+const steps = 400, tables = curves.map((c) => { const all = c.getTotalLength(); return { all, at: Array.from({ length: steps + 1 }, (_, i) => c.getPointAtLength(all * i / steps)) }; });
+const along = ({ all, at }, x) => {
+  let i = 1; while (i < steps && at[i].x < x) i++;
+  const a = at[i - 1], b = at[i], k = Math.max(0, Math.min(1, (x - a.x) / (b.x - a.x || 1)));
+  return { length: all * (i - 1 + k) / steps, y: a.y + (b.y - a.y) * k };
+};
+const keys = [[660, 372, 0], [1130, 560, 0], [620, 690, 1], [1080, 430, 1], [480, 610, 2], [790, 610, 2], [1100, 610, 2], [1410, 610, 2]].map(([x, y, i]) =>
+  ({ x, e: svg("path", { d: `M${x} ${y - 15} L${x + 15} ${y} L${x} ${y + 15} L${x - 15} ${y} Z`, fill: "#121728", stroke: ["#3577ff", "#6ee7c8", "#ff8a5b"][i], "stroke-width": 5 }, document.getElementById("keys")) }));
+const ctx = document.getElementById("sound").getContext("2d");
+const loud = (i) => .12 + .88 * Math.abs(Math.sin(i * .21) * Math.cos(i * .083 + 1) * (.6 + .4 * Math.sin(i * 1.7)));
+const state = { x: 190, f: 0, up: 0 };
+function draw() {
+  curves.forEach((c, i) => {
+    const { length, y } = along(tables[i], state.x);
+    c.setAttribute("stroke-dasharray", `${length.toFixed(2)} ${(tables[i].all + 40).toFixed(2)}`);
+    dots[i].setAttribute("transform", `translate(${state.x.toFixed(2)} ${y.toFixed(2)})`);
+  });
+  head.setAttribute("transform", `translate(${state.x.toFixed(2)} 0)`);
+  for (const k of keys) k.e.setAttribute("opacity", Math.max(0, Math.min(1, (state.x - k.x) / 40 + .5)).toFixed(3));
+  count.textContent = String(Math.round(state.f)).padStart(3, "0");
+  ctx.clearRect(0, 0, 1540, 140);
+  for (let i = 0; i < 110; i++) {
+    const x = i * 14, near = Math.exp(-(((x + 190 - state.x) / 60) ** 2)), h = Math.max(6, 124 * loud(i) * state.up * (1 + near * .12));
+    ctx.fillStyle = x + 190 < state.x ? "#81d4ff" : "#33406a";
+    ctx.beginPath(); ctx.roundRect(x, 70 - h / 2, 8, h, 4); ctx.fill();
+  }
+}
+draw();
+const tl = gsap.timeline({ paused: true });
+tl.to(state, { up: 1, duration: .9, ease: "power3.out" }, .2)
+  .to(state, { x: 1000, duration: 2, ease: "power2.inOut" }, .5)
+  .to(state, { x: 1730, duration: 1.8, ease: "power2.inOut" }, 2.7)
+  .to(state, { f: 150, duration: 5, ease: "none", onUpdate: draw }, 0)
+  .from("#panel", { y: 60, opacity: 0, duration: .7, ease: "power3.out" }, 0)
+  .from("h1 .line span", { yPercent: 112, duration: .9, ease: "power4.out" }, .25)
+  .from("#count", { opacity: 0, duration: .5, ease: "none" }, .6);
+window.__timelines = { main: tl };
+if (window.__mosio) __mosio.timeline(tl);
+</script></body></html>

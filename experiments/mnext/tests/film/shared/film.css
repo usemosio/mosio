@@ -1,0 +1,10 @@
+@font-face { font-family: "Inter"; font-weight: 400; src: url("/assets/fonts/Inter-Regular.otf") format("opentype"); }
+@font-face { font-family: "Inter"; font-weight: 800; src: url("/assets/fonts/Inter-ExtraBold.otf") format("opentype"); }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #0b0d12; }
+#root { position: relative; width: 1920px; height: 1080px; overflow: hidden; font-family: "Inter", sans-serif; font-weight: 400; color: #f3f7f6; }
+canvas { position: absolute; left: 0; top: 0; display: block; }
+h1 { font-weight: 800; letter-spacing: -0.04em; line-height: 1.04; }
+/* a line of a headline comes up from behind its own lower edge */
+.line { display: block; overflow: hidden; padding-bottom: 0.14em; margin-bottom: -0.14em; }
+.line span { display: inline-block; }
