@@ -154,12 +154,12 @@ impl State {
     pub(crate) fn apply(&mut self, ops: &str) {
         if ops.is_empty() { return; }
         let ops: Value = serde_json::from_str(ops).unwrap();
-        let mut srcs = vec![];
+        let (mut srcs, mut texts) = (vec![], vec![]);
         let mut m = self.doc.mutate();
         for c in ops.as_array().unwrap() {
             let id = NodeId::from_u64(c[0].as_u64().unwrap());
             let name = c[1].as_str().unwrap();
-            if name != "#node" { self.queries.attribute(name); }
+            if name != "#node" { self.queries.attribute(name); self.check.attribute(id); } else { texts.push(id); }
             match (name, c[2].as_str()) {
                 ("#node", Some(v)) => m.set_node_text(id, v),
                 (_, Some(v)) => { m.set_attribute(id, attr_name(name), v); if name == "src" || name == "srcset" { srcs.push(id); } }
@@ -168,6 +168,7 @@ impl State {
         }
         drop(m);
         for id in srcs { self.show_img(id); }
+        for id in texts { if self.in_style(id) { self.check.moved(); } }
         self.dirty = true;
     }
     /// The file a page's URL names.
@@ -288,17 +289,23 @@ impl State {
         if self.allow.iter().any(|a| a == "all") { return vec![]; }
         self.unsup.iter().filter(|u| !self.allow.iter().any(|a| u.starts_with(a.as_str()))).cloned().collect()
     }
-    /// `id` comes, goes or moves: a text node changes no selector's result that is kept.
-    fn queries_moved(&mut self, id: NodeId) {
-        if !self.doc.get_node(id).is_some_and(|n| matches!(n.data, NodeData::Text(_))) { self.queries.moved(); }
+    fn is_style(&self, id: NodeId) -> bool { self.doc.get_node(id).and_then(|n| n.element_data()).is_some_and(|e| &*e.name.local == "style") }
+    /// Whether `id` is the text of a <style>.
+    fn in_style(&self, id: NodeId) -> bool { self.doc.get_node(id).and_then(|n| n.parent).is_some_and(|p| self.is_style(p)) }
+    /// `id` came or moved, or is about to go: a text node changes no selector's result that is kept, and for the checks
+    /// only what a <style> says.
+    fn moved(&mut self, id: NodeId) {
+        let text = self.doc.get_node(id).is_some_and(|n| matches!(n.data, NodeData::Text(_)));
+        if !text { self.queries.moved(); }
+        if !text || self.in_style(id) { self.check.moved(); }
     }
     fn place(&mut self, id: NodeId, at: &str) {
         let (p, before) = at.split_once(',').unwrap();
         let (p, before): (NodeId, i64) = (nid(p), before.parse().unwrap());
-        self.queries_moved(id);
         let mut m = self.doc.mutate();
         if before >= 0 { m.insert_nodes_before(NodeId::from_u64(before as u64), &[id]) } else { m.append_children(p, &[id]) }
         drop(m);
+        self.moved(id);
         self.dirty = true;
     }
     fn info(&self, id: NodeId) -> String {
@@ -492,7 +499,8 @@ impl State {
             // a copy of a node of a <template>, with nodes of its own, so that it can be searched before it is put in
             "clone" => { self.queries.moved(); let mut m = self.doc.mutate(); m.deep_clone_node(id()).as_u64().to_string() }
             "settext" => {
-                if !self.doc.get_node(id()).is_some_and(|n| n.children.iter().all(|k| self.doc.get_node(*k).is_some_and(|k| matches!(k.data, NodeData::Text(_))))) { self.queries.moved(); }
+                if !self.doc.get_node(id()).is_some_and(|n| n.children.iter().all(|k| self.doc.get_node(*k).is_some_and(|k| matches!(k.data, NodeData::Text(_))))) { self.queries.moved(); self.check.moved(); }
+                if self.is_style(id()) { self.check.moved(); }
                 let mut m = self.doc.mutate();
                 m.remove_and_drop_all_children(id());
                 // an element emptied of its text keeps an empty text node (the page does not see it): without one the
@@ -524,10 +532,10 @@ impl State {
                 n.as_u64().to_string()
             }
             "newtext" => { let mut m = self.doc.mutate(); let n = m.create_text_node(b); drop(m); self.place(n, a); n.as_u64().to_string() }
-            "move" => { self.queries_moved(id()); let mut m = self.doc.mutate(); m.remove_node(id()); drop(m); self.place(id(), b); String::new() }
+            "move" => { self.moved(id()); let mut m = self.doc.mutate(); m.remove_node(id()); drop(m); self.place(id(), b); String::new() }
             "scroll" => { self.fresh(); let (x, y) = b.split_once(',').map(|(x, y)| (x.parse().unwrap_or(0.0), y.parse().unwrap_or(0.0))).unwrap_or((0.0, 0.0)); /* Chromium keeps a scroll offset in whole pixels at this scale */ self.doc.scroll_to(id(), f64::round(x), f64::round(y), blitz_dom::ScrollBehavior::Instant); self.dirty = true; String::new() }
             "scrolled" => { self.doc.get_node(id()).map(|n| { let o = n.scroll_offset(); format!("{},{}", o.x, o.y) }).unwrap_or("0,0".into()) }
-            "remove" => { self.queries_moved(id()); let mut m = self.doc.mutate(); m.remove_node(id()); drop(m); self.dirty = true; String::new() }
+            "remove" => { self.moved(id()); let mut m = self.doc.mutate(); m.remove_node(id()); drop(m); self.dirty = true; String::new() }
             "imgsrc" => self.doc.image_source(id()).map(|(src, d)| format!("{d}\n{src}")).unwrap_or_default(),
             "unsup" => { self.unsup.push(a.to_string()); String::new() }
             "log" => { if a != "log" || std::env::var("MNEXT_LOG").is_ok() { eprintln!("[page {a}] {b}"); } String::new() }

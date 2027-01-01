@@ -261,6 +261,14 @@ twenty pictures that `tests/film/images.mjs` draws, and a `transform` that GSAP 
 <lib>` renders it with 1, 3, 4 and an automatic number of workers, which all have to have the same frames, and compares
 it with Chromium's: every scene at SSIM 0.99 or more. Work on speed is checked with it.
 
+Every frame that is drawn is looked at for what would be drawn differently from Chromium (`src/check.rs`). After the first
+look, only the elements are looked at again that were restyled, had an attribute set, or gave a finding, and those whose
+answer hangs on other elements (a `<use>`, a `clip-path: url()`, a box placed against the one around it); when an element
+comes, goes or moves, or a `<style>` gets other text, all of them are. `tests/quick.sh <lib>` makes each look a second
+time at every element and wants the same findings: on every frame of the cases above, and of 697 pages that
+`tests/quick/pages.mjs` writes, where what is found comes at frame 12 and goes at frame 24, or comes and goes at random.
+It takes an mnext built for it, with the feature `check-both`; nothing of it is in the one that is used.
+
 The worst frame of the five videos went from 0.974-0.996 to 0.978-0.997; the pages above from 0.91-0.97 to
 0.994-0.9995. Render time did not change (old and new binary in turn, same machine).
 

@@ -1723,6 +1723,7 @@ dependencies = [
  "memmap2",
  "pollster",
  "roxmltree",
+ "rustc-hash 2.1.5",
  "serde",
  "serde_json",
  "skia-safe",

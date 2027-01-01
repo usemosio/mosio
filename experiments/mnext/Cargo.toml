@@ -18,6 +18,7 @@ anyrender = "0.16"
 anyrender_skia = "0.14"
 serde_json = "1"
 blake3 = "1"
+rustc-hash = "2"
 v8 = "0.106.0"
 libc = "0.2"
 memmap2 = "0.9"
@@ -34,6 +35,10 @@ serde = "1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 deno_core_icudata = "=0.73.0"
 style = { package = "stylo", version = "=0.26.0" }
+
+[features]
+# For tests/quick.sh: every look at the page is made twice, once at all of it, and the two are compared (src/check.rs).
+check-both = []
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_SystemInformation", "Win32_System_Threading"] }
