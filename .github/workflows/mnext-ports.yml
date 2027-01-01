@@ -4,8 +4,9 @@
 # pages that the picture is not blank and moves; how close they come to Chromium's is only printed. Then
 # tests/workers.sh: pages rendered with several workers have to have the frames they have with one. So has Mosio's own
 # film, 20 s of everything at once (tests/film.sh), which is compared with Chromium's too. And a render that is stopped
-# has to leave nothing behind (tests/stopped.sh). On Linux also, with the mosio of the same commit: what a render takes
-# from the cache has to be what mnext would draw (tests/cache.sh).
+# has to leave nothing behind (tests/stopped.sh). On Linux and Windows the encoder of a draft is tested (its unit test and
+# tests/draft.sh); Apple silicon leaves drafts to x264. On Linux also, with the mosio of the same commit: what a render
+# takes from the cache has to be what mnext would draw (tests/cache.sh).
 # WebGL is drawn with the newest ANGLE that the workflow mnext-angle built for the system (kept for 30 days: when there
 # is none any more, run that workflow first).
 # GitHub's own runners, and never for a pull request.
@@ -266,6 +267,19 @@ jobs:
         run: |
           [ "$RUNNER_OS" = Linux ] || export SSIM=print
           REF=ports/webgl/film.mp4 WORK=ports tests/film.sh ports/webgl/lib
+
+      # src/h264.rs: FFmpeg decodes what the encoder of a draft went on from, to the last sample
+      - name: The encoder's pictures are the decoder's
+        if: runner.os != 'macOS'
+        run: |
+          cargo test --release --locked h264 > test.log 2>&1 || { tail -80 test.log; exit 1; }
+          grep -q 'a_decoder_has_the_same_pictures ... ok' test.log || { tail -20 test.log; exit 1; }
+          if grep 'no AVX2' test.log; then exit 1; fi
+
+      # tests/draft.sh: drafts play, and are as close to what was drawn and as small as x264's within a bound
+      - name: Drafts
+        if: runner.os != 'macOS'
+        run: WORK=ports RUNS="1 4 auto" tests/draft.sh ports/webgl/lib
 
       # tests/gl.sh: the report names what drew the WebGL, `mnext gl-info` lists the cards, and a card that is asked for
       # by name is drawn on or the render stops.

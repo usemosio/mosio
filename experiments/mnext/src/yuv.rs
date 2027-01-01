@@ -21,6 +21,8 @@ const Y: [i32; 3] = [2032, 20127, 5983];
 const U: [i32; 3] = [14392, -11094, -3298];
 const V: [i32; 3] = [-1319, -13073, 14392];
 const Y0: i32 = (16 << 15) + (1 << 14);
+/// The same for U and V of a single pixel.
+const C1: i32 = (128 << 15) + (1 << 14);
 /// What goes into the sum down the eight rows (1/2^18), for U and for V. FFmpeg's U sits a tenth of a step under
 /// the exact value (26214) and its V does not: so do these, or its greys would flicker between 127 and 128 here
 /// and not there.
@@ -81,6 +83,70 @@ fn part(bgra: &[u8], w: usize, h: usize, (x0, x1): (usize, usize), (y0, y1): (us
             #[cfg(not(target_arch = "x86_64"))]
             let done = 0;
             down(&rows, out, done, c0);
+        }
+    }
+}
+
+/// The planes of frames twice as wide and high as they were drawn, for a draft that is encoded here (src/h264.rs). Luma is
+/// scaled as FFmpeg's `scale` with `flags=bilinear` does; of chroma a frame has as many samples as pixels were drawn.
+pub struct Double { /* the luma as drawn */ small: Vec<u8> }
+impl Double {
+    pub fn new() -> Double { Double { small: vec![] } }
+
+    /// Brings `out`, the planes of the last frame, up to `bgra`, a frame of w by h drawn pixels (both even), which differs
+    /// from that one inside `rects` only (`None`: anywhere).
+    pub fn take(&mut self, bgra: &[u8], w: usize, h: usize, rects: Option<&[kurbo::Rect]>, out: &mut Vec<u8>) {
+        assert!(bgra.len() == w * h * 4 && w % 2 == 0 && h % 2 == 0);
+        let known = self.small.len() == w * h && out.len() == w * h * 6;
+        self.small.resize(w * h, 0);
+        out.resize(w * h * 6, 0);
+        // whole rows: making them is quicker than writing a frame down a pipe
+        let mut rows = vec![false; h];
+        match rects.filter(|_| known) {
+            None => rows.fill(true),
+            Some(rects) => for r in rects {
+                let (y0, y1) = ((r.y0.max(0.0) as usize).min(h), (r.y1.ceil().max(0.0) as usize).min(h));
+                if y0 < y1 && r.x0 < r.x1 { rows[y0..y1].fill(true); }
+            },
+        }
+        #[cfg(target_arch = "x86_64")]
+        if std::arch::is_x86_feature_detected!("avx2") {
+            // SAFETY: the processor has AVX2
+            return unsafe { self.rows_avx2(bgra, w, h, &rows, out) };
+        }
+        self.rows(bgra, w, h, &rows, out)
+    }
+
+    /// The same code, compiled for AVX2.
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2")]
+    fn rows_avx2(&mut self, bgra: &[u8], w: usize, h: usize, rows: &[bool], out: &mut [u8]) { self.rows(bgra, w, h, rows, out) }
+
+    #[inline(always)]
+    fn rows(&mut self, bgra: &[u8], w: usize, h: usize, rows: &[bool], out: &mut [u8]) {
+        let (luma, chroma) = out.split_at_mut(w * h * 4);
+        let (us, vs) = chroma.split_at_mut(w * h);
+        let dot = |k: [i32; 3], p: &[u8]| k[0] * p[0] as i32 + k[1] * p[1] as i32 + k[2] * p[2] as i32;
+        for y in (0..h).filter(|y| rows[*y]) {
+            let at = y * w..(y + 1) * w;
+            let (p, l, u, v) = (&bgra[y * w * 4..][..w * 4], &mut self.small[at.clone()], &mut us[at.clone()], &mut vs[at]);
+            for (p, l) in p.chunks_exact(4).zip(l) { *l = ((dot(Y, p) + Y0) >> 15) as u8; }
+            for (p, u) in p.chunks_exact(4).zip(u) { *u = ((dot(U, p) + C1) >> 15) as u8; }
+            for (p, v) in p.chunks_exact(4).zip(v) { *v = ((dot(V, p) + C1) >> 15) as u8; }
+        }
+        // a row stands for two, each three parts of it and one of the row above or below
+        let mut sum = vec![0u16; w + 2];
+        for (j, to) in luma.chunks_exact_mut(w * 2).enumerate() {
+            let near = j / 2;
+            let far = if j % 2 == 0 { near.saturating_sub(1) } else { (near + 1).min(h - 1) };
+            if !rows[near] && !rows[far] { continue; }
+            for ((s, a), b) in sum[1..].iter_mut().zip(&self.small[near * w..][..w]).zip(&self.small[far * w..][..w]) { *s = 3 * *a as u16 + *b as u16; }
+            (sum[0], sum[w + 1]) = (sum[1], sum[w]);
+            let (before, here, after) = (&sum[..w], &sum[1..w + 1], &sum[2..]);
+            for (((to, a), b), c) in to.chunks_exact_mut(2).zip(before).zip(here).zip(after) {
+                to[0] = ((3 * b + a + 8) >> 4) as u8;
+                to[1] = ((3 * b + c + 8) >> 4) as u8;
+            }
         }
     }
 }

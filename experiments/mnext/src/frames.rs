@@ -4,11 +4,12 @@ use crate::report::NOTES;
 use crate::scripts::run;
 use crate::machine::cpu_ms;
 use crate::workers::{HISTORY, TIMED, hash, pieces, straight};
-use crate::{fold, guard, light_x264, still, yuv};
+use crate::{fold, guard, h264, light_x264, still, yuv};
 use anyrender::ImageRenderer;
 use serde_json::{Value, json};
 use std::io::Write;
 use std::process::Stdio;
+use std::sync::mpsc;
 use std::time::Instant;
 
 /// Where a frame is drawn: in memory by the processor, or on a texture of the graphics card and read back.
@@ -58,6 +59,37 @@ impl Target {
     }
 }
 
+/// What takes the frames of a piece: a process of FFmpeg, or the encoder of this program (src/h264.rs) in a thread of its
+/// own, so that the next frame is drawn meanwhile. The thread gives the memory of a frame back when it is encoded.
+enum Encoder { Process(std::process::Child), Own { to: mpsc::SyncSender<Vec<u8>>, back: mpsc::Receiver<Vec<u8>>, thread: std::thread::JoinHandle<()> } }
+impl Encoder {
+    fn own(mut film: h264::Film) -> Encoder {
+        let ((to, frames), (used, back)) = (mpsc::sync_channel::<Vec<u8>>(1), mpsc::channel());
+        let thread = std::thread::spawn(move || {
+            for f in frames { film.put(&f).unwrap(); let _ = used.send(f); }
+            film.end().unwrap();
+        });
+        Encoder::Own { to, back, thread }
+    }
+    fn put(&mut self, frame: &[u8]) {
+        match self {
+            Encoder::Process(c) => c.stdin.as_mut().unwrap().write_all(frame).unwrap(),
+            Encoder::Own { to, back, .. } => {
+                let mut f = back.try_recv().unwrap_or_default();
+                f.clear(); f.extend_from_slice(frame);
+                to.send(f).expect("the encoder stopped");
+            }
+        }
+    }
+    /// No more frames come. The process that is given back may still be writing.
+    fn end(self) -> Option<std::process::Child> {
+        match self {
+            Encoder::Process(mut c) => { drop(c.stdin.take()); Some(c) }
+            Encoder::Own { to, thread, .. } => { drop(to); thread.join().expect("the encoder stopped"); None }
+        }
+    }
+}
+
 /// A tiled background or mask is a new pattern, with a new id, every time it is painted, so the same tile looked like
 /// another one: the still layer ended at it, and Skia made its pixels again each frame (an SVG of noise is slow).
 /// A pattern with the content of one in the last drawing becomes that one. `seen` holds this drawing's patterns only.
@@ -95,8 +127,13 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
     // MNEXT_EDGES=H:T:dir (set by `mnext project`): frames before H and from T on are not encoded but kept as they
     // were drawn, one file each in dir, for the transition they are blended in.
     let edges: Option<(u32, u32, String)> = std::env::var("MNEXT_EDGES").ok().and_then(|e| { let mut p = e.splitn(3, ':'); Some((p.next()?.parse().ok()?, p.next()?.parse().ok()?, p.next()?.to_string())) });
-    let encoder = |out: &str| {
-        crate::stop::command(std::env::var("FFMPEG").unwrap_or("ffmpeg".into()))
+    // a draft that is encoded here: its frames are made twice as large on the way (src/yuv.rs)
+    let mut double = std::env::var("MNEXT_ENC").is_ok_and(|e| e == "own").then(yuv::Double::new);
+    let own = double.is_some();
+    assert!(!own || (rw * 2, rh * 2) == (w, h), "MNEXT_ENC=own is for drafts");
+    let encoder = |out: &str, first: u32| {
+        if own { return Encoder::own(h264::Film::new(out, (w, h), fps, &enc_args.1, 2 * fps, first).unwrap()); }
+        Encoder::Process(crate::stop::command(std::env::var("FFMPEG").unwrap_or("ffmpeg".into()))
             .args(yuv::input_args((rw as u64, rh as u64), (w as u64, h as u64), fps))
             .args(if std::env::var("MNEXT_ENC").is_ok_and(|e| e == "nvenc") {
                 // constant quality, eight steps above x264's crf for about the same picture
@@ -106,7 +143,7 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
                 vec!["-c:v".to_string(), "libx264".into(), "-preset".into(), enc_args.0.clone(), "-crf".into(), enc_args.1.clone(), "-threads".into(), "2".into(), "-g".into(), (2 * fps).to_string()].into_iter().chain(light_x264(&enc_args.0)).collect::<Vec<_>>()
             })
             .args(["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", out])
-            .stdin(Stdio::piped()).spawn().unwrap()
+            .stdin(Stdio::piped()).spawn().unwrap())
     };
     // The still layer: what the page draws first and draws the same way frame after frame (a background, say) is
     // kept as pixels, and only the rest is drawn again. `prev` is the last frame's drawing, `ends` where each of its
@@ -164,7 +201,7 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
     }
     t_skip += t.elapsed().as_secs_f64() * 1e3;
     done = hi;
-    let mut enc: Option<std::process::Child> = None;
+    let mut enc: Option<Encoder> = None;
     let mut f = lo;
     while f <= hi {
         let seams = seams();
@@ -176,7 +213,7 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
         }
         if seams.as_ref().is_some_and(|p| p.bad()) {
             // what the workers make is thrown away (see where they are started)
-            for mut e in enc.take().into_iter().chain(encoders.drain(..)) { let _ = e.kill(); let _ = e.wait(); }
+            for mut e in enc.take().and_then(Encoder::end).into_iter().chain(encoders.drain(..)) { let _ = e.kill(); let _ = e.wait(); }
             if arg("--range").is_none() { return Value::Null; }
             unsafe { libc::_exit(7) }
         }
@@ -285,15 +322,20 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
         let t3 = Instant::now();
         if let Some((_, _, dir)) = edges.as_ref().filter(|e| f < e.0 || f >= e.1) { std::fs::write(format!("{dir}/{f}.bgra"), &buf).unwrap(); }
         else if let Some(out) = out.as_deref() {
-            if direct {
-                match &stale { Some(rects) => yuv::update(&buf, rw as usize, rh as usize, rects, &mut planes), None => yuv::from_bgra(&buf, rw as usize, rh as usize, &mut planes) }
+            if direct || own {
+                let mut planes_of = |rects: Option<&[kurbo::Rect]>, to: &mut Vec<u8>| match (&mut double, rects) {
+                    (Some(d), _) => d.take(&buf, rw as usize, rh as usize, rects, to),
+                    (None, Some(rects)) => yuv::update(&buf, rw as usize, rh as usize, rects, to),
+                    (None, None) => yuv::from_bgra(&buf, rw as usize, rh as usize, to),
+                };
+                planes_of(stale.as_deref(), &mut planes);
                 if how == "check" {
-                    yuv::from_bgra(&buf, rw as usize, rh as usize, &mut check);
+                    planes_of(None, &mut check);
                     if check != planes { part_bad += 1; eprintln!("mnext: still check: frame {f}: the converted frame differs; changed {stale:?}"); planes.copy_from_slice(&check); }
                 }
                 stale = Some(vec![]);
             }
-            enc.get_or_insert_with(|| encoder(out)).stdin.as_mut().unwrap().write_all(if direct { &planes } else { &buf }).unwrap();
+            enc.get_or_insert_with(|| encoder(out, f)).put(if direct || own { &planes } else { &buf });
         }
         t_enc += t3.elapsed().as_secs_f64() * 1e3;
         f += 1;
@@ -304,7 +346,7 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
     }
     // this range's encoder finishes while the next range is drawn
     let t3 = Instant::now();
-    if let Some(mut e) = enc { drop(e.stdin.take()); encoders.push_back(e); }
+    encoders.extend(enc.and_then(Encoder::end));
     while encoders.len() > 1 { encoders.pop_front().unwrap().wait().unwrap(); }
     t_enc += t3.elapsed().as_secs_f64() * 1e3;
     }

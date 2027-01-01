@@ -4,6 +4,15 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+
+- **`mnext project --draft` encodes its frames itself** instead of sending them to an FFmpeg process with x264, on
+  processors with AVX2 and for videos whose width and height are multiples of four. With four
+  workers on four cores a film of 20 s took 9 % less time and 15 % less processor time, one of 60 s 7 and 9 %. A draft is about as large and as close to what was drawn
+  as with x264's preset `ultrafast`; a project with a slower preset (`faster` when it names none) gets larger drafts than
+  before, 2.5 times on the test film. `MNEXT_ENC=x264` brings x264 back. Renders that are no draft, and `mosio render`,
+  which asks mnext for none, encode as before.
+
 ## [0.2.3] - 2027-01-01
 
 ### Added

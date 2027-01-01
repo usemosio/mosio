@@ -14,6 +14,8 @@ mod fonts;
 mod frames;
 mod gl;
 mod gpu;
+#[cfg_attr(not(target_arch = "x86_64"), path = "h264/none.rs")]
+mod h264;
 mod guard;
 #[cfg(windows)]
 mod job;
@@ -55,6 +57,16 @@ use workers::{HISTORY, Pieces, TIMED, Table, note_history, note_timed, remove, s
 /// the same picture (measured on 187 pages). Other speeds are the caller's choice and stay as given.
 pub fn light_x264(speed: &str) -> Vec<String> {
     if speed == "faster" { vec!["-x264-params".into(), "trellis=0:subme=1:ref=1:b-adapt=0:me=dia:deadzone-inter=11:deadzone-intra=6".into()] } else { vec![] }
+}
+
+/// The size a draft is drawn at: half, and even.
+pub fn half(n: u32) -> u32 { (((n as f64 * 0.5) as u32 + 1) & !1).max(2) }
+
+/// What encodes a draft of w by h when nothing else is asked for: this program (src/h264.rs) where it can and the draft is
+/// drawn at exactly half the size, else x264. Every process of a render has to come to the same: what they make is joined
+/// without being encoded again.
+pub fn draft_encoder(w: u32, h: u32, fps: u32, crf: &str) -> &'static str {
+    if (half(w) * 2, half(h) * 2) == (w, h) && h264::can(w, h, fps, crf) { "own" } else { "x264" }
 }
 
 fn main() {
@@ -210,14 +222,17 @@ fn main() {
     if let Some(js) = opt("--eval") { println!("{}", run(scope, &js, "eval")); st().inspect(); eprintln!("{:?}", st().blocking()); return; }
 
     let enc_args = (opt("--preset").unwrap_or(if draft { "veryfast" } else { "faster" }.into()), opt("--crf").unwrap_or(if draft { "23" } else { "18" }.into()));
-    // --encoder x264 (default) | nvenc | auto: the card's H.264 encoder where FFmpeg has it and it starts. It takes
-    // about a second to start and was no quicker than x264 at 720p, so nothing turns it on by itself.
+    // --encoder x264 (the default, but for most drafts: `draft_encoder`) | nvenc | auto: the card's H.264 encoder where
+    // FFmpeg has it and it starts. It takes about a second to start and was no quicker than x264 at 720p, so nothing turns
+    // it on by itself.
     // Asked once; the workers are told through the environment.
+    let usual = if draft && scale == 0.5 { draft_encoder(w, h, fps, &enc_args.1) } else { "x264" };
+    if std::env::var("MNEXT_ENC").is_ok_and(|e| e == "own") && usual != "own" { unsafe { std::env::set_var("MNEXT_ENC", "x264") }; }
     if std::env::var("MNEXT_ENC").is_err() {
         let ffmpeg = std::env::var("FFMPEG").unwrap_or("ffmpeg".into());
-        let want = opt("--encoder").unwrap_or("x264".into());
+        let want = opt("--encoder").unwrap_or(usual.into());
         let works = || stop::command(&ffmpeg).args(["-v", "error", "-f", "lavfi", "-i", "color=black:s=256x256:r=30", "-frames:v", "2", "-c:v", "h264_nvenc", "-f", "null", "-"]).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
-        let enc = match want.as_str() { "x264" => "x264", "nvenc" => "nvenc", "auto" => if (cfg!(windows) || std::path::Path::new("/dev/nvidiactl").exists()) && works() { "nvenc" } else { "x264" }, e => panic!("--encoder {e}: x264, nvenc or auto") };
+        let enc = match want.as_str() { "own" if usual == "own" => "own", "x264" => "x264", "nvenc" => "nvenc", "auto" => if (cfg!(windows) || std::path::Path::new("/dev/nvidiactl").exists()) && works() { "nvenc" } else { "x264" }, e => panic!("--encoder {e}: x264, nvenc, auto, or own for a draft that can be encoded here") };
         unsafe { std::env::set_var("MNEXT_ENC", enc) };
     }
     // Before any frame is drawn or encoded: the page at a few moments, and whether it can be rendered at all.

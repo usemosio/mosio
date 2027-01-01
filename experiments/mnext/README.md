@@ -8,7 +8,8 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   XML), made of the same nodes; they enter the page when a script puts them there.
 - **Blitz** (Stylo for CSS, Taffy for layout, Parley for text) holds the document; the patches in `engine-fixes/` are what it
   took to make it agree with Chromium on the test scenes.
-- **Skia** draws each frame; raw frames go to FFmpeg with the encoder settings Mosio uses.
+- **Skia** draws each frame; raw frames go to FFmpeg with the encoder settings Mosio uses (those of a draft are
+  encoded in the program, see below).
 - **Canvas 2D** is the same Skia: the page's context (`src/canvas2d.js`) writes its calls into a buffer that
   `src/canvas2d.rs` plays when the frame ends.
 - **WebGL 1 and 2** go to ANGLE on SwiftShader, the software driver Chromium itself draws WebGL with
@@ -116,7 +117,23 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   Mosio's to know (`crates/mosio/src/cli/engine_cache.rs`): its keys hold all a scene is made of, this program, the WebGL
   libraries and FFmpeg. `tests/cache.sh <lib>` changes one thing after the other and compares with a render without.
 - **Draft** (`--draft`): the frame is drawn at half size and scaled up by the encoder, with a quicker encode
-  (`veryfast`, crf 23). `--scale S` sets the size alone. A 2D canvas is drawn at the smaller size too; a WebGL one is not.
+  (`veryfast`, crf 23; `mnext project` takes those of the output). `--scale S` sets the size alone. A 2D canvas is drawn at
+  the smaller size too; a WebGL one is not.
+- **The encoder of a draft** (`src/h264.rs`): every worker encodes its own frames, in a second thread, as H.264
+  constrained baseline; what did not change since the last frame is passed over. The crf is its quantizer, a little finer
+  where little moves and coarser where much does. It works as x264 does with the preset `ultrafast`, and its files are
+  about as large and as close to what was drawn as those are; with `faster`, which a project has when it names no preset,
+  x264 makes a file of the same crf 2.5 times smaller, and takes longer. x264 encodes as before a render that is no draft,
+  and a draft without AVX2 (Apple silicon), of a size that is not exactly twice the one drawn (width and height have to be
+  multiples of four, so not 1080x1350), with a crf under 10, above level 5.2, with `--units`, with `MNEXT_ENC=x264`, and
+  for a single page with `--encoder x264`. `encoder` in a scene's report says which it was.
+  The test `a_decoder_has_the_same_pictures` (`cargo test`) wants FFmpeg to decode exactly the pictures the encoder goes
+  on from. `tests/draft.sh <lib>` renders the film below as a draft with both encoders: the videos have to play, and to be
+  as close to the frames that were drawn and as small as those of x264 `ultrafast`, within a bound.
+  A film of 60 s with a lot of WebGL, 1080p, four workers on four cores without a graphics card: 34.7 s with x264
+  `ultrafast`, 32.2 s with this, and 120 against 109 s of processor time (the mean of five renders each, in turn). The film
+  below (`faster`): 27.7 s and 25.2 s, 99 and 84 s of processor time. With one worker the time is the same or a little
+  less, and a tenth of the processor time is saved.
 
 Chromium stays the judge: a scene counts as rendered when every frame matches a Chromium render of it.
 

@@ -128,8 +128,16 @@ pub fn run(args: &[String]) -> ! {
     // (`--workers auto --max-workers N`: every scene finds out by itself how many of N are worth it)
     let workers = opt("--workers").unwrap_or("1".into());
     let most = opt("--max-workers").filter(|_| workers == "auto");
+    // What encodes a draft is settled here for the scenes and the transitions, which are joined as they are. (x264 with
+    // `--units`: the pieces of an earlier render can be of another machine.)
+    let encoder = match std::env::var("MNEXT_ENC") {
+        Ok(e) if e != "own" => Some(e),
+        _ if !flag("--draft") => None,
+        _ => Some(if opt("--units").is_some() { "x264" } else { crate::draft_encoder(w as u32, h as u32, fps, &crf) }.to_string()),
+    };
     let scene_cmd = |s: &Scene| {
         let mut c = command(&exe);
+        if let Some(e) = &encoder { c.env("MNEXT_ENC", e); }
         c.arg(format!("{dir}/{}", s.src)).args(["--project", &dir, "--size", &format!("{w}x{h}"), "--fps", &fps.to_string(), "--frames", &s.frames.to_string()]);
         if !lib.is_empty() { c.args(["--lib", &lib]); }
         for f in &fonts { c.args(["--font", f]); }
@@ -193,8 +201,8 @@ pub fn run(args: &[String]) -> ! {
     let t = Instant::now();
     let mut scene_stats = vec![];
     let asked: u64 = most.as_ref().unwrap_or(&workers).parse().unwrap_or(1).max(1);
-    // the size the frames were drawn at (half with --draft, as in main.rs)
-    let (rw, rh) = if flag("--draft") { ((((w as f64 * 0.5) as u64 + 1) & !1).max(2), (((h as f64 * 0.5) as u64 + 1) & !1).max(2)) } else { (w, h) };
+    // the size the frames were drawn at
+    let (rw, rh) = if flag("--draft") { (crate::half(w as u32) as u64, crate::half(h as u32) as u64) } else { (w, h) };
     // the pieces of scene `i`, given or made here: its video, its transition to the next, and where its frames for one lie
     let video_of = |i: usize| given("scenes", &scenes[i]).map_or_else(|| format!("{parts}/{i}.mp4"), String::from);
     let next_of = |i: usize| given("transitions", &scenes[i]).map_or_else(|| format!("{parts}/t{i}.mp4"), String::from);
@@ -203,25 +211,33 @@ pub fn run(args: &[String]) -> ! {
     // a transition: it reads its frames, blends them and feeds an encoder of its own
     let one = &|i: usize| -> bool {
         let s = &scenes[i];
+        let to = format!("{parts}/t{i}.mp4");
+        let frame = |k: u64| -> Option<Vec<u8>> {
+            let a = std::fs::read(format!("{}/{}.bgra", edges_of(i), s.frames - s.tail.0 + k)).ok()?;
+            let b = std::fs::read(format!("{}/{k}.bgra", edges_of(i + 1))).ok()?;
+            (a.len() == b.len() && a.len() as u64 == rw * rh * 4).then(|| blend(&s.tail.1, &a, &b, rw as usize, k, s.tail.0))
+        };
+        let mut planes = vec![];
+        if encoder.as_deref() == Some("own") {
+            let mut double = crate::yuv::Double::new();
+            // (a number no scene's key frame beside it has)
+            let Ok(mut film) = crate::h264::Film::new(&to, (w as u32, h as u32), fps, &crf, 2 * fps, 0xffff - i as u32 % 2) else { return false };
+            let ok = (0..s.tail.0).all(|k| frame(k).is_some_and(|f| { double.take(&f, rw as usize, rh as usize, None, &mut planes); film.put(&planes).is_ok() }));
+            return film.end().is_ok() && ok;
+        }
         let mut enc = command(&ffmpeg)
             .args(crate::yuv::input_args((rw, rh), (w, h), fps))
             .args(["-c:v", "libx264", "-preset", &speed, "-crf", &crf, "-threads", "2", "-g", &(2 * fps).to_string()])
             .args(crate::light_x264(&speed))
-            .args(["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", &format!("{parts}/t{i}.mp4")])
+            .args(["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", &to])
             .stdin(Stdio::piped()).spawn().unwrap();
         let mut sink = enc.stdin.take().unwrap();
         let mut ok = true;
-        let mut planes = vec![];
         for k in 0..s.tail.0 {
-            let (a, b) = (std::fs::read(format!("{}/{}.bgra", edges_of(i), s.frames - s.tail.0 + k)), std::fs::read(format!("{}/{k}.bgra", edges_of(i + 1))));
-            ok &= match (a, b) {
-                (Ok(a), Ok(b)) if a.len() == b.len() && a.len() as u64 == rw * rh * 4 => {
-                    let mixed = blend(&s.tail.1, &a, &b, rw as usize, k, s.tail.0);
-                    let frame = if (rw, rh) == (w, h) { crate::yuv::from_bgra(&mixed, rw as usize, rh as usize, &mut planes); &planes } else { &mixed };
-                    sink.write_all(frame).is_ok()
-                }
-                _ => false,
-            };
+            ok &= frame(k).is_some_and(|mixed| {
+                let frame = if (rw, rh) == (w, h) { crate::yuv::from_bgra(&mixed, rw as usize, rh as usize, &mut planes); &planes } else { &mixed };
+                sink.write_all(frame).is_ok()
+            });
         }
         drop(sink);
         enc.wait().is_ok_and(|s| s.success()) && ok
