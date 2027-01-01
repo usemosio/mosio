@@ -265,7 +265,7 @@ Every frame that is drawn is looked at for what would be drawn differently from 
 look, only the elements are looked at again that were restyled, had an attribute set, or gave a finding, and those whose
 answer hangs on other elements (a `<use>`, a `clip-path: url()`, a box placed against the one around it); when an element
 comes, goes or moves, or a `<style>` gets other text, all of them are. `tests/quick.sh <lib>` makes each look a second
-time at every element and wants the same findings: on every frame of the cases above, and of 697 pages that
+time at every element and wants the same findings: on every frame of the cases above, and of 696 pages that
 `tests/quick/pages.mjs` writes, where what is found comes at frame 12 and goes at frame 24, or comes and goes at random.
 It takes an mnext built for it, with the feature `check-both`; nothing of it is in the one that is used.
 
