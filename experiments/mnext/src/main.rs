@@ -74,6 +74,22 @@ fn look(scope: &mut v8::HandleScope, at: &[u32], fps: u32) {
     st().media.videos.values_mut().for_each(|v| v.close());
 }
 
+/// The same for a check, which shows nobody what is drawn: what a WebGL page only draws into the canvas itself is left out
+/// after the first frame (`skim` in src/gl.rs). Where a script turns out to read it, this process begins again and draws
+/// all of it.
+#[cfg(target_os = "linux")]
+fn glance(scope: &mut v8::HandleScope, at: &[u32], fps: u32) {
+    use std::os::unix::process::CommandExt;
+    const ALL: &str = "MNEXT_CHECK_DRAWS";
+    look(scope, &at[..1], fps);
+    if let Some(d) = st().driver.as_mut() { d.skim = std::env::var_os(ALL).is_none(); }
+    look(scope, &at[1..], fps);
+    if !st().driver.as_ref().is_some_and(|d| d.skim && d.missed) { return; }
+    gl::card::again();
+    let e = std::process::Command::new(std::env::current_exe().unwrap()).args(std::env::args_os().skip(1)).arg("--check").env(ALL, "1").exec();
+    panic!("the check of the page cannot begin again: {e}");
+}
+
 /// Whether this process can be copied, its page with it: it is alone in itself (a copy has only the thread that made it,
 /// and whatever the others held stays held) and has nothing open on a graphics card. macOS: its frameworks do not work in
 /// a copy of a process (CoreText's list of fonts crashes there), and Windows has no fork. To be asked right before.
@@ -185,7 +201,8 @@ fn main() {
     // through the environment. (`auto` has as many as it may: each is a copy of this process, which one thread allows.)
     let most = || opt("--max-workers").map(|v| v.parse().unwrap()).unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get() as u32).min(frames / 15));
     let several = opt("--workers").is_some_and(|v| if v == "auto" { most() } else { v.parse().unwrap() } > 1);
-    if cfg!(target_os = "linux") && !several && opt("--range").is_none() && std::env::var_os("MNEXT_GL_THREADS").is_none() {
+    // So does a check, also before a render with several.
+    if cfg!(target_os = "linux") && (!several || waits.is_some()) && opt("--range").is_none() && std::env::var_os("MNEXT_GL_THREADS").is_none() {
         // SAFETY: no other thread exists yet
         unsafe { std::env::set_var("MNEXT_GL_THREADS", std::thread::available_parallelism().map_or(1, |n| n.get()).to_string()) };
     }
@@ -294,21 +311,14 @@ fn main() {
         // (a page that is kept stays at the first of them: a copy goes through the others)
         #[cfg(target_os = "linux")]
         if let Some(waits) = waits {
+            if st().driver.is_some() || !copies() { glance(scope, &at, fps); println!("{}", found()); return; }
             look(scope, &at[..1], fps);
             let t = Instant::now();
-            if !copies() || waits.webgl && st().driver.is_none() { look(scope, &at[1..], fps); println!("{}", found()); return; }
-            // Nobody sees what is drawn there: what a WebGL page only draws into the canvas itself is left out (`skim` in
-            // src/gl.rs), unless a script turns out to read it.
-            let mut rest = |skim: bool| held::in_copy(|| {
-                if let Some(d) = st().driver.as_mut() { d.skim = skim; }
-                look(scope, &at[1..], fps);
-                if skim && st().driver.as_ref().is_some_and(|d| d.missed) { json!(null) } else { found() }
-            });
-            let Some((all, copy)) = (match rest(true) { Some((v, _)) if v.is_null() => rest(false), v => v }) else { eprintln!("mnext: the check of the page did not finish"); std::process::exit(1) };
-            waits.wait(&held::kept(all, webgl_probe(true)), copy);
+            let Some((all, copy)) = held::in_copy(|| { look(scope, &at[1..], fps); found() }) else { eprintln!("mnext: the check of the page did not finish"); std::process::exit(1) };
+            waits.wait(held::found(all, webgl_probe(true)), copy);
             // (opening the page took none of this)
             t_open += t.elapsed();
-        } else { look(scope, &at, fps); }
+        } else if flag("--check") { glance(scope, &at, fps); } else { look(scope, &at, fps); }
         #[cfg(not(target_os = "linux"))]
         look(scope, &at, fps);
         let blocking = st().blocking();

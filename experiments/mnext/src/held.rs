@@ -1,8 +1,8 @@
 //! A page that is opened once (Linux). `mnext project` has every scene checked before it renders any. The process that
 //! opens a page for that keeps it as it is at frame 0, goes through the other frames of the check in a copy of itself,
 //! says what was found, and waits: told to go on it renders its scene, and when nobody is there any more it ends.
-//! Only a process with one thread can be copied. Where the page left it with more (a graphics card, or WebGL that one
-//! worker draws on all cores) it goes through those frames itself and ends, and the page is opened again to be rendered.
+//! Only a process with one thread can be copied. One whose page draws with WebGL checks it on all cores, which is sooner
+//! where the page has something mnext does not draw, and ends; then the page is opened again to be rendered.
 use crate::gl::card;
 use crate::stop;
 use serde_json::{Value, json};
@@ -11,17 +11,15 @@ use std::io::{BufRead, BufReader, Read, Result, Seek, Write};
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::process::{Child, ChildStdout, Command, Output, Stdio};
 
-/// Asks a scene's process to keep its page: "any", or "webgl" for only one that draws with WebGL.
+/// Asks a scene's process to keep its page.
 const HOLD: &str = "MNEXT_HOLD";
 
 /// A scene's process as `mnext project` sees it. It ends when this is dropped.
 pub(crate) struct Held { child: Child, said: BufReader<ChildStdout>, /* it has checked its page and keeps it */ pub waits: bool }
 impl Held {
-    /// Starts the render `c`, which checks its page first and then waits. Of `several` scenes only a page with WebGL is
-    /// worth it: another is opened again sooner than a process that waits has given its memory back, and where the last
-    /// scene is refused that is time lost.
-    pub(crate) fn start(mut c: Command, several: bool) -> Result<Held> {
-        let mut child = c.env(HOLD, if several { "webgl" } else { "any" }).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn()?;
+    /// Starts the render `c`, which checks its page first and then waits.
+    pub(crate) fn start(mut c: Command) -> Result<Held> {
+        let mut child = c.env(HOLD, "1").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn()?;
         let said = BufReader::new(child.stdout.take().unwrap());
         Ok(Held { child, said, waits: false })
     }
@@ -45,25 +43,20 @@ impl Held {
 impl Drop for Held {
     fn drop(&mut self) { let _ = self.child.kill(); let _ = self.child.wait(); }
 }
-/// Ends them all at once: giving the memory of a page back takes a while.
-pub(crate) fn end(held: impl Iterator<Item = Held>) {
-    let mut held: Vec<Held> = held.collect();
-    for h in &mut held { let _ = h.child.kill(); }
-}
 
 /// The same process from the inside: where it is told to go on, and what it has to say until then, which is for the
 /// render alone (the one who checks says nothing but what it found).
-pub(crate) struct Waits { /* only for a page with WebGL */ pub webgl: bool, order: File, stderr: File, kept: File }
+pub(crate) struct Waits { order: File, stderr: File, kept: File }
 
 /// Whether this process is to keep its page. To be asked first of all: a program that is started later must not read from
 /// where the order comes.
 pub(crate) fn asked() -> Option<Waits> {
-    let webgl = std::env::var_os(HOLD)? == "webgl";
+    std::env::var_os(HOLD)?;
     // SAFETY: no other thread is there yet; descriptors that are owned here from now on, or -1, which stops this process
     unsafe {
         std::env::remove_var(HOLD);
         let own = |fd: i32| { assert!(fd >= 0, "{}", std::io::Error::last_os_error()); File::from_raw_fd(fd) };
-        let w = Waits { webgl, order: own(libc::fcntl(0, libc::F_DUPFD_CLOEXEC, 3)), stderr: own(libc::fcntl(2, libc::F_DUPFD_CLOEXEC, 3)), kept: own(libc::memfd_create(c"mnext-stderr".as_ptr(), libc::MFD_CLOEXEC)) };
+        let w = Waits { order: own(libc::fcntl(0, libc::F_DUPFD_CLOEXEC, 3)), stderr: own(libc::fcntl(2, libc::F_DUPFD_CLOEXEC, 3)), kept: own(libc::memfd_create(c"mnext-stderr".as_ptr(), libc::MFD_CLOEXEC)) };
         libc::dup2(own(libc::open(c"/dev/null".as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC)).as_raw_fd(), 0);
         libc::dup2(w.kept.as_raw_fd(), 2);
         Some(w)
@@ -71,7 +64,8 @@ pub(crate) fn asked() -> Option<Waits> {
 }
 impl Waits {
     /// Says what the check found and returns when the scene is to be rendered.
-    pub(crate) fn wait(mut self, found: &Value, copy: Copy) {
+    pub(crate) fn wait(mut self, mut found: Value, copy: Copy) {
+        found["kept"] = json!(true);
         println!("{found}");
         drop(copy);
         let mut card = String::new();
@@ -128,9 +122,8 @@ pub(crate) fn in_copy(look: impl FnOnce() -> Value) -> Option<(Value, Copy)> {
     }
 }
 
-/// What a process says that keeps its page: `own` is what this process found out about the graphics card, if it was the one to look.
-pub(crate) fn kept(mut found: Value, own: Value) -> Value {
+/// What the copy found, with what this process found out about the graphics card, if it was the one to look.
+pub(crate) fn found(mut found: Value, own: Value) -> Value {
     if !own.is_null() && found["unsupported"].as_array().is_some_and(|u| u.is_empty()) { found["webgl_probe"] = own; }
-    found["kept"] = json!(true);
     found
 }

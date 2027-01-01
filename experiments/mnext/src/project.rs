@@ -39,11 +39,6 @@ fn blend(kind: &str, a: &[u8], b: &[u8], w: usize, k: u64, n: u64) -> Vec<u8> {
     }
 }
 
-/// How many scenes' processes may keep the page they checked until they render it: each holds its memory that long. The
-/// pages of the others are opened again.
-#[cfg(target_os = "linux")]
-const HELD: usize = 8;
-
 struct Scene { id: String, src: String, frames: u64, head: (u64, String), tail: (u64, String) }
 
 fn last_json(stdout: &[u8]) -> Option<Value> {
@@ -70,13 +65,13 @@ pub fn run(args: &[String]) -> ! {
     let out = opt("--out");
     let check_only = flag("--check");
     if out.is_none() && !check_only { eprintln!("mnext project: --out is missing"); std::process::exit(2); }
-    // the scenes' processes that keep the page they checked until it is their turn (src/held.rs)
+    // the process of an only scene, which keeps the page it checked (src/held.rs)
     #[cfg(target_os = "linux")]
-    let held = std::cell::RefCell::new(std::collections::HashMap::new());
+    let held = std::cell::RefCell::new(None::<crate::held::Held>);
     // not rendered here: say why, and hand over to the other renderer when there is one
     let give_up = |why: &[String]| -> ! {
         #[cfg(target_os = "linux")]
-        crate::held::end(held.take().into_values());
+        drop(held.take());
         stop::end();
         eprintln!("mnext: this project is not rendered by mnext:");
         for w in why { eprintln!("  - {w}"); }
@@ -172,8 +167,9 @@ pub fn run(args: &[String]) -> ! {
         if most.is_some() { c.args(["--workers", "auto", "--max-workers", &n.to_string()]); } else if scenes.len() == 1 { c.args(["--workers", &workers]); } else { c.args(["--workers", &n.to_string()]); }
     };
     // Everything is made in a folder of its own, and the video goes from there to `out` when it is whole (src/stop.rs). On
-    // Linux it is there before the checks, whose processes go on to render.
-    let mut begun = (cfg!(target_os = "linux") && !check_only).then(|| stop::begin(out.as_ref().unwrap()));
+    // Linux it is there before the check of an only scene, whose process goes on to render. (Of several scenes every page is
+    // opened again: that is sooner than a process that waits has given its memory back where the last scene is refused.)
+    let mut begun = (cfg!(target_os = "linux") && !check_only && scenes.len() == 1).then(|| stop::begin(out.as_ref().unwrap()));
     // Every scene is checked before any is rendered. The checks draw on the processor on every machine; meanwhile the
     // first of them that meets WebGL finds out whether the graphics card can be used (src/gl/card.rs, Linux).
     let t_check = Instant::now();
@@ -183,24 +179,22 @@ pub fn run(args: &[String]) -> ! {
     let check_cmd = |s: &Scene| { let mut c = scene_cmd(s); c.env("MNEXT_GL_ONCE", &once).env("MNEXT_GL_OWNER", std::process::id().to_string()); c };
     #[cfg(target_os = "linux")]
     if let Some(Ok((parts, video))) = &begun {
-        for (i, s) in scenes.iter().enumerate().take(HELD) {
-            let mut c = check_cmd(s);
-            render_args(&mut c, i, parts, video);
-            if let Ok(h) = crate::held::Held::start(c, scenes.len() > 1) { held.borrow_mut().insert(i, h); }
-        }
+        let mut c = check_cmd(&scenes[0]);
+        render_args(&mut c, 0, parts, video);
+        held.replace(crate::held::Held::start(c).ok());
     }
     #[cfg(target_os = "linux")]
-    let keeps = |i: usize| held.borrow().contains_key(&i);
+    let keeps = || held.borrow().is_some();
     #[cfg(not(target_os = "linux"))]
-    let keeps = |_: usize| false;
-    let checks: Vec<_> = scenes.iter().enumerate().map(|(i, s)| (!keeps(i)).then(|| check_cmd(s).arg("--check").stderr(Stdio::null()).stdout(Stdio::piped()).spawn())).collect();
-    for (i, (s, c)) in scenes.iter().zip(checks).enumerate() {
+    let keeps = || false;
+    let checks: Vec<_> = scenes.iter().map(|s| (!keeps()).then(|| check_cmd(s).arg("--check").stderr(Stdio::null()).stdout(Stdio::piped()).spawn())).collect();
+    for (s, c) in scenes.iter().zip(checks) {
         let j = match c {
             Some(c) => c.and_then(|c| c.wait_with_output()).ok().and_then(|o| last_json(&o.stdout)),
             #[cfg(target_os = "linux")]
-            None => held.borrow_mut().get_mut(&i).and_then(|h| h.found()),
+            None => held.borrow_mut().as_mut().and_then(|h| h.found()),
             #[cfg(not(target_os = "linux"))]
-            None => { let _ = i; None }
+            None => None,
         };
         match j {
             Some(mut j) => {
@@ -240,7 +234,7 @@ pub fn run(args: &[String]) -> ! {
             // (a page that is kept was opened on the processor)
             #[cfg(target_os = "linux")]
             {
-                let kept = held.borrow_mut().remove(&i).filter(|h| h.waits && found != Some("gpu"));
+                let kept = held.take().filter(|h| h.waits && found != Some("gpu"));
                 if let Some(Ok(o)) = kept.map(|h| h.go(found)) { return o; }
             }
             let mut c = scene_cmd(s);

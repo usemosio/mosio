@@ -49,6 +49,11 @@ pub fn told(found: Option<&str>) {
         if let Some(f) = found { std::env::set_var(FOUND, f); }
     }
 }
+/// Before this process begins again: what it was to find out, if it was the one, it finds out then.
+#[cfg(target_os = "linux")]
+pub fn again() {
+    if let Some(once) = std::env::var_os(ONCE).filter(|_| RUNNING.lock().unwrap().is_some()) { let _ = std::fs::remove_file(once); }
+}
 /// In a copy of this process: a test that is running is not the copy's to wait for.
 #[cfg(target_os = "linux")]
 pub fn forget() { *RUNNING.lock().unwrap() = None; }

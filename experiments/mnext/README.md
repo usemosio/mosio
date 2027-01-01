@@ -77,14 +77,11 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   most of the time such a page takes; what is drawn into framebuffers and buffers of its own is drawn. Where two pieces
   meet, the frame has to be the same from both workers, and so has every canvas that is shown later without having been
   cleared. Where they are not, or a script reads a canvas that lacks drawings, the video is made again with all of them.
-- **A page of a project is opened once** (Linux, `src/held.rs`). The process that checks a scene's page goes through the
-  frames after the first in a copy of itself and keeps the page as it was; when every scene has passed, it renders its
-  scene from there. (In the copy nobody sees the pictures, so what WebGL draws into the canvas itself is left out.) The
-  check is over before any frame is drawn, so a refusal comes as soon as with a check of its own. Opened again, as on
-  macOS and Windows: of several scenes those without WebGL, which open quickly (ending the processes that wait took
-  longer, where the last scene is refused); pages after the eighth scene, since each that waits holds its memory; a page
-  whose process cannot be copied (see above; also WebGL drawn by one worker, which has threads); and all when a graphics
-  card is to draw.
+- **A project's only page is opened once** where it has no WebGL (Linux, `src/held.rs`). The process that checks it goes
+  through the frames after the first in a copy of itself, keeps the page as it was, and renders from there when nothing
+  was found. Pages with WebGL and those of several scenes are opened again to be rendered, as all are on macOS and
+  Windows: a refusal came later when they were kept. The check of a page with WebGL draws on all cores, and leaves out what
+  is only drawn into the canvas itself unless a script reads it.
 - **`--workers auto`** (with `--max-workers N`, no more than N): where the process forks, one worker per core. Where a
   worker opens the page itself (`src/auto.rs`) the video begins with one process, which measures what opening the page
   took, what a frame takes, what a frame takes that is only gone through, and how many cores it keeps busy. Others start

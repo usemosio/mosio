@@ -16,9 +16,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   no threads where several workers share the cores. The frames are the same as before. It is larger (`bin/gl` 29 MB, was 13 MB).
 - **mnext opens a WebGL page once for all its workers (Linux).** They are copies of one process, as for other pages, and
   `--workers auto` starts all it may at once. Before, each worker opened the page itself.
-- **mnext opens the page of a scene once, not a second time for the check before the render (Linux)**, where the process can
-  be copied and the page is the only one or draws with WebGL. What mnext does not draw is refused as soon as before, in
-  the same words.
+- **mnext opens the page of a project with one scene once, not a second time for the check before the render (Linux)**,
+  where it has no WebGL. The check of a page with WebGL no longer draws what nobody sees.
 - **mnext stops a render where it meets something it does not draw (Linux)**, as for a moment between the frames that
   are checked before, and not when all of the video is drawn. Chromium takes over that much sooner.
 
