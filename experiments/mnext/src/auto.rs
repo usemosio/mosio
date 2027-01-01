@@ -1,4 +1,4 @@
-//! `--workers auto` where a worker is a process that opens the page itself (macOS, Windows, and WebGL on Linux).
+//! `--workers auto` where a worker is a process that opens the page itself (macOS, Windows, and on Linux one that cannot be copied).
 //!
 //! That costs what opening the page cost, and a short video is drawn sooner than that pays. So this process starts
 //! alone and measures: what opening took, what a frame takes, what going through a frame without drawing it takes, and

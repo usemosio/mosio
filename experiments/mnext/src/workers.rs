@@ -14,18 +14,18 @@ pub(crate) fn note_timed(text: &[u8]) { let t = String::from_utf8_lossy(text); n
 /// checked where they meet (`look`), what the first frame of each piece looked like to the worker that jumped to it and
 /// to the one that came to it from the frame before (`Seam`).
 pub(crate) struct Pieces { words: Words, pub(crate) look: bool }
-enum Words { #[cfg(unix)] Forked(&'static [AtomicU64]), File(Table) }
+enum Words { #[cfg(target_os = "linux")] Forked(&'static [AtomicU64]), File(Table) }
 static PIECES: std::sync::RwLock<Option<std::sync::Arc<Pieces>>> = std::sync::RwLock::new(None);
 /// The table this process takes pieces from, once it shares the video.
 pub(crate) fn pieces() -> Option<std::sync::Arc<Pieces>> { PIECES.read().unwrap().clone() }
 pub(crate) fn set_pieces(p: Option<Pieces>) -> Option<std::sync::Arc<Pieces>> { *PIECES.write().unwrap() = p.map(std::sync::Arc::new); pieces() }
 impl Pieces {
     /// In memory that a forked process shares with this one.
-    #[cfg(unix)]
-    pub(crate) fn forked(frames: u32) -> Pieces {
+    #[cfg(target_os = "linux")]
+    pub(crate) fn forked(frames: u32, look: bool) -> Pieces {
         let n = words(frames);
         // SAFETY: a fresh mapping of that many words, aligned to a page, zeros to begin with, never taken away
-        Pieces { look: false, words: Words::Forked(unsafe {
+        Pieces { look, words: Words::Forked(unsafe {
             let p = libc::mmap(std::ptr::null_mut(), n * 8, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_SHARED | libc::MAP_ANONYMOUS, -1, 0);
             assert!(p != libc::MAP_FAILED);
             std::slice::from_raw_parts(p as *const AtomicU64, n)
@@ -33,7 +33,7 @@ impl Pieces {
     }
     /// In a file that every worker maps.
     pub(crate) fn of(table: Table, look: bool) -> Pieces { Pieces { words: Words::File(table), look } }
-    fn words(&self) -> &[AtomicU64] { match &self.words { #[cfg(unix)] Words::Forked(w) => w, Words::File(t) => t.words() } }
+    fn words(&self) -> &[AtomicU64] { match &self.words { #[cfg(target_os = "linux")] Words::Forked(w) => w, Words::File(t) => t.words() } }
     /// Whether it is known by now that a worker drew something wrong.
     pub(crate) fn bad(&self) -> bool { self.words()[1].load(SeqCst) != 0 }
     /// The same when all workers are done, and nothing is left to be found.
@@ -159,7 +159,7 @@ pub(crate) fn remove(file: impl AsRef<Path>) {
 /// them up to its share.
 pub(crate) fn straight() -> bool { std::env::var_os("MNEXT_STRAIGHT").is_some() }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
 

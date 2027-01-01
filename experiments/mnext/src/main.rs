@@ -57,6 +57,26 @@ pub fn light_x264(speed: &str) -> Vec<String> {
     if speed == "faster" { vec!["-x264-params".into(), "trellis=0:subme=1:ref=1:b-adapt=0:me=dia:deadzone-inter=11:deadzone-intra=6".into()] } else { vec![] }
 }
 
+/// Draws nothing, but takes the page through frames `at` and looks for what would not be drawn as Chromium draws it.
+fn look(scope: &mut v8::HandleScope, at: &[u32], fps: u32) {
+    for &f in at {
+        let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
+        let st = st();
+        st.apply(&ops);
+        st.step(f as f64 / fps as f64);
+        st.animate(f, fps);
+        st.show_canvases();
+        st.inspect();
+    }
+    // a video decoder started here would be shared by every worker (the videos stay: the page holds their ids)
+    st().media.videos.values_mut().for_each(|v| v.close());
+}
+
+/// Whether this process can be copied, its page with it: it is alone in itself (a copy has only the thread that made it,
+/// and whatever the others held stays held) and has nothing open on a graphics card. macOS: its frameworks do not work in
+/// a copy of a process (CoreText's list of fonts crashes there), and Windows has no fork. To be asked right before.
+fn copies() -> bool { cfg!(target_os = "linux") && machine::threads() == 1 && st().gpu.is_none() && st().driver.as_ref().is_none_or(|d| !d.gpu) }
+
 /// What was found out about the machine's graphics card, where this process asked; `all` of it for `mnext project`.
 fn webgl_probe(all: bool) -> serde_json::Value {
     #[cfg(not(any(target_os = "macos", windows)))]
@@ -155,8 +175,9 @@ fn main() {
 
     // The Linux driver of WebGL starts no threads (gl-driver/README.md). That is right where several workers share the
     // cores; a video that one process draws, or begins with (auto), gets as many as there are. The workers are told
-    // through the environment.
-    let several = opt("--workers").and_then(|v| v.parse().ok()).is_some_and(|n: u32| n > 1);
+    // through the environment. (`auto` has as many as it may: each is a copy of this process, which one thread allows.)
+    let most = || opt("--max-workers").map(|v| v.parse().unwrap()).unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get() as u32).min(frames / 15));
+    let several = opt("--workers").is_some_and(|v| if v == "auto" { most() } else { v.parse().unwrap() } > 1);
     if cfg!(target_os = "linux") && !several && opt("--range").is_none() && std::env::var_os("MNEXT_GL_THREADS").is_none() {
         // SAFETY: no other thread exists yet
         unsafe { std::env::set_var("MNEXT_GL_THREADS", std::thread::available_parallelism().map_or(1, |n| n.get()).to_string()) };
@@ -261,17 +282,7 @@ fn main() {
     // (macOS and Windows: a worker does it too, so that its page has been through the same frames as with one worker)
     if opt("--range").is_none() || cfg!(any(target_os = "macos", windows)) {
         let at: Vec<u32> = if flag("--check") { let mut v: Vec<u32> = (0..=8).map(|i| (frames - 1) * i / 8).collect(); v.dedup(); v } else { vec![0] };
-        for f in at {
-            let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
-            let st = st();
-            st.apply(&ops);
-            st.step(f as f64 / fps as f64);
-            st.animate(f, fps);
-            st.show_canvases();
-            st.inspect();
-        }
-        // a video decoder started here would be shared by every worker (the videos stay: the page holds their ids)
-        st().media.videos.values_mut().for_each(|v| v.close());
+        look(scope, &at, fps);
         let blocking = st().blocking();
         if !blocking.is_empty() { refuse(&blocking, out.as_deref()); }
         if flag("--check") { let bad = st().blocking(); println!("{}", json!({ "rendered": false, "unsupported": bad, "checked_frames": 9.min(frames), "webgl": st().driver.as_ref().map_or("none", |d| d.drew().0), "webgl_probe": if bad.is_empty() { webgl_probe(true) } else { json!(null) } })); return; }
@@ -280,15 +291,13 @@ fn main() {
     // --max-workers N of them; where it opens the page itself, up to that many, when they are found to be worth it
     // (src/auto.rs); and one where the graphics card draws WebGL, since every process would open a device of its own
     // (more with MNEXT_GL_CARD_WORKERS=1, see src/gl.rs).
-    // A copy of a process has only the thread that made it, and whatever the others held stays held: a process that is
-    // not alone in itself is not copied, and every worker opens the page itself. So does a worker of a page with WebGL.
-    // macOS: its frameworks do not work in a copy of a process (CoreText's list of fonts crashes there), and
-    // Windows has no fork, so every worker opens the page itself there too.
+    // (`copies`: on macOS and Windows every worker opens the page itself)
     let threads = machine::threads();
-    let fork = st().driver.is_none() && st().gpu.is_none() && threads == 1 && !cfg!(any(target_os = "macos", windows));
+    #[cfg_attr(windows, allow(unused_mut))]
+    let mut fork = copies();
     let (workers, max): (u32, u32) = match opt("--workers").as_deref() {
         Some("auto") if opt("--range").is_none() => {
-            let most = opt("--max-workers").map(|v| v.parse().unwrap()).unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get() as u32).min(frames / 15));
+            let most = most();
             if st().driver.as_ref().is_some_and(|d| d.gpu) && !gl::several() { (1, 1) } else if fork { (most, 1) } else { (1, most) }
         }
         Some(v) => (v.parse().unwrap(), 1),
@@ -333,58 +342,53 @@ fn main() {
         let mut one = Some((lo, hi, out.clone()));
         stats = frames_range(scope, &mut || one.take(), &mut |_| None, w, h, fps, &enc_args);
     } else {
-        // One opened page, one copy of the process per core. V8 marks its memory MADV_DONTFORK, so a child would not
-        // have the heap: turn that off for every mapping first.
-        // (MADV_DONTFORK is Linux's alone)
-        #[cfg(target_os = "linux")]
-        for l in std::fs::read_to_string("/proc/self/maps").unwrap().lines() {
-            let (x, y) = l.split(' ').next().unwrap().split_once('-').unwrap();
-            let (x, y) = (usize::from_str_radix(x, 16).unwrap(), usize::from_str_radix(y, 16).unwrap());
-            unsafe { libc::madvise(x as *mut libc::c_void, y - x, libc::MADV_DOFORK) };
-        }
+        // One opened page, one copy of the process per core.
         let out = out.clone().expect("--workers needs --out");
         let seg = |k: u32| format!("{out}.seg{k}.mp4");
-        #[cfg(unix)]
-        let mut pids = vec![];
+        #[cfg(target_os = "linux")]
+        let mut pids: Vec<libc::pid_t> = vec![];
         let mut children = vec![];
-        let Kind { pieces, .. } = kind();
+        let Kind { pieces, look } = kind();
         let len = piece(workers);
         let ranges: Vec<(u32, u32)> = if pieces {
             (0..frames.div_ceil(len)).map(|i| (i * len, ((i + 1) * len).min(frames))).collect()
         } else {
             (0..workers).map(|k| (frames * k / workers, frames * (k + 1) / workers)).collect()
         };
+        let share = |k: u32| (frames * k / workers, frames * (k + 1) / workers);
+        #[cfg(target_os = "linux")]
+        if fork {
+            let all = set_pieces(Some(Pieces::forked(frames, look))).unwrap();
+            let this = std::process::id();
+            stop::copyable();
+            for k in 0..workers {
+                if !copies() {
+                    // (nothing between two copies starts a thread; if something did, nobody is to go on from half a copy)
+                    fork = false;
+                    for p in pids.drain(..) { unsafe { libc::kill(p, libc::SIGKILL); libc::waitpid(p, std::ptr::null_mut(), 0); } }
+                    set_pieces(None);
+                    break;
+                }
+                let pid = unsafe { libc::fork() };
+                if pid == 0 {
+                    if !stop::tie(this, libc::SIGKILL) { unsafe { libc::_exit(1) } }
+                    let mut own = Some((k, share(k)));
+                    let mut next = || (if pieces { all.take(len, frames) } else { own.take().map(|(k, (lo, hi))| (k, lo, hi)) }).map(|(i, lo, hi)| (lo, hi, Some(seg(i))));
+                    let mut r = frames_range(scope, &mut next, &mut |_| None, w, h, fps, &enc_args);
+                    gl::report(&mut r, crate::st().driver.as_ref().map(gl::Driver::drew));
+                    std::fs::write(format!("{}.json", seg(k)), r.to_string()).unwrap();
+                    unsafe { libc::_exit(0) };
+                }
+                pids.push(pid);
+            }
+        }
+        // a page that each worker opens itself
         let table = format!("{out}.pieces");
         let shared = (!fork && pieces).then(|| Table::create(frames, table.as_ref()).unwrap_or_else(|e| panic!("{table}: {e}")));
-        #[cfg(unix)]
-        let all = fork.then(|| set_pieces(Some(Pieces::forked(frames))).unwrap());
-        #[cfg(target_os = "linux")]
-        let this = std::process::id();
-        for k in 0..workers {
-            let (lo, hi) = (frames * k / workers, frames * (k + 1) / workers);
-            if !fork {
-                children.push(join::worker((lo, hi), &if pieces { out.clone() } else { seg(k) }, pieces.then(|| format!("{len}:{table}"))));
-                continue;
-            }
-            #[cfg(unix)]
-            let pid = unsafe { libc::fork() };
-            #[cfg(unix)]
-            if pid == 0 {
-                #[cfg(target_os = "linux")]
-                if !stop::tie(this, libc::SIGKILL) { unsafe { libc::_exit(1) } }
-                let mut own = Some((k, lo, hi));
-                let mut next = || (if pieces { all.as_ref().unwrap().take(len, frames) } else { own.take() }).map(|(i, lo, hi)| (lo, hi, Some(seg(i))));
-                let mut r = frames_range(scope, &mut next, &mut |_| None, w, h, fps, &enc_args);
-                gl::report(&mut r, crate::st().driver.as_ref().map(gl::Driver::drew));
-                std::fs::write(format!("{}.json", seg(k)), r.to_string()).unwrap();
-                unsafe { libc::_exit(0) };
-            }
-            #[cfg(unix)]
-            pids.push(pid);
-        }
-        #[cfg_attr(windows, allow(unused_mut))]
+        if !fork { for k in 0..workers { children.push(join::worker(share(k), &if pieces { out.clone() } else { seg(k) }, pieces.then(|| format!("{len}:{table}")))); } }
+        #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
         let (mut reports, mut failed) = join::reports(children);
-        #[cfg(unix)]
+        #[cfg(target_os = "linux")]
         while !pids.is_empty() {
             let mut st = 0;
             let pid = unsafe { libc::waitpid(-1, &mut st, 0) };
@@ -394,13 +398,13 @@ fn main() {
             // without its frames there is no video: the others need not go on
             if st != 0 && failed == 0 { failed = 1; for p in &pids { unsafe { libc::kill(*p, libc::SIGKILL) }; } }
         }
-        #[cfg(unix)]
+        #[cfg(target_os = "linux")]
         for k in if fork { 0..workers } else { 0..0 } {
             let file = format!("{}.json", seg(k));
             reports.extend(std::fs::read(&file).ok().and_then(|r| serde_json::from_slice(&r).ok()));
             remove(&file);
         }
-        let bad = shared.as_ref().is_some_and(Table::wrong);
+        let bad = match (&shared, workers::pieces()) { (Some(t), _) => t.wrong(), (_, Some(p)) => p.wrong(), _ => false };
         // (Windows does not take away a file that is still mapped)
         drop(shared);
         if !fork && pieces { remove(&table); }

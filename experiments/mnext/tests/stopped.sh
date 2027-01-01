@@ -1,7 +1,8 @@
 #!/bin/bash
 # tests/stopped.sh <lib>
-# A render that is stopped leaves nothing behind. Four long renders (workers that are copies of one process, workers that
-# open a page with WebGL themselves, `--workers auto`, and a project of two scenes) are stopped while every worker draws:
+# A render that is stopped leaves nothing behind. Long renders (workers that are copies of one process, without and with
+# WebGL, workers that open a page with WebGL themselves, `--workers auto`, and a project of two scenes) are stopped while
+# every worker draws:
 # by Ctrl-C (SIGINT to the process group), by SIGINT, SIGTERM, SIGHUP and SIGKILL to the mnext that was started alone,
 # and by SIGKILL to a scene's process and to one worker. Each time all processes of the render have to end soon, FFmpeg's
 # too, the exit code says how it ended, no file is left, and the video an earlier render put at --out is still there.
@@ -51,20 +52,25 @@ until_true() { # <seconds> <command...>
   local end=$((SECONDS + $1)); shift
   until "$@"; do [ $SECONDS -lt $end ] || return 1; sleep 0.1; done
 }
+# On Linux the workers of a page with WebGL are copies too where the driver leaves the process with one thread; with
+# threads of its own (MNEXT_GL_THREADS) each opens the page itself.
+copies=
+[ "$(uname)" != Linux ] || ! "$MNEXT" gl-info 2> /dev/null | grep -q '"threads":1[,}]' || copies=1
 drawing() { [ "$(mnexts | wc -l)" -eq "$processes" ] && [ "$(encoders)" -ge "$count" ]; }
 none() { [ -z "$(all)" ]; }
 clean() { [ "$(ls -A "$OUT")" = o.mp4 ] && [ "$(cat "$OUT/o.mp4")" = earlier ]; }
 
 stop() { # <page> <workers> <how>
-  local name="$1, $2 workers, $3" top scene worker code want asked=$2 count=3 processes=4 began
+  local name="$1, $2 workers, $3" top scene worker code want asked=$2 count=3 processes=4 began page=$1
   OUT=$WORK/out/$1-$2-$3
   mkdir -p "$OUT"; echo earlier > "$OUT/o.mp4"
-  # (the scene's process draws too, with two others)
-  if [ "$2" = auto ]; then asked="auto --max-workers 3" processes=3; export MNEXT_AUTO=always; fi
+  if [ "$1" = webgl-opened ]; then page=webgl; export MNEXT_GL_THREADS=2; fi
+  # (where the others open the page themselves the scene's process draws too, with two of them)
+  if [ "$2" = auto ]; then asked="auto --max-workers 3"; [ "$1$copies" = webgl1 ] || processes=3; export MNEXT_AUTO=always; fi
   # (two words for auto)
-  "$MNEXT" project "$WORK/$1" --out "$OUT/o.mp4" --workers $asked --lib "$LIB" > "$OUT.txt" 2> "$OUT.err" &
+  "$MNEXT" project "$WORK/$page" --out "$OUT/o.mp4" --workers $asked --lib "$LIB" > "$OUT.txt" 2> "$OUT.err" &
   top=$!
-  unset MNEXT_AUTO
+  unset MNEXT_AUTO MNEXT_GL_THREADS
   if ! until_true 120 drawing; then
     fail "$name: the render did not start"; all; tail -5 "$OUT.err"
   else
@@ -97,7 +103,9 @@ stop() { # <page> <workers> <how>
 for how in ${STOPS:-ctrl-c INT TERM HUP KILL scene worker}; do
   stop cards 3 $how
   stop webgl 3 $how
+  [ -z "$copies" ] || stop webgl-opened 3 $how
   stop $shared auto $how
+  [ -z "$copies" ] || stop webgl-opened auto $how
   stop scenes 3 $how
 done 2> "$WORK/jobs.txt"
 

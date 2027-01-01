@@ -14,6 +14,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   and so does `mosio doctor` (`mnext.webgl`). A machine with only the compute part of an NVIDIA driver (CUDA) is named as such.
 - **mnext's WebGL driver on Linux is its own build of ANGLE and SwiftShader**: LLVM compiles the shaders, and it starts
   no threads where several workers share the cores. The frames are the same as before. It is larger (`bin/gl` 29 MB, was 13 MB).
+- **mnext opens a WebGL page once for all its workers (Linux).** They are copies of one process, as for other pages, and
+  `--workers auto` starts all it may at once. Before, each worker opened the page itself.
 
 ### Fixed
 

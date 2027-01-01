@@ -46,6 +46,18 @@ pub(crate) fn tie(parent: u32, signal: i32) -> bool {
     unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, signal as libc::c_ulong) == 0 && libc::getppid() as u32 == parent }
 }
 
+/// To be called before this process is copied: V8 marks its memory MADV_DONTFORK, so a copy would not have the heap. That
+/// is turned off for every mapping there is now. (MADV_DONTFORK is Linux's alone.)
+#[cfg(target_os = "linux")]
+pub(crate) fn copyable() {
+    for l in std::fs::read_to_string("/proc/self/maps").unwrap().lines() {
+        let (x, y) = l.split(' ').next().unwrap().split_once('-').unwrap();
+        let (x, y) = (usize::from_str_radix(x, 16).unwrap(), usize::from_str_radix(y, 16).unwrap());
+        // SAFETY: changes what a fork does with a mapping of this process, not the mapping
+        unsafe { libc::madvise(x as *mut libc::c_void, y - x, libc::MADV_DOFORK) };
+    }
+}
+
 /// Whether the user started this process, not another mnext.
 pub(crate) fn first() -> bool { std::env::var_os(PARENT).is_none() }
 

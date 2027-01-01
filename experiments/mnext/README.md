@@ -67,10 +67,11 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
 - **ES modules** (`<script type=module>`, relative imports, import maps) are loaded by V8.
 - **ICU's data** is in the binary (10 MB), so `Intl` formats and segments text as Chromium does.
 - **One opened page, one copy of the process per core** (`--workers N`): the page is opened and its scripts run once,
-  then the process forks and each copy seeks to its own range of frames. A page with WebGL or WebGPU is not
-  forked: there every worker opens the page itself. (The Linux driver leaves the process with one thread, which is what
-  a fork of such a page needs; it is not done yet. A process with more than one thread is never forked.) On macOS and Windows every worker does,
-  for any page: it is a process of its own, and the table of which piece of the video is next is in a file they all map.
+  then the process forks and each copy seeks to its own range of frames. So does a page with WebGL: the Linux driver
+  leaves the process with one thread, and a copy has the context, the shaders and the textures as memory of its own. mnext
+  counts the threads right before every fork. With more than one (another driver, `MNEXT_GL_THREADS`, a graphics card,
+  WebGPU) nothing is forked and every worker opens the page itself. On macOS and Windows every worker does, for any page:
+  it is a process of its own, and the table of which piece of the video is next is in a file they all map.
 - **A worker goes through the frames before its own**: their scripts run in order, so what a page keeps from one frame to
   the next is as with one worker. Of a WebGL page only the drawing into the canvas itself is left out there, which is
   most of the time such a page takes; what is drawn into framebuffers and buffers of its own is drawn. Where two pieces
@@ -160,10 +161,10 @@ be drawn the line is `{"error":"...","webgl":"none"}`. On Linux `probe` says wha
 with WebGL started.
 
 The Linux libraries are built with the patches in `gl-driver/`, whose README says what they change. Without more the driver
-draws on the thread that asks. Where one process draws the video or begins it (`--workers 1` and `auto`), mnext sets
-`MNEXT_GL_THREADS` to the number of hardware threads, and SwiftShader draws with as many; with `--workers 2` and more each
-worker has one. A value already in the environment is kept. The frames are the same. `threads` in the report of a render is the number
-the process had before its workers started. `tests/driver.py <gl dir>` checks the libraries alone.
+draws on the thread that asks. Where one process draws the video (`--workers 1`, or `auto` that may have no more), mnext sets
+`MNEXT_GL_THREADS` to the number of hardware threads, and SwiftShader draws with as many; with more workers each has one,
+and they are copies of one process. A value already in the environment is kept. The frames are the same. `threads` in
+the report of a render is the number the process had before its workers started. `tests/driver.py <gl dir>` checks the libraries alone.
 
 **Which graphics card, on Windows.** ANGLE draws on the first card Windows lists; on a laptop with two that is often the
 one in the processor. `--gl-adapter <text>`, or `MNEXT_GL_ADAPTER`, chooses another by a part of its name, in any case of
