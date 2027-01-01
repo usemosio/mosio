@@ -1,0 +1,22 @@
+<!doctype html><html><head><meta charset="utf-8"><style>*{margin:0;box-sizing:border-box}body{width:960px;height:640px;overflow:hidden;background:linear-gradient(120deg,#fdf2e4,#cfe0fd)}
+.goo{position:absolute;width:480px;height:320px;filter:url(#goo)}
+.goo i{position:absolute;width:120px;height:120px;border-radius:50%;background:linear-gradient(90deg,#ff5a5f,#ffb400);top:100px;left:60px}
+.goo i+i{left:300px;background:#2251ff}
+.goo b{position:absolute;left:200px;top:40px;width:80px;height:60px;background:#12b886}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><filter id="goo"><feGaussianBlur stdDeviation="14"/><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8"/></filter>
+<filter id="lit" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="10" result="b"/><feColorMatrix in="b" result="g" values="0 0 0 0 .1  0 0 0 0 .45  0 0 0 0 .95  0 0 0 24 -10"/><feOffset in="b" dx="-8" dy="-10" result="o"/><feComposite in="b" in2="o" operator="arithmetic" k2="1" k3="-1" result="e"/><feColorMatrix in="e" result="l" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 3 0"/><feComposite in="l" in2="g" operator="in" result="h"/><feMerge><feMergeNode in="g"/><feMergeNode in="h"/></feMerge></filter></svg>
+<!-- boxes that move by themselves -->
+<div class="goo"><i></i><i></i></div>
+<!-- with opacity on the same element, and a box that is turned -->
+<div class="goo" style="left:480px;opacity:.7"><i></i><i></i><b></b></div>
+<!-- a part that goes past the edge of the frame, clipped by its parent -->
+<div style="position:absolute;top:320px;width:400px;height:320px;overflow:hidden"><div class="goo" style="left:-90px;mix-blend-mode:multiply"><i></i><i></i></div></div>
+<!-- a blur that is used several times, on an element that moves too -->
+<div class="goo move" style="left:480px;top:320px;filter:url(#lit)"><i></i><i></i></div>
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>
+const tl=gsap.timeline({paused:true});
+document.querySelectorAll(".goo").forEach(g=>{const [a,b]=g.querySelectorAll("i");tl.to(a,{x:83.5,y:21,duration:.6},0).to(b,{x:-77,scale:1.3,duration:.6},0)});
+tl.to("b",{rotation:50,duration:.6},0).to(".move",{x:-31,y:12.5,duration:.6},0);
+window.__timelines={main:tl};if(window.__mosio)__mosio.timeline(tl);
+</script></body></html>
