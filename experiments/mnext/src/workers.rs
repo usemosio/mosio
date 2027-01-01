@@ -22,10 +22,10 @@ pub(crate) fn set_pieces(p: Option<Pieces>) -> Option<std::sync::Arc<Pieces>> { 
 impl Pieces {
     /// In memory that a forked process shares with this one.
     #[cfg(unix)]
-    pub(crate) fn forked(frames: u32) -> Pieces {
+    pub(crate) fn forked(frames: u32, look: bool) -> Pieces {
         let n = words(frames);
         // SAFETY: a fresh mapping of that many words, aligned to a page, zeros to begin with, never taken away
-        Pieces { look: false, words: Words::Forked(unsafe {
+        Pieces { look, words: Words::Forked(unsafe {
             let p = libc::mmap(std::ptr::null_mut(), n * 8, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_SHARED | libc::MAP_ANONYMOUS, -1, 0);
             assert!(p != libc::MAP_FAILED);
             std::slice::from_raw_parts(p as *const AtomicU64, n)
@@ -69,6 +69,8 @@ impl Pieces {
     pub(crate) fn needed(&self, f: u32, canvases: u64) { Seam::of(self.words(), f).0[Seam::NEEDED].fetch_or(canvases, SeqCst); }
 }
 
+/// The words before those about the frames: the next piece, whether something is wrong, and how `Turns` go on.
+const HEAD: usize = 3;
 /// How many WebGL canvases are told apart where two workers meet.
 const CANVASES: usize = 12;
 /// The bit of the `k`th canvas.
@@ -85,7 +87,7 @@ impl<'a> Seam<'a> {
     const FROM: usize = 5;
     const LOOKS: usize = 6;
     const WORDS: usize = Seam::LOOKS + 2 * CANVASES;
-    fn of(words: &'a [AtomicU64], f: u32) -> Seam<'a> { Seam(&words[2 + f as usize * Seam::WORDS..][..Seam::WORDS]) }
+    fn of(words: &'a [AtomicU64], f: u32) -> Seam<'a> { Seam(&words[HEAD + f as usize * Seam::WORDS..][..Seam::WORDS]) }
     fn get(&self, i: usize) -> u64 { self.0[i].load(SeqCst) }
 }
 /// Whether canvas `k` was right for the worker that jumped to frame `f`: the same as for the worker that came there from
@@ -98,7 +100,7 @@ fn right(words: &[AtomicU64], f: u32, k: usize) -> bool {
 }
 /// Whether the workers, all done, drew something wrong.
 fn wrong(words: &[AtomicU64]) -> bool {
-    let frames = ((words.len() - 2) / Seam::WORDS) as u32;
+    let frames = ((words.len() - HEAD) / Seam::WORDS) as u32;
     let differs = |f: u32, k: usize| {
         let (s, bit) = (Seam::of(words, f), canvas_bit(k));
         // a canvas that both have whole has to be the same, seen or not
@@ -106,6 +108,42 @@ fn wrong(words: &[AtomicU64]) -> bool {
         whole || s.get(Seam::NEEDED) & bit != 0 && !right(words, f, k)
     };
     words[1].load(SeqCst) != 0 || (0..frames).any(|f| (0..CANVASES).any(|k| differs(f, k)))
+}
+/// What one of `workers` copies of this process draws of a page with a 2D canvas. Every frame before a piece is drawn on
+/// its canvases too, so a worker that takes pieces to the end goes through the scripts and the canvases of the whole
+/// video. That pays where the rest of a frame takes most of its time, which the first pieces tell, one for each worker.
+/// Then the workers take the next piece each time or, all of them, one share each of what is left.
+#[cfg_attr(windows, allow(dead_code))]
+pub(crate) struct Turns { all: std::sync::Arc<Pieces>, k: u32, workers: u32, /* pieces */ n: u32, mine: std::ops::Range<u32>, shared: bool, /* milliseconds: frames, and the scripts of those */ spent: (f64, f64) }
+#[cfg_attr(windows, allow(dead_code))]
+impl Turns {
+    /// The part of a frame that scripts and 2D canvases take, above which the workers do not go through all of them.
+    const SCRIPTS: f64 = 0.35;
+    /// How long a piece is: no more than `most` frames, and as many pieces for every worker, so that frames that take the
+    /// same time are shared evenly. `None` where that is one piece each, with nothing to hand out after it.
+    pub(crate) fn piece(frames: u32, workers: u32, most: u32) -> Option<u32> {
+        let each = frames.div_ceil(workers * most);
+        (each > 1).then(|| frames.div_ceil(workers * each))
+    }
+    pub(crate) fn new(all: std::sync::Arc<Pieces>, k: u32, workers: u32, n: u32) -> Turns { Turns { all, k, workers, n, mine: k..(k + 1).min(n), shared: false, spent: (0.0, 0.0) } }
+    pub(crate) fn drew(&mut self, frame_ms: f64, script_ms: f64) { self.spent.0 += frame_ms; self.spent.1 += script_ms; }
+    /// The next piece to draw.
+    pub(crate) fn next(&mut self) -> Option<u32> {
+        if self.mine.is_empty() && !self.shared {
+            let (words, k, workers) = (self.all.words(), self.k, self.workers);
+            // the first worker to come here says it for all
+            let _ = words[2].compare_exchange(0, 1 + (self.spent.1 > self.spent.0 * Turns::SCRIPTS) as u64, SeqCst, SeqCst);
+            self.shared = words[2].load(SeqCst) == 2;
+            let (first, left) = (workers.min(self.n), self.n.saturating_sub(workers));
+            self.mine = if self.shared {
+                first + left * k / workers..first + left * (k + 1) / workers
+            } else {
+                let i = first + words[0].fetch_add(1, SeqCst) as u32;
+                i..if i < self.n { i + 1 } else { i }
+            };
+        }
+        self.mine.next()
+    }
 }
 /// The hash of a picture's pixels.
 pub(crate) fn hash(pixels: &[u8]) -> u64 {
@@ -119,7 +157,7 @@ pub(crate) fn hash(pixels: &[u8]) -> u64 {
     h
 }
 /// How many words the table of a video has: see `Pieces`.
-fn words(frames: u32) -> usize { 2 + Seam::WORDS * frames as usize }
+fn words(frames: u32) -> usize { HEAD + Seam::WORDS * frames as usize }
 
 /// The table of the pieces in a file, for workers that are not copies of this process: each maps the file.
 pub(crate) struct Table { map: memmap2::MmapRaw, len: usize }
@@ -175,6 +213,31 @@ mod tests {
         assert!(!p.wrong());
         p.needed(10, 0b10);
         assert!(p.wrong());
+    }
+
+    #[test]
+    fn every_piece_is_drawn_once_and_in_order() {
+        for (script_ms, each) in [(1.0, None), (9.0, Some(3))] {
+            let all = std::sync::Arc::new(pieces());
+            let mut turns: Vec<Turns> = (0..4).map(|k| Turns::new(all.clone(), k, 4, 16)).collect();
+            let mut drawn: Vec<Vec<u32>> = vec![vec![]; 4];
+            // (the first worker is the quickest)
+            for round in 0..40 { for (k, t) in turns.iter_mut().enumerate() { if round % (k + 1) == 0 { if let Some(i) = t.next() { drawn[k].push(i); t.drew(10.0, script_ms); } } } }
+            assert!(drawn.iter().all(|d| d.is_sorted()), "{drawn:?}");
+            if let Some(n) = each { assert!(drawn.iter().all(|d| d.len() == 1 + n), "{drawn:?}"); } else { assert!(drawn[0].len() > drawn[3].len(), "{drawn:?}"); }
+            let mut drawn = drawn.concat();
+            drawn.sort();
+            assert_eq!(drawn, (0..16).collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
+    fn pieces_are_as_many_for_every_worker() {
+        for (frames, workers) in [(1800u32, 4u32), (480, 4), (300, 4), (241, 4), (1801, 3), (999, 7)] {
+            let n = frames.div_ceil(Turns::piece(frames, workers, 60).unwrap());
+            assert!(n <= workers * frames.div_ceil(workers * 60) && n + 1 >= workers * frames.div_ceil(workers * 60), "{frames} {workers}: {n}");
+        }
+        assert!(Turns::piece(240, 4, 60).is_none() && Turns::piece(90, 4, 60).is_none());
     }
 
     #[test]

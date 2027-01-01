@@ -72,6 +72,12 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   most of the time such a page takes; what is drawn into framebuffers and buffers of its own is drawn. Where two pieces
   meet, the frame has to be the same from both workers, and so has every canvas that is shown later without having been
   cleared. Where they are not, or a script reads a canvas that lacks drawings, the video is made again with all of them.
+- **Pages that draw on a 2D canvas** and use no WebGL: nothing of the canvas is left out on the way to a piece. Where the
+  process forks, every worker draws one piece (60 frames at 30 fps, or a little less so that there are as many for each
+  worker) and then takes the next one that is left, or, when scripts and canvases took more than 35 % of the time so far,
+  one share of the rest: going through the whole video would cost more there than it evens out. Where two pieces meet the
+  frame and all canvases are compared too. A video with one piece or less for each worker (8 s with four), a page with CSS
+  animations, and every such page on macOS and Windows is split into one share for each worker, which is not compared.
 - **`--workers auto`** (with `--max-workers N`, no more than N): where the process forks, one worker per core. Where a
   worker opens the page itself (`src/auto.rs`) the video begins with one process, which measures what opening the page
   took, what a frame takes, what a frame takes that is only gone through, and how many cores it keeps busy. Others start

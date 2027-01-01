@@ -107,9 +107,14 @@ impl State {
             self.dirty = true;
         }
     }
-    /// The WebGL canvases, in the order the page made them: the hash of what each shows.
+    /// The WebGL canvases, in the order the page made them: the hash of what each shows. On a page without WebGL, its 2D
+    /// canvases.
     pub(crate) fn canvas_looks(&mut self) -> Vec<u64> {
-        let Some(d) = self.driver.as_mut() else { return vec![] };
+        let Some(d) = self.driver.as_mut() else {
+            let mut all: Vec<_> = self.canvases.iter_mut().collect();
+            all.sort_by_key(|c| *c.0);
+            return all.into_iter().map(|(_, c)| hash(&c.pixels())).collect();
+        };
         let mut all: Vec<_> = self.gls.iter_mut().collect();
         all.sort_by_key(|g| *g.0);
         all.into_iter().map(|(_, g)| hash(&g.pixels(d, true))).collect()

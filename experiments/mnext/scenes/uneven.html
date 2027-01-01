@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Uneven: a 2D canvas that goes on from the frame before, on a page with a few heavy seconds</title>
+<style>@font-face{font-family:"Inter";font-weight:700;src:url("/assets/fonts/Inter-Bold.otf") format("opentype")}
+*{margin:0;box-sizing:border-box}html,body{width:1280px;height:720px;overflow:hidden;background:#0d1028}
+#root{position:relative;width:1280px;height:720px;overflow:hidden;font:700 40px Inter,sans-serif;color:#fff}
+canvas{position:absolute;left:0;top:0}#n{position:absolute;left:40px;top:30px}#fade{position:absolute;right:40px;top:30px;width:120px;height:60px;background:#ffbe0b}
+.c{position:absolute;width:300px;height:200px;border-radius:30px;background:linear-gradient(160deg,#ff3d71,#7a1fa2);box-shadow:0 20px 60px #000}</style>
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script></head>
+<body><div id="root"><canvas id="c" width="1280" height="720"></canvas><div id="cards"></div><div id="n">0</div><div id="fade"></div></div>
+<script>
+// tests/workers.sh draws this page with one of: trails | moves
+const kind = "KIND", N = 360;
+const x = document.getElementById("c").getContext("2d"), n = document.getElementById("n"), box = document.getElementById("cards"), fade = document.getElementById("fade");
+// "moves": the box fades by itself when its opacity is set, which the text of the page does not say, so mnext learns of it
+// only when it runs: a worker that jumps into the middle of it has another picture, and the video has to be made again
+if (kind === "moves") fade.style["trans" + "ition"] = "opacity 3s linear";
+const cards = Array.from({ length: 8 }, () => { const c = document.createElement("div"); c.className = "c"; box.appendChild(c); return c; });
+let at = -1, px = 640, py = 360;
+function draw(f) {
+  if (f === at) return;
+  at = f;
+  // nothing is cleared: what was drawn before stays and fades
+  x.fillStyle = "rgba(13,16,40,.04)"; x.fillRect(0, 0, 1280, 720);
+  const nx = 640 + 500 * Math.sin(f * .031), ny = 360 + 280 * Math.cos(f * .047);
+  x.strokeStyle = `hsl(${f * 3 % 360} 90% 60%)`; x.lineWidth = 14; x.lineCap = "round";
+  x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke();
+  px = nx; py = ny;
+  n.textContent = f;
+  if (kind === "moves" && f > 20) fade.style.opacity = Math.floor(f / 90) % 2 ? 0 : 1;
+  // the second quarter of the video is many times as heavy to draw as the rest
+  const heavy = f >= N / 4 && f < N / 2;
+  box.style.display = heavy ? "block" : "none";
+  if (heavy) cards.forEach((c, i) => {
+    c.style.transform = `translate(${i % 4 * 300 + 30 * Math.sin(f * .1 + i)}px,${Math.floor(i / 4) * 260 + 20 * Math.cos(f * .13 + i)}px) rotate(${6 * Math.sin(f * .07 + i)}deg)`;
+    c.style.filter = `blur(${2 + 2 * Math.sin(f * .05 + i)}px)`;
+  });
+}
+draw(0);
+const tl = gsap.timeline({ paused: true });
+tl.to({}, { duration: N / 30, onUpdate: () => draw(Math.round(tl.time() * 30)) });
+window.__timelines = { main: tl };
+if (window.__mosio) __mosio.timeline(tl);
+</script></body></html>

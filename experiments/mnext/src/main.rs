@@ -260,19 +260,21 @@ fn main() {
     // an equal share of the frames had nearly all the drawing. Workers take pieces instead, the next one when done, each
     // no longer than the encoder's key frame interval. A page with CSS animations or transitions keeps one share per
     // worker: what comes before a piece is run again up to it, which would cost every worker the whole video.
-    // A page that draws on canvases can go on from what it drew before, so without WebGL it keeps one share per
-    // worker too. A page with WebGL takes pieces: most of its time is drawing. Where one of its pieces ends, the
-    // worker draws the next frame too, and that has to be the picture the worker of the next piece began with.
-    // Where it is not, all of it is done again without jumps.
-    // (a page without WebGL takes pieces with no look at where they meet)
+    // A page with WebGL takes pieces: most of its time is drawing. Where one of its pieces ends, the worker draws the next
+    // frame too, and that has to be the picture the worker of the next piece began with. Where it is not, all of it is
+    // done again without jumps. A page that draws on 2D canvases alone goes on from what it drew before, so a worker draws
+    // on them for the frames between too: copies of this process take pieces where that pays (`Turns`) and compare them
+    // in the same way, and workers that open the page themselves get one share each.
+    // (a page without a canvas takes pieces with no look at where they meet)
     let kind = move || {
         let (st, no_gl) = (st(), st().driver.is_none() && st().gpu.is_none());
         let timed = TIMED.load(std::sync::atomic::Ordering::Relaxed) || HISTORY.load(std::sync::atomic::Ordering::Relaxed) || blitz_dom::util::has_animations();
         let canvas = !st.canvases.is_empty() || !st.canvas_nodes.is_empty();
-        Kind { pieces: !timed && !straight() && if no_gl { !canvas } else { !gpu && st.gpu.is_none() }, look: !no_gl }
+        Kind { pieces: !timed && !straight() && if no_gl { !canvas || fork } else { !gpu && st.gpu.is_none() }, look: !no_gl || canvas }
     };
     // (MNEXT_PIECE: another length, to try a page with many pieces)
-    let piece = |workers: u32| std::env::var("MNEXT_PIECE").ok().and_then(|v| v.parse().ok()).unwrap_or(2 * fps).min(frames.div_ceil(workers)).max(1);
+    let most: u32 = std::env::var("MNEXT_PIECE").ok().and_then(|v| v.parse().ok()).unwrap_or(2 * fps).max(1);
+    let piece = |workers: u32| most.min(frames.div_ceil(workers));
     let open_ms = t_open.elapsed().as_secs_f64() * 1e3;
     let t_all = Instant::now();
     let mut stats;
@@ -308,8 +310,11 @@ fn main() {
         #[cfg(unix)]
         let mut pids = vec![];
         let mut children = vec![];
-        let Kind { pieces, .. } = kind();
-        let len = piece(workers);
+        let Kind { pieces, look } = kind();
+        // (a page with a 2D canvas that is too short for more than one piece each: a share each)
+        let turns = if fork && look { workers::Turns::piece(frames, workers, most) } else { None };
+        let pieces = pieces && (!fork || !look || turns.is_some());
+        let len = turns.filter(|_| pieces).unwrap_or_else(|| piece(workers));
         let ranges: Vec<(u32, u32)> = if pieces {
             (0..frames.div_ceil(len)).map(|i| (i * len, ((i + 1) * len).min(frames))).collect()
         } else {
@@ -318,7 +323,7 @@ fn main() {
         let table = format!("{out}.pieces");
         let shared = (!fork && pieces).then(|| Table::create(frames, table.as_ref()).unwrap_or_else(|e| panic!("{table}: {e}")));
         #[cfg(unix)]
-        let all = fork.then(|| set_pieces(Some(Pieces::forked(frames))).unwrap());
+        let all = fork.then(|| set_pieces(Some(Pieces::forked(frames, pieces && look))).unwrap());
         #[cfg(target_os = "linux")]
         let this = std::process::id();
         for k in 0..workers {
@@ -334,8 +339,11 @@ fn main() {
                 #[cfg(target_os = "linux")]
                 if !stop::tie(this, libc::SIGKILL) { unsafe { libc::_exit(1) } }
                 let mut own = Some((k, lo, hi));
-                let mut next = || (if pieces { all.as_ref().unwrap().take(len, frames) } else { own.take() }).map(|(i, lo, hi)| (lo, hi, Some(seg(i))));
-                let mut r = frames_range(scope, &mut next, &mut |_| None, w, h, fps, &enc_args);
+                let all = all.as_ref().unwrap();
+                let turns = std::cell::RefCell::new(workers::Turns::new(all.clone(), k, workers, ranges.len() as u32));
+                let turn = || turns.borrow_mut().next().map(|i| (i, ranges[i as usize].0, ranges[i as usize].1));
+                let mut next = || (if !pieces { own.take() } else if look { turn() } else { all.take(len, frames) }).map(|(i, lo, hi)| (lo, hi, Some(seg(i))));
+                let mut r = frames_range(scope, &mut next, &mut |s| { turns.borrow_mut().drew(s.frame_ms, s.skip_ms); None }, w, h, fps, &enc_args);
                 gl::report(&mut r, crate::st().driver.as_ref().map(gl::Driver::drew));
                 std::fs::write(format!("{}.json", seg(k)), r.to_string()).unwrap();
                 unsafe { libc::_exit(0) };
@@ -362,6 +370,8 @@ fn main() {
             remove(&file);
         }
         let bad = shared.as_ref().is_some_and(Table::wrong);
+        #[cfg(unix)]
+        let bad = bad || pieces && all.as_ref().is_some_and(|p| p.wrong());
         // (Windows does not take away a file that is still mapped)
         drop(shared);
         if !fork && pieces { remove(&table); }

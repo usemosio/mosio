@@ -9,6 +9,12 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 - **mnext is tested with a film of Mosio's own** (`experiments/mnext/tests/film`, 20 s at 1080p): it has to have the same
   frames with 1, 3, 4 and an automatic number of workers, and come as close to Chromium's as every test page.
 
+### Changed
+
+- **mnext shares the frames of a page with a 2D canvas out in pieces (Linux, without WebGL)**, the next one to the worker
+  that is done, where each worker had an equal part and some had nothing to do while the heavy part was drawn. Where the
+  pieces meet they are compared, so a page whose frames depend on the ones drawn before gets the right ones.
+
 ### Fixed
 
 - **An mnext render that is stopped leaves no processes and no files behind (Linux and macOS).** When only one of its
