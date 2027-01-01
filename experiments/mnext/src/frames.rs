@@ -161,6 +161,8 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut(P
                 if d.missed { p.spoil(); }
                 if p.bad() { break; }
                 d.skim = !settle;
+                // (going past a long stretch takes a while, and another worker can have died)
+                if f % 16 == 0 { cut(Step { at: f, frame_ms: 0.0, skip_ms: 0.0 }); }
             }
             let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
             let st = st();

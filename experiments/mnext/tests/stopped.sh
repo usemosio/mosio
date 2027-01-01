@@ -59,7 +59,8 @@ stop() { # <page> <workers> <how>
   local name="$1, $2 workers, $3" top scene worker code want asked=$2 count=3 processes=4 began
   OUT=$WORK/out/$1-$2-$3
   mkdir -p "$OUT"; echo earlier > "$OUT/o.mp4"
-  # (the scene's process draws too, with two others)
+  # (the scene's process draws too, with two others: with auto, and on a page with WebGL)
+  [ "$1" != webgl ] || processes=3
   if [ "$2" = auto ]; then asked="auto --max-workers 3" processes=3; export MNEXT_AUTO=always; fi
   # (two words for auto)
   "$MNEXT" project "$WORK/$1" --out "$OUT/o.mp4" --workers $asked --lib "$LIB" > "$OUT.txt" 2> "$OUT.err" &
