@@ -76,7 +76,7 @@ pub fn run(args: &[String]) -> ! {
     // not rendered here: say why, and hand over to the other renderer when there is one
     let give_up = |why: &[String]| -> ! {
         #[cfg(target_os = "linux")]
-        held.borrow_mut().clear();
+        crate::held::end(held.take().into_values());
         stop::end();
         eprintln!("mnext: this project is not rendered by mnext:");
         for w in why { eprintln!("  - {w}"); }
@@ -186,7 +186,7 @@ pub fn run(args: &[String]) -> ! {
         for (i, s) in scenes.iter().enumerate().take(HELD) {
             let mut c = check_cmd(s);
             render_args(&mut c, i, parts, video);
-            if let Ok(h) = crate::held::Held::start(c) { held.borrow_mut().insert(i, h); }
+            if let Ok(h) = crate::held::Held::start(c, scenes.len() > 1) { held.borrow_mut().insert(i, h); }
         }
     }
     #[cfg(target_os = "linux")]

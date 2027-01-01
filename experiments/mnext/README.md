@@ -81,8 +81,10 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   frames after the first in a copy of itself and keeps the page as it was; when every scene has passed, it renders its
   scene from there. (In the copy nobody sees the pictures, so what WebGL draws into the canvas itself is left out.) The
   check is over before any frame is drawn, so a refusal comes as soon as with a check of its own. Opened again, as on
-  macOS and Windows: pages after the eighth scene, since each that waits holds its memory; a page whose process cannot be
-  copied (see above; also WebGL drawn by one worker, which has threads); and all when a graphics card is to draw.
+  macOS and Windows: of several scenes those without WebGL, which open quickly (ending the processes that wait took
+  longer, where the last scene is refused); pages after the eighth scene, since each that waits holds its memory; a page
+  whose process cannot be copied (see above; also WebGL drawn by one worker, which has threads); and all when a graphics
+  card is to draw.
 - **`--workers auto`** (with `--max-workers N`, no more than N): where the process forks, one worker per core. Where a
   worker opens the page itself (`src/auto.rs`) the video begins with one process, which measures what opening the page
   took, what a frame takes, what a frame takes that is only gone through, and how many cores it keeps busy. Others start

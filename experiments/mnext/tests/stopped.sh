@@ -38,9 +38,10 @@ H
 }
 long='"src": "scenes/s.html", "frames": 30000'
 page cards '{"id": "s", '"$long"'}'
-page webgl '{"id": "s", '"$long"'}' '' '<canvas id="g" width="640" height="360" style="position:absolute;left:300px;top:200px"></canvas>' \
-  'const gl=document.getElementById("g").getContext("webgl2"),st={t:0},draw=()=>{gl.clearColor(st.t%1,0.2,0.6,1);gl.clear(gl.COLOR_BUFFER_BIT);};tl.to(st,{t:1000,duration:1000,ease:"none",onUpdate:draw},0);draw();'
-page scenes '{"id": "a", '"$long"'}, {"id": "b", "src": "scenes/s.html", "frames": 60}' '{"from": "a", "to": "b", "kind": "crossfade", "frames": 10}'
+canvas='<canvas id="g" width="640" height="360" style="position:absolute;left:300px;top:200px"></canvas>'
+draws='const gl=document.getElementById("g").getContext("webgl2"),st={t:0},draw=()=>{gl.clearColor(st.t%1,0.2,0.6,1);gl.clear(gl.COLOR_BUFFER_BIT);};tl.to(st,{t:1000,duration:1000,ease:"none",onUpdate:draw},0);draw();'
+page webgl '{"id": "s", '"$long"'}' '' "$canvas" "$draws"
+page scenes '{"id": "a", '"$long"'}, {"id": "b", "src": "scenes/s.html", "frames": 60}' '{"from": "a", "to": "b", "kind": "crossfade", "frames": 10}' "$canvas" "$draws"
 
 # every process of the render at $OUT: its number, its parent's, and its arguments
 export OUT
@@ -53,13 +54,10 @@ until_true() { # <seconds> <command...>
   until "$@"; do [ $SECONDS -lt $end ] || return 1; sleep 0.1; done
 }
 # On Linux the workers of a page with WebGL are copies too where the driver leaves the process with one thread; with
-# threads of its own (MNEXT_GL_THREADS) each opens the page itself. And there the second scene's process, which checked
-# its page, waits for its turn.
-copies= waiting=0
-if [ "$(uname)" = Linux ]; then
-  waiting=1
-  ! "$MNEXT" gl-info 2> /dev/null | grep -q '"threads":1[,}]' || copies=1
-fi
+# threads of its own (MNEXT_GL_THREADS) each opens the page itself. And where they are copies the second scene's process,
+# which checked its page, waits for its turn.
+copies=
+[ "$(uname)" != Linux ] || ! "$MNEXT" gl-info 2> /dev/null | grep -q '"threads":1[,}]' || copies=1
 drawing() { [ "$(mnexts | wc -l)" -eq "$processes" ] && [ "$(encoders)" -ge "$count" ]; }
 none() { [ -z "$(all)" ]; }
 clean() { [ "$(ls -A "$OUT")" = o.mp4 ] && [ "$(cat "$OUT/o.mp4")" = earlier ]; }
@@ -71,7 +69,7 @@ stop() { # <page> <workers> <how>
   if [ "$1" = webgl-opened ]; then page=webgl; export MNEXT_GL_THREADS=2; fi
   # (where the others open the page themselves the scene's process draws too, with two of them)
   if [ "$2" = auto ]; then asked="auto --max-workers 3"; [ "$1$copies" = webgl1 ] || processes=3; export MNEXT_AUTO=always; fi
-  [ "$1" != scenes ] || processes=$((processes + waiting))
+  [ "$1" != scenes ] || processes=$((processes + ${copies:-0}))
   # (two words for auto)
   "$MNEXT" project "$WORK/$page" --out "$OUT/o.mp4" --workers $asked --lib "$LIB" > "$OUT.txt" 2> "$OUT.err" &
   top=$!

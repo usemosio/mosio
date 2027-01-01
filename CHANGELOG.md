@@ -17,7 +17,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 - **mnext opens a WebGL page once for all its workers (Linux).** They are copies of one process, as for other pages, and
   `--workers auto` starts all it may at once. Before, each worker opened the page itself.
 - **mnext opens the page of a scene once, not a second time for the check before the render (Linux)**, where the process can
-  be copied. What mnext does not draw is refused as soon as before, in the same words.
+  be copied and the page is the only one or draws with WebGL. What mnext does not draw is refused as soon as before, in
+  the same words.
 - **mnext stops a render where it meets something it does not draw (Linux)**, as for a moment between the frames that
   are checked before, and not when all of the video is drawn. Chromium takes over that much sooner.
 

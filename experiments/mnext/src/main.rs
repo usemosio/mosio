@@ -296,7 +296,7 @@ fn main() {
         if let Some(waits) = waits {
             look(scope, &at[..1], fps);
             let t = Instant::now();
-            if !copies() { look(scope, &at[1..], fps); println!("{}", found()); return; }
+            if !copies() || waits.webgl && st().driver.is_none() { look(scope, &at[1..], fps); println!("{}", found()); return; }
             // Nobody sees what is drawn there: what a WebGL page only draws into the canvas itself is left out (`skim` in
             // src/gl.rs), unless a script turns out to read it.
             let mut rest = |skim: bool| held::in_copy(|| {
@@ -304,8 +304,8 @@ fn main() {
                 look(scope, &at[1..], fps);
                 if skim && st().driver.as_ref().is_some_and(|d| d.missed) { json!(null) } else { found() }
             });
-            let Some(all) = (match rest(true) { Some(v) if v.is_null() => rest(false), v => v }) else { eprintln!("mnext: the check of the page did not finish"); std::process::exit(1) };
-            waits.wait(&held::kept(all, webgl_probe(true)));
+            let Some((all, copy)) = (match rest(true) { Some((v, _)) if v.is_null() => rest(false), v => v }) else { eprintln!("mnext: the check of the page did not finish"); std::process::exit(1) };
+            waits.wait(&held::kept(all, webgl_probe(true)), copy);
             // (opening the page took none of this)
             t_open += t.elapsed();
         } else { look(scope, &at, fps); }
