@@ -130,7 +130,7 @@ for dir in "$@"; do same "$dir" "webgl-$(basename "$dir")"; done
 
 # WebGL pages that keep something from one frame to the next, which shows only between the places where workers meet
 # (scenes/jumps.html). Where there are WebGL projects to draw there is something to draw these with.
-for kind in ${1:+once on-change adds-up trails copies reads depths act act-again covers particles}; do
+for kind in ${1:+once on-change adds-up trails copies reads depths act act-again covers resizes discards particles}; do
   page jumps 240
   mv "$WORK/pages/jumps" "$WORK/pages/jumps-$kind"
   sed "s/\"KIND\"/\"$kind\"/" scenes/jumps.html > "$WORK/pages/jumps-$kind/scenes/s.html"

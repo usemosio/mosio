@@ -326,6 +326,9 @@ impl Gl {
         let from = if self.two { get(0x8CAA)[0] } else { to };
         if self.gone & COLORS != 0 && from == 0 && (!draws || op == "blitFramebuffer") { d.missed = true; }
         if !draws || to != 0 { return false; }
+        // (nothing but a blit gets to a canvas while drawings are discarded, a clear neither)
+        // SAFETY: asks for one setting
+        if self.two && op != "blitFramebuffer" && unsafe { (d.f.IsEnabled)(0x8C89) } != 0 { return false; }
         if d.skim {
             // (transform feedback writes into the script's buffers)
             if self.two && get(0x8E24)[0] != 0 { return false; }

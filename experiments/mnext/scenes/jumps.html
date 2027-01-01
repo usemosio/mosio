@@ -4,7 +4,7 @@
 <style>*{margin:0}body{width:1280px;height:720px;background:#fff}#box{position:absolute;left:900px;top:80px;width:120px;height:120px;background:#d22}canvas{position:absolute;left:40px;top:40px}</style>
 <script src="/_lib/gsap@3.15.1/gsap.min.js"></script></head><body><div id="all"><canvas id="c" width="320" height="180"></canvas><div id="box"></div></div><script>
 const kind = "KIND", box = document.getElementById("box"), canvas = document.getElementById("c");
-const gl = canvas.getContext("webgl2", { preserveDrawingBuffer: ["adds-up", "on-change", "act-again"].includes(kind), depth: true });
+const gl = canvas.getContext("webgl2", { preserveDrawingBuffer: ["adds-up", "on-change", "act-again", "resizes", "discards"].includes(kind), depth: true });
 const program = (vs, fs, varyings) => {
   const p = gl.createProgram();
   for (const [type, text] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(type); gl.shaderSource(s, "#version 300 es\nprecision highp float;" + text); gl.compileShader(s); gl.attachShader(p, s); }
@@ -43,6 +43,10 @@ const kinds = {
   "act-again"() { return (f) => { const on = f >= 25 && f < 95; canvas.style.visibility = on || f >= 200 ? "inherit" : "hidden"; if (on) { clear(); draw(x(f), 0, 0, .2, 1, .6, 0, 1); } }; },
   // no clear: every frame draws over all of the canvas
   "covers"() { return (f) => { draw(0, 0, 0, 1, f / 240, .3, .5, 1); draw(x(f), 0, 0, .2, 1, .6, 0, 1); }; },
+  // the canvas gets another size in a frame it is not drawn in
+  "resizes"() { let last = -1; return (f) => { if (f === 70) canvas.width = 300; const n = Math.floor(f / 47); if (n !== last) { last = n; clear(); draw(n * .3 - .8, 0, 0, .2, 1, .6, 0, 1); } }; },
+  // drawn on only when something changed, and cleared in every frame while drawings are discarded, which does nothing
+  "discards"() { let last = -1; return (f) => { const n = Math.floor(f / 47); if (n !== last) { last = n; clear(); draw(n * .3 - .8, 0, 0, .2, 1, .6, 0, 1); } gl.enable(gl.RASTERIZER_DISCARD); clear(); gl.disable(gl.RASTERIZER_DISCARD); }; },
   // points that a shader moves on from where they were
   "particles"() {
     const move = program("in vec2 p; out vec2 q; void main() { q = p + vec2(.004, .002) * (1. + float(gl_VertexID % 7)); q = mix(q, q - 2., step(1., q)); }", "out vec4 o; void main() { o = vec4(1); }", ["q"]);

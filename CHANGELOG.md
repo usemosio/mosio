@@ -9,6 +9,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 - **mnext draws a WebGL page with several workers as it does with one.** A worker went straight to its part of the video,
   past the scripts of the frames before it, so a page that sets something once, or goes on from the frame before, could
   have wrong frames. This was noticed only where it showed in the first frame of a part.
+- **A canvas has the size its `width` and `height` say in mnext, as soon as a script sets them.** It kept the size of what
+  it showed before: a script that measured it got the old size, and the canvas could stay stretched to it from then on.
 
 ## [0.2.2] - 2026-12-31
 
