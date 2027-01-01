@@ -17,7 +17,7 @@ fn args() -> RenderArgs {
 }
 
 fn why(r: &RenderArgs, s: &SplitArgs) -> Vec<String> {
-    unsupported_options(r, s, (false, false), "high", None, false)
+    unsupported_options(r, s, false, "high", None, false)
 }
 
 fn manifest(extra: &str) -> project::Project {
@@ -86,17 +86,17 @@ fn an_option_mnext_cannot_honour_is_a_reason_against_it() {
         let w = why(&r, &s);
         assert!(w.len() == 1 && w[0].contains(what), "{what}: {w:?}");
     }
-    for (what, s) in [
-        ("--plan", SplitArgs { plan: Some(None), ..Default::default() }),
-        ("--start", SplitArgs { end: Some(1.0), ..Default::default() }),
-        ("--cache-dir", SplitArgs { cache_dir: Some("c".into()), ..Default::default() }),
-    ] {
+    for (what, s) in
+        [("--plan", SplitArgs { plan: Some(None), ..Default::default() }), ("--start", SplitArgs { end: Some(1.0), ..Default::default() })]
+    {
         let w = why(&r, &s);
         assert!(w.len() == 1 && w[0].contains(what), "{what}: {w:?}");
     }
-    let all = unsupported_options(&r, &s, (true, true), "fast", Some(Path::new("a.mov")), true);
-    assert_eq!(all.len(), 5, "{all:?}");
-    assert!(unsupported_options(&r, &s, (false, false), "master", Some(Path::new("a.MP4")), false).is_empty());
+    // a cache of its own is mnext's to use as well
+    assert!(why(&r, &SplitArgs { cache_dir: Some("c".into()), ..Default::default() }).is_empty());
+    let all = unsupported_options(&r, &s, true, "fast", Some(Path::new("a.mov")), true);
+    assert_eq!(all.len(), 4, "{all:?}");
+    assert!(unsupported_options(&r, &s, false, "master", Some(Path::new("a.MP4")), false).is_empty());
 }
 
 #[test]
@@ -179,7 +179,8 @@ fn render_by(dir: &Path, body: &str, workers: Option<usize>) -> std::result::Res
     let preset = encode::OutputPreset::from_project(&p.output, "default", 30).unwrap();
     let out = dir.join("out/v.mp4");
     let lock = dir.join("toolchain.lock.json");
-    render(&Job { bin: &bin, lock: Some(&lock), p: &p, dir, out: &out, preset: &preset, workers, base: None }).unwrap()
+    let o = super::super::opts(&args(), true, true).unwrap();
+    render(&Job { bin: &bin, lock: Some(&lock), p: &p, dir, out: &out, preset: &preset, workers, base: None, o: &o }).unwrap()
 }
 
 #[cfg(unix)]

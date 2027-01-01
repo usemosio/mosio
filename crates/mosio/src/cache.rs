@@ -26,7 +26,8 @@ pub struct Entry {
     pub frames: Vec<String>,
     pub stateful: bool,
     pub inputs: serde_json::Value,
-    /// scene runs only: PNG blobs of the frames before the body (transition in) and after it (transition out)
+    /// scene runs only: PNG blobs of the frames before the body (transition in) and after it (transition out); of an
+    /// mnext scene one blob for all of them (`cli/engine_cache.rs`)
     #[serde(default)]
     pub head: Vec<String>,
     #[serde(default)]

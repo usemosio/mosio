@@ -6,6 +6,10 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ### Added
 
+- **A render with mnext uses the cache.** After an edit only the scenes it concerns and their transitions are rendered
+  again, and the sound only when it changed; before, mnext made the whole video every time. The result has `segments`, and
+  `--fresh` and `--cache-dir` no longer leave the video to Chromium. Another mnext, other WebGL libraries or another FFmpeg
+  make everything again.
 - **mnext is tested with a film of Mosio's own** (`experiments/mnext/tests/film`, 20 s at 1080p): it has to have the same
   frames with 1, 3, 4 and an automatic number of workers, and come as close to Chromium's as every test page.
 

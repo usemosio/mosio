@@ -976,7 +976,7 @@ pub fn apply_loudness(wav: &Path, spec: &Loudness, lossy: bool, work: &Path, tok
 }
 
 /// True when the file starts like an ISO/QuickTime or Matroska container (what the segment encoder writes).
-fn is_media_container(p: &Path) -> bool {
+pub(crate) fn is_media_container(p: &Path) -> bool {
     use std::io::Read;
     let mut head = [0u8; 12];
     let n = std::fs::File::open(p).and_then(|mut f| f.read(&mut head)).unwrap_or(0);

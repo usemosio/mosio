@@ -298,7 +298,15 @@ fn scene_captures(
 ) -> Result<Vec<(Value, String, String)>> {
     let (capture, why) = capture_of(&opts.capture, p.background == "transparent");
     (0..p.scenes.len())
-        .map(|i| Ok((scene_key_inputs(p, dir, i, &deps[&p.scenes[i].id], env, preset, &capture)?, capture.clone(), why.to_string())))
+        .map(|i| {
+            let id = &p.scenes[i].id;
+            let mut key = scene_key_inputs(p, dir, i, &deps[id], env, preset, &capture)?;
+            // only another renderer adds this field, so every key of Chromium's is unchanged
+            if let Some(k) = opts.scene_keys.get(id) {
+                key["mnext"] = k.clone();
+            }
+            Ok((key, capture.clone(), why.to_string()))
+        })
         .collect()
 }
 
