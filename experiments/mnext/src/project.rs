@@ -1,10 +1,14 @@
-//! `mnext project <dir> --out f.mp4 [--lib dir] [--workers N|auto [--max-workers N]] [--output name] [--units dir] [--fallback cmd args...]`
+//! `mnext project <dir> --out f.mp4 [--lib dir] [--workers N|auto [--max-workers N]] [--output name] [--scale S] [--crf N] [--preset P]
+//! [--units dir] [--fallback cmd args...]`
 //!
 //! A whole Mosio project instead of one page: every scene of `mosio.json` is checked first, and only when mnext
 //! would draw all of them as Chromium does are they rendered, joined with the project's transitions (the same three
 //! blends, on the same frames, as Mosio's own) and given the project's sound. Otherwise nothing is rendered: the
 //! findings are printed, and with `--fallback` that command is run in mnext's place (`mosio render <dir> -o f.mp4`),
 //! so one command always ends in a video.
+//!
+//! `--scale S` makes the video S times the size of the project, as an output's `scale` does in Mosio (here it is only done
+//! when it is asked for); only sizes that come out whole and even are made. `--crf` and `--preset` win over the output's.
 //!
 //! `--units DIR` is how `mosio render` keeps what did not change. DIR/have.json names pieces of an earlier render, which
 //! are taken as they are: {"scenes": {id: video}, "transitions": {id of the first scene: video}, "sound": file}. Of a
@@ -47,6 +51,12 @@ fn blend(kind: &str, a: &[u8], b: &[u8], w: usize, k: u64, n: u64) -> Vec<u8> {
 
 struct Scene { id: String, src: String, frames: u64, head: (u64, String), tail: (u64, String) }
 
+/// The size of a video `scale` times as large as `size`: whole and even, or none.
+fn scaled(size: (u64, u64), scale: f64) -> Option<(u64, u64)> {
+    let of = |n: u64| { let v = n as f64 * scale; (v.round() >= 2.0 && (v - v.round()).abs() < 1e-6 && v.round() as u64 % 2 == 0).then_some(v.round() as u64) };
+    Some((of(size.0)?, of(size.1)?))
+}
+
 fn last_json(stdout: &[u8]) -> Option<Value> {
     String::from_utf8_lossy(stdout).lines().rev().find_map(|l| serde_json::from_str::<Value>(l).ok())
 }
@@ -58,7 +68,7 @@ pub fn run(args: &[String]) -> ! {
     let opt = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned());
     let flag = |k: &str| args.iter().any(|a| a == k);
     let Some(dir) = args.first().filter(|a| !a.starts_with("--")).cloned() else {
-        eprintln!("usage: mnext project <dir> --out f.mp4 [--lib dir] [--workers N|auto [--max-workers N]] [--output name] [--units dir] [--check] [--allow ...] [--draft] [--fallback cmd args...]");
+        eprintln!("usage: mnext project <dir> --out f.mp4 [--lib dir] [--workers N|auto [--max-workers N]] [--output name] [--scale S] [--crf N] [--preset P] [--units dir] [--check] [--allow ...] [--draft] [--fallback cmd args...]");
         std::process::exit(2)
     };
     let out = opt("--out");
@@ -101,6 +111,14 @@ pub fn run(args: &[String]) -> ! {
         if preset["codec"].as_str().unwrap_or("h264") != "h264" || preset["pix_fmt"].as_str().unwrap_or("yuv420p") != "yuv420p" { why.push(format!("project: output {} {}", preset["codec"], preset["pix_fmt"])); }
         (preset["crf"].as_u64().unwrap_or(18).to_string(), preset["preset"].as_str().unwrap_or("faster").to_string())
     };
+    let (crf, speed) = (opt("--crf").unwrap_or(crf), opt("--preset").unwrap_or(speed));
+    let scale = opt("--scale").filter(|s| s.parse() != Ok(1.0));
+    // the size of the video
+    let (vw, vh) = match &scale {
+        None => (w, h),
+        Some(s) => scaled((w, h), s.parse().unwrap_or(0.0)).unwrap_or_else(|| { why.push(format!("project: size {w}x{h} at scale {s}")); (w, h) }),
+    };
+    if scale.is_some() && flag("--draft") { why.push("project: --scale with --draft".into()); }
     let mut scenes: Vec<Scene> = p["scenes"].as_array().into_iter().flatten().filter(|s| s["primary"].as_bool() != Some(false)).map(|s| Scene {
         id: s["id"].as_str().unwrap_or("").into(), src: s["src"].as_str().unwrap_or("").into(), frames: s["frames"].as_u64().unwrap_or(0), head: (0, String::new()), tail: (0, String::new()) }).collect();
     if scenes.is_empty() || scenes.iter().any(|s| s.frames == 0 || s.src.is_empty()) { why.push("project: a scene without a page or frames".into()); }
@@ -133,6 +151,7 @@ pub fn run(args: &[String]) -> ! {
         c.arg(format!("{dir}/{}", s.src)).args(["--project", &dir, "--size", &format!("{w}x{h}"), "--fps", &fps.to_string(), "--frames", &s.frames.to_string()]);
         if !lib.is_empty() { c.args(["--lib", &lib]); }
         for f in &fonts { c.args(["--font", f]); }
+        if let Some(s) = &scale { c.args(["--scale", s, "--as-drawn"]); }
         for k in ["--allow", "--gl"] { if let Some(v) = opt(k) { c.args([k, &v]); } }
         if let Some(v) = opt("--reads") { c.args(["--reads", &v, "--scene-id", &s.id]); }
         // as Mosio gives a page: a seed made of the project's and the scene's name, and no WebGPU (a project that asks for it is not rendered here)
@@ -176,8 +195,9 @@ pub fn run(args: &[String]) -> ! {
         if why.is_empty() { why.push(format!("scene {}: mnext stopped with {}", s.id, o.status)); }
         give_up(&why)
     };
-    let mut stats = json!({ "engine": "mnext", "scenes": scenes.len(), "frames": total, "check_ms": check_ms });
+    let mut stats = json!({ "engine": "mnext", "scenes": scenes.len(), "frames": total, "size": [vw, vh], "check_ms": check_ms });
     let ffmpeg = std::env::var("FFMPEG").unwrap_or("ffmpeg".into());
+    let (w, h) = (vw, vh);
     // everything is made in a folder of its own, and the video goes from there to `out` when it is whole (src/stop.rs)
     let (parts, video) = stop::begin(&out).unwrap_or_else(|e| give_up(&[format!("output: {e}")]));
     // The sound beside all of it: most of its time is one thread that measures the loudness, and the scenes leave that much

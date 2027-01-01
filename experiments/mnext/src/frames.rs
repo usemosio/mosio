@@ -87,6 +87,8 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
     let scale = st().scale;
     // the size drawn at: even, as the encoder wants
     let (rw, rh) = if scale == 1.0 { (w, h) } else { ((((w as f64 * scale) as u32 + 1) & !1).max(2), (((h as f64 * scale) as u32 + 1) & !1).max(2)) };
+    // --as-drawn: the video has that size too
+    let (w, h) = if std::env::args().any(|a| a == "--as-drawn") { (rw, rh) } else { (w, h) };
     let mut target = Target::new(rw, rh);
     let mut buf = vec![0u8; (rw * rh * 4) as usize];
     // the frame as the encoder takes it (src/yuv.rs), and where `buf` has changed since it was made (`None`: anywhere)

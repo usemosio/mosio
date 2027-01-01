@@ -7,7 +7,7 @@
 //! mnext makes one video per scene and one per transition and joins them without encoding again. `--units DIR` hands it
 //! the ones the cache has and gets the others back (experiments/mnext/src/project.rs).
 
-use super::engine::{Job, command, gl_info};
+use super::engine::{Job, command, gl_info, video_size};
 use super::*;
 use crate::cache::{Cache, Entry, KEY_SCHEMA, hash_file};
 use crate::export::{SegKind, Segment};
@@ -112,7 +112,9 @@ impl Units {
                 }
             }
         }
-        let frame = j.p.width as usize * j.p.height as usize * 4;
+        // (as they were drawn: at the size of the video)
+        let (width, height) = video_size(j.p, j.preset).unwrap_or((j.p.width, j.p.height));
+        let frame = width as usize * height as usize * 4;
         let unpacked = each(&edges, |(i, blob, first, count)| {
             let blob = self.cache.as_ref().zip(blob.as_ref()).and_then(|(c, d)| c.verified_blob(d));
             blob.is_some_and(|b| unpack(&b, &self.scene_dir(j, *i), *first, *count, frame).is_ok())

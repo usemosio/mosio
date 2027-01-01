@@ -4,6 +4,14 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+
+- **`mosio render --draft` is rendered by mnext.** mnext refused every output preset with a `scale`, so Chromium rendered
+  the draft, which is half the size, and a draft could take longer than the final. mnext now makes the video at the
+  `scale` of the preset, drawn at that size, where the width and the height come out whole and even. Drafts use the cache,
+  beside the pieces of the whole size, and after an edit only the scenes it concerns are drawn again. What a video at
+  full size looks like is unchanged.
+
 ## [0.2.3] - 2027-01-01
 
 ### Added

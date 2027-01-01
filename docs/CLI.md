@@ -24,7 +24,7 @@ Used by `frames`, `plan`, `render`, `preview`, `inspect`, `inspect3d`, and `medi
 | `--engine chromium\|mnext\|auto` | `mosio render` on this machine only; see [Render engines](#render-engines). `auto` (default: mnext when its program is installed and takes the video, else Chromium), `mnext` (the renderer without a browser; stops with its reasons when it does not take the video) or `chromium`. `$MOSIO_ENGINE` sets the default. mnext runs page scripts without the browser's sandbox: use it for your own compositions only. |
 | `--fast` | `mosio render` on this machine: a faster encode that looks the same but is not bit-exact (see [Fast renders](#fast-renders)). The capture is unchanged; where swscale converts to YUV it skips the exact rounding (JPEG captures to the default `yuv420p` output convert the same with and without it), x264 runs `veryfast`, and the encode moves to a hardware encoder when one works here (`--encoder auto`, libx264 otherwise without a warning; an explicit `--encoder` wins). The result says `"fast": true`. Not for split renders (`E_SPLIT_ARGS`). |
 | `--preset NAME` | Output preset from `mosio.json` `output` (default `default`). `draft` is built in when the project defines none: half size, quick encode. |
-| `--draft` | `mosio render` only: the same as `--preset draft` (half size, quick encode) at the default quality, a quick preview while iterating; the result says `"draft": true`. It takes about 45 % of a full-size render at `high` (the page's paint does not shrink with the output size); a project with video tracks or captions is halved too (captions keep the line breaks of the full size), unless its width or height is not a multiple of 4, which drafts at full size; with `--cloud` the cloud renders the draft. Render the final once, at the end. |
+| `--draft` | `mosio render` only: the same as `--preset draft` (half size, quick encode) at the default quality, a quick preview while iterating; the result says `"draft": true`. With mnext ([Render engines](#render-engines)) it takes less time than the final, how much less depends on the page (WebGL is drawn at the page's own size); with Chromium about 45 % of a full-size render at `high` (the page's paint does not shrink with the output size); a project with video tracks or captions is halved too (captions keep the line breaks of the full size), unless its width or height is not a multiple of 4, which drafts at full size; with `--cloud` the cloud renders the draft. Render the final once, at the end. |
 | `--workers N` | Number of parallel render workers. |
 | `--timeout-ms N` | Frame-ready barrier timeout per frame (default 15000). |
 | `--quality high\|fast` | `mosio render` only; docs/RENDER.md. `high` (the default on every platform and in the cloud worker; `master` is its old name): BeginFrame JPEG captures (q95, `optimizeForSpeed`) piped undecoded into FFmpeg, x264 `faster`, crf 18, aq-mode 3, cached per scene. `fast`: a draft, master with cheaper settings (JPEG q85, x264 `veryfast`); `small` is its old name. `lossless` (= `--capture png`): lossless captures, the reference for archives, tests and measurements (a bit-exact master; bigger work: PNG encode and decode). `$MOSIO_QUALITY` sets the default. Projects with video tracks or captions render through the hybrid path at every quality; at `fast` their windows encode with x264 `veryfast`. |
@@ -105,10 +105,10 @@ What drew the WebGL is in the result of a video mnext rendered, under `execution
 
 An mnext that does not report them leaves them out.
 
-- **What it takes:** `-o FILE.mp4`, `--workers`, `--preset` (h264 yuv420p at full size; `crf` and `preset` of the output
-  are used), `--no-cache`, `--fresh`, `--cache-dir`, `--no-canary` (it has no canary), `-m`, `--video`, `--base-tree`,
+- **What it takes:** `-o FILE.mp4`, `--workers`, `--draft`, `--preset` (h264 yuv420p; `crf`, `preset` and `scale` of the
+  output are used, `scale` where the width and the height come out whole and even), `--no-cache`, `--fresh`, `--cache-dir`, `--no-canary` (it has no canary), `-m`, `--video`, `--base-tree`,
   `--base-rev`, `--share`.
-- **What is always Chromium's:** `--draft` (unless the project's own `draft` is full size), `--quality` other than `high`,
+- **What is always Chromium's:** `--quality` other than `high`,
   `--capture`, `--fast`, `--encoder` other than `libx264`, `--start`/`--end`, `--plan`/`--part`,
   `--progress`, `--timeout-ms`, `--delay`, `--render-quality proxy`, `--sandbox`; projects with media tracks, captions,
   external renders, params, `timing.json` or a transparent background.
@@ -119,7 +119,9 @@ An mnext that does not report them leaves them out.
   scene), so the engines never read each other's entries and a new mnext renders everything again. The number of
   `--workers` counts too, because a scene is encoded in as many pieces. `mosio plan` and `mosio cache explain` describe the
   render with Chromium.
-- **What differs:** no `.frames.json` or `.trace.json` is written. The revision is recorded as usual.
+- **What differs:** at another `scale` than 1 Chromium lays the page out on the pixels of that size, so the lines of a text
+  and borders of 1 px can sit up to about a pixel elsewhere than in the final; mnext draws the layout of the final
+  smaller or larger. No `.frames.json` or `.trace.json` is written. The revision is recorded as usual.
 
 ### Fast renders
 

@@ -6,7 +6,7 @@
 # program itself. Each time the video has to have the same frames and the same sound (framemd5) as one made with
 # --no-cache, exactly the pieces the change concerns are made again, and the video is another one than before.
 # Then: a scene mnext refuses is refused although the others are in the cache, and a project input is; --fresh makes all
-# of it again and --cache-dir keeps it elsewhere; damaged files in the cache are noticed; what a killed render leaves is no
+# of it again and --cache-dir keeps it elsewhere; a draft is half the size and has pieces of its own; damaged files in the cache are noticed; what a killed render leaves is no
 # piece of the next one; and a page drawn with WebGL comes from the cache as well (with MNEXT_GL or gl/ beside mnext).
 #   MOSIO=<mosio binary>  MNEXT=<mnext binary>  MNEXT_GL=<dir with ANGLE>  WORK=<directory for the videos>
 # FFmpeg on PATH; node changes the project and reads the results. Linux (macOS does not start a program that was changed).
@@ -156,6 +156,30 @@ every="a a>b b b>c c"
 render fresh --fresh && same fresh "--fresh makes everything again" "$every"
 render elsewhere --cache-dir "$WORK/shared" && same elsewhere "--cache-dir is another cache" "$every"
 render elsewhere --cache-dir "$WORK/shared" && same elsewhere "--cache-dir keeps the pieces" nothing
+# a draft: half the size, by mnext, with pieces of its own beside those of the whole size
+draft() { # <what> <what has to be made again>
+  render draft --draft && render draft-clean --draft --no-cache || { fail "draft, $1: not rendered"; return; }
+  cmp -s "$WORK/draft.md5" "$WORK/draft-clean.md5" || fail "draft, $1: not what --no-cache gives"
+  [ "$(made draft)" = "$2" ] || { fail "draft, $1: made again: $(made draft), not $2"; return; }
+  echo "ok      draft, $1: made again: $2"
+}
+draft "the first one" "$every"
+is=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=width,height,nb_read_frames -of csv=p=0 "$WORK/draft.mp4")
+[ "$is" = 320,180,106 ] && echo "ok      a draft is half the size and has every frame: $is" || fail "a draft of 640x360 and 106 frames: $is"
+draft nothing nothing
+render cached && same cached "the pieces of the whole size are still there" nothing
+cp "$P/scenes/b.html" "$WORK/b.html"
+sed "s:</h1>: again</h1>:" "$WORK/b.html" > "$P/scenes/b.html"
+draft "a page" "a>b b b>c"
+cp "$WORK/b.html" "$P/scenes/b.html"
+draft "the page as it was" nothing
+# (the frames it blends come from the cache, at the size of the draft)
+json 'p.transitions[0].kind = "push-left"'
+draft "the kind of a transition" "a>b"
+json 'p.height = 362'
+if "$MOSIO" render "$P" --engine mnext --draft -o "$WORK/refused.mp4" > "$WORK/refused.err" 2>&1 || ! grep -q "E_ENGINE_REFUSED.*scale 0.5 of 640x362" "$WORK/refused.err"; then fail "a draft of 320x181"; cat "$WORK/refused.err"
+else echo "ok      a draft of 320x181 is refused"; fi
+cp "$WORK/mosio.json" "$P/mosio.json"
 # files of the cache that were cut short or written over
 find "$P/.mosio/cache/cas" -type f -size +3k | while IFS= read -r f; do head -c 2000 "$f" > "$WORK/cut"; cat "$WORK/cut" > "$f"; done
 render damaged && same damaged "damaged pieces are made again" "$every"

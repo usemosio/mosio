@@ -49,7 +49,7 @@ use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Instant;
-use workers::{HISTORY, Pieces, TIMED, Table, note_history, note_timed, remove, set_pieces, straight};
+use workers::{HISTORY, Pieces, RATIO, TIMED, Table, note_history, note_timed, remove, set_pieces, straight};
 
 /// The default speed, made lighter: a fifth less encoding time for files about a fifth larger and
 /// the same picture (measured on 187 pages). Other speeds are the caller's choice and stay as given.
@@ -106,6 +106,9 @@ fn main() {
     // --draft: draw at half size and scale up, with a quicker encode. --scale S: the size to draw at alone.
     let draft = flag("--draft");
     let scale: f64 = opt("--scale").map(|v| v.parse().unwrap()).unwrap_or(if draft { 0.5 } else { 1.0 });
+    // --as-drawn: the video has the size drawn at too, as Chromium's has with that device scale factor. The page is told
+    // that factor, and its 2D canvases keep the size it gives them.
+    let as_drawn = flag("--as-drawn");
     // --gpu: WebGL on the machine's graphics card (through ANGLE on its Vulkan driver) in place of the processor, and
     // on a page that uses WebGL Skia too. A page without WebGL stays on the processor: opening the device costs more
     // than the card saves at this size.
@@ -143,7 +146,7 @@ fn main() {
     // ANGLE's libraries (libEGL.so, libGLESv2.so, libvk_swiftshader.so, vk_swiftshader_icd.json; macOS and Windows: libEGL and libGLESv2), from an ANGLE build
     let gl_dir: PathBuf = gl::dir(opt("--gl"));
     MOD_FILES.with(|f| *f.borrow_mut() = Some(files.clone()));
-    let state = Box::leak(Box::new(State { queries: Default::default(), css_waiting: Vec::new(), gpu: None, real_gpu: gpu, baselined: false, check: check::Checker::new(), page_fonts: Default::default(), allow: opt("--allow").map(|a| a.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(), media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl: gpu, gr: None, canvas_scale: scale as f32, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files, &system), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, redraw: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
+    let state = Box::leak(Box::new(State { queries: Default::default(), css_waiting: Vec::new(), gpu: None, real_gpu: gpu, baselined: false, check: check::Checker::new(), page_fonts: Default::default(), allow: opt("--allow").map(|a| a.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(), media: Default::default(), files: (*files).clone(), media_ms: 0.0, skia_with_webgl: gpu, gr: None, canvas_scale: if as_drawn { 1.0 } else { scale as f32 }, scale, layers: !flag("--no-layers"), gl_dir, driver: None, gls: HashMap::new(), gl_nodes: HashMap::new(), canvases: HashMap::new(), canvas_nodes: HashMap::new(), fonts: canvas2d::Fonts::new(&font_files, &system), canvas_ms: 0.0, doc, containers: vec![], w, h, dirty: true, redraw: true, resolves: 0, resolve_ms: 0.0, unsup: vec![], calls: 0 }));
     for f in &font_files { state.page_fonts.add(None, f); }
     for (name, bytes) in &system { state.page_fonts.add(Some(name), bytes); }
     unsafe { ST = state };
@@ -177,6 +180,7 @@ fn main() {
     // page gets from Mosio's Chromium unless the project asks for a renderer that has it.
     run(scope, &format!("globalThis.__seed={}", opt("--seed").and_then(|v| v.parse::<u32>().ok()).unwrap_or(1)), "seed");
     run(scope, include_str!("shim.js"), "shim");
+    if as_drawn { run(scope, &format!("globalThis.devicePixelRatio={scale}"), "scale"); }
     run(scope, include_str!("canvas2d.js"), "canvas2d");
     let f = v8::Function::new(scope, glcall).unwrap();
     let key = v8::String::new(scope, "__gl").unwrap();
@@ -236,6 +240,8 @@ fn main() {
         }
         // a video decoder started here would be shared by every worker (the videos stay: the page holds their ids)
         st().media.videos.values_mut().for_each(|v| v.close());
+        // (the style engine takes the pixel ratio to be 1)
+        if as_drawn && scale != 1.0 && RATIO.load(std::sync::atomic::Ordering::Relaxed) { st().unsup.push(format!("css: a media query about the resolution, at scale {scale}")); }
         let blocking = st().blocking();
         if !blocking.is_empty() { refuse(&blocking, out.as_deref()); }
         if flag("--check") { println!("{}", json!({ "rendered": false, "unsupported": st().blocking(), "checked_frames": 9.min(frames) })); return; }

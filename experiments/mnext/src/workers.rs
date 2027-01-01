@@ -8,7 +8,10 @@ pub(crate) static TIMED: std::sync::atomic::AtomicBool = std::sync::atomic::Atom
 /// A page with `will-change`: how a frame looks depends on the frames before it (the raster scale of a layer).
 pub(crate) static HISTORY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 pub(crate) fn note_history(text: &str) { if text.contains("will-change") || text.contains("willChange") { HISTORY.store(true, std::sync::atomic::Ordering::Relaxed); } }
-pub(crate) fn note_timed(text: &[u8]) { let t = String::from_utf8_lossy(text); note_history(&t); if t.contains("@keyframes") || t.contains("transition") || t.contains("animation") { TIMED.store(true, std::sync::atomic::Ordering::Relaxed); } }
+/// A page with a media query about the resolution.
+pub(crate) static RATIO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+fn note_ratio(text: &str) { if text.split("@media").skip(1).any(|q| { let q = q.split('{').next().unwrap().to_ascii_lowercase(); q.contains("resolution") || q.contains("pixel-ratio") }) { RATIO.store(true, std::sync::atomic::Ordering::Relaxed); } }
+pub(crate) fn note_timed(text: &[u8]) { let t = String::from_utf8_lossy(text); note_history(&t); note_ratio(&t); if t.contains("@keyframes") || t.contains("transition") || t.contains("animation") { TIMED.store(true, std::sync::atomic::Ordering::Relaxed); } }
 
 /// What the workers that take pieces of a video share: the number of the next piece and, for a page whose pieces are
 /// checked where they meet (`look`), what the first frame of each piece looked like to the worker that jumped to it and

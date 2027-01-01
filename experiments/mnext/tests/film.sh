@@ -6,9 +6,10 @@
 # loss with 1, 3 and 4 workers and with `--workers auto --max-workers 3`, and the frames of the videos are compared by
 # their hashes. Another frame, a scene that is refused or a file left beside the video fails the run. Of each render the
 # time and the processor time are printed (the programs it started too; on Windows that is not known).
-# Then the film is compared with Chromium's: every frame of every scene at SSIM 0.99 or more.
+# Then the film is compared with Chromium's: every frame of every scene at SSIM 0.99 or more. So is the film at half the
+# size, which is what `mosio render --draft` has drawn.
 #   MNEXT=<mnext binary>  MNEXT_GL=<dir with ANGLE>  WORK=<directory for the videos>
-#   REF=<Chromium's render of the film>, or MOSIO=<mosio binary> (and MOSIO_HOME) to make it, kept in tests/.refpng;
+#   REF=<Chromium's render of the film>  HALF=<the same with the output `half`>, or MOSIO=<mosio binary> (and MOSIO_HOME) to make it, kept in tests/.refpng;
 #   with neither that part is left out. SSIM=print only says the numbers (another system draws WebGL with another driver).
 #   RUNS="1 3 4 auto"  which renders, the first is what the others are compared with
 # FFmpeg and node on PATH. The pictures are in the repository; tests/film/images.mjs draws them.
@@ -71,27 +72,36 @@ for n in ${RUNS:-1 3 4 auto}; do
   say "- film, $n workers: $want frames, $same; $wall s, $cpu ($how)"
 done
 
+# the film at half the size, as `mosio render --draft` has it drawn (with 3 workers)
+mkdir -p "$WORK/out/half"
+"$MNEXT" project "$WORK/film" --out "$WORK/out/half/o.mp4" --output half --scale 0.5 --workers 3 --lib "$LIB" > "$WORK/half.txt" 2> "$WORK/half.err" || { fail "film, half the size: not rendered"; tail -30 "$WORK/half.err"; }
+is=$(ffprobe -v error -select_streams v:0 -count_packets -show_entries stream=width,height,nb_read_packets -of csv=p=0 "$WORK/out/half/o.mp4" | tr -d '\r')
+[ "${is%,}" = "960,540,$want" ] || fail "film, half the size: $is, not 960,540,$want"
+
 # Chromium's, by the released Mosio or the one that is named
-if [ -z "$REF" ] && [ -n "$MOSIO" ]; then
-  REF=tests/.refpng/film.mp4; mkdir -p tests/.refpng
-  [ -f $REF ] || "$MOSIO" render "$WORK/film" --preset ref --capture png --no-cache --workers 1 -o $REF > "$WORK/ref.txt" 2>&1 || { fail "Chromium did not render the film"; tail -5 "$WORK/ref.txt"; }
-fi
-if [ -z "$REF" ]; then say "- film: not compared with Chromium (REF or MOSIO)"
-elif [ ! -f "$REF" ]; then fail "film: no Chromium render at $REF"
-elif [ -n "$first" ]; then
-  ffmpeg -v error -nostdin -i "$WORK/out/$first/o.mp4" -i "$REF" -lavfi "ssim=stats_file=-" -f null - | tr -d '\r' > "$WORK/ssim.txt"
-  [ "$(wc -l < "$WORK/ssim.txt")" -eq "$want" ] || fail "film: $(wc -l < "$WORK/ssim.txt") frames compared with Chromium's, not $want"
-  last=
+against() { # <what> <video> <Chromium's> <preset>
+  local what=$1 video=$2 ref=$3 line last=
+  if [ -z "$ref" ] && [ -n "$MOSIO" ]; then
+    ref=tests/.refpng/$1.mp4; mkdir -p tests/.refpng
+    [ -f "$ref" ] || "$MOSIO" render "$WORK/film" --preset "$4" --capture png --no-cache --workers 1 -o "$ref" > "$WORK/ref.txt" 2>&1 || { fail "Chromium did not render the $what"; tail -5 "$WORK/ref.txt"; }
+  fi
+  if [ -z "$ref" ]; then say "- $what: not compared with Chromium (REF or MOSIO)"; return; fi
+  if [ ! -f "$ref" ]; then fail "$what: no Chromium render at $ref"; return; fi
+  [ -f "$video" ] || return
+  ffmpeg -v error -nostdin -i "$video" -i "$ref" -lavfi "ssim=stats_file=-" -f null - | tr -d '\r' > "$WORK/ssim.txt"
+  [ "$(wc -l < "$WORK/ssim.txt")" -eq "$want" ] || fail "$what: $(wc -l < "$WORK/ssim.txt") frames compared with Chromium's, not $want"
   while read -r line; do
     last=$line
-    say "- film against Chromium, $line"
-    case $line in *below*) [ "$SSIM" = print ] || fail "film: $line" ;; esac
+    say "- $what against Chromium, $line"
+    case $line in *below*) [ "$SSIM" = print ] || fail "$what: $line" ;; esac
   done < <(awk '
     FNR == NR { at[NR] = $1; id[NR] = $2; n = NR; next }
     { split($5, a, ":"); while (s + 1 < n && FNR - 1 >= at[s + 1]) { s++; low[s] = 2 }
       sum[s] += a[2]; c[s]++; if (a[2] < low[s]) { low[s] = a[2]; where[s] = FNR - 1 } total += a[2]; all++ }
     END { worst = 1; for (s = 1; s < n; s++) { printf "%s: mean %.4f, worst frame %.4f (%d)%s\n", id[s], sum[s] / c[s], low[s], where[s], (low[s] < .99 ? ", below 0.99" : ""); if (low[s] < worst) worst = low[s] }
       printf "whole: mean %.4f, worst frame %.4f\n", total / all, worst }' <(echo "$scenes") "$WORK/ssim.txt")
-  [[ $last == whole:* ]] || fail "film: not compared with Chromium's"
-fi
+  [[ $last == whole:* ]] || fail "$what: not compared with Chromium's"
+}
+[ -z "$first" ] || against film "$WORK/out/$first/o.mp4" "$REF" ref
+against film-half "$WORK/out/half/o.mp4" "$HALF" half
 exit $failed

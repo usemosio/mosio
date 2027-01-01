@@ -60,6 +60,7 @@ jobs:
             done < "$dir/assets.tsv"
             mosio render "$dir" --preset ref --capture png --no-cache --workers 1 -o "$GITHUB_WORKSPACE/webgl/${page##*/}.mp4"
           done
+          mosio render "$GITHUB_WORKSPACE/webgl/film" --preset half --capture png --no-cache --workers 1 -o "$GITHUB_WORKSPACE/webgl/film-half.mp4"
           cp -r "$MOSIO_HOME/lib" "$GITHUB_WORKSPACE/webgl/lib"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -265,7 +266,7 @@ jobs:
       - name: The film with several workers
         run: |
           [ "$RUNNER_OS" = Linux ] || export SSIM=print
-          REF=ports/webgl/film.mp4 WORK=ports tests/film.sh ports/webgl/lib
+          REF=ports/webgl/film.mp4 HALF=ports/webgl/film-half.mp4 WORK=ports tests/film.sh ports/webgl/lib
 
       # tests/gl.sh: the report names what drew the WebGL, `mnext gl-info` lists the cards, and a card that is asked for
       # by name is drawn on or the render stops.

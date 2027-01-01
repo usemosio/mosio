@@ -237,13 +237,27 @@ pub(super) fn unsupported_options(
     .collect()
 }
 
+/// The size of the video: the project's, times the preset's `scale`. None where that is not whole and even, which H.264
+/// at 4:2:0 cannot have.
+pub(super) fn video_size(p: &project::Project, o: &encode::OutputPreset) -> Option<(u32, u32)> {
+    let of = |n: u32| {
+        let v = f64::from(n) * o.scale;
+        let whole = v.round() as u32;
+        (whole >= 2 && whole.is_multiple_of(2) && (v - v.round()).abs() < 1e-6).then_some(whole)
+    };
+    Some((of(p.width)?, of(p.height)?))
+}
+
 /// What of the output preset mnext would encode differently (it reads the codec, pixel format, crf and x264 preset).
 fn unsupported_preset(p: &project::Project, o: &encode::OutputPreset) -> Vec<String> {
     let l = &o.audio.loudness;
     let normalized = l.mode == "normalize" && (l.target_lufs, l.true_peak_dbtp, l.lra_max) == (-14.0, -1.0, 11.0);
     [
         (o.codec != "h264" || o.pix_fmt != "yuv420p", format!("{} {}", o.codec, o.pix_fmt)),
-        (o.scale != 1.0, format!("scale {}", o.scale)),
+        (
+            video_size(p, o).is_none(),
+            format!("scale {} of {}x{} (mnext makes sizes that come out whole and even)", o.scale, p.width, p.height),
+        ),
         (o.gop_frames != 2 * p.fps_int(), format!("gop_frames {}", o.gop_frames)),
         (o.threads != 2, format!("threads {}", o.threads)),
         (!p.audio.is_empty() && o.audio.bitrate_kbps.is_some_and(|b| b != 192), "its audio bitrate".into()),
@@ -290,7 +304,8 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     let total = j.p.total_frames();
     let cpus = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
     // mnext gives a worker 15 frames or more
-    let per_worker = export::scene_worker_mb(j.p.width, j.p.height);
+    let (width, height) = video_size(j.p, j.preset).unwrap_or((j.p.width, j.p.height));
+    let per_worker = export::scene_worker_mb(width, height);
     let units = usize::try_from(total / 15).unwrap_or(usize::MAX);
     // asked for, that many; else mnext finds out how many are worth starting, up to what the machine has room for
     let count = match j.workers {
@@ -313,8 +328,14 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     let mut cmd = command(j.bin);
     cmd.arg("project").arg(std::path::absolute(j.dir)?).arg("--out").arg(&video).arg("--reads").arg(&reads_file);
     cmd.arg("--lib").arg(lib_dir(j.lock)?).args(count);
-    if j.preset.name != "default" {
+    if j.preset.builtin_draft {
+        // (mosio.json does not have it)
+        cmd.arg("--crf").arg(j.preset.crf.to_string()).arg("--preset").arg(&j.preset.preset);
+    } else if j.preset.name != "default" {
         cmd.arg("--output").arg(&j.preset.name);
+    }
+    if j.preset.scale != 1.0 {
+        cmd.arg("--scale").arg(j.preset.scale.to_string());
     }
     if j.preset.audio.loudness.mode == "measure" {
         cmd.args(["--loudness", "measure"]);
@@ -332,6 +353,10 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
         Ok(s) => s,
         Err(m) => return Ok(Err(m)),
     };
+    // (an mnext from before `--scale` leaves it out without a word)
+    if j.preset.scale != 1.0 && stats["size"] != json!([width, height]) {
+        return Ok(Err(Miss::failed(vec![format!("mnext made a video of another size than {width}x{height}")])));
+    }
     if std::fs::metadata(&video).map_or(0, |m| m.len()) == 0 {
         return Ok(Err(Miss::failed(vec!["mnext reported a video and wrote none".into()])));
     }

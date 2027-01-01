@@ -30,6 +30,7 @@
   ],
   "output": {
     "default": { "codec": "h264", "pix_fmt": "yuv420p", "gop_frames": 60, "preset": "faster", "crf": 18 },
-    "ref": { "codec": "h264", "pix_fmt": "yuv420p", "gop_frames": 60, "preset": "ultrafast", "crf": 0 }
+    "ref": { "codec": "h264", "pix_fmt": "yuv420p", "gop_frames": 60, "preset": "ultrafast", "crf": 0 },
+    "half": { "codec": "h264", "pix_fmt": "yuv420p", "gop_frames": 60, "preset": "ultrafast", "crf": 0, "scale": 0.5 }
   }
 }

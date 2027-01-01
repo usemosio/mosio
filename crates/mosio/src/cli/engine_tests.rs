@@ -103,9 +103,8 @@ fn an_option_mnext_cannot_honour_is_a_reason_against_it() {
 fn a_preset_mnext_encodes_differently_is_a_reason_against_it() {
     assert!(preset_why("", "default").is_empty());
     assert!(preset_why(r#", "output": {"web": {"crf": 28, "preset": "slow"}}"#, "web").is_empty());
-    assert!(preset_why("", "draft")[0].contains("scale 0.5"));
     for (field, what) in [
-        (r#""scale": 0.5"#, "scale"),
+        (r#""scale": 0.51"#, "scale 0.51 of 64x64"),
         (r#""gop_frames": 12"#, "gop_frames"),
         (r#""threads": 1"#, "threads"),
         (r#""pix_fmt": "yuv444p""#, "yuv444p"),
@@ -118,6 +117,27 @@ fn a_preset_mnext_encodes_differently_is_a_reason_against_it() {
     assert!(preset_why(quiet, "default").is_empty());
     let audio = format!(r#"{quiet}, "audio": [{{"id": "m", "src": "m.wav"}}]"#);
     assert_eq!(preset_why(&audio, "default").len(), 2);
+}
+
+#[test]
+fn a_preset_with_a_scale_is_mnexts_where_the_size_comes_out_whole_and_even() {
+    let size = |width: u32, height: u32, scale: f64| {
+        let p = project::Project { width, height, ..manifest(&format!(r#", "output": {{"s": {{"scale": {scale}}}}}"#)) };
+        let o = encode::OutputPreset::from_project(&p.output, "s", 30).unwrap();
+        let size = video_size(&p, &o);
+        assert_eq!(unsupported_preset(&p, &o).is_empty(), size.is_some(), "{width}x{height} at {scale}");
+        size
+    };
+    assert_eq!(size(1920, 1080, 0.5), Some((960, 540)));
+    assert_eq!(size(1080, 1920, 0.5), Some((540, 960)));
+    assert_eq!(size(1280, 720, 2.0), Some((2560, 1440)));
+    assert_eq!(size(1920, 1080, 0.7), Some((1344, 756)), "1344 is not what 1920 * 0.7 is in a computer");
+    assert_eq!(size(1080, 1350, 0.5), None, "540x675");
+    assert_eq!(size(1920, 1080, 0.33), None);
+    assert_eq!(size(64, 64, 0.01), None);
+    // the draft that is built in, and one of the project's own
+    assert!(preset_why("", "draft").is_empty());
+    assert!(preset_why(r#", "output": {"draft": {"scale": 0.25, "crf": 30}}"#, "draft").is_empty());
 }
 
 #[test]
@@ -169,18 +189,22 @@ fn render_with(dir: &Path, body: &str) -> std::result::Result<Value, Miss> {
 
 #[cfg(unix)]
 fn render_by(dir: &Path, body: &str, workers: Option<usize>) -> std::result::Result<Value, Miss> {
+    render_as(dir, body, workers, &manifest(""), "default")
+}
+
+#[cfg(unix)]
+fn render_as(dir: &Path, body: &str, workers: Option<usize>, p: &project::Project, preset: &str) -> std::result::Result<Value, Miss> {
     use std::os::unix::fs::PermissionsExt;
     let bin = dir.join("mnext");
     std::fs::write(&bin, format!("#!/bin/sh\nout=$4\n{body}\n")).unwrap();
     std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let p = manifest("");
     // the scene's page: its reads are listed for mnext before it runs
     std::fs::write(dir.join("a.html"), "<!doctype html><html><body></body></html>").unwrap();
-    let preset = encode::OutputPreset::from_project(&p.output, "default", 30).unwrap();
+    let preset = encode::OutputPreset::from_project(&p.output, preset, 30).unwrap();
     let out = dir.join("out/v.mp4");
     let lock = dir.join("toolchain.lock.json");
     let o = super::super::opts(&args(), true, true).unwrap();
-    render(&Job { bin: &bin, lock: Some(&lock), p: &p, dir, out: &out, preset: &preset, workers, base: None, o: &o }).unwrap()
+    render(&Job { bin: &bin, lock: Some(&lock), p, dir, out: &out, preset: &preset, workers, base: None, o: &o }).unwrap()
 }
 
 #[cfg(unix)]
@@ -222,6 +246,34 @@ fn mnext_is_told_the_workers_asked_for_and_otherwise_decides_itself() {
     assert_eq!(workers, Some(2), "what mnext says it used");
     let (args, _) = asked(None);
     assert!(args.contains("--workers auto --max-workers 1"), "three frames are too few for two: {args}");
+}
+
+#[cfg(unix)]
+#[test]
+fn mnext_is_told_the_size_and_quality_of_a_draft_and_has_to_make_it() {
+    let d = tempfile::tempdir().unwrap();
+    let told = |extra: &str, preset: &str, size: &str| {
+        let body = format!(
+            r#"echo "$*" > "$(dirname "$0")/args"; echo video > "$out"; echo '{{"rendered": true, "frames": 3, {size} "unsupported": []}}'"#
+        );
+        let r = render_as(d.path(), &body, Some(1), &manifest(extra), preset);
+        (std::fs::read_to_string(d.path().join("args")).unwrap(), r)
+    };
+    let (args, r) = told("", "draft", r#""size": [32, 32],"#);
+    assert!(args.contains("--crf 23 --preset veryfast --scale 0.5") && !args.contains("--output"), "{args}");
+    r.unwrap();
+    let own = r#", "output": {"draft": {"scale": 2, "crf": 30}}"#;
+    let (args, r) = told(own, "draft", r#""size": [128, 128],"#);
+    assert!(args.contains("--output draft --scale 2") && !args.contains("--crf"), "mosio.json has the rest: {args}");
+    r.unwrap();
+    // one that does not know --scale
+    for size in ["", r#""size": [64, 64],"#] {
+        let m = told("", "draft", size).1.unwrap_err();
+        assert!(m.code == "E_ENGINE_FAILED" && m.why[0].contains("another size than 32x32"), "{m:?}");
+    }
+    let (args, r) = told("", "default", "");
+    assert!(!args.contains("--scale") && !args.contains("--crf"), "{args}");
+    r.unwrap();
 }
 
 #[test]

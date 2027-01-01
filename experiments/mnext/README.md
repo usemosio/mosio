@@ -115,6 +115,14 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   put in DIR when the video is whole. What the project itself holds is looked at every time. Which pieces still fit is
   Mosio's to know (`crates/mosio/src/cli/engine_cache.rs`): its keys hold all a scene is made of, this program, the WebGL
   libraries and FFmpeg. `tests/cache.sh <lib>` changes one thing after the other and compares with a render without.
+- **Another size** (`mnext project --scale S`, which is how `mosio render --draft` and an output with a `scale` are
+  rendered): the video is S times the size of the project, drawn at that size and not scaled afterwards. Only sizes that
+  come out whole and even are made, and a media query about the resolution is refused. The page reads S as its
+  `devicePixelRatio`, and its canvases have the size it gives them, as in Chromium. Chromium lays a page out on the pixels
+  of the smaller size (a line of text begins on a whole one, a border is at least one wide), mnext draws the layout of the
+  whole size smaller. So at half the size 453 of 563 cases have 0.99 or more against Chromium at half the size. Of the
+  other 110, 109 are closer than Chromium's to its render at the whole size, brought down to half (0.988 against 0.960 on
+  average).
 - **Draft** (`--draft`): the frame is drawn at half size and scaled up by the encoder, with a quicker encode
   (`veryfast`, crf 23). `--scale S` sets the size alone. A 2D canvas is drawn at the smaller size too; a WebGL one is not.
 
@@ -271,7 +279,7 @@ and in mnext and fails when one got worse than `tests/expected.tsv` says it was.
 and one by hand that draws into a framebuffer of its own, drops that run together, paths that are drawn, a 2D canvas,
 twenty pictures that `tests/film/images.mjs` draws, and a `transform` that GSAP and the page both write. `tests/film.sh
 <lib>` renders it with 1, 3, 4 and an automatic number of workers, which all have to have the same frames, and compares
-it with Chromium's: every scene at SSIM 0.99 or more. Work on speed is checked with it.
+it with Chromium's, at the whole size and at half of it: every scene at SSIM 0.99 or more. Work on speed is checked with it.
 
 Every frame that is drawn is looked at for what would be drawn differently from Chromium (`src/check.rs`). After the first
 look, only the elements are looked at again that were restyled, had an attribute set, or gave a finding, and those whose
