@@ -39,6 +39,11 @@ fn blend(kind: &str, a: &[u8], b: &[u8], w: usize, k: u64, n: u64) -> Vec<u8> {
     }
 }
 
+/// How many scenes' processes may keep the page they checked until they render it: each holds its memory that long. The
+/// pages of the others are opened again.
+#[cfg(target_os = "linux")]
+const HELD: usize = 8;
+
 struct Scene { id: String, src: String, frames: u64, head: (u64, String), tail: (u64, String) }
 
 fn last_json(stdout: &[u8]) -> Option<Value> {
@@ -65,8 +70,13 @@ pub fn run(args: &[String]) -> ! {
     let out = opt("--out");
     let check_only = flag("--check");
     if out.is_none() && !check_only { eprintln!("mnext project: --out is missing"); std::process::exit(2); }
+    // the scenes' processes that keep the page they checked until it is their turn (src/held.rs)
+    #[cfg(target_os = "linux")]
+    let held = std::cell::RefCell::new(std::collections::HashMap::new());
     // not rendered here: say why, and hand over to the other renderer when there is one
     let give_up = |why: &[String]| -> ! {
+        #[cfg(target_os = "linux")]
+        held.borrow_mut().clear();
         stop::end();
         eprintln!("mnext: this project is not rendered by mnext:");
         for w in why { eprintln!("  - {w}"); }
@@ -141,16 +151,57 @@ pub fn run(args: &[String]) -> ! {
         c.args(["--seed", &u32::from_le_bytes(seed.as_bytes()[..4].try_into().unwrap()).to_string(), "--no-webgpu"]);
         c
     };
+    // How scene `i` is rendered, with the video and the folder of parts of `stop::begin`. Of several scenes each encodes its
+    // own frames, except those a transition blends, which it leaves as drawn (MNEXT_EDGES).
+    let asked: u64 = most.as_ref().unwrap_or(&workers).parse().unwrap_or(1).max(1);
+    let render_args = |c: &mut Command, i: usize, parts: &str, video: &str| {
+        let s = &scenes[i];
+        c.args(["--crf", &crf, "--preset", &speed]);
+        if flag("--draft") { c.arg("--draft"); }
+        let mut n = asked;
+        if scenes.len() == 1 {
+            c.args(["--out", video]);
+        } else {
+            let edge_dir = format!("{parts}/{i}");
+            let _ = std::fs::create_dir_all(&edge_dir);
+            c.args(["--out", &format!("{parts}/{i}.mp4")]).env("MNEXT_EDGES", format!("{}:{}:{edge_dir}", s.head.0, s.frames - s.tail.0));
+            // every worker needs a frame of its own to encode
+            n = asked.min(s.frames / (s.head.0.max(s.tail.0) + 1)).max(1);
+        }
+        // (one scene: `auto` without --max-workers goes by the machine)
+        if most.is_some() { c.args(["--workers", "auto", "--max-workers", &n.to_string()]); } else if scenes.len() == 1 { c.args(["--workers", &workers]); } else { c.args(["--workers", &n.to_string()]); }
+    };
+    // Everything is made in a folder of its own, and the video goes from there to `out` when it is whole (src/stop.rs). On
+    // Linux it is there before the checks, whose processes go on to render.
+    let mut begun = (cfg!(target_os = "linux") && !check_only).then(|| stop::begin(out.as_ref().unwrap()));
     // Every scene is checked before any is rendered. The checks draw on the processor on every machine; meanwhile the
     // first of them that meets WebGL finds out whether the graphics card can be used (src/gl/card.rs, Linux).
     let t_check = Instant::now();
     let once = std::env::temp_dir().join(format!("mnext-gl-{}", std::process::id()));
     let _ = std::fs::remove_file(&once);
     let mut probe = Value::Null;
-    let checks: Vec<_> = scenes.iter().map(|s| scene_cmd(s).arg("--check").env("MNEXT_GL_ONCE", &once).env("MNEXT_GL_OWNER", std::process::id().to_string()).stderr(Stdio::null()).stdout(Stdio::piped()).spawn()).collect();
-    for (s, c) in scenes.iter().zip(checks) {
-        let o = c.and_then(|c| c.wait_with_output());
-        let j = o.as_ref().ok().and_then(|o| last_json(&o.stdout));
+    let check_cmd = |s: &Scene| { let mut c = scene_cmd(s); c.env("MNEXT_GL_ONCE", &once).env("MNEXT_GL_OWNER", std::process::id().to_string()); c };
+    #[cfg(target_os = "linux")]
+    if let Some(Ok((parts, video))) = &begun {
+        for (i, s) in scenes.iter().enumerate().take(HELD) {
+            let mut c = check_cmd(s);
+            render_args(&mut c, i, parts, video);
+            if let Ok(h) = crate::held::Held::start(c) { held.borrow_mut().insert(i, h); }
+        }
+    }
+    #[cfg(target_os = "linux")]
+    let keeps = |i: usize| held.borrow().contains_key(&i);
+    #[cfg(not(target_os = "linux"))]
+    let keeps = |_: usize| false;
+    let checks: Vec<_> = scenes.iter().enumerate().map(|(i, s)| (!keeps(i)).then(|| check_cmd(s).arg("--check").stderr(Stdio::null()).stdout(Stdio::piped()).spawn())).collect();
+    for (i, (s, c)) in scenes.iter().zip(checks).enumerate() {
+        let j = match c {
+            Some(c) => c.and_then(|c| c.wait_with_output()).ok().and_then(|o| last_json(&o.stdout)),
+            #[cfg(target_os = "linux")]
+            None => held.borrow_mut().get_mut(&i).and_then(|h| h.found()),
+            #[cfg(not(target_os = "linux"))]
+            None => { let _ = i; None }
+        };
         match j {
             Some(mut j) => {
                 for u in j["unsupported"].as_array().into_iter().flatten() { why.push(format!("scene {}: {}", s.id, u.as_str().unwrap_or("?"))); }
@@ -183,10 +234,17 @@ pub fn run(args: &[String]) -> ! {
     };
     // A scene, on the graphics card when that was found good. A driver can still fall over in the middle of a video:
     // then the scene is drawn again, on the processor.
-    let render = |s: &Scene, with: &dyn Fn(&mut Command)| {
+    let render = |i: usize, parts: &str, video: &str| {
+        let s = &scenes[i];
         let on = |found: Option<&str>| {
+            // (a page that is kept was opened on the processor)
+            #[cfg(target_os = "linux")]
+            {
+                let kept = held.borrow_mut().remove(&i).filter(|h| h.waits && found != Some("gpu"));
+                if let Some(Ok(o)) = kept.map(|h| h.go(found)) { return o; }
+            }
             let mut c = scene_cmd(s);
-            with(&mut c);
+            render_args(&mut c, i, parts, video);
             if let Some(f) = found { c.env("MNEXT_GL_FOUND", f); }
             #[cfg(not(any(target_os = "macos", windows)))]
             if found == Some("gpu") { crate::gl::card::use_found(&mut c, &probe); }
@@ -200,37 +258,22 @@ pub fn run(args: &[String]) -> ! {
     };
     let mut stats = json!({ "engine": "mnext", "scenes": scenes.len(), "frames": total, "check_ms": check_ms, "webgl_probe": shown });
     let ffmpeg = std::env::var("FFMPEG").unwrap_or("ffmpeg".into());
-    // everything is made in a folder of its own, and the video goes from there to `out` when it is whole (src/stop.rs)
-    let (parts, video) = stop::begin(&out).unwrap_or_else(|e| give_up(&[format!("output: {e}")]));
+    let (parts, video) = begun.take().unwrap_or_else(|| stop::begin(&out)).unwrap_or_else(|e| give_up(&[format!("output: {e}")]));
     if scenes.len() == 1 {
         // one scene is the video: rendered straight into the file
         let s = &scenes[0];
-        let o = render(s, &|c| {
-            c.args(["--out", &video, "--workers", &workers, "--crf", &crf, "--preset", &speed]);
-            if let Some(n) = &most { c.args(["--max-workers", n]); }
-            if flag("--draft") { c.arg("--draft"); }
-        });
+        let o = render(0, &parts, &video);
         if !o.status.success() { scene_failed(s, &o); }
         stats["scene_stats"] = json!([last_json(&o.stdout)]);
     } else {
-        // Several scenes: each encodes its own frames, except those a transition blends, which it leaves as drawn
-        // (MNEXT_EDGES). The blends are encoded here, and the pieces are joined without encoding anything twice.
+        // Several scenes: the frames their transitions blend are encoded here, and the pieces are joined without encoding
+        // anything twice.
         let t = Instant::now();
         let mut scene_stats = vec![];
-        let asked: u64 = most.as_ref().unwrap_or(&workers).parse().unwrap_or(1).max(1);
         // One scene after the other, each split over the workers (scenes side by side, one process each, measured
         // slower: 10.8 s against 9.3 s for six scenes on four cores).
         for (i, s) in scenes.iter().enumerate() {
-            let edge_dir = format!("{parts}/{i}");
-            let _ = std::fs::create_dir_all(&edge_dir);
-            // every worker needs a frame of its own to encode
-            let n = asked.min(s.frames / (s.head.0.max(s.tail.0) + 1)).max(1);
-            let o = render(s, &|c| {
-                c.args(["--out", &format!("{parts}/{i}.mp4"), "--crf", &crf, "--preset", &speed]);
-                if most.is_some() { c.args(["--workers", "auto", "--max-workers", &n.to_string()]); } else { c.args(["--workers", &n.to_string()]); }
-                c.env("MNEXT_EDGES", format!("{}:{}:{edge_dir}", s.head.0, s.frames - s.tail.0));
-                if flag("--draft") { c.arg("--draft"); }
-            });
+            let o = render(i, &parts, &video);
             if !o.status.success() { scene_failed(s, &o); }
             scene_stats.push(last_json(&o.stdout));
         }

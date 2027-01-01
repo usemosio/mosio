@@ -53,9 +53,13 @@ until_true() { # <seconds> <command...>
   until "$@"; do [ $SECONDS -lt $end ] || return 1; sleep 0.1; done
 }
 # On Linux the workers of a page with WebGL are copies too where the driver leaves the process with one thread; with
-# threads of its own (MNEXT_GL_THREADS) each opens the page itself.
-copies=
-[ "$(uname)" != Linux ] || ! "$MNEXT" gl-info 2> /dev/null | grep -q '"threads":1[,}]' || copies=1
+# threads of its own (MNEXT_GL_THREADS) each opens the page itself. And there the second scene's process, which checked
+# its page, waits for its turn.
+copies= waiting=0
+if [ "$(uname)" = Linux ]; then
+  waiting=1
+  ! "$MNEXT" gl-info 2> /dev/null | grep -q '"threads":1[,}]' || copies=1
+fi
 drawing() { [ "$(mnexts | wc -l)" -eq "$processes" ] && [ "$(encoders)" -ge "$count" ]; }
 none() { [ -z "$(all)" ]; }
 clean() { [ "$(ls -A "$OUT")" = o.mp4 ] && [ "$(cat "$OUT/o.mp4")" = earlier ]; }
@@ -67,6 +71,7 @@ stop() { # <page> <workers> <how>
   if [ "$1" = webgl-opened ]; then page=webgl; export MNEXT_GL_THREADS=2; fi
   # (where the others open the page themselves the scene's process draws too, with two of them)
   if [ "$2" = auto ]; then asked="auto --max-workers 3"; [ "$1$copies" = webgl1 ] || processes=3; export MNEXT_AUTO=always; fi
+  [ "$1" != scenes ] || processes=$((processes + waiting))
   # (two words for auto)
   "$MNEXT" project "$WORK/$page" --out "$OUT/o.mp4" --workers $asked --lib "$LIB" > "$OUT.txt" 2> "$OUT.err" &
   top=$!
@@ -74,7 +79,8 @@ stop() { # <page> <workers> <how>
   if ! until_true 120 drawing; then
     fail "$name: the render did not start"; all; tail -5 "$OUT.err"
   else
-    scene=$(mnexts | awk -v p=$top '$2 == p {print $1}')
+    # (the one that has workers)
+    scene=$(mnexts | awk -v p=$top '{par[$1] = $2} END {for (x in par) if (par[x] in par && par[par[x]] == p) {print par[x]; exit}}')
     worker=$(mnexts | awk -v p="$scene" '$2 == p {print $1; exit}')
     case $3 in
       ctrl-c) want=130; kill -INT -- -$top ;;

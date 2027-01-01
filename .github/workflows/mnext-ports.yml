@@ -3,7 +3,7 @@
 # and one frame of each are kept as an artifact to look at. Checked by itself: the number of frames, and for the WebGL
 # pages that the picture is not blank and moves; how close they come to Chromium's is only printed. Then
 # tests/workers.sh: pages rendered with several workers have to have the frames they have with one. And a render that is
-# stopped has to leave nothing behind (tests/stopped.sh).
+# stopped has to leave nothing behind (tests/stopped.sh), as has one that is refused (tests/refused.sh).
 # WebGL is drawn with the newest ANGLE that the workflow mnext-angle built for the system (kept for 30 days: when there
 # is none any more, run that workflow first).
 # GitHub's own runners, and never for a pull request.
@@ -267,6 +267,11 @@ jobs:
       - name: Nothing outlives a render that is stopped
         if: runner.os != 'Windows'
         run: WORK=ports tests/stopped.sh ports/webgl/lib
+
+      # tests/refused.sh: what mnext does not draw is refused soon, in the same words whoever meets it, with nothing left
+      - name: A page it cannot draw right is refused in time
+        if: runner.os != 'Windows'
+        run: ROUNDS=1 WORK=ports tests/refused.sh ports/webgl/lib
 
       # Its processes on Windows. Only the mnext that was started is stopped, as Mosio does on a cancel: the ones it started
       # and their FFmpeg have to go with it. The page of moving cards, made four times as long, keeps four workers busy for

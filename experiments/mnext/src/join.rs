@@ -20,6 +20,9 @@ pub(crate) fn worker((lo, hi): (u32, u32), out: &str, table: Option<String>) -> 
     command(std::env::current_exe().unwrap()).args(own).args(["--range", &format!("{lo}:{hi}"), "--out", out]).envs(table.map(|t| ("MNEXT_PIECES", t))).stdout(Stdio::piped()).spawn().unwrap()
 }
 
+/// How a worker ends that met something mnext does not draw as Chromium does; its report says what (Linux).
+pub(crate) const REFUSED: i32 = 3;
+
 /// The reports of workers when all have ended, and whether one failed: then the others are stopped, since there is no
 /// video without its frames.
 pub(crate) fn reports(mut workers: Vec<Child>) -> (Vec<Value>, u32) {

@@ -77,6 +77,12 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   most of the time such a page takes; what is drawn into framebuffers and buffers of its own is drawn. Where two pieces
   meet, the frame has to be the same from both workers, and so has every canvas that is shown later without having been
   cleared. Where they are not, or a script reads a canvas that lacks drawings, the video is made again with all of them.
+- **A page of a project is opened once** (Linux, `src/held.rs`). The process that checks a scene's page goes through the
+  frames after the first in a copy of itself and keeps the page as it was; when every scene has passed, it renders its
+  scene from there. (In the copy nobody sees the pictures, so what WebGL draws into the canvas itself is left out.) The
+  check is over before any frame is drawn, so a refusal comes as soon as with a check of its own. Opened again, as on
+  macOS and Windows: pages after the eighth scene, since each that waits holds its memory; a page whose process cannot be
+  copied (see above; also WebGL drawn by one worker, which has threads); and all when a graphics card is to draw.
 - **`--workers auto`** (with `--max-workers N`, no more than N): where the process forks, one worker per core. Where a
   worker opens the page itself (`src/auto.rs`) the video begins with one process, which measures what opening the page
   took, what a frame takes, what a frame takes that is only gone through, and how many cores it keeps busy. Others start
@@ -193,7 +199,10 @@ exit code is 3 (4 when a worker died). The caller renders that page with Chromiu
 | A script that throws, a `TypeError` or `ReferenceError` the page caught and logged, a promise rejected with no handler, a script, module, image or style sheet that is not there, a URL outside the project | Where each is loaded |
 | What the shim does not have (`canvas.toDataURL`, waiting for an `element.animate` animation to finish, ...) | Where each is called |
 
-The first frame is looked at before anything is drawn or encoded, so most pages are refused in well under a second.
+The first frame is looked at before anything is drawn or encoded, so most pages are refused in well under a second. For a
+project nine frames of every scene are. What shows only on a frame between those is found while it is rendered: on Linux
+that ends the render at once, with what was found by then, elsewhere when its frames are drawn. `tests/refused.sh <lib>`
+checks this, and with `OLD=<another mnext>` that refusing takes no longer than it did.
 `--check` looks at nine frames across the video and renders nothing. `--allow <start of a line>[,...]` accepts
 findings (`--allow "font:"`, `--allow all`), for a difference the author has looked at and does not mind.
 

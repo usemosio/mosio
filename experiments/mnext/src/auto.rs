@@ -10,6 +10,8 @@
 use crate::frames::Step;
 use crate::join::{self, Part};
 use crate::machine::{cores, cpu_ms};
+use crate::page::st;
+use crate::report::refuse;
 use crate::workers::{Pieces, Table, pieces, remove, set_pieces};
 use serde_json::{Value, json};
 use std::collections::VecDeque;
@@ -64,7 +66,15 @@ impl Auto {
             // (a worker also stops where the pieces do not fit together, and then all is done again)
             let lost = self.children.iter_mut().any(|c| matches!(c.try_wait(), Ok(Some(s)) if !s.success()));
             if lost && !pieces().is_some_and(|p| p.bad()) {
+                // (one that met something mnext does not draw says so, and stops the render)
+                for c in &mut self.children {
+                    if !matches!(c.try_wait(), Ok(Some(s)) if s.code() == Some(join::REFUSED)) { continue; }
+                    let report: Option<Value> = c.stdout.take().and_then(|o| serde_json::from_reader(o).ok());
+                    for u in report.iter().flat_map(|r| r["unsupported"].as_array()).flatten() { if let Some(u) = u.as_str() { st().unsup.push(u.to_string()); } }
+                }
                 for c in &mut self.children { let _ = c.kill(); let _ = c.wait(); }
+                let blocking = st().blocking();
+                if !blocking.is_empty() { refuse(&blocking, Some(&self.out)); }
                 join::not_rendered(json!({ "failed_workers": 1, "auto": self.seen }))
             }
             return None;
@@ -123,7 +133,8 @@ impl Auto {
         let n = 1 + self.children.len();
         let (reports, failed) = join::reports(std::mem::take(&mut self.children));
         let shared = pieces();
-        let bad = shared.as_ref().is_some_and(|p| p.wrong());
+        // (where a worker is missing, pieces that do not fit together say nothing)
+        let bad = shared.as_ref().is_some_and(|p| if failed > 0 { p.bad() } else { p.wrong() });
         let handed = shared.is_some();
         // (Windows does not take away a file that is still mapped)
         drop((shared, set_pieces(None)));

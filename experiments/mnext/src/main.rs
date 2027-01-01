@@ -15,6 +15,8 @@ mod frames;
 mod gl;
 mod gpu;
 mod guard;
+#[cfg(target_os = "linux")]
+mod held;
 #[cfg(windows)]
 mod job;
 mod join;
@@ -92,6 +94,11 @@ fn main() {
     if std::env::args().nth(1).as_deref() == Some("gl-find") { gl::card::find(&PathBuf::from(std::env::args_os().nth(2).unwrap())); }
     #[cfg(not(any(target_os = "macos", windows)))]
     if std::env::args().nth(1).as_deref() == Some("gl-keep") { gl::nvidia::keep(std::env::args().nth(2).unwrap().parse().unwrap(), &PathBuf::from(std::env::args_os().nth(3).unwrap())); }
+    // (this process is to check its page and keep it: src/held.rs)
+    #[cfg(target_os = "linux")]
+    let waits = held::asked();
+    #[cfg(not(target_os = "linux"))]
+    let waits: Option<()> = None;
     // Skia picks its code for newer processors (AVX2, AVX-512) only when told to; without this it draws with SSE2.
     skia_safe::graphics::init();
     // Windows gives the main thread 1 MB of stack, an eighth of what Linux and macOS give. V8 and the layout of
@@ -153,7 +160,7 @@ fn main() {
     #[cfg(not(any(target_os = "macos", windows)))]
     let skia_with_webgl = {
         if let Err(e) = gl::card::mode() { eprintln!("mnext: {e}"); std::process::exit(2); }
-        if flag("--check") { gl::card::later(); }
+        if flag("--check") || waits.is_some() { gl::card::later(); }
         gpu || gl::card::mode() == Ok("auto")
     };
     #[cfg(any(target_os = "macos", windows))]
@@ -183,7 +190,7 @@ fn main() {
         unsafe { std::env::set_var("MNEXT_GL_THREADS", std::thread::available_parallelism().map_or(1, |n| n.get()).to_string()) };
     }
 
-    let t_open = Instant::now();
+    let mut t_open = Instant::now();
     let mut font_ctx = FontContext::new();
     let font_files: Vec<Vec<u8>> = all("--font").iter().map(|f| std::fs::read(f).unwrap()).collect();
     for f in &font_files { font_ctx.collection.register_fonts(f.clone().into(), None); }
@@ -281,11 +288,32 @@ fn main() {
     // --check stops there and only reports.
     // (macOS and Windows: a worker does it too, so that its page has been through the same frames as with one worker)
     if opt("--range").is_none() || cfg!(any(target_os = "macos", windows)) {
-        let at: Vec<u32> = if flag("--check") { let mut v: Vec<u32> = (0..=8).map(|i| (frames - 1) * i / 8).collect(); v.dedup(); v } else { vec![0] };
+        let checks = flag("--check") || waits.is_some();
+        let at: Vec<u32> = if checks { let mut v: Vec<u32> = (0..=8).map(|i| (frames - 1) * i / 8).collect(); v.dedup(); v } else { vec![0] };
+        let found = || { let bad = st().blocking(); json!({ "rendered": false, "unsupported": bad, "checked_frames": 9.min(frames), "webgl": st().driver.as_ref().map_or("none", |d| d.drew().0), "webgl_probe": if bad.is_empty() { webgl_probe(true) } else { json!(null) } }) };
+        // (a page that is kept stays at the first of them: a copy goes through the others)
+        #[cfg(target_os = "linux")]
+        if let Some(waits) = waits {
+            look(scope, &at[..1], fps);
+            let t = Instant::now();
+            if !copies() { look(scope, &at[1..], fps); println!("{}", found()); return; }
+            // Nobody sees what is drawn there: what a WebGL page only draws into the canvas itself is left out (`skim` in
+            // src/gl.rs), unless a script turns out to read it.
+            let mut rest = |skim: bool| held::in_copy(|| {
+                if let Some(d) = st().driver.as_mut() { d.skim = skim; }
+                look(scope, &at[1..], fps);
+                if skim && st().driver.as_ref().is_some_and(|d| d.missed) { json!(null) } else { found() }
+            });
+            let Some(all) = (match rest(true) { Some(v) if v.is_null() => rest(false), v => v }) else { eprintln!("mnext: the check of the page did not finish"); std::process::exit(1) };
+            waits.wait(&held::kept(all, webgl_probe(true)));
+            // (opening the page took none of this)
+            t_open += t.elapsed();
+        } else { look(scope, &at, fps); }
+        #[cfg(not(target_os = "linux"))]
         look(scope, &at, fps);
         let blocking = st().blocking();
         if !blocking.is_empty() { refuse(&blocking, out.as_deref()); }
-        if flag("--check") { let bad = st().blocking(); println!("{}", json!({ "rendered": false, "unsupported": bad, "checked_frames": 9.min(frames), "webgl": st().driver.as_ref().map_or("none", |d| d.drew().0), "webgl_probe": if bad.is_empty() { webgl_probe(true) } else { json!(null) } })); return; }
+        if flag("--check") { println!("{}", found()); return; }
     }
     // --workers N, or auto: where a worker is a copy of this process, one per core with at least 15 frames each, or
     // --max-workers N of them; where it opens the page itself, up to that many, when they are found to be worth it
@@ -336,6 +364,9 @@ fn main() {
         let mut own = Some((0, frames, out.to_string()));
         let mut next = || own.take().or_else(|| auto.borrow().next()).map(|(lo, hi, out)| (lo, hi, Some(out)));
         let own = frames_range(scope, &mut next, &mut |s| auto.borrow_mut().cut(s), w, h, fps, &enc_args);
+        // (met by this process itself: the others end with it)
+        let blocking = st().blocking();
+        if cfg!(target_os = "linux") && !blocking.is_empty() && !workers::pieces().is_some_and(|p| p.bad()) { refuse(&blocking, Some(out)); }
         stats = auto.into_inner().end(own);
     } else if workers == 1 {
         let (lo, hi) = opt("--range").map(|r| { let (a, b) = r.split_once(':').unwrap(); (a.parse().unwrap(), b.parse().unwrap()) }).unwrap_or((0, frames));
@@ -377,7 +408,7 @@ fn main() {
                     let mut r = frames_range(scope, &mut next, &mut |_| None, w, h, fps, &enc_args);
                     gl::report(&mut r, crate::st().driver.as_ref().map(gl::Driver::drew));
                     std::fs::write(format!("{}.json", seg(k)), r.to_string()).unwrap();
-                    unsafe { libc::_exit(0) };
+                    unsafe { libc::_exit(if crate::st().blocking().is_empty() { 0 } else { join::REFUSED }) };
                 }
                 pids.push(pid);
             }
@@ -404,7 +435,8 @@ fn main() {
             reports.extend(std::fs::read(&file).ok().and_then(|r| serde_json::from_slice(&r).ok()));
             remove(&file);
         }
-        let bad = match (&shared, workers::pieces()) { (Some(t), _) => t.wrong(), (_, Some(p)) => p.wrong(), _ => false };
+        // (where a worker is missing, pieces that do not fit together say nothing)
+        let bad = match (&shared, workers::pieces()) { (Some(t), _) => if failed > 0 { t.bad() } else { t.wrong() }, (_, Some(p)) => if failed > 0 { p.bad() } else { p.wrong() }, _ => false };
         // (Windows does not take away a file that is still mapped)
         drop(shared);
         if !fork && pieces { remove(&table); }
@@ -439,4 +471,6 @@ fn main() {
     stats["notes"] = json!(*NOTES.lock().unwrap());
     stats["rendered"] = json!(out.is_some());
     println!("{stats}");
+    // (a worker: the one that started it stops the others and says why)
+    if cfg!(target_os = "linux") && !blocking.is_empty() { std::process::exit(join::REFUSED); }
 }

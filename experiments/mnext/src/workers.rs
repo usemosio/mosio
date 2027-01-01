@@ -143,6 +143,8 @@ impl Table {
     }
     /// Whether the workers, all done, drew something wrong.
     pub(crate) fn wrong(&self) -> bool { wrong(self.words()) }
+    /// As `Pieces::bad`.
+    pub(crate) fn bad(&self) -> bool { self.words()[1].load(SeqCst) != 0 }
     /// The first piece to hand out.
     pub(crate) fn from(self, piece: u32) -> Table { self.words()[0].store(piece as u64, SeqCst); self }
 }

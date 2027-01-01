@@ -134,7 +134,9 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
     let mut next = ranges();
     // the frame this worker jumped to last
     let mut from = 0;
-    while let Some((lo, mut hi, out)) = next.take() {
+    // what the page uses that mnext does not draw as Chromium does ends the render where it is met (Linux)
+    let mut known = 0;
+    'ranges: while let Some((lo, mut hi, out)) = next.take() {
     let t = Instant::now();
     let history = HISTORY.load(std::sync::atomic::Ordering::Relaxed);
     let jumped = lo != done;
@@ -280,6 +282,11 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut()
         }
         if let Some(p) = seams.as_ref().filter(|_| f == hi || f == lo && jumped) { p.seam(f, f == lo && jumped, hash(&buf), &st.canvas_looks(), st.canvases_lacking(None), from); }
         if let Some(p) = seams.as_ref().filter(|_| st.driver.as_ref().is_some_and(|d| d.missed)) { p.spoil(); }
+        if cfg!(target_os = "linux") && guard.is_none() && st.unsup.len() + st.check.found.len() > known {
+            let refused = !st.blocking().is_empty();
+            known = st.unsup.len();
+            if refused { for mut e in enc.take().into_iter().chain(encoders.drain(..)) { let _ = e.kill(); let _ = e.wait(); } break 'ranges; }
+        }
         if f == hi { break; }
         if let Some(g) = guard.as_mut() { if let Err(e) = g.frame(f, &buf, w, h) { st.unsup.push(e); } }
         let t3 = Instant::now();

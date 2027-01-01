@@ -38,6 +38,20 @@ pub fn mode() -> Result<&'static str, String> {
 
 /// This process draws on the processor and only finds out about the card, meanwhile (`--check`).
 pub fn later() { LATER.store(true, Ordering::Relaxed); }
+/// The end of that, in a process that goes on to render: what `mnext project` found out, if it was asked.
+#[cfg(target_os = "linux")]
+pub fn told(found: Option<&str>) {
+    LATER.store(false, Ordering::Relaxed);
+    *VERDICT.lock().unwrap() = None;
+    // SAFETY: no other thread is there
+    unsafe {
+        for k in [ONCE, nvidia::OWNER] { std::env::remove_var(k); }
+        if let Some(f) = found { std::env::set_var(FOUND, f); }
+    }
+}
+/// In a copy of this process: a test that is running is not the copy's to wait for.
+#[cfg(target_os = "linux")]
+pub fn forget() { *RUNNING.lock().unwrap() = None; }
 
 /// What the display is opened on, asked when a page makes its first WebGL context.
 pub(super) fn choose(dir: &Path) -> On {
@@ -182,7 +196,8 @@ fn no_icd(file: Option<&Path>, tried: &[String], software: Option<&str>) -> (&'s
 }
 /// With MNEXT_GL_INFO, on stderr.
 pub fn say(v: &Value) {
-    if std::env::var_os("MNEXT_GL_INFO").is_none() || v.is_null() { return; }
+    // (of several checks nobody reads what they say: `mnext project` says it)
+    if std::env::var_os("MNEXT_GL_INFO").is_none() || v.is_null() || LATER.load(Ordering::Relaxed) { return; }
     eprintln!("mnext: graphics card: {}{}", v["what"].as_str().unwrap_or("?"), v["library"].as_str().map(|l| format!(" ({l}, through a temporary ICD file)")).unwrap_or_default());
 }
 /// For the processes of a render on the card that was found: the ICD file made for it, if one was.
