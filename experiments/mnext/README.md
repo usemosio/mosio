@@ -199,6 +199,9 @@ of them drawn wrong without a word, with every frame above SSIM 0.97. Each has a
 - `clip-path` cuts the element's own outer shadow and outline, and they fade and blur with the element
 - an element with `opacity` or `filter` (a `blur(0px)` that GSAP leaves behind too) no longer cuts off what
   reaches out of its box
+- a box with `position: absolute` belongs to the element with `opacity` (a blend mode, a `clip-path`, a mask,
+  `isolation`) it is in, also when that element is not what it is placed against and something between the two has
+  `overflow: hidden`: it is drawn in that group and outside those clips (`tests/cases/w_fx/group_placed_*`)
 - the place of an inline-block in a line of text took the letter spacing once more
 - a hidden `<svg width="0" height="0">` that only holds definitions no longer refuses the page
 
@@ -212,7 +215,8 @@ from their reports:
   tile, so a grid of gradient lines was missing; `to top right` and its like point at the corner of the tile
 - an element with an `id` is a global of that name, and `DOMContentLoaded`, `load` and `window.onload` fire
 - `textContent = ""` clears the line that was drawn; a text node has `remove`, `before`, `after`, `replaceWith`
-- `opacity` and `visibility` of an inline element (a word in a `<span>`) are drawn
+- `opacity` and `visibility` of an inline element (a word in a `<span>`) are drawn, on the boxes in it too; its
+  `filter`, `mix-blend-mode`, `clip-path` and mask are refused
 - `matchMedia` answers for the size of the video (`gsap.matchMedia` ran nothing)
 - a WebGL texture or drawing buffer that nothing was written to is transparent black, not what was in memory
 - `--allow` is heeded by `mnext project`

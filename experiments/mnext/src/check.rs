@@ -435,6 +435,17 @@ impl Checker {
                             && longhand("z-index").map(get).is_some_and(|v| v != "auto") {
                             style_found.push(format!("css: z-index on a positioned inline element ({})", whose()));
                         }
+                        // An inline element is no box of the layout: its `opacity` is put on its text and on the boxes in it
+                        // one by one, and what makes one picture of all of them is not done
+                        if display == "inline" && el.name.ns == blitz_dom::ns!(html) && !n.children.is_empty()
+                            && !matches!(tag, "img" | "video" | "canvas" | "iframe" | "object" | "input" | "button" | "select" | "textarea" | "progress" | "meter") {
+                            let nothing = ["blur(0px)", "opacity(1)", "brightness(1)", "contrast(1)", "saturate(1)", "grayscale(0)", "sepia(0)", "invert(0)", "hue-rotate(0deg)"];
+                            for p in ["mix-blend-mode", "filter", "clip-path", "mask-image"] {
+                                let set = longhand(p).map(get).is_some_and(|v| !matches!(v.as_str(), "none" | "normal") && !v.contains("url(#")
+                                    && !(p == "filter" && v.split(' ').all(|f| nothing.contains(&f))));
+                                if set { style_found.push(format!("css: {p} on an inline element ({})", whose())); }
+                            }
+                        }
                         // `box-decoration-break: clone` is laid out for lines that run one way and are broken once
                         if longhand("box-decoration-break").map(get).is_some_and(|v| v == "clone") && display == "inline" {
                             let is = |p: &str, vs: &[&str]| longhand(p).map(get).is_some_and(|v| vs.contains(&v.as_str()));

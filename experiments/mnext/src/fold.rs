@@ -30,7 +30,11 @@ pub fn layers(cmds: &mut Vec<C>, page: Rect) {
         // what is left in it, if that is one command (inner layers are done already)
         let mut left = (i + 1..last).filter(|k| !gone[*k]);
         let (only, more) = (left.next(), left.next().is_some());
-        let Some(only) = only else { continue };
+        let Some(only) = only else {
+            // a clip with nothing in it (one that was taken off for a placed box and put on again, see blitz-paint)
+            if matches!(cmds[i], C::PushClipLayer(_)) { (gone[i], gone[last]) = (true, true); }
+            continue;
+        };
         match &cmds[i] {
             C::PushClipLayer(c) if !more => {
                 let C::Fill(f) = &cmds[only] else { continue };

@@ -346,6 +346,14 @@ diff -ruN a/vendor/blitz-paint/src/lib.rs b/vendor/blitz-paint/src/lib.rs
  
  const FONT_EMBOLDEN_ENABLED: bool = cfg!(any(
      feature = "font-embolden",
+@@ -76,6 +80,7 @@
+         y_offset as f64,
+         &custom_widget_scenes,
+     );
++    generator.paint_page(scene);
+     generator.paint_scene(scene);
+ 
+     // println!(
 diff -ruN a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src/render/background.rs
 --- a/vendor/blitz-paint/src/render/background.rs
 +++ b/vendor/blitz-paint/src/render/background.rs
@@ -1257,7 +1265,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  mod form_controls;
  mod mask;
  
-@@ -43,6 +44,60 @@
+@@ -43,6 +44,75 @@
  };
  
  use kurbo::{self, Affine, Insets, Point, Rect, Shape, Size, Stroke, Vec2};
@@ -1280,6 +1288,21 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 +    static SCENES_3D: RefCell<Vec<(NodeId, [f64; 16], Affine, bool)>> = const { RefCell::new(Vec::new()) };
 +    /// mnext: what of the scene is being drawn.
 +    static PASS: RefCell<Pass> = const { RefCell::new(Pass::All) };
++}
++
++/// mnext: the clip of a box with `overflow` other than `visible`, as it was pushed
++struct OverflowClip {
++    node: NodeId,
++    transform: Affine,
++    shape: ClipShape,
++    /// what could be seen before it
++    clip_rect: Rect,
++}
++
++/// mnext: the clip of the box itself, or of one that lies between it and the box that draws it
++enum ClipShape {
++    Own(anyrender::NonUniformRoundedRect),
++    Between(kurbo::BezPath),
 +}
 +
 +/// mnext: a 3D scene is gone through once to find its planes, then once for each piece of them (see `scene3d`).
@@ -1318,7 +1341,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  use peniko::{self, BlendMode, Fill, ImageData, ImageSampler};
  use style::computed_values::direction::T as Direction;
  use style::computed_values::isolation::T as Isolation;
-@@ -134,10 +189,18 @@
+@@ -134,10 +204,28 @@
      #[cfg(feature = "scrollbars")]
      pub(crate) scrollbar_drag_target: Option<blitz_dom::node::ScrollbarRef>,
      pub(crate) layer_manager: LayerManager,
@@ -1334,10 +1357,20 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 +    blends_inside: std::collections::HashSet<NodeId>,
 +    /// Every node with something in it that cannot be drawn into a picture of its own (composited.rs).
 +    unfit_inside: std::collections::HashSet<NodeId>,
++    /// mnext: every box with `visibility: hidden` that has a visible one in it
++    shows_inside: std::collections::HashSet<NodeId>,
++    /// mnext: the clips of `overflow` that what is drawn now is in, from the outermost one
++    clips: RefCell<Vec<OverflowClip>>,
++    /// A placed box that a group draws (`group_between`) is not clipped by the boxes that scroll between it and its
++    /// containing block. For such a box: those clips.
++    leaves: HashMap<NodeId, Vec<NodeId>>,
++    /// For the group, and every box round it up to that containing block: the same clips. They are taken off before its
++    /// layers begin and put on again inside them, so that in there they can be taken off for the placed box alone.
++    opens: HashMap<NodeId, Vec<NodeId>>,
  
      // Pre-computed `Scene`s for each CustomWidget
      pub(crate) custom_widget_scenes: &'a CustomWidgetSceneMap,
-@@ -162,6 +225,7 @@
+@@ -162,6 +250,7 @@
              .collect();
  
          let layer_manager = LayerManager::default();
@@ -1345,14 +1378,20 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
          let root_element_id = dom.try_root_element().map(|el| el.id);
          let canvas_background_node_id = dom.try_root_element().and_then(|root| {
              let styles = root.primary_styles();
-@@ -181,7 +245,21 @@
+@@ -181,7 +270,30 @@
              }
          });
  
+-        Self {
 +        let mut blends_inside = std::collections::HashSet::new();
 +        let mut unfit_inside = std::collections::HashSet::new();
++        let mut shows_inside = std::collections::HashSet::new();
++        let visible = |node: &Node| node.primary_styles().is_some_and(|s| s.get_inherited_box().visibility == StyloVisibility::Visible);
 +        for (_, node) in dom.tree().iter() {
 +            crate::composited::note_unfit(dom, node, &mut unfit_inside);
++            if let Some(mut up) = node.layout_parent.get().and_then(|id| dom.get_node(id)).filter(|up| visible(node) && up.primary_styles().is_some() && !visible(up)) {
++                while shows_inside.insert(up.id) && let Some(next) = up.layout_parent.get().and_then(|id| dom.get_node(id)) { up = next; }
++            }
 +            if node.primary_styles().is_none_or(|s| s.get_effects().mix_blend_mode == style::computed_values::mix_blend_mode::T::Normal) { continue; }
 +            let mut up = node.parent;
 +            while let Some(id) = up {
@@ -1361,13 +1400,17 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 +            }
 +        }
 +
-         Self {
++        let painter = Self {
++            clips: Default::default(),
++            leaves: HashMap::new(),
++            opens: HashMap::new(),
 +            blends_inside,
 +            unfit_inside,
++            shows_inside,
              dom,
              scale,
              visual_zoom,
-@@ -196,6 +274,8 @@
+@@ -196,9 +308,99 @@
              #[cfg(feature = "scrollbars")]
              scrollbar_drag_target: dom.scrollbar_drag_target(),
              layer_manager,
@@ -1376,7 +1419,116 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              draw_text_context: RefCell::new(DrawTextContext::default()),
              selection_ranges,
              custom_widget_scenes,
-@@ -306,10 +386,35 @@
++        };
++        let (leaves, opens) = painter.clips_to_leave();
++        Self { leaves, opens, ..painter }
++    }
++
++    /// mnext: what `leaves` and `opens` hold
++    fn clips_to_leave(&self) -> (HashMap<NodeId, Vec<NodeId>>, HashMap<NodeId, Vec<NodeId>>) {
++        let (mut leaves, mut opens) = (HashMap::new(), HashMap::<NodeId, Vec<NodeId>>::new());
++        for (id, node) in self.dom.tree().iter() {
++            let Some(within) = node.oof_containing_block.get().filter(|cb| node.layout_parent.get() != Some(*cb)) else { continue };
++            let Some(group) = self.dom.group_between(id, within) else { continue };
++            // as in Chromium, a box with a `clip-path` or a mask cuts what is placed in it with every clip it is in itself
++            let cuts = |n: &Node| n.primary_styles().is_some_and(|s| {
++                let svg = s.get_svg();
++                !matches!(svg.clip_path, style::values::computed::basic_shape::ClipPath::None)
++                    || svg.mask_image.0.iter().any(|i| !matches!(i, style::values::computed::Image::None))
++            });
++            let up = |from: NodeId| std::iter::successors(Some(from), |at| self.dom.get_node(*at).filter(|n| !cuts(n))?.layout_parent.get()).take_while(|at| *at != within);
++            let clips: Vec<NodeId> = up(group)
++                .filter(|at| self.dom.get_node(*at).is_some_and(|n| n.primary_styles().is_some_and(|s| {
++                    let axes = self.clipped_axes(n, &s);
++                    axes.x || axes.y
++                })))
++                .collect();
++            if clips.is_empty() { continue; }
++            for at in up(group) { opens.entry(at).or_default().extend(&clips); }
++            leaves.insert(id, clips);
++        }
++        (leaves, opens)
++    }
++
++    /// mnext: starts the clip of a box with `overflow`; `clip_rect` is what could be seen before it
++    fn push_overflow_clip(&self, scene: &mut impl PaintScene, node: NodeId, transform: Affine, shape: anyrender::NonUniformRoundedRect, clip_rect: Rect) -> bool {
++        let pushed = self.layer_manager.maybe_push_layer(scene, true, BlendMode::default(), 1.0, transform, &shape, None, None);
++        if pushed { self.clips.borrow_mut().push(OverflowClip { node, transform, shape: ClipShape::Own(shape), clip_rect }); }
++        pushed
++    }
++
++    fn pop_overflow_clip(&self, scene: &mut impl PaintScene, pushed: bool) {
++        if pushed { self.clips.borrow_mut().pop(); }
++        self.layer_manager.maybe_pop_layer(scene, pushed);
++    }
++
++    /// Takes the innermost clips off as long as they are of `nodes`.
++    fn leave_clips(&self, scene: &mut impl PaintScene, nodes: Option<&Vec<NodeId>>) -> Vec<OverflowClip> {
++        let Some(nodes) = nodes else { return Vec::new() };
++        let mut clips = self.clips.borrow_mut();
++        let keep = clips.iter().rposition(|c| !nodes.contains(&c.node)).map_or(0, |at| at + 1);
++        let left = clips.split_off(keep);
++        left.iter().for_each(|_| scene.pop_layer());
++        left
++    }
++
++    fn end_clip(&self, scene: &mut impl PaintScene) {
++        self.clips.borrow_mut().pop();
++        scene.pop_layer();
++    }
++
++    /// Puts clips on again that were taken off.
++    fn enter_clips(&self, scene: &mut impl PaintScene, left: Vec<OverflowClip>) {
++        for clip in &left {
++            match &clip.shape {
++                ClipShape::Own(shape) => scene.push_clip_layer(Fill::NonZero, clip.transform, shape),
++                ClipShape::Between(path) => scene.push_clip_layer(Fill::NonZero, clip.transform, path),
++            }
++        }
++        self.clips.borrow_mut().extend(left);
++    }
++
++    /// The colour of the page's canvas: the root element's background, or the `<body>`'s
++    fn canvas_color(&self) -> Option<style::color::AbsoluteColor> {
++        self
++            .canvas_background_node_id
++            .and_then(|id| self.dom.get_node(id))
++            .and_then(|node| node.primary_styles())
++            .map(|style| {
++                let current_color = style.clone_color();
++                style
++                    .get_background_color()
++                    .resolve_to_absolute(&current_color)
++            })
++    }
++
++    /// mnext: the white that a browser shows a page on, where the page's own colour does not cover it
++    pub fn paint_page(&self, scene: &mut impl PaintScene) {
++        if self.canvas_color().is_none_or(|c| c.alpha < 1.0) {
++            let page = Rect::from_origin_size((self.initial_x, self.initial_y), (self.width as f64, self.height as f64));
++            scene.fill(Fill::NonZero, Affine::IDENTITY, Color::WHITE, None, &page, AntiAliasing::Enabled);
+         }
+     }
+ 
+@@ -225,16 +427,7 @@
+         let bg_width = (self.width as f32).max(root_element.final_layout().size.width);
+         let bg_height = (self.height as f32).max(root_element.final_layout().size.height);
+ 
+-        let background_color = self
+-            .canvas_background_node_id
+-            .and_then(|id| self.dom.get_node(id))
+-            .and_then(|node| node.primary_styles())
+-            .map(|style| {
+-                let current_color = style.clone_color();
+-                style
+-                    .get_background_color()
+-                    .resolve_to_absolute(&current_color)
+-            });
++        let background_color = self.canvas_color();
+ 
+         if let Some(bg_color) = background_color {
+             let bg_color = bg_color.as_srgb_color();
+@@ -306,10 +499,50 @@
          }
      }
  
@@ -1405,6 +1557,21 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 +        (opacity, shift)
 +    }
 +
++    /// mnext: how see-through a box in a line, or placed in one, is by the inline elements it is in: they are no boxes
++    /// of the layout and have no layer
++    fn inline_opacity(&self, node: &Node) -> f32 {
++        let mut opacity = 1.0;
++        let Some(block) = node.layout_parent.get() else { return opacity };
++        let mut at = node.parent;
++        while let Some(up) = at.filter(|id| *id != block).and_then(|id| self.dom.get_node(id)) {
++            let Some(styles) = up.primary_styles() else { break };
++            if !styles.clone_display().is_inline_flow() { break; }
++            opacity *= styles.get_effects().opacity;
++            at = up.parent;
++        }
++        opacity
++    }
++
      fn node_transform(&self, node: &Node, parent: Affine) -> Affine {
          let location = node.final_layout().location;
          parent
@@ -1413,7 +1580,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              * node.transform().as_deref().copied().unwrap_or_default()
      }
  
-@@ -320,6 +425,13 @@
+@@ -320,6 +553,13 @@
          })
      }
  
@@ -1427,7 +1594,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
      /// Paint an SVG image as its own isolated group, so blend modes inside the image
      /// composite with the image's own content rather than the page behind it.
      #[cfg(feature = "svg")]
-@@ -328,20 +440,19 @@
+@@ -328,20 +568,19 @@
          scene: &mut impl PaintScene,
          tree: &anyrender_svg::usvg::Tree,
          transform: Affine,
@@ -1454,7 +1621,22 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              None,
              None,
              |scene| anyrender_svg::render_svg_tree(scene, tree, transform),
-@@ -379,6 +490,18 @@
+@@ -353,6 +592,14 @@
+         if self.root_element_id == Some(node.id) {
+             return BlitzPoint { x: false, y: false };
+         }
++        // mnext: the `overflow` of the `<body>` is the page's when the root element has none (then it clips nothing itself)
++        if node.parent.is_some() && node.parent == self.root_element_id && node.data.is_element_with_tag_name(&local_name!("body"))
++            && let Some(root) = self.root_element_id.and_then(|id| self.dom.get_node(id)).and_then(|n| n.primary_styles())
++            && [root.get_box(), styles.get_box()].iter().all(|b| b.slow_clone_contain().is_empty())
++            && matches!((root.get_box().overflow_x, root.get_box().overflow_y), (Overflow::Visible, Overflow::Visible))
++        {
++            return BlitzPoint { x: false, y: false };
++        }
+         let box_style = styles.get_box();
+         let contain_paint = box_style.slow_clone_contain().contains(Contain::PAINT) && {
+             let display = styles.clone_display();
+@@ -379,6 +626,18 @@
          }
      }
  
@@ -1473,7 +1655,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
      fn draw_text_mask(
          &self,
          scene: &mut impl PaintScene,
-@@ -463,6 +586,12 @@
+@@ -463,6 +722,12 @@
      ///
      /// Approaching rendering this way guarantees we have all the styles we need when rendering text with not having
      /// to traverse back to the parent for its styles, or needing to pass down styles
@@ -1486,7 +1668,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
      fn render_element(
          &self,
          scene: &mut impl PaintScene,
-@@ -471,6 +600,175 @@
+@@ -471,6 +736,181 @@
          clip_rect: Rect,
      ) {
          let node = &self.dom.as_ref().tree()[node_id];
@@ -1499,7 +1681,10 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 +            return;
 +        }
 +        if preserve && !over && PASS.with(|p| matches!(&*p.borrow(), Pass::All)) {
-+            return self.render_scene_3d(scene, node_id, parent_style_transform, clip_rect);
++            let outside = self.clips.take();
++            self.render_scene_3d(scene, node_id, parent_style_transform, clip_rect);
++            self.clips.replace(outside);
++            return;
 +        }
 +        let of = |t: Affine| { let c = t.as_coeffs(); [c[0], c[2], c[4], c[1], c[3], c[5], 0.0, 0.0, 1.0] };
 +        let s = self.scale;
@@ -1537,7 +1722,10 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 +        // what is on screen is no longer where the flat transform says: nothing is culled against the viewport
 +        let all = Rect::new(-1e9, -1e9, 1e9, 1e9);
 +        let outer = self.projected.replace(true);
++        // the clips outside the projection cannot be taken off in it
++        let outside = self.clips.take();
 +        self.render_element_flat(scene, node_id, parent_style_transform, all);
++        self.clips.replace(outside);
 +        self.projected.set(outer);
 +        if preserve {
 +            SCENES_3D.with(|l| l.borrow_mut().pop());
@@ -1662,16 +1850,24 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
          // Only draw elements with a style
          let Some(styles) = node.primary_styles() else {
-@@ -496,7 +794,7 @@
+@@ -491,12 +931,14 @@
+         }
+ 
+         // Hide elements with a visibility style other than visible
+-        if styles.get_inherited_box().visibility != StyloVisibility::Visible {
++        // mnext: but what is in them can be visible again
++        let hidden = styles.get_inherited_box().visibility != StyloVisibility::Visible;
++        if hidden && !self.shows_inside.contains(&node_id) {
+             return;
          }
  
          let effects = styles.get_effects();
 -        let opacity = effects.opacity;
-+        let opacity = effects.opacity * self.row_effects(node).0;
++        let opacity = effects.opacity * self.row_effects(node).0 * self.inline_opacity(node);
          if opacity == 0.0 {
              return;
          }
-@@ -543,10 +841,16 @@
+@@ -543,10 +985,18 @@
          // Cull elements that fall entirely outside the current clip rectangle. In addition to
          // the viewport, `clip_rect` is narrowed by any ancestor scrollport (see below), so this
          // also culls elements scrolled out of view inside a clipping/scrolling container.
@@ -1684,6 +1880,8 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 +        // mnext: nor do they for a group (opacity, a filter) that is not positioned: what is placed in it belongs to a
 +        // box further out, whose overflow it is, and is drawn here (it is culled by itself)
 +        let spills = spills || node.stacking_context.is_some() && styles.get_box().position == Position::Static;
++        let opens = self.opens.get(&node_id);
++        let spills = spills || opens.is_some();
 +        if !spills
 +            && (screen_bbox.x1 < clip_rect.x0
 +                || screen_bbox.x0 > clip_rect.x1
@@ -1692,7 +1890,25 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
          {
              return;
          }
-@@ -627,29 +931,57 @@
+@@ -572,7 +1022,7 @@
+         let clip_area = content_box_size.width * content_box_size.height;
+         let overflow_area =
+             node.scrollable_overflow().width() * node.scrollable_overflow().height();
+-        if should_clip && clip_area < 0.01 && overflow_area < 0.01 {
++        if should_clip && clip_area < 0.01 && overflow_area < 0.01 && opens.is_none() {
+             return;
+         }
+ 
+@@ -613,6 +1063,8 @@
+         if css_clip_rect.is_some_and(|rect| rect.is_zero_area()) {
+             return;
+         }
++        // mnext: the clips round this box that a box placed in it is not in go inside its layers
++        let left = RefCell::new(self.leave_clips(scene, opens));
+         let css_clip_layer_pushed = self.layer_manager.maybe_push_layer(
+             scene,
+             css_clip_rect.is_some(),
+@@ -627,29 +1079,57 @@
          // Use the viewport in scene coordinates so outlines, shadows and overflowing
          // descendants are not clipped to the element's border box.
          let blend = convert_blend_mode(effects.mix_blend_mode);
@@ -1750,9 +1966,9 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 -            cx.draw_outset_box_shadow(scene);
 -        }
 +        // mnext: the element of a 3D scene paints itself only when it is its own plane's turn
-+        let own_turn = !SCENES_3D.with(|l| l.borrow().last().is_some_and(|e| e.0 == node_id))
++        let own_turn = !hidden && (!SCENES_3D.with(|l| l.borrow().last().is_some_and(|e| e.0 == node_id))
 +            || !SCENES_3D.with(|l| l.borrow().last().is_some_and(|e| e.3))
-+                && PASS.with(|p| match &*p.borrow() { Pass::All => true, Pass::Find(_) => false, Pass::Only(id) => *id == node_id });
++                && PASS.with(|p| match &*p.borrow() { Pass::All => true, Pass::Find(_) => false, Pass::Only(id) => *id == node_id }));
 +        let paints_own_box = own_turn && !node.is_inline_with_only_block_children();
 +        // a button that has Chromium's own look gets its face and border from draw_input; its shadows are drawn as any box's
 +        let native = cx.native_button();
@@ -1762,7 +1978,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
          // clip-path clip ayer
          self.layer_manager.maybe_with_layer(
-@@ -670,9 +1002,10 @@
+@@ -670,9 +1150,10 @@
                  let unscrolled_transform = cx.transform;
  
                  let border_box = cx.frame.border_box_path().bounding_box();
@@ -1775,7 +1991,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
                  // Adjust effect layer clip by filter expansion area
                  //
-@@ -693,6 +1026,36 @@
+@@ -693,6 +1174,36 @@
                  effect_layer_clip.x1 += filter_expansion_area.x1;
                  effect_layer_clip.y1 += filter_expansion_area.y1;
  
@@ -1812,7 +2028,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  // Opacity/Filter layer if box has opacity or a filter.
                  // Clipped to border-box as it needs to include the background and borders.
                  self.layer_manager.maybe_with_layer(
-@@ -701,19 +1064,33 @@
+@@ -701,59 +1212,76 @@
                      BlendMode::default(),
                      opacity,
                      cx.transform,
@@ -1821,6 +2037,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                      filter,
                      backdrop_filter,
                      |scene| {
++                        self.enter_clips(scene, left.take());
 +                        if let Some(outside) = &outside {
 +                            scene.push_layer(peniko::Fill::EvenOdd, BlendMode::new(peniko::Mix::Normal, peniko::Compose::Clear), 1.0, layer_transform, outside, None, None);
 +                            scene.pop_layer();
@@ -1851,10 +2068,32 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                          cx.stroke_devtools(scene);
  
                          // TODO: allow layers with opacity to be unclipped (overflow: visible)
-@@ -741,17 +1118,29 @@
-                                 };
+                         let clip = if is_text_input {
+-                            &cx.frame.text_input_clip_shape()
++                            cx.frame.text_input_clip_shape()
+                         } else {
+-                            &overflow_clip_shape(&cx.frame, clipped_axes)
++                            overflow_clip_shape(&cx.frame, clipped_axes)
+                         };
  
-                                 cx.transform = self.scrolled_transform(node, cx.transform);
+                         // Clip layer if box requires clipping. Opacity set to 1.0
+-                        self.layer_manager.maybe_with_layer(
+-                            scene,
+-                            should_clip,
+-                            BlendMode::default(),
+-                            1.0, // opacity
+-                            cx.transform,
+-                            clip,
+-                            None,
+-                            None,
+-                            |scene| {
+-                                // Now that background has been drawn, offset pos and cx in order to draw our contents scrolled
+-                                let content_position = Point {
+-                                    x: content_position.x - node.scroll_offset().x,
+-                                    y: content_position.y - node.scroll_offset().y,
+-                                };
+-
+-                                cx.transform = self.scrolled_transform(node, cx.transform);
 -                                cx.draw_image(scene);
 -                                #[cfg(feature = "svg")]
 -                                cx.draw_svg(scene);
@@ -1865,33 +2104,53 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 -                                cx.draw_text_input_text(scene, content_position);
 -                                cx.draw_inline_layout(scene, content_position);
 -                                cx.draw_marker(scene, content_position);
-+                                // mnext: text in a positioned inline element goes over the positioned boxes
-+                                let layered = own_turn && cx.node.flags.is_inline_root() && cx.element.inline_layout_data.as_ref()
-+                                    .is_some_and(|t| crate::text::has_positioned_inline(t.layout.lines(), cx.context.dom, cx.node.id));
-+                                if own_turn {
-+                                    cx.draw_image(scene);
-+                                    #[cfg(feature = "svg")]
-+                                    cx.draw_svg(scene);
-+                                    #[cfg(feature = "custom-widget")]
-+                                    cx.draw_custom_widget(scene);
-+                                    cx.draw_sub_document(scene);
-+                                    cx.draw_input(scene);
-+                                    cx.draw_text_input_text(scene, content_position);
-+                                    if layered { crate::text::TEXT_LAYER.set(1); }
-+                                    cx.draw_inline_layout(scene, content_position);
-+                                    crate::text::TEXT_LAYER.set(0);
-+                                    cx.draw_marker(scene, content_position);
-+                                }
-                                 cx.draw_children(scene, cx.transform, child_clip_rect);
-+                                if layered {
-+                                    crate::text::TEXT_LAYER.set(2);
-+                                    cx.draw_inline_layout(scene, content_position);
-+                                    crate::text::TEXT_LAYER.set(0);
-+                                }
-                             },
-                         );
+-                                cx.draw_children(scene, cx.transform, child_clip_rect);
+-                            },
+-                        );
++                        let clipped = should_clip && self.push_overflow_clip(scene, node_id, cx.transform, clip, clip_rect);
++                        // Now that background has been drawn, offset pos and cx in order to draw our contents scrolled
++                        let content_position = Point {
++                            x: content_position.x - node.scroll_offset().x,
++                            y: content_position.y - node.scroll_offset().y,
++                        };
++
++                        cx.transform = self.scrolled_transform(node, cx.transform);
++                        // mnext: text in a positioned inline element goes over the positioned boxes
++                        let layered = own_turn && cx.node.flags.is_inline_root() && cx.element.inline_layout_data.as_ref()
++                            .is_some_and(|t| crate::text::has_positioned_inline(t.layout.lines(), cx.context.dom, cx.node.id));
++                        if own_turn {
++                            cx.draw_image(scene);
++                            #[cfg(feature = "svg")]
++                            cx.draw_svg(scene);
++                            #[cfg(feature = "custom-widget")]
++                            cx.draw_custom_widget(scene);
++                            cx.draw_sub_document(scene);
++                            cx.draw_input(scene);
++                            cx.draw_text_input_text(scene, content_position);
++                            if layered { crate::text::TEXT_LAYER.set(1); }
++                            cx.draw_inline_layout(scene, content_position);
++                            crate::text::TEXT_LAYER.set(0);
++                            cx.draw_marker(scene, content_position);
++                        }
++                        cx.draw_children(scene, cx.transform, child_clip_rect);
++                        if layered {
++                            crate::text::TEXT_LAYER.set(2);
++                            cx.draw_inline_layout(scene, content_position);
++                            crate::text::TEXT_LAYER.set(0);
++                        }
++                        self.pop_overflow_clip(scene, clipped);
  
-@@ -771,6 +1160,10 @@
+                         // Overlay scrollbars, drawn unscrolled above the
+                         // clipped content.
+@@ -762,6 +1290,7 @@
+                             cx.transform = unscrolled_transform;
+                             cx.draw_scrollbars(scene);
+                         }
++                        left.replace(self.leave_clips(scene, opens));
+                     },
+                 );
+ 
+@@ -771,10 +1300,15 @@
              },
          );
  
@@ -1902,7 +2161,12 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
          self.layer_manager
              .maybe_pop_layer(scene, blend_layer_pushed);
          self.layer_manager
-@@ -785,6 +1178,8 @@
+             .maybe_pop_layer(scene, css_clip_layer_pushed);
++        self.enter_clips(scene, left.take());
+     }
+ 
+     fn render_node(
+@@ -785,6 +1319,8 @@
          clip_rect: Rect,
      ) {
          let node = &self.dom.as_ref().tree()[node_id];
@@ -1911,7 +2175,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
          match &node.data {
              NodeData::Element(_) | NodeData::AnonymousBlock(_) => {
-@@ -801,6 +1196,72 @@
+@@ -801,6 +1337,72 @@
          }
      }
  
@@ -1984,7 +2248,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
      fn element_cx(
          &'dom self,
          node: &'dom Node,
-@@ -870,7 +1331,7 @@
+@@ -870,7 +1472,7 @@
              format: peniko::ImageFormat::Rgba8,
              width: image.width,
              height: image.height,
@@ -1993,7 +2257,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
          },
          sampler: ImageSampler {
              x_extend: peniko::Extend::Repeat,
-@@ -1051,15 +1512,49 @@
+@@ -1051,15 +1653,49 @@
              let transform =
                  self.transform * Affine::translate((pos.x * self.scale, pos.y * self.scale));
  
@@ -2052,7 +2316,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
              // Render text selection highlight (if any) using cached selection ranges
              if let Some(&(sel_start, sel_end)) = self.context.selection_ranges.get(&self.node.id) {
-@@ -1165,11 +1660,98 @@
+@@ -1165,11 +1801,98 @@
          }
      }
  
@@ -2151,7 +2415,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
          }) = self.list_item
          {
              let x_padding = match marker {
-@@ -1186,22 +1768,11 @@
+@@ -1186,22 +1909,11 @@
              };
  
              // Align the marker with the baseline of the first line of text in the list item
@@ -2177,7 +2441,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  y: pos.y + (content_box_subpixel_offset.y + y_offset) as f64,
              };
  
-@@ -1216,7 +1787,7 @@
+@@ -1216,7 +1928,7 @@
                  transform,
                  TextPaintOptions {
                      scale: self.scale,
@@ -2186,24 +2450,31 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                      hint: self.visual_zoom == 1.0,
                  },
                  self.node.id,
-@@ -1231,6 +1802,16 @@
+@@ -1231,6 +1943,23 @@
          parent_style_transform: Affine,
          clip_rect: Rect,
      ) {
 +        // mnext: each child of a `preserve-3d` element is a plane of the scene, drawn or passed over piece by piece
 +        let in_scene = SCENES_3D.with(|l| l.borrow().last().is_some_and(|e| e.0 == self.node.id));
-+        let draw = |this: &Self, scene: &mut _, id: NodeId, transform: Affine| {
++        let draw = |this: &Self, scene: &mut _, id: NodeId, transform: Affine, hoisted: bool| {
++            let context = this.context;
++            // mnext: a box placed in this one is drawn without the clips it is not in
++            let left = context.leave_clips(scene, context.leaves.get(&id));
++            let clip_rect = left.first().map_or(clip_rect, |c| c.clip_rect);
++            let clips = if hoisted { this.push_clips_between(scene, id, parent_style_transform, clip_rect) } else { 0 };
 +            if in_scene {
-+                this.context.render_in_scene(scene, id, transform, clip_rect);
++                context.render_in_scene(scene, id, transform, clip_rect);
 +            } else {
 +                this.render_node(scene, id, transform, clip_rect);
 +            }
++            (0..clips).for_each(|_| context.end_clip(scene));
++            context.enter_clips(scene, left);
 +        };
 +
          // Negative z_index hoisted nodes
  
          if let Some(hoisted) = &self.node.stacking_context {
-@@ -1240,12 +1821,9 @@
+@@ -1240,12 +1969,7 @@
                      x: position.x as f64 * self.scale,
                      y: position.y as f64 * self.scale,
                  };
@@ -2213,22 +2484,20 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 -                    parent_style_transform.pre_translate(pos),
 -                    clip_rect,
 -                );
-+                let clips = self.push_clips_between(scene, hoisted_child.node_id, parent_style_transform);
-+                draw(self, scene, hoisted_child.node_id, parent_style_transform.pre_translate(pos));
-+                (0..clips).for_each(|_| scene.pop_layer());
++                draw(self, scene, hoisted_child.node_id, parent_style_transform.pre_translate(pos), true);
              }
          }
  
-@@ -1273,7 +1851,7 @@
+@@ -1273,7 +1997,7 @@
                  } else {
                      parent_style_transform
                  };
 -                self.render_node(scene, *child_id, child_transform, clip_rect);
-+                draw(self, scene, *child_id, child_transform);
++                draw(self, scene, *child_id, child_transform, false);
              }
          }
  
-@@ -1285,16 +1863,41 @@
+@@ -1285,16 +2009,43 @@
                      x: position.x as f64 * self.scale,
                      y: position.y as f64 * self.scale,
                  };
@@ -2238,9 +2507,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 -                    parent_style_transform.pre_translate(pos),
 -                    clip_rect,
 -                );
-+                let clips = self.push_clips_between(scene, hoisted_child.node_id, parent_style_transform);
-+                draw(self, scene, hoisted_child.node_id, parent_style_transform.pre_translate(pos));
-+                (0..clips).for_each(|_| scene.pop_layer());
++                draw(self, scene, hoisted_child.node_id, parent_style_transform.pre_translate(pos), true);
              }
          }
      }
@@ -2248,13 +2515,15 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 +    /// mnext: a box with a z-index is ordered in its stacking context but is still clipped by every box with
 +    /// `overflow` other than `visible` on the way of containing blocks down to it. Pushes those clips and returns
 +    /// how many there are.
-+    fn push_clips_between(&self, scene: &mut impl PaintScene, child: NodeId, at: Affine) -> usize {
++    fn push_clips_between(&self, scene: &mut impl PaintScene, child: NodeId, at: Affine, clip_rect: Rect) -> usize {
 +        let tree = self.context.dom.as_ref().tree();
 +        let mut current = tree[child].containing_block();
-+        let mut clips = 0;
++        let mut clips = Vec::new();
 +        while let Some(id) = current.filter(|id| *id != self.node.id) {
 +            let Some(node) = tree.get(id) else { break };
 +            current = node.containing_block();
++            // (one round the painter too, when that does not contain the child)
++            if self.context.clips.borrow().iter().any(|c| c.node == id) { continue; }
 +            let Some(style) = node.primary_styles() else { continue };
 +            let axes = self.context.clipped_axes(node, &style);
 +            if !(axes.x && axes.y) {
@@ -2267,16 +2536,18 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 +                y: (offset.y + layout.location.y) as f64 * self.scale,
 +            });
 +            let frame = create_css_rect(&style, layout, self.scale);
-+            scene.push_clip_layer(peniko::Fill::NonZero, origin, &frame.padding_box_path());
-+            clips += 1;
++            clips.push(OverflowClip { node: id, transform: origin, shape: ClipShape::Between(frame.padding_box_path()), clip_rect });
 +        }
-+        clips
++        let count = clips.len();
++        clips.reverse();
++        self.context.enter_clips(scene, clips);
++        count
 +    }
 +
      #[cfg(feature = "svg")]
      fn draw_svg(&self, scene: &mut impl PaintScene) {
          use style::properties::generated::longhands::object_fit::computed_value::T as ObjectFit;
-@@ -1306,7 +1909,7 @@
+@@ -1306,7 +2057,7 @@
          let content_box = self.frame.content_box();
          let width = content_box.width() as f32;
          let height = content_box.height() as f32;
@@ -2285,7 +2556,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
          let x = content_box.origin().x;
          let y = content_box.origin().y;
-@@ -1356,7 +1959,19 @@
+@@ -1356,7 +2107,19 @@
                  x_offset.px(),
                  y_offset.px(),
                  |scene| {
@@ -2306,7 +2577,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  },
              );
              return;
-@@ -1382,7 +1997,7 @@
+@@ -1382,7 +2145,7 @@
              None,
              None,
              |scene| {
@@ -2315,7 +2586,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              },
          );
      }
-@@ -1434,9 +2049,11 @@
+@@ -1434,9 +2197,11 @@
                  width: content_box.width() as f32,
                  height: content_box.height() as f32,
              };
@@ -2329,7 +2600,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              };
              let paint_size = compute_object_fit(container_size, Some(object_size), object_fit);
  
-@@ -1450,8 +2067,14 @@
+@@ -1450,8 +2215,14 @@
              let x = x + x_offset.px() as f64;
              let y = y + y_offset.px() as f64;
  
@@ -2346,7 +2617,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              let transform = self
                  .transform
                  .pre_translate(Vec2 { x, y })
-@@ -1464,7 +2087,10 @@
+@@ -1464,7 +2235,10 @@
                  x_offset.px(),
                  y_offset.px(),
                  |scene| {
@@ -2358,7 +2629,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  },
              );
          }
-@@ -1618,3 +2244,38 @@
+@@ -1618,3 +2392,38 @@
          _ => frame.padding_box_shape(),
      }
  }

@@ -1802,26 +1802,25 @@ diff -ruN a/vendor/blitz-dom/src/layout/mod.rs b/vendor/blitz-dom/src/layout/mod
 diff -ruN a/vendor/blitz-dom/src/layout/paint_tree.rs b/vendor/blitz-dom/src/layout/paint_tree.rs
 --- a/vendor/blitz-dom/src/layout/paint_tree.rs
 +++ b/vendor/blitz-dom/src/layout/paint_tree.rs
-@@ -63,6 +63,18 @@
+@@ -63,6 +63,17 @@
          position.y += location.y - scroll_offset.y as f32;
          current = node.containing_block();
      }
 +    // mnext: a painter that is not on the child's positioning chain (a static group around it, see `group_between`):
 +    // both are measured from the root
 +    if current.is_none() && child.containing_block().is_some() {
-+        let painter = &tree[sc_root_id];
 +        let mut at = Some(sc_root_id);
 +        while let Some(node) = at.and_then(|id| tree.get(id)) {
-+            let (x, y) = if node.id == painter.id { (0.0, 0.0) } else { (node.scroll_offset().x as f32, node.scroll_offset().y as f32) };
-+            position.x -= node.final_layout().location.x - x;
-+            position.y -= node.final_layout().location.y - y;
++            // (the painter's own scrolling does not move the child either)
++            position.x -= node.final_layout().location.x - node.scroll_offset().x as f32;
++            position.y -= node.final_layout().location.y - node.scroll_offset().y as f32;
 +            at = node.containing_block();
 +        }
 +    }
      position
  }
  
-@@ -340,9 +352,13 @@
+@@ -340,9 +351,13 @@
                      let child = &self.nodes[child_id];
                      let z_index = child.z_index();
                      let paint_order = node_to_paint_order(child, is_flex_or_grid);
@@ -1836,7 +1835,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/paint_tree.rs b/vendor/blitz-dom/src/lay
                          // Positioned boxes paint above all in-flow content of
                          // the nearest positioned (or clipping) ancestor, not just
                          // of their parent: lift them out of this static box.
-@@ -371,12 +387,12 @@
+@@ -371,12 +386,12 @@
                  while let Some(&(anchor, hoisted_id)) = hoisted_past_parent.get(next_hoisted)
                      && anchor == index
                  {
@@ -1851,7 +1850,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/paint_tree.rs b/vendor/blitz-dom/src/lay
              }
  
              self.scratch.keyed_children[keyed_base..].sort_by_key(|&(paint_order, _)| paint_order);
-@@ -430,6 +446,7 @@
+@@ -430,6 +445,7 @@
      /// positioned boxes (the caller's stable sort keeps tree order).
      fn attach_hoisted_past_parent(
          &mut self,
@@ -1859,7 +1858,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/paint_tree.rs b/vendor/blitz-dom/src/lay
          child_id: NodeId,
          is_flex_or_grid: bool,
          entries: &mut ThinVec<HoistedPaintChild>,
-@@ -443,7 +460,23 @@
+@@ -443,7 +459,37 @@
          );
  
          let z_index = self.nodes[child_id].z_index();
@@ -1867,40 +1866,71 @@ diff -ruN a/vendor/blitz-dom/src/layout/paint_tree.rs b/vendor/blitz-dom/src/lay
 +        // mnext: as in Chromium, an `opacity`, a clip, a mask or a blend mode on a box between the two holds for the
 +        // positioned box as well, so that box paints it
 +        if let Some(group) = self.group_between(child_id, containing_block) {
++            // at its place in tree order among the boxes of its level that the group has already
 +            let node = &self.nodes[group];
++            let after = |other: NodeId| self.tree_order(group, other) > self.tree_order(group, child_id);
 +            if z_index != 0 {
-+                if let Some(stacking_context) = self.nodes[group].stacking_context.as_mut() {
-+                    if !stacking_context.children.iter().any(|c| c.node_id == child_id) {
-+                        stacking_context.children.push(HoistedPaintChild::new(child_id, z_index));
-+                        stacking_context.sort();
++                let Some(list) = node.stacking_context.as_ref().map(|sc| &sc.children) else { return };
++                if !list.iter().any(|c| c.node_id == child_id) {
++                    let at = list.iter().position(|c| c.z_index > z_index || c.z_index == z_index && after(c.node_id)).unwrap_or(list.len());
++                    if let Some(sc) = self.nodes[group].stacking_context.as_mut() {
++                        sc.children.insert(at, HoistedPaintChild::new(child_id, z_index));
++                        sc.sort();
 +                    }
 +                }
 +            } else if let Some(children) = node.paint_children.borrow_mut().as_mut() {
 +                if !children.contains(&child_id) {
-+                    children.push(child_id);
++                    let is_flex_or_grid = node.display_style().is_some_and(|d| {
++                        matches!(d.inside(), DisplayInside::Flex | DisplayInside::Grid | DisplayInside::GridLanes)
++                    });
++                    let positioned = |id: NodeId| {
++                        let other = &self.nodes[id];
++                        other.containing_block() != Some(group)
++                            || other.is_stacking_context_root(is_flex_or_grid)
++                            || node_to_paint_order(other, is_flex_or_grid).0 >= 2
++                    };
++                    let at = children.iter().position(|&c| positioned(c) && after(c)).unwrap_or(children.len());
++                    children.insert(at, child_id);
 +                }
 +            }
 +        } else if z_index != 0 {
              entries.push(HoistedPaintChild::new(child_id, z_index));
          } else {
              let paint_order = node_to_paint_order(&self.nodes[child_id], is_flex_or_grid);
-@@ -452,6 +485,33 @@
+@@ -452,6 +498,50 @@
      }
  }
  
 +impl BaseDocument {
-+    /// mnext: the nearest box between `id` and its containing block that draws what is in it as one group
-+    fn group_between(&self, id: NodeId, containing_block: NodeId) -> Option<NodeId> {
-+        use style::values::computed::Overflow;
++    /// mnext: where `id` is in the tree below `top`: which child of its parent each box on the way down to it is
++    fn tree_order(&self, top: NodeId, id: NodeId) -> Vec<usize> {
++        let mut path = Vec::new();
++        let mut current = id;
++        while current != top
++            && let Some(parent) = self.nodes.get(current).and_then(|n| n.parent)
++        {
++            let of = &self.nodes[parent];
++            path.push(match of.children.iter().position(|&c| c == current) {
++                Some(at) => at + 1,
++                // `::before` and `::after` are not children
++                None if of.before() == Some(current) => 0,
++                None => usize::MAX,
++            });
++            current = parent;
++        }
++        path.reverse();
++        path
++    }
++
++    /// mnext: the nearest box between `id` and its containing block that draws what is in it as one group. One that
++    /// clips, or sits in one that does, draws the box as well, but outside those clips (see `opens` in blitz-paint):
++    /// they hold only for what they contain.
++    pub fn group_between(&self, id: NodeId, containing_block: NodeId) -> Option<NodeId> {
 +        let mut current = self.nodes.get(id)?.layout_parent.get();
 +        let mut group = None;
 +        while let Some(at) = current.filter(|at| *at != containing_block) {
 +            let node = self.nodes.get(at)?;
 +            let style = node.primary_styles()?;
-+            // one that clips, or sits in one that does, must not clip the box it does not contain
-+            if style.get_box().overflow_x != Overflow::Visible || style.get_box().overflow_y != Overflow::Visible {
-+                return None;
-+            }
 +            if group.is_none()
 +                && (node.applies_atomic_paint_effect()
 +                    || style.get_box().isolation == style::computed_values::isolation::T::Isolate

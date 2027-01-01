@@ -152,6 +152,17 @@ w_five/tb1	1.0000
 w_five/text_rows	0.9994
 w_five/under_scale	0.9985
 w_five/us_static	1.0000
+w_fx/group_placed_body	0.9990
+w_fx/group_placed_hidden	0.9997
+w_fx/group_placed_inline	0.9991
+w_fx/group_placed_inline_blend	none
+w_fx/group_placed_kinds	0.9991
+w_fx/group_placed_nested	0.9991
+w_fx/group_placed_own	0.9990
+w_fx/group_placed_page	0.9996
+w_fx/group_placed_report	1.0000
+w_fx/group_placed_round	0.9986
+w_fx/group_placed_tween	0.9975
 w_fx/r_angle_vs_kw	0.9991
 w_fx/r_bgpos_anim	0.9969
 w_fx/r_bgpos_pct	0.9995

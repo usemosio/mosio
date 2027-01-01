@@ -18,6 +18,14 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   have wrong frames. This was noticed only where it showed in the first frame of a part.
 - **A canvas has the size its `width` and `height` say in mnext, as soon as a script sets them.** It kept the size of what
   it showed before: a script that measured it got the old size, and the canvas could stay stretched to it from then on.
+- **A fade holds for everything in the element in mnext, also for boxes with `position: absolute` under
+  `overflow: hidden`.** When the element had no `position` and it, or `<body>`, or anything else in between clipped its
+  content, a placed box in it was drawn as if the element had no `opacity`, `mix-blend-mode`, `clip-path`, mask or
+  `isolation`. The same goes for boxes in an inline element with `opacity` (a `<span>`).
+- **mnext refuses `filter`, `mix-blend-mode`, `clip-path` and a mask on an inline element**, which it left out without a
+  word. Chromium renders those pages.
+- **In mnext a page without a background is white and not black**, a half see-through one lies on white, the `overflow`
+  of `<body>` clips the page and not the body's box, and a visible element in one with `visibility: hidden` is drawn.
 
 ## [0.2.2] - 2026-12-31
 
