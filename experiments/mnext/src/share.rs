@@ -22,6 +22,21 @@ use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Pace { pub at: u32, pub frame_ms: f64, pub skip_ms: f64, pub leave: u32 }
 
+/// What the last frames took to draw, and what of that a worker that goes past them spends too, in milliseconds.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Lately { pub frame: f64, pub skip: f64 }
+impl Lately {
+    /// One more frame, the `shown`th from 0. The first says nothing: in it a page sets up a lot.
+    pub(crate) fn add(&mut self, shown: u32, frame: f64, skip: f64) {
+        if shown == 0 { return; }
+        let of = |old: f64, new: f64| if shown == 1 { new } else { old * 0.8 + new * 0.2 };
+        *self = Lately { frame: of(self.frame, frame), skip: of(self.skip, skip) };
+    }
+    // (in microseconds, and no more than an hour)
+    fn word(self) -> u64 { ((self.frame * 1e3) as u32 as u64) << 32 | (self.skip * 1e3) as u32 as u64 }
+    fn of(w: u64) -> Lately { Lately { frame: (w >> 32) as f64 / 1e3, skip: w as u32 as f64 / 1e3 } }
+}
+
 /// Where the frames of a range go.
 pub(crate) enum Out { Nowhere, /* all into this video */ File(String), /* into the pieces of this one; the range is a run, which can end sooner */ Pieces(String) }
 
@@ -47,7 +62,7 @@ const JUMP: f64 = 2.0;
 const LEAST: u32 = 4;
 
 /// The runs of a video in pieces of `len` frames. For every frame there are `WORDS`: the run that begins with it, what the
-/// frames of that run take lately (microseconds), and whether the frame lies in a file for who encodes it.
+/// frames of that run take lately (`Lately`), and whether the frame lies in a file for who encodes it.
 pub(crate) struct Runs<'a> { pub words: &'a [AtomicU64], pub frames: u32, pub len: u32 }
 pub(crate) const WORDS: usize = 3;
 impl Runs<'_> {
@@ -76,20 +91,40 @@ impl Runs<'_> {
     fn begin(&self, f: u32) -> bool {
         f < self.frames && self.run(f).fetch_update(SeqCst, SeqCst, |w| Run::of(w).filter(|r| !r.begun && r.next < r.end).map(|r| Run { begun: true, ..r }.word())).is_ok()
     }
-    /// Where a worker at `pace.at` goes on: the next run that nobody has begun, or else a part of another. (All the runs
-    /// that are not begun lie after those that are, so none is left behind.)
-    pub(crate) fn next(&self, pace: Pace) -> Option<u32> {
-        if pace.at == 0 { if let Some(f) = self.soon() { return Some(f); } }
-        (pace.at..self.frames).find(|f| self.begin(*f)).or_else(|| self.part(pace))
+    /// Where a worker at `pace.at` goes on: the next run that nobody has begun, or else a part of another. (None is left
+    /// behind: whoever draws the run before comes to it.) One that has just opened the page waits as long as it would not be
+    /// there much sooner than who is before that: a page that draws into framebuffers of its own does that in the frames
+    /// gone past too, and one worker has such a page done in less time than several. `over`: nothing matters any more.
+    /// (The process that starts the workers has the page open, so it is the first and never waits: it is the one that sees
+    /// that another has died.)
+    pub(crate) fn next(&self, pace: Pace, always: bool, over: &dyn Fn() -> bool) -> Option<u32> {
+        if pace.at > 0 { return (pace.at..self.frames).find(|f| self.begin(*f)).or_else(|| self.part(pace)); }
+        loop {
+            if over() { return None; }
+            if let Some(f) = self.soon(always).or_else(|| self.open().find(|f| (always || self.worth(*f)) && self.begin(*f))) { return Some(f); }
+            if self.open().next().is_none() { return self.part(pace); }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
+    fn all(&self) -> impl Iterator<Item = (u32, u64, Run)> + use<'_> { (0..self.frames).filter_map(|f| { let w = self.run(f).load(SeqCst); Run::of(w).map(|r| (f, w, r)) }) }
+    /// The runs nobody has begun.
+    fn open(&self) -> impl Iterator<Item = u32> + use<'_> { self.all().filter(|(_, _, r)| !r.begun).map(|(f, _, _)| f) }
+    /// Whether a worker that has just opened the page is at frame `f` in half the time of the one that draws the frames
+    /// before. Not as long as nobody knows what a frame takes.
+    fn worth(&self, f: u32) -> bool {
+        let known = self.all().map(|(lo, _, _)| Lately::of(self.lately(lo).load(SeqCst))).filter(|l| l.frame > 0.0).last();
+        let Some((_, _, r)) = self.all().take_while(|(lo, _, _)| *lo < f).last() else { return true };
+        let Some(l) = known else { return false };
+        f as f64 * l.skip < 0.5 * f.saturating_sub(r.next) as f64 * l.frame
     }
     /// For the first that comes to one that has drawn alone so far: what that one has before it, from the next piece on
     /// that there is time to get to. So it is known soon whether the two may jump.
-    fn soon(&self) -> Option<u32> {
-        let all: Vec<(u32, u64, Run)> = (0..self.frames).filter_map(|f| { let w = self.run(f).load(SeqCst); Run::of(w).map(|r| (f, w, r)) }).collect();
+    fn soon(&self, always: bool) -> Option<u32> {
+        let all: Vec<(u32, u64, Run)> = self.all().collect();
         let mut drawn = all.iter().filter(|(_, _, r)| r.begun && r.next < r.end);
         let (Some(&(lo, word, r)), None, Some(rest)) = (drawn.next(), drawn.next(), all.iter().find(|(_, _, r)| !r.begun)) else { return None };
         let at = (r.next + r.next / 8 + 2).next_multiple_of(self.len);
-        (r.end == rest.0 && at + self.len <= r.end && self.give(lo, word, r, at)).then_some(at)
+        (r.end == rest.0 && at + self.len <= r.end && (always || self.worth(at)) && self.give(lo, word, r, at)).then_some(at)
     }
     /// Takes the frames from `at` on of run `r`, if that is still as it was.
     fn give(&self, lo: u32, word: u64, r: Run, at: u32) -> bool {
@@ -98,9 +133,8 @@ impl Runs<'_> {
         ok
     }
     /// Whether frame `f` of the run that begins with `lo` is still for who draws that; then nobody else takes it.
-    /// `frame_ms`: what the last frames took.
-    pub(crate) fn claim(&self, lo: u32, f: u32, frame_ms: f64) -> bool {
-        self.lately(lo).store((frame_ms * 1e3) as u64, SeqCst);
+    pub(crate) fn claim(&self, lo: u32, f: u32, lately: Lately) -> bool {
+        self.lately(lo).store(lately.word(), SeqCst);
         self.run(lo).fetch_update(SeqCst, SeqCst, |w| Run::of(w).filter(|r| f < r.end).map(|r| Run { next: f + 1, ..r }.word())).is_ok()
     }
     /// The second part of somebody's run, the one that saves most; the frame it begins with.
@@ -110,7 +144,8 @@ impl Runs<'_> {
             for lo in 0..self.frames {
                 let word = self.run(lo).load(SeqCst);
                 let Some(r) = Run::of(word) else { continue };
-                let lately = self.lately(lo).load(SeqCst) as f64 / 1e3;
+                let Lately { frame: lately, skip } = Lately::of(self.lately(lo).load(SeqCst));
+                let pace = Pace { skip_ms: pace.skip_ms.max(skip), ..pace };
                 let Some(at) = self.cut(r, pace, if lately > 0.0 { lately } else { pace.frame_ms.max(1.0) }) else { continue };
                 let saves = (r.end - at) as f64 * lately.max(1.0);
                 if saves > most { (best, most) = (Some((lo, word, r, at)), saves); }
@@ -199,14 +234,14 @@ mod tests {
             let (t, run, _) = at[k];
             let pace = |f| Pace { at: f, frame_ms: frame(f.min(frames - 1)), skip_ms: if f == 0 { 0.0 } else { skip }, leave: 20 };
             let (here, new) = match run {
-                None => (0, runs.next(pace(0))),
-                Some((lo, f)) if f < frames && runs.claim(lo, f, frame(f)) => {
+                None => (0, runs.next(pace(0), true, &|| false)),
+                Some((lo, f)) if f < frames && runs.claim(lo, f, Lately { frame: frame(f), skip }) => {
                     assert_eq!(by[f as usize], u32::MAX, "frame {f} twice");
                     by[f as usize] = k as u32;
                     at[k] = (t + frame(f), Some((lo, f + 1)), false);
                     continue;
                 }
-                Some((_, f)) => (f, runs.next(pace(f))),
+                Some((_, f)) => (f, runs.next(pace(f), true, &|| false)),
             };
             match new {
                 Some(lo) => { assert!(lo >= here, "back from {here} to {lo}"); at[k] = (t + (lo - here) as f64 * skip, Some((lo, lo)), false); }
@@ -225,6 +260,20 @@ mod tests {
                 assert!(by.iter().all(|k| *k != u32::MAX), "{frames} frames, {n} workers, {skip} ms");
             }
         }
+    }
+
+    #[test]
+    fn nobody_helps_where_going_past_a_frame_takes_as_long_as_drawing_it() {
+        let words: Vec<AtomicU64> = (0..240 * WORDS).map(|_| AtomicU64::new(0)).collect();
+        let runs = Runs { words: &words, frames: 240, len: 60 };
+        runs.lay(0, 4, Guess::blind(0.0, 60));
+        let first = Pace { at: 0, frame_ms: 0.0, skip_ms: 0.0, leave: 20 };
+        assert_eq!(runs.next(first, false, &|| false), Some(0));
+        for (skip, worth) in [(45.0, false), (2.0, true)] {
+            assert!(runs.claim(0, 5, Lately { frame: 50.0, skip }));
+            assert_eq!(runs.worth(60), worth);
+        }
+        assert_eq!(runs.next(first, false, &|| false), Some(60));
     }
 
     #[test]

@@ -73,7 +73,10 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   gone through twice, each worker of a WebGL page draws a long run of frames and not every third or fourth piece
   (`src/share.rs`): who begins later in the video gets fewer, and who is done takes the second part of another's run, as
   long as it lies ahead, for a page cannot go back. The video is encoded in the same pieces as ever: frames that are drawn
-  by another worker than the one that began their piece go to that one in files. The process
+  by another worker than the one that began their piece go to that one in files. Where a frame that is only gone through
+  takes about as long as one that is drawn, which is so on a page that draws into framebuffers of its own, a worker would
+  be at its run hardly before the one that draws the frames before: there the others wait, and one may draw it all (the
+  drawing keeps several cores busy for one page already). The process
   that starts the workers is one of them, since it has the page open. Where two runs
   meet, the frame has to be the same from both workers, and so has every canvas that is shown later without having been
   cleared. Where they are not, or a script reads a canvas that lacks drawings, the video is made again with all of them.
