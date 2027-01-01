@@ -47,7 +47,7 @@ impl Pieces {
     }
     /// What a worker draws next, for the video `out`.
     pub(crate) fn next(&self, out: &str, len: u32, frames: u32, pace: Pace) -> Option<(u32, u32, Out)> {
-        if self.look { return self.runs().next(pace, always(), &|| self.bad()).map(|lo| (lo, frames, Out::Pieces(out.into()))); }
+        if self.look { return self.runs().next(pace).map(|lo| (lo, frames, Out::Pieces(out.into()))); }
         self.take(len, frames).map(|(i, lo, hi)| (lo, hi, Out::File(format!("{out}.seg{i}.mp4"))))
     }
     pub(crate) fn runs(&self) -> Runs<'_> { runs(self.words()) }
@@ -75,9 +75,6 @@ impl Pieces {
     /// be what the other worker had there after all, as where a page draws over all of a canvas without clearing it.
     pub(crate) fn needed(&self, f: u32, canvases: u64) { Seam::of(self.words(), f).0[Seam::NEEDED].fetch_or(canvases, SeqCst); }
 }
-
-/// MNEXT_AUTO=always: share every video, to test that.
-pub(crate) fn always() -> bool { std::env::var("MNEXT_AUTO").is_ok_and(|v| v == "always") }
 
 /// The words the table begins with: the next piece;
 const NEXT: usize = 0;

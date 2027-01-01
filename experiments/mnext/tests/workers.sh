@@ -138,10 +138,10 @@ for kind in ${1:+once on-change adds-up trails copies reads depths act act-again
   # (a page that failed to draw would be the same everywhere)
   [ "$(sort -u "$WORK/jumps-$kind-1.md5" | wc -l)" -ge 5 ] || fail "jumps-$kind: the page does not move"
   for n in 3 4; do render "$WORK/pages/jumps-$kind" "jumps-$kind-$n" $n ref && compare "$WORK/pages/jumps-$kind" "jumps-$kind" "jumps-$kind-$n" "$n workers" && say "- jumps-$kind: $n workers: identical, $ms ms ($how)"; done
-  # (several do not draw a page with framebuffers of its own side by side unless told to)
-  export MNEXT_AUTO=always
-  for n in 3 4; do render "$WORK/pages/jumps-$kind" "jumps-$kind-$n-always" $n ref && compare "$WORK/pages/jumps-$kind" "jumps-$kind" "jumps-$kind-$n-always" "$n workers, always shared," && say "- jumps-$kind: $n workers, always shared: identical, $ms ms ($how)"; done
-  unset MNEXT_AUTO
+  # (and in so many pieces that the workers draw long runs)
+  export MNEXT_PIECE=12
+  for n in 3 4; do render "$WORK/pages/jumps-$kind" "jumps-$kind-$n-runs" $n ref && compare "$WORK/pages/jumps-$kind" "jumps-$kind" "jumps-$kind-$n-runs" "$n workers, long runs," && say "- jumps-$kind: $n workers, long runs: identical, $ms ms ($how)"; done
+  unset MNEXT_PIECE
   [ $kind != late ] || [[ "$how" == *", left "[1-9]* ]] || fail "jumps-late: no worker drew a part of another's piece ($how)"
 done
 

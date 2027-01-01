@@ -11,7 +11,7 @@ use crate::frames::Step;
 use crate::join::{self, Part};
 use crate::machine::{cores, cpu_ms};
 use crate::share::{Guess, Out, Pace};
-use crate::workers::{Pieces, Table, always, pieces, remove, set_pieces};
+use crate::workers::{Pieces, Table, pieces, remove, set_pieces};
 use serde_json::{Value, json};
 use std::collections::VecDeque;
 use std::process::Child;
@@ -76,7 +76,8 @@ impl Auto {
         self.drawn_ms += s.frame_ms;
         if self.recent.len() == RECENT { self.recent.pop_front(); }
         self.recent.push_back((s.frame_ms, s.skip_ms));
-        let always = always();
+        // (MNEXT_AUTO=always: share every video, to test that)
+        let always = std::env::var("MNEXT_AUTO").is_ok_and(|v| v == "always");
         if self.recent.len() < RECENT { return None; }
         let mean = |f: fn(&(f64, f64)) -> f64| self.recent.iter().map(f).sum::<f64>() / RECENT as f64;
         // the lower of what frames took lately and what they took so far

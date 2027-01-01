@@ -2,7 +2,7 @@
 use crate::page::st;
 use crate::report::NOTES;
 use crate::scripts::run;
-use crate::share::{Lately, Out, Pace, Sheets};
+use crate::share::{Out, Pace, Sheets};
 use crate::machine::cpu_ms;
 use crate::workers::{HISTORY, TIMED, hash, pieces, straight};
 use crate::{fold, guard, light_x264, still, yuv};
@@ -140,7 +140,7 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut(P
     let leave = (LEFT / (rw as usize * rh as usize * 4)).max(4) as u32;
     let mut next = ranges(Pace { leave, ..Pace::default() });
     // what the frames that were drawn took, lately and all in all, and how many were drawn and gone past
-    let (mut lately, mut t_shown, mut shown, mut passed) = (Lately::default(), 0.0, 0u32, 0u32);
+    let (mut lately, mut t_shown, mut shown, mut passed) = (0.0, 0.0, 0u32, 0u32);
     let edge = |f: u32| edges.as_ref().is_some_and(|e| f < e.0 || f >= e.1);
     let mut sheets: Option<Sheets> = None;
     // the frame this worker jumped to last
@@ -319,12 +319,11 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut(P
         }
         t_enc += t3.elapsed().as_secs_f64() * 1e3;
         let took = t0.elapsed().as_secs_f64() * 1e3;
-        (t_shown, shown) = (t_shown + took, shown + 1);
+        (lately, t_shown, shown) = (if shown == 0 { took } else { lately * 0.8 + took * 0.2 }, t_shown + took, shown + 1);
         f += 1;
         // going through a WebGL frame leaves out the drawing, but not what is drawn into framebuffers of the script's own
         let passes = st.driver.as_mut().is_none_or(|d| std::mem::take(&mut d.passes)) || st.gpu.is_some();
         let skip_ms = if settle { script_ms + st.resolve_ms - resolved } else if passes { script_ms } else { (script_ms - (st.canvas_ms - canvas0)).max(0.0) };
-        lately.add(shown - 1, took, skip_ms);
         if f < hi { if let Some(end) = cut(Step { at: f, frame_ms: t0.elapsed().as_secs_f64() * 1e3, skip_ms }) { hi = end.clamp(f, hi); done = hi; } }
     }
     // this range's encoder finishes while the next range is drawn

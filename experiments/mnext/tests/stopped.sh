@@ -39,13 +39,6 @@ long='"src": "scenes/s.html", "frames": 30000'
 page cards '{"id": "s", '"$long"'}'
 page webgl '{"id": "s", '"$long"'}' '' '<canvas id="g" width="640" height="360" style="position:absolute;left:300px;top:200px"></canvas>' \
   'const gl=document.getElementById("g").getContext("webgl2"),st={t:0},draw=()=>{gl.clearColor(st.t%1,0.2,0.6,1);gl.clear(gl.COLOR_BUFFER_BIT);};tl.to(st,{t:1000,duration:1000,ease:"none",onUpdate:draw},0);draw();'
-# every frame draws into a framebuffer of its own, and nearly all of its time goes there: one worker draws and the others wait
-page passes '{"id": "s", '"$long"'}' '' '<canvas id="g" width="640" height="360" style="position:absolute;left:300px;top:200px"></canvas>' \
-  'const gl=document.getElementById("g").getContext("webgl2"),st={t:0},sh=(k,s)=>{const o=gl.createShader(k);gl.shaderSource(o,"#version 300 es\nprecision highp float;"+s);gl.compileShader(o);return o;},p=gl.createProgram();
-gl.attachShader(p,sh(gl.VERTEX_SHADER,"void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0,1);}"));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,"uniform float t;out vec4 o;void main(){float n=t;for(int i=0;i<400;i++)n=sin(n+gl_FragCoord.x);o=vec4(n,t,.5,1);}"));gl.linkProgram(p);gl.useProgram(p);
-const u=gl.getUniformLocation(p,"t"),x=gl.createTexture(),b=gl.createFramebuffer(),px=new Uint8Array(4);gl.bindTexture(gl.TEXTURE_2D,x);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1024,1024,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-gl.bindFramebuffer(gl.FRAMEBUFFER,b);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,x,0);
-const draw=()=>{gl.bindFramebuffer(gl.FRAMEBUFFER,b);gl.viewport(0,0,1024,1024);gl.uniform1f(u,st.t%1);gl.drawArrays(gl.TRIANGLES,0,3);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.clearColor(px[0]/255,st.t%1,0.6,1);gl.clear(gl.COLOR_BUFFER_BIT);};tl.to(st,{t:1000,duration:1000,ease:"none",onUpdate:draw},0);draw();'
 page scenes '{"id": "a", '"$long"'}, {"id": "b", "src": "scenes/s.html", "frames": 60}' '{"from": "a", "to": "b", "kind": "crossfade", "frames": 10}'
 
 # every process of the render at $OUT: its number, its parent's, and its arguments
@@ -68,7 +61,6 @@ stop() { # <page> <workers> <how>
   mkdir -p "$OUT"; echo earlier > "$OUT/o.mp4"
   # (the scene's process draws too, with two others: with auto, and on a page with WebGL)
   [ "$1" != webgl ] || processes=3
-  [ "$1" != passes ] || processes=3 count=1
   if [ "$2" = auto ]; then asked="auto --max-workers 3" processes=3; export MNEXT_AUTO=always; fi
   # (two words for auto)
   "$MNEXT" project "$WORK/$1" --out "$OUT/o.mp4" --workers $asked --lib "$LIB" > "$OUT.txt" 2> "$OUT.err" &
@@ -87,7 +79,6 @@ stop() { # <page> <workers> <how>
       KILL) want=137; kill -KILL $top ;;
       scene) want=3; kill -KILL "$scene" ;;
       worker) want=3; kill -KILL "$worker" ;;
-      drawer) want=3; kill -KILL "$(all | grep -v '/scenes/s\.html' | awk '/libx264/ {print $2; exit}')" ;;
     esac
     began=$SECONDS
     if ! until_true 20 none; then fail "$name: processes are left"; all | cut -c1-200
@@ -109,8 +100,6 @@ for how in ${STOPS:-ctrl-c INT TERM HUP KILL scene worker}; do
   stop webgl 3 $how
   stop $shared auto $how
   stop scenes 3 $how
-  # (and the one that draws, while the others wait)
-  [ $how != worker ] || stop passes 3 drawer
 done 2> "$WORK/jobs.txt"
 
 # a render that is let go on to its end leaves the video alone, with `mnext project` and with one page
