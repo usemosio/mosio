@@ -32,7 +32,7 @@ jobs:
       run:
         working-directory: experiments/mnext
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       # ANGLE on SwiftShader, which mnext draws WebGL with: built by mnext-angle.yml, kept in the machine's cache
@@ -110,7 +110,7 @@ jobs:
           grep '^WORSE ' suite.txt 2>/dev/null | awk '{print ($2=="(now") ? $4 : $2}' | head -10 | while read -r c; do
             cp "tests/.refpng/$(echo "$c" | tr / _).mp4" worse/ 2>/dev/null || true
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: mnext-suite
