@@ -4,6 +4,12 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+
+- **mnext keeps more results of `querySelectorAll` from one frame to the next.** Setting an attribute threw away every
+  result whose selector had its name anywhere in it: `d` of an SVG path that of `video`, for one. Now only where the
+  selector asks for the attribute.
+
 ## [0.2.3] - 2027-01-01
 
 ### Added
