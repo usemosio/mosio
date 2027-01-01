@@ -27,6 +27,12 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 - **In mnext a page without a background is white and not black**, a half see-through one lies on white, the `overflow`
   of `<body>` clips the page and not the body's box, and a visible element in one with `visibility: hidden` is drawn.
 
+### Changed
+
+- **mnext draws drops that run together (an SVG filter of a blur and an `feColorMatrix`) faster.** The blur is the one
+  mnext already had for `filter: blur()`, and a filter that reads one blur several times makes it once. A filter that is
+  built in another way is drawn as before.
+
 ## [0.2.2] - 2026-12-31
 
 ### Added
