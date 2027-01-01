@@ -2,6 +2,7 @@
 //! with an error instead (see `--allow`): a page that uses a float gets no video, not a video with the text in the
 //! wrong place. The list comes from rendering one small page per feature in both engines.
 use blitz_dom::{BaseDocument, NodeData};
+use rustc_hash::FxHashMap;
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 use style::properties::ComputedValues;
@@ -142,6 +143,12 @@ fn upright_text(doc: &BaseDocument, n: &blitz_dom::Node, cv: &ComputedValues) ->
 /// Whether `will-change` names something that moves the box (`translate`, `rotate` and `scale` count as `transform`).
 fn moves(cv: &ComputedValues) -> bool { cv.get_box().will_change.bits.contains(style::values::specified::box_::WillChangeBits::TRANSFORM) }
 
+/// Whether nothing hangs on the element that is looked at with it: a `::before` or `::after`, the style of another
+/// pseudo-element, a list marker.
+fn plain(n: &blitz_dom::Node, el: &blitz_dom::node::ElementData) -> bool {
+    el.list_item_data.is_none() && n.before().is_none() && n.after().is_none() && n.try_stylo_element_data().and_then(|d| d.get()).is_none_or(|d| d.styles.pseudos.is_empty())
+}
+
 #[derive(Default)]
 pub struct Checker { tline: Option<LonghandId>, owidth: Option<LonghandId>, rules: Vec<(LonghandId, &'static [&'static str], &'static str)>, display: Option<LonghandId>, family: Option<LonghandId>,
     pub found: BTreeSet<String>, text_ok: HashMap<(String, char), bool>, pub ms: f64,
@@ -151,20 +158,30 @@ pub struct Checker { tline: Option<LonghandId>, owidth: Option<LonghandId>, rule
     hinted: bool,
     /// What the last scans learnt about each element and text, good for as long as its computed values are the same
     /// ones (an element the style engine does not restyle keeps them, and they never change in place).
-    styled: HashMap<blitz_dom::NodeId, Styled>, texts: HashMap<blitz_dom::NodeId, Text>, sheets: HashMap<String, Sheet>, scans: u32 }
+    styled: FxHashMap<blitz_dom::NodeId, Styled>, texts: FxHashMap<blitz_dom::NodeId, Text>, sheets: HashMap<String, Rc<Sheet>>, scans: u32,
+    /// what the page's <style> elements hold, in their order, as of the last whole scan
+    on_page: Vec<Rc<Sheet>>,
+    /// the next scan looks at everything again (see `moved`)
+    whole: bool,
+    /// a checker that looks at everything in every scan, for tests/quick.sh
+    #[cfg(feature = "check-both")] both: Option<Box<Checker>>, #[cfg(feature = "check-both")] looked: u32 }
 
 /// What an element's computed values alone say: which of the other checks it needs, and whether the checks that
 /// read nothing else found nothing (`clean`), so they need not be made again.
 #[derive(Clone)]
-struct Styled { cv: Arc<ComputedValues>, at: u32, clean: bool, display: Rc<str>, will_change: bool, hyphens: bool, offset: Option<Rc<str>>, svg_css: bool, non_scaling: bool, clip_url: Option<Rc<str>>, line_clamp: bool, abs_inset: bool, url_filter: bool, vertical: bool }
+struct Styled { cv: Arc<ComputedValues>, at: u32, clean: bool,
+    /// No check at all found anything, and nothing but its computed values, its own attributes and (with `abs_inset`) what
+    /// is round it can change that: such an element is passed over until one of these does.
+    quiet: bool,
+    /// whether a box in it is placed against it, and then whether it is inline
+    host: Option<bool>, subgrid: bool, display: Rc<str>, will_change: bool, hyphens: bool, offset: Option<Rc<str>>, svg_css: bool, non_scaling: bool, clip_url: Option<Rc<str>>, line_clamp: bool, abs_inset: bool, url_filter: bool, vertical: bool }
 /// A text that had all its glyphs, in this style, with this many font files in the page.
 struct Text { cv: Arc<ComputedValues>, at: u32, faces: usize, text: String }
 /// What a <style> sheet's text holds: `line-clamp`, a container style query, and the selectors that hide content.
-#[derive(Clone)]
 struct Sheet { line_clamp: bool, style_query: bool, hidden: Vec<String> }
 impl Checker {
     pub fn new() -> Self {
-        Checker { rules: RULES.iter().filter_map(|(p, ok, m)| Some((longhand(p)?, *ok, *m))).collect(), tline: longhand("text-decoration-line"), owidth: longhand("outline-width"), display: longhand("display"), family: longhand("font-family"),
+        Checker { rules: RULES.iter().filter_map(|(p, ok, m)| Some((longhand(p)?, *ok, *m))).collect(), tline: longhand("text-decoration-line"), owidth: longhand("outline-width"), display: longhand("display"), family: longhand("font-family"), whole: true,
             ..Default::default() }
     }
     /// Which `will-change: transform` layers are drawn now, and at what scale each was rasterized: the one it had when
@@ -218,27 +235,72 @@ impl Checker {
         }
         bad
     }
-    /// Looks at every element that is shown. A transition is compared with what the element had the last time.
+    /// An attribute of this element was set or taken away. (What that changes in the style of any element shows in the
+    /// computed values, and an element whose findings hang on the attributes of another one is never `quiet`.)
+    pub fn attribute(&mut self, id: blitz_dom::NodeId) { if let Some(k) = self.styled.get_mut(&id) { k.quiet = false; } }
+    /// An element came, went or moved, or the text of a <style> is another: the next scan looks at everything.
+    pub fn moved(&mut self) { self.whole = true; }
+    /// Looks at the elements that are shown: at all of them the first time and after `moved`, else at those that can
+    /// give another answer than the last time. The findings are those of a look at all of them.
     pub fn scan(&mut self, doc: &BaseDocument, fonts: &PageFonts) {
         let t = std::time::Instant::now();
+        let earlier = std::mem::take(&mut self.found);
+        self.look(doc, fonts);
+        self.ms += t.elapsed().as_secs_f64() * 1e3;
+        #[cfg(feature = "check-both")] self.compare(doc, fonts);
+        self.found.extend(earlier);
+    }
+    /// The same scan by a checker that passes nothing over. A difference stops the render, whatever is allowed.
+    #[cfg(feature = "check-both")]
+    fn compare(&mut self, doc: &BaseDocument, fonts: &PageFonts) {
+        let both = self.both.get_or_insert_with(|| Box::new(Checker::new()));
+        both.found.clear();
+        both.whole = true;
+        both.look(doc, fonts);
+        if (&both.found, both.hinted) != (&self.found, self.hinted) {
+            eprintln!("mnext: scan {}: the scans differ: whole {:?} {}, quick {:?} {}", self.scans, both.found, both.hinted, self.found, self.hinted);
+            std::process::exit(9);
+        }
+        eprintln!("mnext: scan {}: the same {} findings, {} of {} elements looked at", self.scans, self.found.len(), self.looked, both.looked);
+    }
+    fn look(&mut self, doc: &BaseDocument, fonts: &PageFonts) {
         self.scans += 1;
         let scans = self.scans;
         self.hinted = false;
+        let whole = std::mem::take(&mut self.whole);
+        #[cfg(feature = "check-both")] { self.looked = 0; }
+        // how many elements and texts there are to remember, and whether what boxes are placed against is another
+        let (mut elements, mut texts, mut hosts) = (0, 0, false);
         let mut stack = vec![doc.root_node().id];
         while let Some(id) = stack.pop() {
             let Some(n) = doc.get_node(id) else { continue };
             match &n.data {
                 NodeData::Element(el) => {
                     let hides = |css: &str| css.contains("content-visibility") && css.split_whitespace().collect::<String>().contains("content-visibility:hidden");
-                    let Some(cv) = n.primary_styles() else { stack.extend(n.children.iter().copied()); continue };
+                    let Some(cv) = n.primary_styles() else { hosts |= self.styled.remove(&id).is_some(); stack.extend(n.children.iter().copied()); continue };
                     let cv: &Arc<ComputedValues> = &cv;
+                    elements += 1;
+                    if !whole {
+                        if let Some(k) = self.styled.get_mut(&id).filter(|k| k.quiet && Arc::ptr_eq(&k.cv, cv) && !(hosts && k.abs_inset) && plain(n, el)) {
+                            k.at = scans;
+                            self.hinted |= k.will_change;
+                            if &*k.display != "none" { stack.extend(n.children.iter().copied()); }
+                            continue;
+                        }
+                    }
+                    #[cfg(feature = "check-both")] { self.looked += 1; }
                     let get = |l: LonghandId| cv.computed_value_to_string(PropertyDeclarationId::Longhand(l));
                     let known = self.styled.get_mut(&id).filter(|k| Arc::ptr_eq(&k.cv, cv)).map(|k| { k.at = scans; k.clone() });
+                    let host = self.styled.get(&id).map(|k| k.host);
                     let mut now = known.unwrap_or_else(|| {
                         let tag = el.name.local.as_ref() as &str;
                         let value = |p: &str| longhand(p).map(get).unwrap_or_default();
-                        Styled { cv: cv.clone(), at: scans, clean: false,
-                            display: self.display.map(get).unwrap_or_default().into(),
+                        let display: Rc<str> = self.display.map(get).unwrap_or_default().into();
+                        let placed_against = cv.get_box().position != style::computed_values::position::T::Static || !cv.get_box().transform.0.is_empty();
+                        Styled { cv: cv.clone(), at: scans, clean: false, quiet: false,
+                            host: placed_against.then_some(&*display == "inline"),
+                            subgrid: display.contains("grid") && ["grid-template-columns", "grid-template-rows"].iter().any(|p| value(p).starts_with("subgrid")),
+                            display,
                             will_change: moves(cv),
                             vertical: cv.writing_mode.is_vertical(),
                             // a language Chromium has a dictionary for and this has not, and lines that are not filled one after another
@@ -256,8 +318,12 @@ impl Checker {
                             abs_inset: value("position") == "absolute" && ["top", "right", "bottom", "left"].iter().any(|s| longhand(s).map(get).is_some_and(|v| v != "auto")),
                         }
                     });
-                    let display: &str = &now.display;
-                    if display == "none" { self.styled.insert(id, now); continue; }
+                    // (an element is looked at before what is in it)
+                    hosts |= host != Some(now.host);
+                    let display: &str = &now.display.clone();
+                    if display == "none" { now.quiet = true; self.styled.insert(id, now); continue; }
+                    // what this element alone gives, to know whether it gives anything
+                    let others = std::mem::take(&mut self.found);
                     // the checks that read nothing but the computed values (and the element's name): made again only
                     // when those are others, or when they found something the last time
                     let mut style_found: Vec<String> = vec![];
@@ -373,7 +439,7 @@ impl Checker {
                         self.found.insert(format!("css: a fieldset's <legend> or ruby annotations ({})", whose()));
                     }
                     // `subgrid` is laid out in the plain cases (see `taffy::compute::grid::subgrid`)
-                    if display.contains("grid") && subgrid_beyond(doc, id) {
+                    if now.subgrid && subgrid_beyond(doc, id) {
                         self.found.insert(format!("css: a subgrid inside a subgrid, with line names, baseline alignment or columns of its own ({})", whose()));
                     }
                     // `::first-letter` is not drawn: only a rule that changes what the letter looks like is refused
@@ -501,6 +567,11 @@ impl Checker {
                     }
                     now.clean = style_found.is_empty();
                     self.found.extend(style_found);
+                    // (the last ones ask other elements, the text or the layout)
+                    now.quiet = self.found.is_empty() && !(now.offset.is_some() || now.non_scaling || now.clip_url.is_some() || now.url_filter || now.subgrid || now.line_clamp || now.vertical
+                        || matches!(tag, "use" | "foreignObject" | "fePointLight" | "feSpotLight") || el.attr(blitz_dom::local_name!("filter")).is_some());
+                    let own = std::mem::replace(&mut self.found, others);
+                    self.found.extend(own);
                     self.styled.insert(id, now);
                     stack.extend(n.children.iter().copied());
                 }
@@ -510,7 +581,7 @@ impl Checker {
                     let cv: &Arc<ComputedValues> = &cv;
                     // a tab depends on what else is on the line, so it is looked at every time (at no cost without one)
                     if n.parent.and_then(|p| doc.get_node(p)).and_then(|p| blitz_dom::util::leading_tabs(n, p)).is_some_and(|t| t.1) { self.found.insert("text: a tab after other text on its line, in text that keeps its white space".into()); }
-                    if let Some(k) = self.texts.get_mut(&id).filter(|k| Arc::ptr_eq(&k.cv, cv) && k.faces == fonts.faces.len() && k.text == t.content) { k.at = scans; continue; }
+                    if let Some(k) = self.texts.get_mut(&id).filter(|k| Arc::ptr_eq(&k.cv, cv) && k.faces == fonts.faces.len() && k.text == t.content) { k.at = scans; texts += 1; continue; }
                     let family = self.family.map(|l| cv.computed_value_to_string(PropertyDeclarationId::Longhand(l))).unwrap_or_default();
                     let names: Vec<String> = family.split(',').map(|x| x.trim().trim_matches('"').trim_matches('\'').to_lowercase()).collect();
                     // the files of the families that are named, then the machine's fallbacks ("*")
@@ -532,24 +603,29 @@ impl Checker {
                             self.found.insert(format!("font: {c} (U+{:04X}) in bold or italic monospace text of a drawing, not in its fonts", c as u32)); all = false;
                         }
                     }
-                    if all { self.texts.insert(id, Text { cv: cv.clone(), at: scans, faces: fonts.faces.len(), text: t.content.clone() }); }
+                    if all { texts += 1; self.texts.insert(id, Text { cv: cv.clone(), at: scans, faces: fonts.faces.len(), text: t.content.clone() }); }
                 }
                 _ => stack.extend(n.children.iter().copied()),
             }
         }
         if blitz_dom::util::CLONE_BESIDE_FLOAT.load(std::sync::atomic::Ordering::Relaxed) { self.found.insert("css: box-decoration-break: clone in lines beside a float".into()); }
         // the <style> sheets, which are in the <head> the walk above does not go into
-        for id in doc.query_selector_all("style").unwrap_or_default() {
-            let Some(css) = doc.get_node(id).map(|n| n.text_content()) else { continue };
-            // the text is read once; which of its selectors match is asked every time
-            let sheet = self.sheets.entry(css).or_insert_with_key(|css| Sheet {
-                // Chromium reads only the `-webkit-` spelling of line clamping
-                line_clamp: css.match_indices("line-clamp").any(|(i, _)| !css[..i].ends_with("-webkit-") && css[i + 10..].trim_start().starts_with(':')),
-                // a `@container style(..)` query is never true here, without a word from the parser
-                style_query: css.split("@container").skip(1).any(|r| r.split('{').next().is_some_and(|q| q.contains("style("))),
-                hidden: css.split('}').filter(|rule| rule.split_whitespace().collect::<String>().contains("content-visibility:hidden"))
-                    .map(|rule| rule.split('{').rev().nth(1).unwrap_or("").trim().to_string()).collect(),
-            });
+        if whole {
+            self.on_page.clear();
+            for id in doc.query_selector_all("style").unwrap_or_default() {
+                let Some(css) = doc.get_node(id).map(|n| n.text_content()) else { continue };
+                // the text is read once; which of its selectors match is asked every time
+                self.on_page.push(self.sheets.entry(css).or_insert_with_key(|css| Rc::new(Sheet {
+                    // Chromium reads only the `-webkit-` spelling of line clamping
+                    line_clamp: css.match_indices("line-clamp").any(|(i, _)| !css[..i].ends_with("-webkit-") && css[i + 10..].trim_start().starts_with(':')),
+                    // a `@container style(..)` query is never true here, without a word from the parser
+                    style_query: css.split("@container").skip(1).any(|r| r.split('{').next().is_some_and(|q| q.contains("style("))),
+                    hidden: css.split('}').filter(|rule| rule.split_whitespace().collect::<String>().contains("content-visibility:hidden"))
+                        .map(|rule| rule.split('{').rev().nth(1).unwrap_or("").trim().to_string()).collect(),
+                })).clone());
+            }
+        }
+        for sheet in &self.on_page {
             if sheet.line_clamp { self.found.insert("css: line-clamp".into()); }
             if sheet.style_query { self.found.insert("css: @container style(..)".into()); }
             for selector in &sheet.hidden {
@@ -557,8 +633,7 @@ impl Checker {
             }
         }
         // what is no longer on the page is forgotten
-        self.styled.retain(|_, k| k.at == scans);
-        self.texts.retain(|_, k| k.at == scans);
-        self.ms += t.elapsed().as_secs_f64() * 1e3;
+        if self.styled.len() != elements { self.styled.retain(|_, k| k.at == scans); }
+        if self.texts.len() != texts { self.texts.retain(|_, k| k.at == scans); }
     }
 }
