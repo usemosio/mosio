@@ -1640,7 +1640,17 @@ diff -ruN a/vendor/blitz-dom/src/layout/list.rs b/vendor/blitz-dom/src/layout/li
 diff -ruN a/vendor/blitz-dom/src/layout/mod.rs b/vendor/blitz-dom/src/layout/mod.rs
 --- a/vendor/blitz-dom/src/layout/mod.rs
 +++ b/vendor/blitz-dom/src/layout/mod.rs
-@@ -241,6 +241,7 @@
+@@ -73,7 +73,8 @@
+             IntrinsicSizes {
+                 width: Some(width),
+                 height: Some(height),
+-                ratio: Some(width / height),
++                // mnext: (a canvas without a width or a height has no shape)
++                ratio: (width > 0.0 && height > 0.0).then(|| width / height),
+             },
+             DEFAULT_OBJECT_SIZE,
+         );
+@@ -241,6 +242,7 @@
          inputs: taffy::tree::LayoutInput,
          block_ctx: Option<&mut BlockContext<'_>>,
      ) -> taffy::tree::LayoutOutput {
@@ -1648,8 +1658,32 @@ diff -ruN a/vendor/blitz-dom/src/layout/mod.rs b/vendor/blitz-dom/src/layout/mod
          let mut output = self.dispatch_child_layout(node_id, inputs, block_ctx);
          if inputs.run_mode == RunMode::PerformLayout {
              compute_oof_layout(self, node_id, &mut output);
-@@ -447,7 +448,8 @@
+@@ -434,20 +436,26 @@
+                     // are already part of the style. They are only read here for the
+                     // elements whose attributes determine their *intrinsic* size
+                     // (canvas, and custom widgets on canvas tags).
++                    // mnext: read as browsers read them, "320px" and "320.5" are 320
++                    let number = |val: &str| {
++                        let val = val.trim_start().trim_start_matches('+');
++                        val[..val.find(|c: char| !c.is_ascii_digit()).unwrap_or(val.len())].parse::<f32>().ok()
++                    };
+                     let attr_size = taffy::Size {
+-                        width: element_data
+-                            .attr(local_name!("width"))
+-                            .and_then(|val| val.parse::<f32>().ok()),
+-                        height: element_data
+-                            .attr(local_name!("height"))
+-                            .and_then(|val| val.parse::<f32>().ok()),
++                        width: element_data.attr(local_name!("width")).and_then(number),
++                        height: element_data.attr(local_name!("height")).and_then(number),
+                     };
+ 
+                     // Get the element's intrinsic dimensions and default object size
                      let (intrinsic_sizes, default_object_size) = match &element_data.special_data {
++                        // mnext: a canvas has the size its attributes say, also before what it shows has been taken over
++                        SpecialElementData::Image(_) if *element_data.name.local == local_name!("canvas") => {
++                            tag_intrinsic_sizes(&element_data.name.local, attr_size)
++                        }
                          SpecialElementData::Image(image_data) => match &**image_data {
                              ImageData::Raster(image) => {
 -                                let (width, height) = (image.width as f32, image.height as f32);
@@ -1658,7 +1692,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/mod.rs b/vendor/blitz-dom/src/layout/mod
                                  (
                                      IntrinsicSizes {
                                          width: Some(width),
-@@ -468,15 +470,18 @@
+@@ -468,15 +476,18 @@
                                      && height.is_none()
                                      && svg.viewbox_aspect_ratio().is_none()
                                  {
@@ -1680,7 +1714,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/mod.rs b/vendor/blitz-dom/src/layout/mod
                                      },
                                      DEFAULT_OBJECT_SIZE,
                                  )
-@@ -587,7 +592,66 @@
+@@ -587,7 +598,66 @@
                      let mut table_wrapper = TableTreeWrapper {
                          doc: self,
                          ctx: context,
@@ -1747,7 +1781,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/mod.rs b/vendor/blitz-dom/src/layout/mod
                      let mut output = compute_grid_layout(&mut table_wrapper, node_id, inputs);
  
                      // Absolutely positioned children take no part in the table grid. Their
-@@ -944,6 +1008,17 @@
+@@ -944,6 +1014,17 @@
          self.child_layout_style(self.node_from_id(child_node_id))
      }
  

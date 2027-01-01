@@ -123,7 +123,7 @@ impl Auto {
         let n = 1 + self.children.len();
         let (reports, failed) = join::reports(std::mem::take(&mut self.children));
         let shared = pieces();
-        let bad = shared.as_ref().is_some_and(|p| p.bad());
+        let bad = shared.as_ref().is_some_and(|p| p.wrong());
         let handed = shared.is_some();
         // (Windows does not take away a file that is still mapped)
         drop((shared, set_pieces(None)));

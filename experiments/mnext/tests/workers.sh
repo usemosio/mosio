@@ -6,6 +6,7 @@
 # with the video shared in any case, and three times left to itself, timed against one worker. Then longer pages are
 # timed, at the quality videos are made with. A crash, another frame, another number of workers than asked for or a file
 # left behind fails the run, and so does an automatic count that is slower than one worker by more than a quarter.
+# With projects named, WebGL pages that keep something from frame to frame are compared too.
 #   MNEXT=<mnext binary>  WORK=<directory for the videos>
 # FFmpeg on PATH; node reads the reports.
 cd "$(dirname "$0")/.." || exit 1
@@ -126,6 +127,18 @@ for name in timeline css-animations still-images canvas four-scenes still long; 
   same "$WORK/pages/$name" $name
 done
 for dir in "$@"; do same "$dir" "webgl-$(basename "$dir")"; done
+
+# WebGL pages that keep something from one frame to the next, which shows only between the places where workers meet
+# (scenes/jumps.html). Where there are WebGL projects to draw there is something to draw these with.
+for kind in ${1:+once on-change adds-up trails copies reads depths act act-again covers resizes discards particles}; do
+  page jumps 240
+  mv "$WORK/pages/jumps" "$WORK/pages/jumps-$kind"
+  sed "s/\"KIND\"/\"$kind\"/" scenes/jumps.html > "$WORK/pages/jumps-$kind/scenes/s.html"
+  render "$WORK/pages/jumps-$kind" "jumps-$kind-1" 1 ref && hashes "jumps-$kind-1" || continue
+  # (a page that failed to draw would be the same everywhere)
+  [ "$(sort -u "$WORK/jumps-$kind-1.md5" | wc -l)" -ge 5 ] || fail "jumps-$kind: the page does not move"
+  for n in 3 4; do render "$WORK/pages/jumps-$kind" "jumps-$kind-$n" $n ref && compare "$WORK/pages/jumps-$kind" "jumps-$kind" "jumps-$kind-$n" "$n workers" && say "- jumps-$kind: $n workers: identical, $ms ms ($how)"; done
+done
 
 # for the time, pages of which every frame is drawn: the canvas page made four times as long, and forty cards that
 # move over a gradient for 30 s

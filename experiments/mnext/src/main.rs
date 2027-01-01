@@ -361,7 +361,7 @@ fn main() {
             reports.extend(std::fs::read(&file).ok().and_then(|r| serde_json::from_slice(&r).ok()));
             remove(&file);
         }
-        let bad = shared.as_ref().is_some_and(Table::bad);
+        let bad = shared.as_ref().is_some_and(Table::wrong);
         // (Windows does not take away a file that is still mapped)
         drop(shared);
         if !fork && pieces { remove(&table); }

@@ -3,7 +3,7 @@ use crate::files::Files;
 use crate::queries::Queries;
 use crate::report::note;
 use crate::scripts::{MISSING_SCRIPTS, REJECTED, module_path};
-use crate::workers::TIMED;
+use crate::workers::{TIMED, canvas_bit, hash};
 use crate::{canvas2d, check, gl, gpu, media};
 use blitz_dom::node::{ImageData, RasterImageData, SpecialElementData};
 use blitz_dom::{Attribute, BaseDocument, LocalName, NodeData, NodeId, QualName, ns};
@@ -106,6 +106,28 @@ impl State {
             el.special_data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData { premultiplied, ..RasterImageData::new(g.w as u32, g.h as u32, Arc::new(px)) })));
             self.dirty = true;
         }
+    }
+    /// The WebGL canvases, in the order the page made them: the hash of what each shows.
+    pub(crate) fn canvas_looks(&mut self) -> Vec<u64> {
+        let Some(d) = self.driver.as_mut() else { return vec![] };
+        let mut all: Vec<_> = self.gls.iter_mut().collect();
+        all.sort_by_key(|g| *g.0);
+        all.into_iter().map(|(_, g)| hash(&g.pixels(d, true))).collect()
+    }
+    /// The ones that drawings are missing from (`Gl::lacks`), a bit each in the same order; with a frame's drawing, only
+    /// those that are to be seen in it.
+    pub(crate) fn canvases_lacking(&self, seen_in: Option<&[anyrender::recording::RenderCommand]>) -> u64 {
+        if !self.gls.values().any(gl::Gl::lacks) { return 0; }
+        let mut all: Vec<_> = self.gls.iter().collect();
+        all.sort_by_key(|g| *g.0);
+        let seen = |cid: &u32| {
+            let Some(cmds) = seen_in else { return true };
+            let el = self.gl_nodes.get(cid).and_then(|n| self.doc.get_node(NodeId::from_u64(*n))).and_then(|n| n.element_data());
+            let Some(picture) = el.and_then(|e| e.raster_image_data()).map(|i| i.data.id()) else { return false };
+            use anyrender::{Paint, recording::RenderCommand as C};
+            cmds.iter().any(|c| matches!(c, C::Fill(anyrender::recording::FillCommand { brush: Paint::Image(i), .. }) if i.image.data.id() == picture))
+        };
+        all.iter().enumerate().filter(|(_, (cid, g))| g.lacks() && seen(cid)).fold(0, |bits, (k, _)| bits | canvas_bit(k))
     }
     /// With Skia on the graphics card, its context has to be the current one before Skia draws or reads.
     pub(crate) fn use_skia(&mut self) { if let (Some(d), Some(g)) = (self.driver.as_mut(), self.gr.as_ref()) { d.use_skia(g); } }

@@ -1,0 +1,67 @@
+<!doctype html><html><head><meta charset="utf-8"><title>What a WebGL page keeps from one frame to the next</title>
+<!-- tests/workers.sh makes a page of each KIND: something is kept that only shows between the places where two workers
+     meet (every 60 frames), so that no comparison of whole frames there can tell that a worker went past it. -->
+<style>*{margin:0}body{width:1280px;height:720px;background:#fff}#box{position:absolute;left:900px;top:80px;width:120px;height:120px;background:#d22}canvas{position:absolute;left:40px;top:40px}</style>
+<script src="/_lib/gsap@3.15.1/gsap.min.js"></script></head><body><div id="all"><canvas id="c" width="320" height="180"></canvas><div id="box"></div></div><script>
+const kind = "KIND", box = document.getElementById("box"), canvas = document.getElementById("c");
+const gl = canvas.getContext("webgl2", { preserveDrawingBuffer: ["adds-up", "on-change", "act-again", "resizes", "discards"].includes(kind), depth: true });
+const program = (vs, fs, varyings) => {
+  const p = gl.createProgram();
+  for (const [type, text] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(type); gl.shaderSource(s, "#version 300 es\nprecision highp float;" + text); gl.compileShader(s); gl.attachShader(p, s); }
+  if (varyings) gl.transformFeedbackVaryings(p, varyings, gl.INTERLEAVED_ATTRIBS);
+  gl.linkProgram(p); return p;
+};
+// a square at `at` (x, y, depth, size), of a colour or of a texture
+const square = program("uniform vec4 at; out vec2 uv; void main() { uv = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(at.xy + (uv * 2. - 1.) * at.w, at.z, 1); }",
+  "uniform vec4 color; uniform sampler2D tex; in vec2 uv; out vec4 o; void main() { o = color.a > 0. ? color : vec4(texture(tex, uv).rgb * .97, 1); }");
+const none = gl.createVertexArray(), at = gl.getUniformLocation(square, "at"), color = gl.getUniformLocation(square, "color");
+const draw = (x, y, z, size, r, g, b, a) => { gl.useProgram(square); gl.bindVertexArray(none); gl.uniform4f(at, x, y, z, size); gl.uniform4f(color, r, g, b, a); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+const clear = (bits) => { gl.clearColor(.05, .1, .2, 1); gl.clear(bits || gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); };
+const texture = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 320, 180, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); return t; };
+const x = (f) => Math.sin(f / 17) * .7, tl = gsap.timeline({ paused: true });
+const kinds = {
+  // the script moves the box once, and a tween that ended before writes the same property
+  "once"() { let done = false; tl.fromTo(box, { scale: .3 }, { scale: 1, duration: 1 }, .5); return (f) => { if (f >= 100 && !done) { done = true; box.style.transform = "translateY(200px)"; } clear(); draw(x(f), 0, 0, .2, 1, .6, 0, 1); }; },
+  // the canvas is drawn on only when something changed
+  "on-change"() { let last = -1; return (f) => { const n = Math.floor(f / 47); if (n !== last) { last = n; clear(); draw(n * .3 - .8, 0, 0, .2, 1, .6, 0, 1); } }; },
+  // drawn on what the frames before left on the canvas
+  "adds-up"() { return (f) => { if (!f) clear(); draw(x(f), Math.cos(f / 11) * .7, 0, .05, f / 240, .6, .4, 1); }; },
+  // trails: two framebuffers of the page's own, each drawn from the other
+  "trails"() {
+    const t = [texture(), texture()], fb = t.map((t) => { const b = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, b); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return b; });
+    return (f) => { gl.bindFramebuffer(gl.FRAMEBUFFER, fb[f & 1]); gl.bindTexture(gl.TEXTURE_2D, t[1 - (f & 1)]); draw(0, 0, 0, 1, 0, 0, 0, 0); draw(x(f), 0, 0, .1, 1, .6, 0, 1); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, t[f & 1]); draw(0, 0, 0, 1, 0, 0, 0, 0); };
+  },
+  // the same from a copy of the canvas
+  "copies"() { const t = texture(); return (f) => { gl.bindTexture(gl.TEXTURE_2D, t); draw(0, 0, 0, 1, 0, 0, 0, 0); draw(x(f), 0, 0, .1, 1, .6, 0, 1); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, 320, 180); }; },
+  // the script reads the canvas and counts
+  "reads"() { let sum = 0; const px = new Uint8Array(4); return (f) => { clear(); draw(x(f), 0, 0, .3, 1, .6, 0, 1); gl.readPixels(160, 90, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (px[0] > 128) sum++; box.style.transform = `translateX(${sum}px)`; }; },
+  // colours are cleared in every frame, depths are not
+  "depths"() { gl.enable(gl.DEPTH_TEST); return (f) => { clear(f ? gl.COLOR_BUFFER_BIT : 0); draw(x(f), 0, .5 - f / 500, .15, 0, .8, .4, 1); draw(0, 0, .2, .8, 1, .6, 0, 1); }; },
+  // the canvas is drawn on only while it is to be seen, and after that nothing needs it
+  "act"() { return (f) => { const on = f >= 25 && f < 95; canvas.style.visibility = on ? "inherit" : "hidden"; if (on) { clear(); draw(x(f), 0, 0, .2, 1, .6, 0, 1); } }; },
+  // the same, and later it is shown again as it was left
+  "act-again"() { return (f) => { const on = f >= 25 && f < 95; canvas.style.visibility = on || f >= 200 ? "inherit" : "hidden"; if (on) { clear(); draw(x(f), 0, 0, .2, 1, .6, 0, 1); } }; },
+  // no clear: every frame draws over all of the canvas
+  "covers"() { return (f) => { draw(0, 0, 0, 1, f / 240, .3, .5, 1); draw(x(f), 0, 0, .2, 1, .6, 0, 1); }; },
+  // the canvas gets another size in a frame it is not drawn in
+  "resizes"() { let last = -1; return (f) => { if (f === 70) canvas.width = 300; const n = Math.floor(f / 47); if (n !== last) { last = n; clear(); draw(n * .3 - .8, 0, 0, .2, 1, .6, 0, 1); } }; },
+  // drawn on only when something changed, and cleared in every frame while drawings are discarded, which does nothing
+  "discards"() { let last = -1; return (f) => { const n = Math.floor(f / 47); if (n !== last) { last = n; clear(); draw(n * .3 - .8, 0, 0, .2, 1, .6, 0, 1); } gl.enable(gl.RASTERIZER_DISCARD); clear(); gl.disable(gl.RASTERIZER_DISCARD); }; },
+  // points that a shader moves on from where they were
+  "particles"() {
+    const move = program("in vec2 p; out vec2 q; void main() { q = p + vec2(.004, .002) * (1. + float(gl_VertexID % 7)); q = mix(q, q - 2., step(1., q)); }", "out vec4 o; void main() { o = vec4(1); }", ["q"]);
+    const show = program("in vec2 p; void main() { gl_Position = vec4(p, 0, 1); gl_PointSize = 6.; }", "out vec4 o; void main() { o = vec4(1, .6, 0, 1); }"), start = new Float32Array(200).map((_, i) => (i * 37 % 200) / 100 - 1);
+    const side = [0, 1].map(() => { const b = gl.createBuffer(), arrays = [move, show].map((p) => { const a = gl.createVertexArray(), l = gl.getAttribLocation(p, "p"); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); return a; }); gl.bufferData(gl.ARRAY_BUFFER, start, gl.DYNAMIC_COPY); return { b, arrays }; });
+    gl.bindBuffer(gl.ARRAY_BUFFER, null); let n = 0;
+    return () => {
+      const [from, to] = [side[n & 1], side[++n & 1]];
+      gl.useProgram(move); gl.bindVertexArray(from.arrays[0]); gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, to.b); gl.enable(gl.RASTERIZER_DISCARD); gl.beginTransformFeedback(gl.POINTS); gl.drawArrays(gl.POINTS, 0, 100); gl.endTransformFeedback(); gl.disable(gl.RASTERIZER_DISCARD); gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+      clear(); gl.useProgram(show); gl.bindVertexArray(to.arrays[1]); gl.drawArrays(gl.POINTS, 0, 100);
+    };
+  },
+};
+const frame = kinds[kind](), k = { f: 0 };
+tl.to(k, { f: 240, duration: 8, ease: "none", onUpdate: () => frame(Math.round(k.f)) }, 0);
+__mosio.onSeek((t, f) => { frame.first || (frame.first = 1, f || frame(0)); document.getElementById("all").style.opacity = f % 60 >= 20 && f % 60 < 40 ? 1 : 0; });
+__mosio.timeline(tl);
+</script></body></html>
