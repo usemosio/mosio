@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::Arc;
 
 /// Decoded pixels: unpremultiplied RGBA8.
@@ -43,7 +43,7 @@ pub struct Video {
 }
 impl Video {
     fn open(path: &Path) -> Result<Self, String> {
-        let out = Command::new(tool("ffprobe")).args(["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,duration,color_space,color_range:stream_tags=alpha_mode:stream_side_data=rotation:format=duration", "-of", "json"]).arg(path).output().map_err(|e| format!("ffprobe: {e}"))?;
+        let out = crate::stop::command(tool("ffprobe")).args(["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,duration,color_space,color_range:stream_tags=alpha_mode:stream_side_data=rotation:format=duration", "-of", "json"]).arg(path).output().map_err(|e| format!("ffprobe: {e}"))?;
         let j: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|_| "ffprobe gave no answer".to_string())?;
         let all = j["streams"].as_array().cloned().unwrap_or_default();
         let sound = all.iter().any(|s| s["codec_type"] == "audio");
@@ -87,7 +87,7 @@ impl Video {
         // in order where the wanted frame is the next one or a little further; a jump back or far ahead starts the decoder there
         if self.child.is_none() || k < self.next || k > self.next + 90 {
             if let Some(mut c) = self.child.take() { let _ = c.kill(); let _ = c.wait(); }
-            let mut cmd = Command::new(tool("ffmpeg"));
+            let mut cmd = crate::stop::command(tool("ffmpeg"));
             cmd.args(["-v", "error", "-nostdin"]);
             // half a frame early: the first frame decoded is then frame k itself
             if k > 0 { cmd.args(["-ss", &format!("{:.6}", (k as f64 - 0.5) / self.fps)]); }

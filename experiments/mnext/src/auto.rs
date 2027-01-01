@@ -60,7 +60,15 @@ impl Auto {
 
     /// After every frame: where this process is to stop, when now is the time to start others for the rest.
     pub(crate) fn cut(&mut self, s: Step) -> Option<u32> {
-        if !self.children.is_empty() { return None; }
+        if !self.children.is_empty() {
+            // (a worker also stops where the pieces do not fit together, and then all is done again)
+            let lost = self.children.iter_mut().any(|c| matches!(c.try_wait(), Ok(Some(s)) if !s.success()));
+            if lost && !pieces().is_some_and(|p| p.bad()) {
+                for c in &mut self.children { let _ = c.kill(); let _ = c.wait(); }
+                join::not_rendered(json!({ "failed_workers": 1, "auto": self.seen }))
+            }
+            return None;
+        }
         self.drawn_ms += s.frame_ms;
         if self.recent.len() == RECENT { self.recent.pop_front(); }
         self.recent.push_back((s.frame_ms, s.skip_ms));
@@ -124,7 +132,7 @@ impl Auto {
         let first = format!("{}.first.mp4", self.out);
         let _ = std::fs::rename(&self.out, &first);
         self.parts.insert(0, (0, self.parts[0].0, first));
-        if bad { join::start_over(&self.parts); }
+        if bad { join::start_over(&self.parts, &self.out); }
         let reports: Vec<Value> = [own].into_iter().chain(reports).collect();
         let mut all = join::join(&self.out, self.frames, &self.parts, &reports, failed);
         all["workers"] = json!(n); all["own_page_per_worker"] = json!(true); all["auto"] = self.seen;

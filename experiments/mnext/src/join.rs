@@ -1,9 +1,11 @@
 //! Workers that are processes of their own: how they are started, and how what every worker made becomes one video.
 use crate::page::st;
 use crate::report::note;
+use crate::stop::{self, command};
 use crate::workers::{remove, straight};
 use serde_json::{Value, json};
-use std::process::{Child, Command, Stdio};
+use std::io::Read;
+use std::process::{Child, Stdio};
 
 /// A range of frames and the file its video is in.
 pub(crate) type Part = (u32, u32, String);
@@ -15,25 +17,46 @@ pub(crate) fn worker((lo, hi): (u32, u32), out: &str, table: Option<String>) -> 
     let mut own = vec![];
     let mut i = 1;
     while i < args.len() { if matches!(args[i].as_str(), "--workers" | "--max-workers" | "--out") { i += 2; } else { own.push(args[i].clone()); i += 1; } }
-    Command::new(std::env::current_exe().unwrap()).args(own).args(["--range", &format!("{lo}:{hi}"), "--out", out]).envs(table.map(|t| ("MNEXT_PIECES", t))).stdout(Stdio::piped()).spawn().unwrap()
+    command(std::env::current_exe().unwrap()).args(own).args(["--range", &format!("{lo}:{hi}"), "--out", out]).envs(table.map(|t| ("MNEXT_PIECES", t))).stdout(Stdio::piped()).spawn().unwrap()
 }
 
-/// The reports of workers that have ended, and how many of them failed.
-pub(crate) fn reports(workers: Vec<Child>) -> (Vec<Value>, u32) {
-    let (mut all, mut failed) = (vec![], 0);
-    for c in workers {
-        let o = c.wait_with_output().unwrap();
-        if !o.status.success() { failed += 1; }
-        all.extend(serde_json::from_slice(&o.stdout).ok());
+/// The reports of workers when all have ended, and whether one failed: then the others are stopped, since there is no
+/// video without its frames.
+pub(crate) fn reports(mut workers: Vec<Child>) -> (Vec<Value>, u32) {
+    let (tell, ended) = std::sync::mpsc::channel();
+    for (k, c) in workers.iter_mut().enumerate() {
+        let (mut out, tell) = (c.stdout.take().unwrap(), tell.clone());
+        // what a worker prints ends with it
+        std::thread::spawn(move || { let mut said = vec![]; let _ = out.read_to_end(&mut said); let _ = tell.send((k, said)); });
     }
-    (all, failed)
+    let (mut all, mut failed) = (vec![None; workers.len()], 0);
+    for _ in 0..workers.len() {
+        let (k, said) = ended.recv().unwrap();
+        if !workers[k].wait().unwrap().success() && failed == 0 { failed = 1; for c in &mut workers { let _ = c.kill(); } }
+        all[k] = serde_json::from_slice(&said).ok();
+    }
+    (all.into_iter().flatten().collect(), failed)
+}
+
+/// Ends a render of which a worker's frames are missing. What is left of it ends with this process.
+pub(crate) fn not_rendered(mut stats: Value) -> ! {
+    eprintln!("mnext: not rendered: a worker stopped before its frames were done, or the parts could not be joined.");
+    stats["rendered"] = json!(false);
+    println!("{stats}");
+    stop::leave();
+    std::process::exit(4)
 }
 
 /// Pieces that do not fit together: all of the video once more, every worker going through all the frames before its own.
-pub(crate) fn start_over(parts: &[Part]) -> ! {
+pub(crate) fn start_over(parts: &[Part], out: &str) -> ! {
     for p in parts { remove(&p.2); }
     eprintln!("mnext: a frame of this page depends on the ones before it: rendering again without jumps");
-    let again = Command::new(std::env::current_exe().unwrap()).args(std::env::args().skip(1)).env("MNEXT_STRAIGHT", "1").status().unwrap();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(i) = args.iter().position(|a| a == "--out") { args[i + 1] = out.into(); }
+    let again = command(std::env::current_exe().unwrap()).args(args).env("MNEXT_STRAIGHT", "1").status().unwrap();
+    st().media.videos.values_mut().for_each(|v| v.close());
+    if again.success() { if let Err(e) = stop::publish() { stop::no_output(&e); } }
+    stop::end();
     std::process::exit(again.code().unwrap_or(4));
 }
 
@@ -43,7 +66,8 @@ pub(crate) fn join(out: &str, frames: u32, parts: &[Part], reports: &[Value], fa
     // a piece whose frames are all a transition's has no file
     let edges = std::env::var("MNEXT_EDGES").ok().and_then(|e| { let mut p = e.splitn(3, ':'); Some((p.next()?.parse::<u32>().ok()?, p.next()?.parse::<u32>().ok()?)) }).unwrap_or((0, frames));
     std::fs::write(&list, parts.iter().filter(|p| p.0.max(edges.0) < p.1.min(edges.1)).map(|p| format!("file '{}'\n", std::path::Path::new(&p.2).file_name().unwrap().to_string_lossy())).collect::<String>()).unwrap();
-    let ok = Command::new(std::env::var("FFMPEG").unwrap_or("ffmpeg".into())).args(["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", &list, "-c", "copy", out]).status().unwrap().success();
+    // (with a worker's frames missing there is nothing to join)
+    let ok = failed == 0 && command(std::env::var("FFMPEG").unwrap_or("ffmpeg".into())).args(["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", &list, "-c", "copy", out]).status().unwrap().success();
     for p in parts { remove(&p.2); }
     remove(&list);
     let sum = |key: &str| reports.iter().map(|p| p[key].as_f64().unwrap_or(0.0)).sum::<f64>();

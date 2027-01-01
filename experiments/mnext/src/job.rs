@@ -2,7 +2,7 @@
 //! FFmpeg), and Windows has no process groups to stop together: who stops mnext stops one of them, and the others
 //! would draw on to the end. So each mnext is in a job of its own, and what it starts is in it too. Only this process
 //! holds the job, and Windows ends whatever is left in one when nothing holds it any more, however this process ended.
-//! (On Unix all of them are in the process group mnext was started in, which Ctrl-C and Mosio stop as a whole.)
+//! (Unix: `src/stop.rs`.)
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_BREAKAWAY_OK, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
     JobObjectExtendedLimitInformation, SetInformationJobObject,

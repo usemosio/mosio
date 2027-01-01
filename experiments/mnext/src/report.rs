@@ -11,6 +11,7 @@ pub(crate) fn refuse(what: &[String], out: Option<&str>) -> ! {
     for w in what { eprintln!("  - {w}"); }
     eprintln!("Render it with Chromium, or pass --allow <start of a line above>[,...] (or --allow all) to render it anyway.");
     if let Some(o) = out { let _ = std::fs::remove_file(o); }
+    crate::stop::leave();
     println!("{}", json!({ "rendered": false, "unsupported": what }));
     std::process::exit(3)
 }

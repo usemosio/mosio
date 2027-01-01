@@ -29,6 +29,7 @@ mod report;
 mod scripts;
 mod sound;
 mod still;
+mod stop;
 mod workers;
 mod yuv;
 use auto::{Auto, Kind};
@@ -45,7 +46,7 @@ use scripts::{MOD_FILES, names, on_reject, run, run_module, scripts};
 use serde_json::json;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Instant;
 use workers::{HISTORY, Pieces, TIMED, Table, note_history, note_timed, remove, set_pieces, straight};
@@ -73,6 +74,8 @@ fn main() {
         // a panic has been printed by its thread; the exit code is the one it gives on the other systems
         std::process::exit(if run.join().is_ok() { 0 } else { 101 });
     }
+    #[cfg(all(unix, not(target_os = "linux")))]
+    stop::follow_parent();
     let args: Vec<String> = std::env::args().collect();
     // --gl-adapter (src/gl/adapter.rs), but not one of the command after --fallback
     let own = args.split(|a| a == "--fallback").next().unwrap();
@@ -95,6 +98,11 @@ fn main() {
     let size = opt("--size").unwrap_or("1280x720".into());
     let (w, h) = size.split_once('x').map(|(a, b)| (a.parse::<u32>().unwrap(), b.parse::<u32>().unwrap())).unwrap();
     let flag = |k: &str| args.iter().any(|a| a == k);
+    // where the video is made; a scene of `mnext project` makes it where that says (src/stop.rs)
+    let out = match opt("--out") {
+        Some(o) if stop::first() && opt("--range").is_none() && !flag("--check") => Some(stop::begin(&o).unwrap_or_else(|e| stop::no_output(&e)).1),
+        o => o,
+    };
     // --draft: draw at half size and scale up, with a quicker encode. --scale S: the size to draw at alone.
     let draft = flag("--draft");
     let scale: f64 = opt("--scale").map(|v| v.parse().unwrap()).unwrap_or(if draft { 0.5 } else { 1.0 });
@@ -202,14 +210,13 @@ fn main() {
     if let Some(js) = opt("--eval") { println!("{}", run(scope, &js, "eval")); st().inspect(); eprintln!("{:?}", st().blocking()); return; }
 
     let enc_args = (opt("--preset").unwrap_or(if draft { "veryfast" } else { "faster" }.into()), opt("--crf").unwrap_or(if draft { "23" } else { "18" }.into()));
-    let out = opt("--out");
     // --encoder x264 (default) | nvenc | auto: the card's H.264 encoder where FFmpeg has it and it starts. It takes
     // about a second to start and was no quicker than x264 at 720p, so nothing turns it on by itself.
     // Asked once; the workers are told through the environment.
     if std::env::var("MNEXT_ENC").is_err() {
         let ffmpeg = std::env::var("FFMPEG").unwrap_or("ffmpeg".into());
         let want = opt("--encoder").unwrap_or("x264".into());
-        let works = || Command::new(&ffmpeg).args(["-v", "error", "-f", "lavfi", "-i", "color=black:s=256x256:r=30", "-frames:v", "2", "-c:v", "h264_nvenc", "-f", "null", "-"]).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+        let works = || stop::command(&ffmpeg).args(["-v", "error", "-f", "lavfi", "-i", "color=black:s=256x256:r=30", "-frames:v", "2", "-c:v", "h264_nvenc", "-f", "null", "-"]).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
         let enc = match want.as_str() { "x264" => "x264", "nvenc" => "nvenc", "auto" => if (cfg!(windows) || std::path::Path::new("/dev/nvidiactl").exists()) && works() { "nvenc" } else { "x264" }, e => panic!("--encoder {e}: x264, nvenc or auto") };
         unsafe { std::env::set_var("MNEXT_ENC", enc) };
     }
@@ -312,6 +319,8 @@ fn main() {
         let shared = (!fork && pieces).then(|| Table::create(frames, table.as_ref()).unwrap_or_else(|e| panic!("{table}: {e}")));
         #[cfg(unix)]
         let all = fork.then(|| set_pieces(Some(Pieces::forked(frames))).unwrap());
+        #[cfg(target_os = "linux")]
+        let this = std::process::id();
         for k in 0..workers {
             let (lo, hi) = (frames * k / workers, frames * (k + 1) / workers);
             if !fork {
@@ -322,6 +331,8 @@ fn main() {
             let pid = unsafe { libc::fork() };
             #[cfg(unix)]
             if pid == 0 {
+                #[cfg(target_os = "linux")]
+                if !stop::tie(this, libc::SIGKILL) { unsafe { libc::_exit(1) } }
                 let mut own = Some((k, lo, hi));
                 let mut next = || (if pieces { all.as_ref().unwrap().take(len, frames) } else { own.take() }).map(|(i, lo, hi)| (lo, hi, Some(seg(i))));
                 let mut r = frames_range(scope, &mut next, &mut |_| None, w, h, fps, &enc_args);
@@ -335,10 +346,17 @@ fn main() {
         #[cfg_attr(windows, allow(unused_mut))]
         let (mut reports, mut failed) = join::reports(children);
         #[cfg(unix)]
-        for (k, pid) in (0..workers).zip(pids) {
+        while !pids.is_empty() {
             let mut st = 0;
-            unsafe { libc::waitpid(pid, &mut st, 0) };
-            if st != 0 { failed += 1; }
+            let pid = unsafe { libc::waitpid(-1, &mut st, 0) };
+            if pid < 0 { if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted { continue } else { break } }
+            let Some(i) = pids.iter().position(|p| *p == pid) else { continue };
+            pids.remove(i);
+            // without its frames there is no video: the others need not go on
+            if st != 0 && failed == 0 { failed = 1; for p in &pids { unsafe { libc::kill(*p, libc::SIGKILL) }; } }
+        }
+        #[cfg(unix)]
+        for k in if fork { 0..workers } else { 0..0 } {
             let file = format!("{}.json", seg(k));
             reports.extend(std::fs::read(&file).ok().and_then(|r| serde_json::from_slice(&r).ok()));
             remove(&file);
@@ -348,7 +366,7 @@ fn main() {
         drop(shared);
         if !fork && pieces { remove(&table); }
         let parts: Vec<join::Part> = ranges.iter().zip(0..).map(|(r, k)| (r.0, r.1, seg(k))).collect();
-        if bad { join::start_over(&parts); }
+        if bad { join::start_over(&parts, &out); }
         stats = join::join(&out, frames, &parts, &reports, failed);
         stats["workers"] = json!(workers); stats["own_page_per_worker"] = json!(!fork); stats["pieces"] = json!(if pieces { parts.len() } else { 0 });
     }
@@ -360,11 +378,8 @@ fn main() {
     // a worker of another mnext reports; the one the user started decides
     if !blocking.is_empty() && opt("--range").is_none() { refuse(&blocking, out.as_deref()); }
     if stats["failed_workers"].as_u64().unwrap_or(0) > 0 || stats["joined"].as_bool() == Some(false) {
-        eprintln!("mnext: not rendered: a worker stopped before its frames were done, or the parts could not be joined.");
         if let Some(o) = out.as_deref() { let _ = std::fs::remove_file(o); }
-        stats["rendered"] = json!(false);
-        println!("{stats}");
-        std::process::exit(4);
+        join::not_rendered(stats);
     }
     // the project's sound under the pictures (src/sound.rs)
     let clips = all("--audio");
@@ -374,6 +389,8 @@ fn main() {
             Err(why) => refuse(&[format!("sound: {why}")], Some(o)),
         }
     }
+    st.media.videos.values_mut().for_each(|v| v.close());
+    if let Err(e) = stop::publish() { stop::no_output(&e); }
     stats["notes"] = json!(*NOTES.lock().unwrap());
     stats["rendered"] = json!(out.is_some());
     println!("{stats}");

@@ -1,8 +1,9 @@
-# Builds the mnext experiment (experiments/mnext) on macOS (Apple silicon) and Windows (x64) and renders five small
+# Builds the mnext experiment (experiments/mnext) on macOS (Apple silicon), Windows and Linux (x64) and renders five small
 # pages of its test suite there: three with no WebGL and no font of their own, and two that draw with WebGL. The videos
 # and one frame of each are kept as an artifact to look at. Checked by itself: the number of frames, and for the WebGL
 # pages that the picture is not blank and moves; how close they come to Chromium's is only printed. Then
-# tests/workers.sh: pages rendered with several workers have to have the frames they have with one.
+# tests/workers.sh: pages rendered with several workers have to have the frames they have with one. And a render that is
+# stopped has to leave nothing behind (tests/stopped.sh).
 # WebGL is drawn with the newest ANGLE that the workflow mnext-angle built for the system (kept for 30 days: when there
 # is none any more, run that workflow first).
 # GitHub's own runners, and never for a pull request.
@@ -76,6 +77,7 @@ jobs:
         include:
           - { name: macos-arm64, runner: macos-latest, host: aarch64-apple-darwin }
           - { name: windows-x64, runner: windows-latest, host: x86_64-pc-windows-msvc }
+          - { name: linux-x64, runner: ubuntu-latest, host: x86_64-unknown-linux-gnu }
     defaults:
       run:
         shell: bash
@@ -118,6 +120,10 @@ jobs:
           bash experiments/mnext/scripts/vendor.sh > vendor.log 2>&1 || { tail -80 vendor.log; exit 1; }
           tail -1 vendor.log
 
+      - name: Libraries for the build
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg libfontconfig1-dev libfreetype6-dev > /dev/null
+
       - name: Build
         run: |
           cargo build --release --locked > build.log 2>&1 || { tail -80 build.log; exit 1; }
@@ -125,6 +131,7 @@ jobs:
           ls -l target/release/mnext*
 
       - name: FFmpeg
+        if: runner.os != 'Linux'
         run: |
           if [ "$RUNNER_OS" = macOS ]; then
             brew install --quiet ffmpeg > ffmpeg.log 2>&1 || { tail -80 ffmpeg.log; exit 1; }
@@ -193,7 +200,12 @@ jobs:
         if: steps.angle.outputs.run != ''
         run: |
           cd ports/angle
-          { sha256sum -c SHA256SUMS 2>/dev/null || shasum -a 256 -c SHA256SUMS; }
+          if [ "$RUNNER_OS" = Linux ]; then
+            # (that artifact has no list of its own: the files are those the package carries)
+            sha256sum -c "$GITHUB_WORKSPACE/packaging/mnext-gl.sha256"
+          else
+            { sha256sum -c SHA256SUMS 2>/dev/null || shasum -a 256 -c SHA256SUMS; }
+          fi
           cat REVISIONS
           rm -rf ../../target/release/gl
           cp -R gl ../../target/release/gl
@@ -233,12 +245,14 @@ jobs:
           }
           for page in $WEBGL_PAGES; do
             render "${page##*/}" "${page##*/}"
-            [ "$RUNNER_OS" = macOS ] || MNEXT_GL_DEVICE=cpu render "${page##*/}" "${page##*/}-warp"
+            [ "$RUNNER_OS" != Windows ] || MNEXT_GL_DEVICE=cpu render "${page##*/}" "${page##*/}-warp"
           done
           [ -z "$failed" ]
 
       # tests/workers.sh: identical frames with 1, 3, 4 and an automatic number of workers, and what each page takes
+      # (not on Linux, where `auto` always starts all of them: it is slower than one worker on the shortest pages)
       - name: The same frames with several workers
+        if: runner.os != 'Linux'
         run: |
           pages=
           for page in $WEBGL_PAGES; do pages="$pages ports/webgl/${page##*/}"; done
@@ -249,8 +263,14 @@ jobs:
       - name: What draws the WebGL is named, and a card can be asked for
         run: WORK=ports/gl tests/gl.sh ports/webgl/lib
 
-      # Only the mnext that was started is stopped, as Mosio does on a cancel: the ones it started and their FFmpeg have
-      # to go with it. The page of moving cards, made four times as long, keeps four workers busy for over a minute.
+      # tests/stopped.sh: Ctrl-C, signals and kill -9 to the render, to a scene and to a worker
+      - name: Nothing outlives a render that is stopped
+        if: runner.os != 'Windows'
+        run: WORK=ports tests/stopped.sh ports/webgl/lib
+
+      # Its processes on Windows. Only the mnext that was started is stopped, as Mosio does on a cancel: the ones it started
+      # and their FFmpeg have to go with it. The page of moving cards, made four times as long, keeps four workers busy for
+      # over a minute.
       - name: No worker outlives a render that is stopped
         if: runner.os == 'Windows'
         shell: pwsh
@@ -281,7 +301,8 @@ jobs:
           $left = Running
           "3 s later: $($left.Count) of them left"
           $left | Format-Table Id, Name
-          Remove-Item ports/out/stopped* -ErrorAction Ignore
+          # (its folder of parts stays on Windows: src/stop.rs)
+          Remove-Item ports/out/stopped* -Recurse -Force -ErrorAction Ignore
           if ($left.Count) { throw 'processes outlived the render' }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

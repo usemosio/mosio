@@ -5,7 +5,7 @@
 //! `len` (frames it sounds for), `fadein` and `fadeout` (frames), `curve=power` (equal power; linear otherwise).
 
 use serde_json::{Value, json};
-use std::process::Command;
+use crate::stop::command;
 
 struct Track { file: String, start: u64, gain: f64, src_in: f64, rate: f64, len: Option<u64>, fade_in: u64, fade_out: u64, power: bool }
 
@@ -51,7 +51,7 @@ fn mix(o: &str, tracks: &[Track], frames: u64, fps: u32, measure_only: bool, (wa
     let t0 = std::time::Instant::now();
     let mut report = vec![];
     let ffmpeg = std::env::var("FFMPEG").unwrap_or("ffmpeg".into());
-    let mut cmd = Command::new(&ffmpeg);
+    let mut cmd = command(&ffmpeg);
     cmd.args(["-v", "error", "-nostdin", "-y"]);
     let mut fc = String::new();
     let samples = |frames: u64| frames * 48000 / fps as u64;
@@ -70,7 +70,7 @@ fn mix(o: &str, tracks: &[Track], frames: u64, fps: u32, measure_only: bool, (wa
             (None, false) => None,
             (None, true) => {
                 let probe = std::env::var("FFPROBE").unwrap_or("ffprobe".into());
-                let out = Command::new(&probe).args(["-v", "error", "-select_streams", "a:0", "-show_entries", "format=duration", "-of", "csv=p=0", &t.file]).output().ok();
+                let out = command(&probe).args(["-v", "error", "-select_streams", "a:0", "-show_entries", "format=duration", "-of", "csv=p=0", &t.file]).output().ok();
                 let secs = out.and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<f64>().ok())
                     .ok_or_else(|| format!("the length of {} could not be read for its fade out; give the clip a len", t.file))?;
                 Some((((secs - t.src_in).max(0.0) / t.rate) * 48000.0) as u64)
@@ -92,7 +92,7 @@ fn mix(o: &str, tracks: &[Track], frames: u64, fps: u32, measure_only: bool, (wa
     let mut mixed = wav;
     if !measure_only {
         let target = "I=-14:TP=-1.5:LRA=11";
-        let p1 = Command::new(&ffmpeg).args(["-hide_banner", "-nostats", "-nostdin", "-i", wav, "-af", &format!("loudnorm={target}:print_format=json"), "-f", "null", "-"]).output().map_err(|e| e.to_string())?;
+        let p1 = command(&ffmpeg).args(["-hide_banner", "-nostats", "-nostdin", "-i", wav, "-af", &format!("loudnorm={target}:print_format=json"), "-f", "null", "-"]).output().map_err(|e| e.to_string())?;
         let err = String::from_utf8_lossy(&p1.stderr).to_string();
         let m: Value = err.rfind('{').and_then(|a| err[a..].find('}').map(|b| &err[a..=a + b])).and_then(|t| serde_json::from_str(t).ok())
             .ok_or("the loudness of the mix could not be measured")?;
@@ -101,12 +101,12 @@ fn mix(o: &str, tracks: &[Track], frames: u64, fps: u32, measure_only: bool, (wa
         report.push(("audio_lufs", json!(i_in)));
         if i_in > -70.0 {
             let f = format!("loudnorm={target}:measured_I={}:measured_TP={}:measured_LRA={}:measured_thresh={}:offset={}:linear=true:print_format=json,aresample=48000", i_in.clamp(-99.0, 0.0), g("input_tp"), g("input_lra"), g("input_thresh"), g("target_offset"));
-            let p2 = Command::new(&ffmpeg).args(["-v", "error", "-nostdin", "-y", "-i", wav, "-af", &f, "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", norm]).output().map_err(|e| e.to_string())?;
+            let p2 = command(&ffmpeg).args(["-v", "error", "-nostdin", "-y", "-i", wav, "-af", &f, "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", norm]).output().map_err(|e| e.to_string())?;
             if !p2.status.success() { return Err(format!("loudness: {}", String::from_utf8_lossy(&p2.stderr).trim())); }
             mixed = norm;
         }
     }
-    let r = Command::new(&ffmpeg).args(["-v", "error", "-nostdin", "-y", "-i", o, "-i", mixed, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", tmp]).output().map_err(|e| e.to_string())?;
+    let r = command(&ffmpeg).args(["-v", "error", "-nostdin", "-y", "-i", o, "-i", mixed, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", tmp]).output().map_err(|e| e.to_string())?;
     if !r.status.success() || std::fs::rename(tmp, o).is_err() { return Err(format!("the sound could not be put under the pictures: {}", String::from_utf8_lossy(&r.stderr).trim())); }
     report.push(("audio_tracks", json!(tracks.len())));
     report.push(("audio_ms", json!(t0.elapsed().as_secs_f64() * 1e3)));
