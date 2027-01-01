@@ -77,17 +77,21 @@ if [ -z "$REF" ] && [ -n "$MOSIO" ]; then
   [ -f $REF ] || "$MOSIO" render "$WORK/film" --preset ref --capture png --no-cache --workers 1 -o $REF > "$WORK/ref.txt" 2>&1 || { fail "Chromium did not render the film"; tail -5 "$WORK/ref.txt"; }
 fi
 if [ -z "$REF" ]; then say "- film: not compared with Chromium (REF or MOSIO)"
-elif [ -n "$first" ] && [ -f "$REF" ]; then
+elif [ ! -f "$REF" ]; then fail "film: no Chromium render at $REF"
+elif [ -n "$first" ]; then
   ffmpeg -v error -nostdin -i "$WORK/out/$first/o.mp4" -i "$REF" -lavfi "ssim=stats_file=-" -f null - | tr -d '\r' > "$WORK/ssim.txt"
   [ "$(wc -l < "$WORK/ssim.txt")" -eq "$want" ] || fail "film: $(wc -l < "$WORK/ssim.txt") frames compared with Chromium's, not $want"
+  last=
   while read -r line; do
+    last=$line
     say "- film against Chromium, $line"
     case $line in *below*) [ "$SSIM" = print ] || fail "film: $line" ;; esac
   done < <(awk '
     FNR == NR { at[NR] = $1; id[NR] = $2; n = NR; next }
     { split($5, a, ":"); while (s + 1 < n && FNR - 1 >= at[s + 1]) { s++; low[s] = 2 }
       sum[s] += a[2]; c[s]++; if (a[2] < low[s]) { low[s] = a[2]; where[s] = FNR - 1 } total += a[2]; all++ }
-    END { worst = 1; for (s = 1; s < n; s++) { printf "%s: mean %.4f, worst frame %.4f (%d)%s\n", id[s], sum[s] / c[s], low[s], where[s], low[s] < .99 ? ", below 0.99" : ""; if (low[s] < worst) worst = low[s] }
+    END { worst = 1; for (s = 1; s < n; s++) { printf "%s: mean %.4f, worst frame %.4f (%d)%s\n", id[s], sum[s] / c[s], low[s], where[s], (low[s] < .99 ? ", below 0.99" : ""); if (low[s] < worst) worst = low[s] }
       printf "whole: mean %.4f, worst frame %.4f\n", total / all, worst }' <(echo "$scenes") "$WORK/ssim.txt")
+  [[ $last == whole:* ]] || fail "film: not compared with Chromium's"
 fi
 exit $failed
