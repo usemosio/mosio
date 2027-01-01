@@ -107,8 +107,9 @@ Their copyright holders and texts are in `engine-data/hyb/LICENSE.txt`, copied i
 ### ANGLE and SwiftShader
 
 On Linux `bin/gl` holds ANGLE (BSD-3-Clause, the ANGLE project authors), SwiftShader (Apache-2.0, the SwiftShader authors)
-and the Khronos Vulkan-Loader (Apache-2.0). `bin/gl/LICENSE.angle` and `bin/gl/LICENSE.swiftshader` carry the first two
-licences.
+with LLVM inside it (Apache-2.0 with LLVM exceptions) and the Khronos Vulkan-Loader (Apache-2.0).
+`bin/gl/LICENSE.angle`, `bin/gl/LICENSE.swiftshader` and `bin/gl/LICENSE.llvm` carry the first three licences. ANGLE and
+SwiftShader are modified: the changes are the patches in `experiments/mnext/gl-driver/` of https://github.com/usemosio/mosio.
 
 On macOS and Windows it holds ANGLE alone, which draws through the system's Metal and Direct3D 11. Compiled into those
 libraries: zlib (zlib licence), Abseil (Apache-2.0), libc++ and libc++abi (Apache-2.0 with LLVM exceptions). The licences

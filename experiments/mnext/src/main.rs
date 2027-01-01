@@ -145,6 +145,15 @@ fn main() {
     { let mut styles = String::new(); let mut rest = html.as_str(); while let Some(i) = rest.find("<style") { let j = rest[i..].find("</style>").map(|j| i + j).unwrap_or(rest.len()); styles.push_str(&rest[i..j]); rest = &rest[j..]; }
       if html.contains("style=") { styles.push_str(&html); } note_timed(styles.as_bytes()); note_history(&html); }
 
+    // The Linux driver of WebGL starts no threads (gl-driver/README.md). That is right where several workers share the
+    // cores; a video that one process draws, or begins with (auto), gets as many as there are. The workers are told
+    // through the environment.
+    let several = opt("--workers").and_then(|v| v.parse().ok()).is_some_and(|n: u32| n > 1);
+    if cfg!(target_os = "linux") && !several && opt("--range").is_none() && std::env::var_os("MNEXT_GL_THREADS").is_none() {
+        // SAFETY: no other thread exists yet
+        unsafe { std::env::set_var("MNEXT_GL_THREADS", std::thread::available_parallelism().map_or(1, |n| n.get()).to_string()) };
+    }
+
     let t_open = Instant::now();
     let mut font_ctx = FontContext::new();
     let font_files: Vec<Vec<u8>> = all("--font").iter().map(|f| std::fs::read(f).unwrap()).collect();
@@ -264,10 +273,12 @@ fn main() {
     // --max-workers N of them; where it opens the page itself, up to that many, when they are found to be worth it
     // (src/auto.rs); and one where the graphics card draws WebGL, since every process would open a device of its own
     // (more with MNEXT_GL_CARD_WORKERS=1, see src/gl.rs).
-    // ANGLE has threads of its own, which a copy of the process would not have: with WebGL every worker opens the page
-    // itself. macOS: its frameworks do not work in a copy of a process (CoreText's list of fonts crashes there), and
+    // A copy of a process has only the thread that made it, and whatever the others held stays held: a process that is
+    // not alone in itself is not copied, and every worker opens the page itself. So does a worker of a page with WebGL.
+    // macOS: its frameworks do not work in a copy of a process (CoreText's list of fonts crashes there), and
     // Windows has no fork, so every worker opens the page itself there too.
-    let fork = st().driver.is_none() && st().gpu.is_none() && !cfg!(any(target_os = "macos", windows));
+    let threads = machine::threads();
+    let fork = st().driver.is_none() && st().gpu.is_none() && threads == 1 && !cfg!(any(target_os = "macos", windows));
     let (workers, max): (u32, u32) = match opt("--workers").as_deref() {
         Some("auto") if opt("--range").is_none() => {
             let most = opt("--max-workers").map(|v| v.parse().unwrap()).unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get() as u32).min(frames / 15));
@@ -384,7 +395,7 @@ fn main() {
     let blocking = st.blocking();
     // (the workers that opened the page themselves have said how long that took)
     stats["open_ms"] = json!(open_ms + stats["open_ms"].as_f64().unwrap_or(0.0)); stats["time"] = join::split(&stats);
-    stats["frames"] = json!(frames); stats["cores"] = json!(machine::cores()); stats["open_doc_ms"] = json!(doc_ms); stats["open_script_ms"] = json!(script_ms);
+    stats["frames"] = json!(frames); stats["cores"] = json!(machine::cores()); stats["threads"] = json!(threads); stats["open_doc_ms"] = json!(doc_ms); stats["open_script_ms"] = json!(script_ms);
     stats["frames_wall_ms"] = json!(t_all.elapsed().as_secs_f64() * 1e3); stats["total_ms"] = json!(t_open.elapsed().as_secs_f64() * 1e3);
     stats["encoder"] = json!(std::env::var("MNEXT_ENC").unwrap_or_default()); gl::report(&mut stats, st.driver.as_ref().map(gl::Driver::drew)); stats["webgl_probe"] = webgl_probe(false); stats["skia"] = json!(if st.gr.is_some() { "gl" } else { "cpu" }); stats["host_calls"] = json!(st.calls); stats["unsupported"] = json!(st.unsup); stats["check_ms"] = json!(st.check.ms);
     // a worker of another mnext reports; the one the user started decides

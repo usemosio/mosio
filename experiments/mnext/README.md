@@ -12,7 +12,8 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
 - **Canvas 2D** is the same Skia: the page's context (`src/canvas2d.js`) writes its calls into a buffer that
   `src/canvas2d.rs` plays when the frame ends.
 - **WebGL 1 and 2** go to ANGLE on SwiftShader, the software driver Chromium itself draws WebGL with
-  (`src/webgl.js`, `src/gl.rs`), in ANGLE's WebGL mode, so shaders are checked as a browser checks them.
+  (`src/webgl.js`, `src/gl.rs`), in ANGLE's WebGL mode, so shaders are checked as a browser checks them. The Linux
+  build is mnext's own (`gl-driver/`): it starts no threads, and LLVM compiles its shaders.
 - **On Linux WebGL goes to the graphics card** where there is one that works (`--gl-device auto`, the default;
   `src/gl/card.rs`), see "With a graphics card" below.
 - **WebGPU** goes to wgpu (`src/webgpu.js`, `src/gpu.rs`): `navigator.gpu` keeps the page's objects and sends each
@@ -66,8 +67,9 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
 - **ES modules** (`<script type=module>`, relative imports, import maps) are loaded by V8.
 - **ICU's data** is in the binary (10 MB), so `Intl` formats and segments text as Chromium does.
 - **One opened page, one copy of the process per core** (`--workers N`): the page is opened and its scripts run once,
-  then the process forks and each copy seeks to its own range of frames. A page with WebGL or WebGPU cannot be forked
-  (the driver has threads of its own): there every worker opens the page itself. On macOS and Windows every worker does,
+  then the process forks and each copy seeks to its own range of frames. A page with WebGL or WebGPU is not
+  forked: there every worker opens the page itself. (The Linux driver leaves the process with one thread, which is what
+  a fork of such a page needs; it is not done yet. A process with more than one thread is never forked.) On macOS and Windows every worker does,
   for any page: it is a process of its own, and the table of which piece of the video is next is in a file they all map.
   On Windows they are in a job (`src/job.rs`) and end when the mnext that started them does.
 - **`--workers auto`** (with `--max-workers N`, no more than N): where the process forks, one worker per core. Where a
@@ -119,7 +121,7 @@ target/release/mnext scenes/moderncss.html \
 WebGL needs ANGLE's libraries in one directory, named with `--gl <dir>` or `MNEXT_GL` (default: `gl/` beside the
 program): `libEGL.so`, `libGLESv2.so`, `libvk_swiftshader.so`, `vk_swiftshader_icd.json`. They must come from an ANGLE
 build: the files of those names in a Chrome or chrome-headless-shell download are stubs, because Chrome links ANGLE
-into its own binary. The workflow `.github/workflows/mnext-angle.yml` builds them (13 MB, about five minutes on a
+into its own binary. The workflow `.github/workflows/mnext-angle.yml` builds them (29 MB on Linux, about five minutes on a
 32-core runner) at the ANGLE revision of the Chromium Mosio pins and keeps them as the artifact
 `mnext-angle-linux-x64`; the WebGL results below are the same with that build. Without them a page that asks for WebGL gets `null` and the reason is in `unsupported`.
 
@@ -138,12 +140,19 @@ name to stderr as well. `tests/gl.sh <lib>` checks this.
 `mnext gl-info [--gl <dir>] [--gl-device auto|cpu|gpu] [--gl-adapter <text>]` says the same without a page: one line of JSON on stdout, exit code 0.
 
 ```json
-{"adapters":[],"renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","webgl":"swiftshader"}
+{"adapters":[],"renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","threads":1,"webgl":"swiftshader"}
 ```
 
 `adapters` are the graphics cards Windows lists, each with its `name`, whether it is `software` (Windows' own
 rasterizer) and whether it is the one that draws (`chosen`); on Linux and macOS the list is empty. Where WebGL cannot
-be drawn the line is `{"error":"...","webgl":"none"}`. On Linux `probe` says what was found out about the graphics card.
+be drawn the line is `{"error":"...","webgl":"none"}`. On Linux `probe` says what was found out about the graphics card, and `threads` is the number of threads the process has
+with WebGL started.
+
+The Linux libraries are built with the patches in `gl-driver/`, whose README says what they change. Without more the driver
+draws on the thread that asks. Where one process draws the video or begins it (`--workers 1` and `auto`), mnext sets
+`MNEXT_GL_THREADS` to the number of hardware threads, and SwiftShader draws with as many; with `--workers 2` and more each
+worker has one. A value already in the environment is kept. The frames are the same. `threads` in the report of a render is the number
+the process had before its workers started. `tests/driver.py <gl dir>` checks the libraries alone.
 
 **Which graphics card, on Windows.** ANGLE draws on the first card Windows lists; on a laptop with two that is often the
 one in the processor. `--gl-adapter <text>`, or `MNEXT_GL_ADAPTER`, chooses another by a part of its name, in any case of
@@ -332,7 +341,7 @@ Measured on a 4-core machine without a GPU, 1280x720, against a lossless Chromiu
 
 The three.js and PixiJS scenes are not in `scenes/` (they need the libraries). In the PixiJS scene the remaining
 difference is the text: Chromium drew it before the page's font had loaded and used a fallback, mnext has the font from
-the start. WebGL scenes gain little from more processes: SwiftShader already uses every core, and every worker opens
+the start. WebGL scenes gain little from more processes: one process already draws on every core, and every worker opens
 the page again.
 
 Images and video, same machine (worst-frame SSIM against a Chromium render made by one browser; wall time with

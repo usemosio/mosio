@@ -23,7 +23,15 @@ fn opened(dir: &Path) -> Value {
         Gl::new(&mut d, 1, 2, 16, 16, true, true, false, false, true).or_else(|_| Gl::new(&mut d, 1, 1, 16, 16, true, true, false, false, true))?;
         Ok(d)
     });
-    match made { Ok(d) => { let (what, name) = d.drew(); said(what, name, &adapter::list(), d.card.as_ref()) } Err(e) => failed(&e) }
+    match made {
+        Ok(d) => {
+            let (what, name) = d.drew();
+            let mut v = said(what, name, &adapter::list(), d.card.as_ref());
+            if cfg!(target_os = "linux") { v["threads"] = crate::machine::threads().into(); }
+            v
+        }
+        Err(e) => failed(&e),
+    }
 }
 fn said(what: &str, renderer: &str, all: &[adapter::Adapter], asked: Option<&adapter::Adapter>) -> Value {
     // (of two cards of one kind, ANGLE's name does not tell which)

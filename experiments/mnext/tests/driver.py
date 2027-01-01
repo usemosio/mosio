@@ -9,7 +9,7 @@ MNEXT_GL_THREADS=<n> in the environment gives the driver its threads back: then 
 import ctypes, hashlib, os, sys
 from ctypes import byref, c_char_p, c_int, c_uint, c_void_p
 
-PICTURES = "none yet"
+PICTURES = "8c4203b5591b631363435385ad43c8a984906431e7e3b538623007662cfda71b"
 W, H = 320, 200
 
 lib = os.path.abspath(sys.argv[1])

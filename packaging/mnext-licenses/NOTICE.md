@@ -9,7 +9,7 @@ These files travel with the `mnext` program in the Linux x64, macOS and Windows 
 | `NATIVE.txt` | V8, Skia and the libraries inside them, ICU, and the glibc-derived code (LGPL) |
 | `STANDARD-LICENSES.txt` | the Apache License 2.0 and the Mozilla Public License 2.0 |
 | `HYPHENATION.txt` | the hyphenation dictionaries compiled into `mnext` |
-| `../gl/LICENSE.*` | the libraries in `bin/gl`: ANGLE and SwiftShader on Linux; ANGLE, and the zlib, Abseil, libc++ and libc++abi inside it, on macOS and Windows |
+| `../gl/LICENSE.*` | the libraries in `bin/gl`: ANGLE and SwiftShader, and the LLVM inside it, on Linux; ANGLE, and the zlib, Abseil, libc++ and libc++abi inside it, on macOS and Windows |
 
 The sections for `mnext` in `THIRD_PARTY_NOTICES.md`, at the root of this package, say how each component is used.
 

@@ -190,6 +190,9 @@ impl Driver {
         let (dpy, gpu) = open_display(&egl, dir, card.as_ref())?;
         #[cfg(not(any(target_os = "macos", windows)))]
         let dpy = loop {
+            // (a card draws by itself, and ANGLE compiles its shaders and cleans up on threads, as it does everywhere else)
+            // SAFETY: as below
+            if gpu && std::env::var_os("MNEXT_GL_THREADS").is_none() { unsafe { std::env::set_var("MNEXT_GL_THREADS", "1") }; }
             // SAFETY: setting the environment before the Vulkan loader reads it to find its driver
             unsafe { if gpu { match &icds { Some(v) => std::env::set_var("VK_ICD_FILENAMES", v), None => std::env::remove_var("VK_ICD_FILENAMES") } } else { /* (which the loader prefers) */ std::env::remove_var("VK_DRIVER_FILES"); std::env::set_var("VK_ICD_FILENAMES", icd.clone().unwrap_or_else(|| dir.join("vk_swiftshader_icd.json").into())) } };
             // EGL_PLATFORM_ANGLE_ANGLE; type: Vulkan; device type: SwiftShader, as Chromium's software WebGL
