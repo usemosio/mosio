@@ -678,7 +678,7 @@ diff -ruN a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src
 +        // pixels, and places it after that
 +        // (in the box as layout made it, not as it is rounded to pixels)
 +        let exact = if self.layer_is_fixed(layer) { origin_rect } else { self.exact_box_rect(layer.origin) };
-+        if matches!(layer.size, BackgroundSize::Cover | BackgroundSize::Contain) {
++        if matches!(layer.size, BackgroundSize::Contain) {
 +            let whole = |v: f64, full: f64| if (v - full).abs() < 0.01 { full } else { v.round().max(1.0) };
 +            bg_size = Size::new(whole(bg_size.width, origin_rect.width()), whole(bg_size.height, origin_rect.height()));
 +        }

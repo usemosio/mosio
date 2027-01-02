@@ -392,6 +392,7 @@ w_pixi/s19_video	0.9973
 w_pixi/s19b_video_blackbg	0.9974
 w_scale/half_backgrounds	0.9974
 w_scale/half_boxes	0.9845
+w_scale/half_covers	0.99774
 w_scale/half_fit	0.9986
 w_scale/half_lines	0.9766
 w_scale/half_marks	0.9949
