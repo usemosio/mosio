@@ -1346,7 +1346,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
      }
  
      pub(crate) fn draw_table_borders(&self, scene: &mut impl PaintScene) {
-@@ -547,84 +767,70 @@
+@@ -547,84 +767,104 @@
              return;
          };
          // Borders are only handled at the table level when BorderCollapse::Collapse
@@ -1367,14 +1367,14 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
 -
 -        let cols = PhysicalTracks::from_tracks(&grid_info.columns);
 -        let rows = PhysicalTracks::from_tracks(&grid_info.rows);
--
+ 
 -        // TODO: support different colors for different borders
 -        let current_color = self.style.clone_color();
 -        let border_color = border_style
 -            .border_top_color
 -            .resolve_to_absolute(&current_color)
 -            .as_srgb_color();
- 
+-
 -        // No need to draw transparent borders (as they won't be visible anyway)
 -        if border_color == Color::TRANSPARENT {
 -            return;
@@ -1448,26 +1448,51 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
 +        // the widest of the two pieces that run across a corner
 +        let across_h = |r: usize, b: usize| lines.vertical_width(r.saturating_sub(1)..r + 1, b);
 +        let across_v = |r: usize, b: usize| lines.horizontal_width(r, b.saturating_sub(1)..b + 1);
++        // Where lines meet, the widest goes through, or of equally wide ones the one whose style ranks higher, and the
++        // others stop at it. Those alike in both cross, and the next piece of a line starts where the last ends; but
++        // of carved lines only one goes through: that of the earlier box, of one box's the one further on in Chromium's
++        // list, which has the line
++        // before a cell and then the one over it.
++        let key = |lying: bool, r: usize, c: usize| {
++            let e = if lying { lines.horizontal[r * cols + c] } else { lines.vertical[r * (cols + 1) + c] };
++            e.map(|e| (e.rank, std::cmp::Reverse(e.box_), 2 * (r * (cols + 1) + c) + usize::from(lying)))
++        };
++        let first = |r: usize, c: usize| {
++            let around = [(c > 0).then(|| key(true, r, c - 1)), (c < cols).then(|| key(true, r, c)), (r > 0).then(|| key(false, r - 1, c)), (r < rows).then(|| key(false, r, c))];
++            around.into_iter().flatten().flatten().max()
++        };
++        let carved = |style: BorderStyle| matches!(style, BorderStyle::Inset | BorderStyle::Outset | BorderStyle::Groove | BorderStyle::Ridge);
++        // whether the line `own`, whose piece before this crossing is `last`, goes through it
++        let through = |e: BorderStyle, own: Option<_>, last: Option<_>, r: usize, c: usize| {
++            let first: Option<((bool, i32, u8, u8), _, _)> = first(r, c);
++            let own: Option<((bool, i32, u8, u8), _, _)> = own;
++            let alike = first.zip(own).is_some_and(|(a, b): (_, _)| (a.0.1, a.0.2) == (b.0.1, b.0.2));
++            if carved(e) || !alike { own == first } else { last.is_none_or(|l: ((bool, i32, u8, u8), std::cmp::Reverse<usize>, usize)| (l.0.1, l.0.2) != own.map_or((0, 0), |o| (o.0.1, o.0.2))) }
++        };
 +        let mut pieces = Vec::new();
 +        for r in 0..=rows {
 +            for c in 0..cols {
 +                let Some(e) = lines.horizontal[r * cols + c] else { continue };
-+                let top = y[r] - before(e.width);
-+                pieces.push((e, Rect::new(x[c] - before(across_h(r, c)), top, x[c + 1] + after(across_h(r, c + 1)), top + e.width as f64)));
++                let (own, top) = (key(true, r, c), y[r] - before(e.width));
++                let (from, to) = (through(e.style, own, (c > 0).then(|| key(true, r, c - 1)).flatten(), r, c), through(e.style, own, None, r, c + 1));
++                let start = if from { x[c] - before(across_h(r, c)) } else { x[c] + after(across_h(r, c)) };
++                let end = if to { x[c + 1] + after(across_h(r, c + 1)) } else { x[c + 1] - before(across_h(r, c + 1)) };
++                pieces.push((e, true, Rect::new(start, top, end, top + e.width as f64)));
 +            }
 +        }
 +        for r in 0..rows {
 +            for b in 0..=cols {
 +                let Some(e) = lines.vertical[r * (cols + 1) + b] else { continue };
-+                let left = x[b] - before(e.width);
-+                pieces.push((e, Rect::new(left, y[r] - before(across_v(r, b)), left + e.width as f64, y[r + 1] + after(across_v(r + 1, b)))));
++                let (own, left) = (key(false, r, b), x[b] - before(e.width));
++                let (from, to) = (through(e.style, own, (r > 0).then(|| key(false, r - 1, b)).flatten(), r, b), through(e.style, own, None, r + 1, b));
++                let start = if from { y[r] - before(across_v(r, b)) } else { y[r] + after(across_v(r, b)) };
++                let end = if to { y[r + 1] + after(across_v(r + 1, b)) } else { y[r + 1] - before(across_v(r + 1, b)) };
++                pieces.push((e, false, Rect::new(left, start, left + e.width as f64, end)));
 +            }
 +        }
-+        // where two cross, the one that would win over the other is on top
-+        pieces.sort_by_key(|p| p.0.rank);
-+        for (edge, rect) in pieces {
++        for (edge, lying, rect) in pieces {
 +            let color = edge.color.as_srgb_color();
-+            if edge.width <= 0.0 || color == Color::TRANSPARENT {
++            if edge.width <= 0.0 || color == Color::TRANSPARENT || rect.width() <= 0.0 || rect.height() <= 0.0 {
 +                continue;
              }
 -            for (prev, next) in cols.iter().zip(cols.iter().skip(1)) {
@@ -1477,8 +1502,17 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
 +            if let [1.0, 0.0, 0.0, 1.0, tx, ty] = transform.as_coeffs() {
 +                rect = Rect::new((rect.x0 + tx).round(), (rect.y0 + ty).round(), (rect.x1 + tx).round(), (rect.y1 + ty).round());
 +                transform = kurbo::Affine::IDENTITY;
++            }
++            // mnext: a line that is not solid starts anew for every cell, and the sunk and raised ones are carved
++            let style = match edge.style { BorderStyle::Outset => BorderStyle::Groove, BorderStyle::Inset => BorderStyle::Ridge, style => style };
++            if style == BorderStyle::Solid {
++                scene.fill(Fill::NonZero, transform, color, None, &rect, AntiAliasing::Enabled);
++                continue;
              }
-+            scene.fill(Fill::NonZero, transform, color, None, &rect, AntiAliasing::Enabled);
++            let rect = if transform == self.transform { rect } else { rect - self.transform.translation() };
++            let widths = if lying { Insets::new(0.0, rect.height(), 0.0, 0.0) } else { Insets::new(rect.width(), 0.0, 0.0, 0.0) };
++            let frame = CssBox::new(rect, widths, Insets::ZERO, NonUniformRoundedRectRadii { top_left: Vec2::ZERO, top_right: Vec2::ZERO, bottom_right: Vec2::ZERO, bottom_left: Vec2::ZERO });
++            self.draw_border_frame(scene, &frame, [BorderSide { style, color }; 4]);
          }
      }
  

@@ -265,6 +265,8 @@ w_layout/block_in_inline_js	0.9836
 w_layout/calendar	0.9994
 w_layout/chat	0.9994
 w_layout/checkout	none
+w_layout/collapsed_dashed	0.9976
+w_layout/collapsed_styles	0.9941
 w_layout/comparetable	none
 w_layout/comparetable_b	0.9913
 w_layout/cqselectors	0.9960

@@ -497,11 +497,6 @@ impl Checker {
                             }
                         }
                         if display == "table-caption" { style_found.push("css: a table caption".into()); }
-                        // The lines of a table with collapsed borders are drawn solid or not at all.
-                        if display.contains("table") && longhand("border-collapse").map(get).is_some_and(|v| v == "collapse")
-                            && ["top", "right", "bottom", "left"].iter().any(|s| longhand(&format!("border-{s}-style")).map(get).is_some_and(|v| !["solid", "none", "hidden"].contains(&v.as_str()))) {
-                            style_found.push(format!("css: a collapsed border that is not solid, on {}", whose()));
-                        }
                         // Rows and row groups are not boxes here: their `opacity` and translation are put on the cells, and
                         // nothing else that would change how one looks
                         if matches!(display, "table-row" | "table-row-group" | "table-header-group" | "table-footer-group") {

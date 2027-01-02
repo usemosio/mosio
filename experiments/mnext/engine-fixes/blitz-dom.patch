@@ -2897,7 +2897,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
      pub border_collapse: BorderCollapse,
      /// Backing storage for `calc()` track sizes synthesised by the table layout code.
      /// Taffy stores calc values as raw pointers, so these must outlive the `style`.
-@@ -56,6 +60,98 @@
+@@ -56,6 +60,101 @@
      calc_values: Vec<LengthPercentage>,
  }
  
@@ -2906,7 +2906,10 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
 +pub struct CollapsedEdge {
 +    pub width: f32,
 +    pub color: AbsoluteColor,
++    pub style: style::values::computed::BorderStyle,
 +    pub rank: (bool, i32, u8, u8),
++    /// the place of the box it is of: of two that rank the same, the earlier one's is on top where they cross
++    pub box_: usize,
 +}
 +
 +/// mnext: CSS 2 §17.6.2 as Chromium does it. `horizontal[b * columns + c]` is the piece of the line above row `b`
@@ -2946,7 +2949,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
 +            };
 +            let hidden = line == BorderStyle::Hidden;
 +            let width = if hidden { 0.0 } else { width.to_f32_px() };
-+            (hidden || width > 0.0).then(|| CollapsedEdge { width, color: color.resolve_to_absolute(&current), rank: (hidden, (width * 64.0) as i32, style_rank, origin) })
++            (hidden || width > 0.0).then(|| CollapsedEdge { width, color: color.resolve_to_absolute(&current), style: line, rank: (hidden, (width * 64.0) as i32, style_rank, origin), box_: r.start * self.columns + c.start })
 +        };
 +        let top = edge(b.border_top_width.0, b.border_top_style, &b.border_top_color);
 +        let right = edge(b.border_right_width.0, b.border_right_style, &b.border_right_color);
@@ -2996,7 +2999,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
  // #[derive(Debug, Clone, Eq, PartialEq)]
  // pub enum TableItemKind {
  //     Row,
-@@ -70,6 +166,9 @@
+@@ -70,6 +169,9 @@
      pub row: u16,
      /// Index of the column the cell originates in
      pub column: u16,
@@ -3006,7 +3009,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
      style: taffy::Style<Atom>,
  }
  
-@@ -108,7 +207,8 @@
+@@ -108,7 +210,8 @@
              self.rowspans.resize(end as usize, 0);
          }
          for remaining in &mut self.rowspans[self.col as usize..end as usize] {
@@ -3016,7 +3019,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
          }
          self.col = end;
          self.num_columns = self.num_columns.max(end);
-@@ -240,7 +340,10 @@
+@@ -240,7 +343,10 @@
      };
  
      let border_collapse = stylo_styles.clone_border_collapse();
@@ -3027,7 +3030,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
  
      drop(stylo_styles);
  
-@@ -249,15 +352,17 @@
+@@ -249,15 +355,17 @@
      for child_id in children.iter().copied() {
          collect_columns(doc, child_id, wm, &mut columns, &mut column_sizes);
      }
@@ -3050,7 +3053,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
      // Percentage widths set on first-row cells: (column index, percentage, padding + border)
      let mut percent_columns: Vec<(u16, f32, f32)> = Vec::new();
      let mut calc_values: Vec<LengthPercentage> = Vec::new();
-@@ -289,8 +394,9 @@
+@@ -289,8 +397,9 @@
                  &mut oof_children,
                  &mut rows,
                  &mut column_sizes,
@@ -3061,7 +3064,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
              );
          }
      }
-@@ -305,6 +411,7 @@
+@@ -305,6 +414,7 @@
          && column_sizes
              .last()
              .is_some_and(|c| c.min.into_raw().tag() == taffy::CompactLength::AUTO_TAG)
@@ -3069,7 +3072,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
      {
          column_sizes.pop();
          columns.pop();
-@@ -318,7 +425,7 @@
+@@ -318,7 +428,7 @@
          // (from which only the outer border-spacing has been removed via padding). Fold
          // the inner border-spacing into the percentage using `calc(N% - N * spacing)`.
          let spacing_x = match border_collapse {
@@ -3078,7 +3081,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
              BorderCollapse::Collapse => 0.0,
          };
          let inner_spacing = spacing_x * num_columns.saturating_sub(1) as f32;
-@@ -374,8 +481,8 @@
+@@ -374,8 +484,8 @@
          BorderCollapse::Separate => {
              // In the separated borders model, `border-spacing` also applies between
              // the table border and the outermost cells, in addition to between cells.
@@ -3089,7 +3092,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
              let padding = style.padding.resolve_or_zero(None, resolve_calc_value);
              style.padding = taffy::Rect {
                  left: style_helpers::length(padding.left + spacing_x),
-@@ -388,30 +495,77 @@
+@@ -388,30 +498,77 @@
                  height: style_helpers::length(spacing_y),
              }
          }
@@ -3188,7 +3191,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
      }
  
      let layout_children = cells
-@@ -430,8 +584,9 @@
+@@ -430,8 +587,9 @@
              rows,
              columns,
              computed_grid_info: AtomicRefCell::new(None),
@@ -3199,7 +3202,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
              calc_values,
          },
          layout_children,
-@@ -527,8 +682,9 @@
+@@ -527,8 +685,9 @@
      oof_children: &mut Vec<(NodeId, taffy::Position)>,
      rows: &mut Vec<TableRow>,
      columns: &mut Vec<TrackSizingFunction>,
@@ -3210,7 +3213,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
  ) {
      let node = &mut doc.nodes[node_id];
  
-@@ -577,8 +733,9 @@
+@@ -577,8 +736,9 @@
                      oof_children,
                      rows,
                      columns,
@@ -3221,7 +3224,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
                  );
              }
              doc.nodes[node_id].children = children;
-@@ -618,8 +775,9 @@
+@@ -618,8 +778,9 @@
                      oof_children,
                      rows,
                      columns,
@@ -3232,7 +3235,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
                  );
              }
              doc.nodes[node_id].children = children;
-@@ -639,16 +797,11 @@
+@@ -639,16 +800,11 @@
              let mut style = table_taffy_style(stylo_style, wm);
              let col = cursor.next_free();
  
@@ -3250,7 +3253,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
              // In the fixed table layout algorithm the widths of columns are not
              // affected by cell contents, so cells must not impose a min-content
              // floor on their tracks.
-@@ -659,12 +812,31 @@
+@@ -659,12 +815,31 @@
              // Column widths from `<col>` elements take precedence over cell widths
              let col_needs_width =
                  (col as usize) >= columns.len() || columns[col as usize].max.is_auto();
@@ -3283,7 +3286,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
                          match style.box_sizing {
                              taffy::BoxSizing::ContentBox => style_helpers::length(
                                  len + padding.left + padding.right + border.left + border.right,
-@@ -734,6 +906,8 @@
+@@ -734,6 +909,8 @@
                  node_id,
                  row: row.saturating_sub(1),
                  column: col,
@@ -3292,7 +3295,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
                  style,
              });
  
-@@ -772,6 +946,117 @@
+@@ -772,6 +949,117 @@
      }
  }
  
@@ -3410,7 +3413,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
  pub struct RangeIter(range::RangeIter<usize>);
  
  impl Iterator for RangeIter {
-@@ -814,7 +1099,7 @@
+@@ -814,7 +1102,7 @@
      type CustomIdent = Atom;
  
      fn get_core_container_style(&self, _node_id: taffy::NodeId) -> &taffy::Style<Atom> {

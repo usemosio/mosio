@@ -52,7 +52,7 @@ const CSS = [
   ['blend-inline-cut', '<p><span id="t">words <b style="display:block">in a block</b></span></p>', 'mix-blend-mode:multiply', 'css: mix-blend-mode on an inline element'],
   ['clone-justified', '<p style="text-align:justify"><span id="t">words</span></p>', 'box-decoration-break:clone', 'css: box-decoration-break'],
   ['caption', '<table><tbody><tr><td>a</td></tr></tbody></table><div id="t">c</div>', 'display:table-caption', 'css: a table caption'],
-  ['collapsed', '<table style="border-collapse:collapse"><tr><td>a</td></tr></table><table id="t" style="border-collapse:collapse"><tr><td>a</td></tr></table>', 'border:3px dashed red', 'css: a collapsed border'],
+  ['collapsed', '<table style="border-collapse:collapse"><tr><td>a</td></tr></table><table id="t" style="border-collapse:collapse"><tr><td>a</td></tr></table>', 'border:3px dashed red', null],
   ['row-turned', '<table><tr id="t"><td>a</td></tr></table>', 'rotate:10deg', 'css: rotate, scale or filter on a table row'],
   ['clamp-alone', BOX, 'line-clamp:2', null],
   ['rtl-ellipsis', '<div id="t" style="direction:rtl;overflow:hidden">some words</div>', 'text-overflow:ellipsis', 'css: text-overflow: ellipsis in right-to-left'],
