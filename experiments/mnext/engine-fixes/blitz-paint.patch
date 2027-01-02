@@ -628,7 +628,7 @@ diff -ruN a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src
 +    /// mnext: a box of the element before it was rounded to whole pixels
 +    pub(super) fn exact_box_rect(&self, css_box: BoxModelBox) -> Rect {
 +        let [x, y, device_x, device_y, scale] = self.node.rounded_at.map(f64::from);
-+        let layout = self.node.unrounded_layout();
++        let layout = self.node.exact_layout();
 +        let origin = self.frame.border_box.origin() + Vec2::new(x * scale - device_x, y * scale - device_y);
 +        let all = Rect::from_origin_size(origin, (layout.size.width as f64 * self.scale, layout.size.height as f64 * self.scale));
 +        let edges = match css_box {
@@ -2202,7 +2202,22 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
      fn draw_text_mask(
          &self,
          scene: &mut impl PaintScene,
-@@ -463,6 +758,12 @@
+@@ -423,8 +718,12 @@
+                 let y = (layout_box.padding.top + layout_box.border.top) as f64
+                     - node.scroll_offset().y
+                     + layout.block_offset as f64;
+-                let text_transform =
+-                    transform * Affine::translate((x * self.scale, y * self.scale));
++                let text_transform = if node.writing_mode().is_vertical() {
++                    // (`y` counts the block offset in, which goes across here)
++                    transform * Affine::translate((x * self.scale, (y - layout.block_offset as f64) * self.scale)) * vertical_turn(node, layout, self.scale).pre_translate(Vec2::new(0.0, layout.block_offset as f64 * self.scale))
++                } else {
++                    transform * Affine::translate((x * self.scale, y * self.scale))
++                };
+                 crate::text::stroke_text(
+                     scene,
+                     layout.layout.lines(),
+@@ -463,6 +762,12 @@
      ///
      /// Approaching rendering this way guarantees we have all the styles we need when rendering text with not having
      /// to traverse back to the parent for its styles, or needing to pass down styles
@@ -2215,7 +2230,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
      fn render_element(
          &self,
          scene: &mut impl PaintScene,
-@@ -471,6 +772,305 @@
+@@ -471,6 +776,305 @@
          clip_rect: Rect,
      ) {
          let node = &self.dom.as_ref().tree()[node_id];
@@ -2521,7 +2536,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
          // Only draw elements with a style
          let Some(styles) = node.primary_styles() else {
-@@ -491,12 +1091,14 @@
+@@ -491,12 +1095,14 @@
          }
  
          // Hide elements with a visibility style other than visible
@@ -2538,7 +2553,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
          if opacity == 0.0 {
              return;
          }
-@@ -543,10 +1145,18 @@
+@@ -543,10 +1149,18 @@
          // Cull elements that fall entirely outside the current clip rectangle. In addition to
          // the viewport, `clip_rect` is narrowed by any ancestor scrollport (see below), so this
          // also culls elements scrolled out of view inside a clipping/scrolling container.
@@ -2561,7 +2576,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
          {
              return;
          }
-@@ -572,7 +1182,7 @@
+@@ -572,7 +1186,7 @@
          let clip_area = content_box_size.width * content_box_size.height;
          let overflow_area =
              node.scrollable_overflow().width() * node.scrollable_overflow().height();
@@ -2570,7 +2585,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              return;
          }
  
-@@ -613,6 +1223,8 @@
+@@ -613,6 +1227,8 @@
          if css_clip_rect.is_some_and(|rect| rect.is_zero_area()) {
              return;
          }
@@ -2579,7 +2594,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
          let css_clip_layer_pushed = self.layer_manager.maybe_push_layer(
              scene,
              css_clip_rect.is_some(),
-@@ -627,29 +1239,57 @@
+@@ -627,29 +1243,57 @@
          // Use the viewport in scene coordinates so outlines, shadows and overflowing
          // descendants are not clipped to the element's border box.
          let blend = convert_blend_mode(effects.mix_blend_mode);
@@ -2631,11 +2646,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 +                })
 +            })
 +        };
- 
--        cx.draw_outline(scene);
--        if paints_own_box {
--            cx.draw_outset_box_shadow(scene);
--        }
++
 +        // mnext: the element of a 3D scene paints itself only when it is its own plane's turn
 +        let own_turn = !hidden && (!SCENES_3D.with(|l| l.borrow().last().is_some_and(|e| e.0 == node_id))
 +            || !SCENES_3D.with(|l| l.borrow().last().is_some_and(|e| e.3))
@@ -2643,13 +2654,17 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 +        let paints_own_box = own_turn && matches!(phase, Phase::All | Phase::Boxes) && !node.is_inline_with_only_block_children() && !self.in_collapsed_table(node);
 +        // a button that has Chromium's own look gets its face and border from draw_input; its shadows are drawn as any box's
 +        let native = cx.native_button();
-+
+ 
+-        cx.draw_outline(scene);
+-        if paints_own_box {
+-            cx.draw_outset_box_shadow(scene);
+-        }
 +        // mnext: the outline and the outer shadow are part of the element: they are drawn inside its `clip-path`
 +        // and inside its opacity layer (see below), not before them
  
          // clip-path clip ayer
          self.layer_manager.maybe_with_layer(
-@@ -670,9 +1310,13 @@
+@@ -670,9 +1314,13 @@
                  let unscrolled_transform = cx.transform;
  
                  let border_box = cx.frame.border_box_path().bounding_box();
@@ -2665,7 +2680,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
                  // Adjust effect layer clip by filter expansion area
                  //
-@@ -685,7 +1329,8 @@
+@@ -685,7 +1333,8 @@
                  let filter_expansion_area = filter
                      .as_ref()
                      .map(|f| f.expansion_rect())
@@ -2675,7 +2690,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
                  let mut effect_layer_clip = border_box;
                  effect_layer_clip.x0 += filter_expansion_area.x0;
-@@ -693,6 +1338,36 @@
+@@ -693,6 +1342,36 @@
                  effect_layer_clip.x1 += filter_expansion_area.x1;
                  effect_layer_clip.y1 += filter_expansion_area.y1;
  
@@ -2712,7 +2727,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  // Opacity/Filter layer if box has opacity or a filter.
                  // Clipped to border-box as it needs to include the background and borders.
                  self.layer_manager.maybe_with_layer(
-@@ -700,60 +1375,85 @@
+@@ -700,60 +1379,85 @@
                      has_opacity || filter.is_some() || backdrop_filter.is_some(),
                      BlendMode::default(),
                      opacity,
@@ -2836,7 +2851,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
                          // Overlay scrollbars, drawn unscrolled above the
                          // clipped content.
-@@ -762,6 +1462,7 @@
+@@ -762,6 +1466,7 @@
                              cx.transform = unscrolled_transform;
                              cx.draw_scrollbars(scene);
                          }
@@ -2844,7 +2859,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                      },
                  );
  
-@@ -771,10 +1472,15 @@
+@@ -771,10 +1476,15 @@
              },
          );
  
@@ -2860,7 +2875,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
      }
  
      fn render_node(
-@@ -785,6 +1491,8 @@
+@@ -785,6 +1495,8 @@
          clip_rect: Rect,
      ) {
          let node = &self.dom.as_ref().tree()[node_id];
@@ -2869,7 +2884,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
          match &node.data {
              NodeData::Element(_) | NodeData::AnonymousBlock(_) => {
-@@ -801,6 +1509,72 @@
+@@ -801,6 +1513,72 @@
          }
      }
  
@@ -2942,7 +2957,15 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
      fn element_cx(
          &'dom self,
          node: &'dom Node,
-@@ -870,7 +1644,7 @@
+@@ -843,6 +1621,7 @@
+             list_item: element.list_item_data.as_deref(),
+             devtools: self.dom.devtools(),
+             custom_widget_scene,
++            turned: false,
+         }
+     }
+ }
+@@ -870,7 +1649,7 @@
              format: peniko::ImageFormat::Rgba8,
              width: image.width,
              height: image.height,
@@ -2951,7 +2974,48 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
          },
          sampler: ImageSampler {
              x_extend: peniko::Extend::Repeat,
-@@ -1051,15 +1825,54 @@
+@@ -897,6 +1676,17 @@
+     devtools: &'dom DevtoolSettings,
+     #[cfg_attr(not(feature = "custom-widget"), expect(unused))]
+     custom_widget_scene: Option<&'a Scene>,
++    /// mnext: whether `transform` turns vertical text already
++    turned: bool,
++}
++
++/// mnext: what turns the lines of a box with vertical text, laid out as horizontal ones, from its content box's corner
++fn vertical_turn(node: &Node, text: &blitz_dom::node::TextLayout, scale: f64) -> Affine {
++    let (l, mode) = (node.final_layout(), node.writing_mode());
++    let (w, h) = ((l.size.width - l.padding.left - l.padding.right - l.border.left - l.border.right) as f64 * scale, (l.size.height - l.padding.top - l.padding.bottom - l.border.top - l.border.bottom) as f64 * scale);
++    if mode.contains(style::logical_geometry::WritingMode::WRITING_MODE_SIDEWAYS_LR) { Affine::new([0.0, -1.0, 1.0, 0.0, 0.0, h]) }
++    else if mode.is_vertical_lr() { Affine::new([0.0, 1.0, -1.0, 0.0, text.layout.height() as f64, 0.0]) }
++    else { Affine::new([0.0, 1.0, -1.0, 0.0, w, 0.0]) }
+ }
+ 
+ /// Converts parley BoundingBox into peniko Rect
+@@ -1042,8 +1832,21 @@
+                     panic!("Tried to render node marked as inline root that does not have an inline layout: {:?}", self.node);
+                 });
+ 
++            // mnext: vertical text is laid out along x with its lines one under another; here it is turned, so that the
++            // lines start at the top and stand one beside another, from the right (`vertical-rl`) or from the left
++            let mode = self.node.writing_mode();
++            if mode.is_vertical() && !self.turned {
++                let l = self.node.final_layout();
++                let subpixel = text_layout.content_box_subpixel_offset;
++                let at = Point::new((pos.x + subpixel.x as f64) * self.scale, (pos.y + subpixel.y as f64) * self.scale);
++                let turn = vertical_turn(self.node, text_layout, self.scale);
++                let mut cx = self.context.element_cx(self.node, *l, self.transform * Affine::translate(at.to_vec2()) * turn, None);
++                cx.turned = true;
++                return cx.draw_inline_layout(scene, Point::ZERO);
++            }
++
+             // Text keeps its unrounded position; only box edges are snapped to whole pixels.
+-            let subpixel_offset = text_layout.content_box_subpixel_offset;
++            let subpixel_offset = if self.turned { taffy::Point::ZERO } else { text_layout.content_box_subpixel_offset };
+             let pos = Point {
+                 x: pos.x + subpixel_offset.x as f64,
+                 y: pos.y + subpixel_offset.y as f64 + text_layout.block_offset as f64,
+@@ -1051,15 +1854,54 @@
              let transform =
                  self.transform * Affine::translate((pos.x * self.scale, pos.y * self.scale));
  
@@ -3015,7 +3079,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
              // Render text selection highlight (if any) using cached selection ranges
              if let Some(&(sel_start, sel_end)) = self.context.selection_ranges.get(&self.node.id) {
-@@ -1165,11 +1978,99 @@
+@@ -1165,11 +2007,99 @@
          }
      }
  
@@ -3115,7 +3179,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
          }) = self.list_item
          {
              let x_padding = match marker {
-@@ -1186,22 +2087,11 @@
+@@ -1186,22 +2116,11 @@
              };
  
              // Align the marker with the baseline of the first line of text in the list item
@@ -3141,7 +3205,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  y: pos.y + (content_box_subpixel_offset.y + y_offset) as f64,
              };
  
-@@ -1216,7 +2106,7 @@
+@@ -1216,7 +2135,7 @@
                  transform,
                  TextPaintOptions {
                      scale: self.scale,
@@ -3150,7 +3214,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                      hint: self.visual_zoom == 1.0,
                  },
                  self.node.id,
-@@ -1230,33 +2120,55 @@
+@@ -1230,33 +2149,55 @@
          scene: &mut impl PaintScene,
          parent_style_transform: Affine,
          clip_rect: Rect,
@@ -3216,7 +3280,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  let child_transform = if child.position() == Position::Fixed
                      && Some(self.node.id) == self.context.root_element_id
                  {
-@@ -1273,26 +2185,55 @@
+@@ -1273,26 +2214,55 @@
                  } else {
                      parent_style_transform
                  };
@@ -3281,7 +3345,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
      }
  
      #[cfg(feature = "svg")]
-@@ -1304,9 +2245,16 @@
+@@ -1304,9 +2274,16 @@
          };
  
          let content_box = self.frame.content_box();
@@ -3291,7 +3355,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 +        // mnext: an `<svg>` element starts at a whole pixel but is as large as layout made it: Chromium does not
 +        // stretch it over the pixels its box is rounded to (a picture is)
 +        let (width, height) = if self.node.data.is_element_with_tag_name(&local_name!("svg")) {
-+            let l = self.node.unrounded_layout();
++            let l = self.node.exact_layout();
 +            let edges = l.padding + l.border;
 +            (((l.size.width - edges.left - edges.right) * self.scale as f32).max(0.0), ((l.size.height - edges.top - edges.bottom) * self.scale as f32).max(0.0))
 +        } else {
@@ -3301,7 +3365,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
          let x = content_box.origin().x;
          let y = content_box.origin().y;
-@@ -1328,8 +2276,8 @@
+@@ -1328,8 +2305,8 @@
          // Apply object-fit algorithm
          let container_size = taffy::Size { width, height };
          let object_size = taffy::Size {
@@ -3312,7 +3376,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
          };
          let paint_size = compute_object_fit(container_size, Some(object_size), object_fit);
  
-@@ -1356,7 +2304,19 @@
+@@ -1356,7 +2333,19 @@
                  x_offset.px(),
                  y_offset.px(),
                  |scene| {
@@ -3333,7 +3397,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  },
              );
              return;
-@@ -1382,7 +2342,7 @@
+@@ -1382,7 +2371,7 @@
              None,
              None,
              |scene| {
@@ -3342,7 +3406,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              },
          );
      }
-@@ -1421,22 +2381,30 @@
+@@ -1421,22 +2410,30 @@
              if content_box.width() <= 0.0 || content_box.height() <= 0.0 {
                  return;
              }
@@ -3376,7 +3440,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              };
              let paint_size = compute_object_fit(container_size, Some(object_size), object_fit);
  
-@@ -1450,8 +2418,24 @@
+@@ -1450,8 +2447,24 @@
              let x = x + x_offset.px() as f64;
              let y = y + y_offset.px() as f64;
  
@@ -3403,7 +3467,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              let transform = self
                  .transform
                  .pre_translate(Vec2 { x, y })
-@@ -1464,7 +2448,10 @@
+@@ -1464,7 +2477,10 @@
                  x_offset.px(),
                  y_offset.px(),
                  |scene| {
@@ -3415,7 +3479,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  },
              );
          }
-@@ -1618,3 +2605,38 @@
+@@ -1618,3 +2634,38 @@
          _ => frame.padding_box_shape(),
      }
  }
@@ -3941,7 +4005,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
  ) {
      let TextPaintOptions {
          scale,
-@@ -133,7 +319,50 @@
+@@ -133,7 +319,61 @@
      // ancestor chain on every run, we cache each node's resolved values here and,
      // for each run, only resolve styles for the nodes newly descended into (popping
      // as we ascend). `path_scratch` is a reusable buffer for the run's node path.
@@ -3958,9 +4022,10 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
 +        .and_then(|node| {
 +            let styles = node.primary_styles()?;
 +            let l = node.final_layout();
-+            let width = (l.size.width - l.padding.left - l.padding.right - l.border.left - l.border.right) as f64 * scale;
++            let vertical = node.writing_mode().is_vertical();
++            let width = if vertical { l.size.height - l.padding.top - l.padding.bottom - l.border.top - l.border.bottom } else { l.size.width - l.padding.left - l.padding.right - l.border.left - l.border.right } as f64 * scale;
 +            let max_lines = styles.get_box().line_clamp.max_lines.lines.as_ref().map(|n| n.0 as usize);
-+            let clipped = styles.get_box().overflow_x != style::values::computed::Overflow::Visible;
++            let clipped = if vertical { styles.get_box().overflow_y } else { styles.get_box().overflow_x } != style::values::computed::Overflow::Visible;
 +            let ellipsis = clipped
 +                && matches!(styles.get_text().text_overflow.second, style::values::specified::text::TextOverflowSide::Ellipsis);
 +            Some((max_lines, (ellipsis || max_lines.is_some()).then_some((width, ellipsis))))
@@ -3970,12 +4035,22 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
 +    // TextFragmentPainter) and keeps the place of the text in the line, fraction included
 +    let inline = doc.get_node(inline_root_id).and_then(|n| n.element_data()).and_then(|e| e.inline_layout_data.as_ref());
 +    let block_start = inline.map_or(0.0, |t| (t.content_box_subpixel_offset.y + t.block_offset) as f64 * scale);
++    let mode = doc.get_node(inline_root_id).map(|n| n.writing_mode()).unwrap_or(style::logical_geometry::WritingMode::empty());
++    let (vertical, down) = (mode.is_vertical(), !mode.contains(style::logical_geometry::WritingMode::WRITING_MODE_SIDEWAYS_LR));
++    let text_start = inline.map_or(0.0, |t| t.content_box_subpixel_offset.y as f64 * scale);
 +    let unshifted = transform;
 +    let mut lines = lines.enumerate().peekable();
 +    while let Some((line_index, line)) = lines.next() {
 +        // (in Blink's units of 1/64 px)
 +        let top = ((block_start + line.metrics().block_min_coord as f64) * 64.0).round() / 64.0;
-+        let transform = unshifted.pre_translate(kurbo::Vec2::new(0.0, (top + 0.5).floor() - top));
++        let transform = if vertical {
++            // (the same of text that runs down: its first letter starts at a whole pixel, and the line stays where it is)
++            let start = glyph_runs(&line).map(|r| r.offset()).reduce(f32::min).unwrap_or(0.0) as f64;
++            let at = ((text_start + start) * 64.0).round() / 64.0;
++            unshifted.pre_translate(kurbo::Vec2::new(if down { (at + 0.5).floor() - at } else { 0.0 }, 0.0))
++        } else {
++            unshifted.pre_translate(kurbo::Vec2::new(0.0, (top + 0.5).floor() - top))
++        };
 +        let cut_at: Option<f64> = ellipsis_at.and_then(|(width, overflow)| {
 +            let last_of_clamp = max_lines == Some(line_index + 1)
 +                && lines.peek().is_some_and(|(_, next)| next.items().next().is_some());
@@ -3993,7 +4068,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
          // Decorations accumulated for this line, keyed by decorating box, so each box is
          // painted once (spanning all its runs) using its own font — matching Firefox, which
          // draws one decoration per box rather than one stepped segment per differently-sized
-@@ -192,13 +421,25 @@
+@@ -192,13 +432,25 @@
                  .last()
                  .map(|e| (e.fill_color, e.text_shadows.clone()))
                  .unwrap_or((Color::BLACK, None));
@@ -4021,7 +4096,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
  
              // Accumulate this run's contribution to each decorating box on its ancestor
              // path. The decoration is drawn once per box after the whole line has been
-@@ -223,6 +464,8 @@
+@@ -223,6 +475,8 @@
                  if entry.decoration.is_none() {
                      continue;
                  }
@@ -4030,7 +4105,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
                  let idx = match deco_boxes.iter().position(|d| d.node_id == entry.node_id) {
                      Some(idx) => idx,
                      None => {
-@@ -267,7 +510,30 @@
+@@ -267,7 +521,30 @@
          }
  
          // Pass 2: text shadows, beneath all of the line's text and decorations.
@@ -4062,7 +4137,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
              draw_line_text_shadows(
                  scene,
                  &line,
-@@ -277,12 +543,31 @@
+@@ -277,12 +554,31 @@
                  transform,
                  options,
                  inline_root_id,
@@ -4096,7 +4171,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
          }
  
          // Pass 4: decorations, on top of the glyphs.
-@@ -311,6 +596,10 @@
+@@ -311,6 +607,10 @@
      }
  }
  
@@ -4107,7 +4182,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
  /// The glyph runs of a line, in order (matching the order of the recorded `RunRecord`s).
  pub(crate) fn glyph_runs<'a, 'b>(
      line: &'b Line<'a, TextBrush>,
-@@ -328,6 +617,51 @@
+@@ -328,6 +628,51 @@
      color: Color,
      transform: Affine,
      hint: bool,
@@ -4159,7 +4234,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
  ) {
      let run = glyph_run.run();
      let font_size = run.font_size();
-@@ -339,10 +673,15 @@
+@@ -339,10 +684,15 @@
      let glyph_xform = run
          .synthesis()
          .skew()
@@ -4175,7 +4250,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
      } else {
          kurbo::Vec2::default()
      };
-@@ -356,22 +695,23 @@
+@@ -356,22 +706,23 @@
      };
  
      let normalized_coords: &[i16] = bytemuck::cast_slice(run.normalized_coords());
@@ -4206,7 +4281,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
          AntiAliasing::Enabled,
      );
  }
-@@ -436,6 +776,8 @@
+@@ -436,6 +787,8 @@
  /// Scales Pathfinder's stem-darkening factors by the text's relative luminance. CoreText
  /// dilates light text more than dark text; the points are fitted to Safari's ink for text
  /// colours from black to white on black and white backgrounds.

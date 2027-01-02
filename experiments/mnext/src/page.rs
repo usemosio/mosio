@@ -65,7 +65,7 @@ impl State {
             let Some(n) = self.doc.get_node(id) else { continue };
             if !n.is_element() { continue; }
             if n.primary_styles().is_some_and(|cv| !cv.get_box().container_type.is_normal()) {
-                let l = n.unrounded_layout();
+                let l = n.exact_layout();
                 out.push((id.as_u64(), l.size.width.to_bits(), l.size.height.to_bits()));
             }
             stack.extend(n.children.iter().copied());
@@ -341,7 +341,7 @@ impl State {
         }
         if matches!(prop, "width" | "height") {
             // (as layout made it, not as it is rounded to the pixels it is drawn in)
-            let l = n.unrounded_layout();
+            let l = n.exact_layout();
             let (w, h) = (l.size.width - l.padding.left - l.padding.right - l.border.left - l.border.right, l.size.height - l.padding.top - l.padding.bottom - l.border.top - l.border.bottom);
             let border_box = cv.computed_value_to_string(PropertyDeclarationId::Longhand(style::properties::LonghandId::BoxSizing)) == "border-box";
             let v = match (prop, border_box) { ("width", true) => l.size.width, ("width", false) => w, (_, true) => l.size.height, _ => h };
@@ -360,7 +360,7 @@ impl State {
         if matches!(prop, "transform" | "transform-origin" | "perspective-origin" | "translate") {
             // the box before it is rounded to whole pixels, in Chromium's 1/64 px: a shrink-to-fit box 71.67px wide
             // has its origin at 35.8359px there, not at 36px
-            let l = n.unrounded_layout();
+            let l = n.exact_layout();
             let unit = |v: f32| (v * 64.0).ceil() / 64.0;
             let (w, h) = (unit(l.size.width), unit(l.size.height));
             if prop == "perspective-origin" {

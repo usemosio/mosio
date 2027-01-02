@@ -197,7 +197,7 @@ exit code is 3 (4 when a worker died). The caller renders that page with Chromiu
 | Looked for | How |
 | --- | --- |
 | CSS the engine did not understand: a property, a value, a rule, a selector | Stylo's parse errors, which the patch now reports, `-webkit-` properties included. Properties no frame shows (`cursor`, `user-select`, scroll bars, other engines' prefixes) are let through |
-| CSS it understands and does not draw: columns, `writing-mode`, `box-decoration-break`, `hyphens`, a table caption, list markers outside the ones listed below, a tab after other text on its line in text that keeps its white space | The computed style of every shown element, on each frame whose document changed |
+| CSS it understands and does not draw: columns, vertical text of several sizes, with underlines or with letters that stand upright, `box-decoration-break`, `hyphens`, a table caption, list markers outside the ones listed below, a tab after other text on its line in text that keeps its white space | The computed style of every shown element, on each frame whose document changed |
 | `iframe`, `object`, `embed`, form controls | The same walk |
 | Inside an `<svg>`: a `transform`, `filter`, `mix-blend-mode`, `clip-path` or mask set by CSS and not by the attribute; an inline `<svg>` that cannot be read; `getBBox` of an element that has no simple geometry (`<text>`, `<use>`) | The same walk, where the SVG is read, and where it is called |
 | Canvas text in a family no font file was given for; canvas text drawn while the page loads by a page that did not wait for its fonts, and left as it is (Chromium shows a font of the machine there) | Where the text is drawn |

@@ -446,7 +446,7 @@ diff -ruN a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
 +        }
 +        let mut out = [x, y, size.0, size.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 +        if !node.is_non_atomic_inline() {
-+            let l = node.unrounded_layout();
++            let l = node.exact_layout();
 +            let (b, bar) = (l.border, l.scrollbar_size);
 +            out[4..].copy_from_slice(&[b.left, b.top, l.size.width - b.left - b.right - bar.width, l.size.height - b.top - b.bottom - bar.height, node.scroll_width(), node.scroll_height()].map(f64::from));
 +        }
@@ -2781,18 +2781,17 @@ diff -ruN a/vendor/blitz-dom/src/layout/paint_tree.rs b/vendor/blitz-dom/src/lay
 diff -ruN a/vendor/blitz-dom/src/layout/round.rs b/vendor/blitz-dom/src/layout/round.rs
 --- a/vendor/blitz-dom/src/layout/round.rs
 +++ b/vendor/blitz-dom/src/layout/round.rs
-@@ -117,6 +117,27 @@
+@@ -117,6 +117,63 @@
      }
  }
  
 +/// mnext: whether Blink starts the painting of an element and what is in it at a whole pixel
 +/// (`UpdateForPaintOffsetTranslation`): with a transform that does more than move it, with `will-change: transform`,
 +/// and with paint containment. Under a transform that only moves, the fraction is kept.
-+#[cfg(not(feature = "writing-mode"))]
-+fn drops_fraction(node: &mut Node) -> bool {
++fn drops_fraction(node: &Node) -> bool {
 +    use style::values::computed::Contain;
 +    use style::values::specified::box_::{DisplayInside, DisplayOutside, WillChangeBits};
-+    let size = node.unrounded_layout().size;
++    let size = node.exact_layout().size;
 +    let Some(styles) = node.primary_styles() else { return false };
 +    let b = styles.get_box();
 +    let display = b.display;
@@ -2806,47 +2805,61 @@ diff -ruN a/vendor/blitz-dom/src/layout/round.rs b/vendor/blitz-dom/src/layout/r
 +    !crate::stylo_to_kurbo::only_moves(b, size.width, size.height)
 +}
 +
++/// mnext: gives a node its rounded layout. `None` where everything inside it rounds to what it did, or else whether the
++/// box itself has another size or place than before.
++pub(crate) fn round_node(
++    node: &mut Node,
++    mut unrounded: Layout,
++    mut parent_pos: Point<f32>,
++    rounded_parent_device_pos: Point<f32>,
++    scale: f32,
++) -> Option<(RoundedNodeLayout, bool)> {
++    // Blink paints what is under such an element from a whole pixel: the fraction of the element's own place is
++    // dropped, for its box, its text and everything in it
++    let turned = node.transform().is_some();
++    if drops_fraction(node) {
++        let device = Point { x: (parent_pos.x + unrounded.location.x) * scale, y: (parent_pos.y + unrounded.location.y) * scale };
++        unrounded.location = Point { x: device.x.round() / scale, y: device.y.round() / scale };
++        parent_pos = Point::ZERO;
++    }
++    let rounded = round_node_layout(unrounded, parent_pos, rounded_parent_device_pos, scale);
++    let before = *node.final_layout();
++    // (a transform's origin and percentages are of the box before it is rounded, which can change alone)
++    let changed = turned || before.size != rounded.layout.size || before.location != rounded.layout.location;
++    // nothing inside was laid out again or has another transform (damage below shows on the nodes above it; not on
++    // anonymous boxes) and the box is where it was: every layout below rounds to what it is
++    let (pos, dev) = (rounded.pos, rounded.rounded_device_pos);
++    let at = [pos.x, pos.y, dev.x, dev.y, scale];
++    let calm = !node.is_anonymous() && node.damage().is_some_and(|d| d.is_empty());
++    let same = calm && !node.round_due && node.rounded_at == at && before == rounded.layout;
++    (node.round_due, node.rounded_at) = (false, at);
++    if same {
++        node.layout_changed = false;
++        return None;
++    }
++    node.layout_data_mut().final_layout = rounded.layout;
++    set_content_box_subpixel_offset(node, rounded.content_box_subpixel_offset);
++    Some((rounded, changed))
++}
++
  #[cfg(not(feature = "writing-mode"))]
  impl LayoutPassState<'_> {
      /// Round every node's `unrounded_layout` to whole device pixels into `final_layout`.
-@@ -131,9 +152,34 @@
+@@ -131,24 +188,21 @@
          parent_pos: Point<f32>,
          rounded_parent_device_pos: Point<f32>,
          scale: f32,
 -    ) {
--        let unrounded = self.get_unrounded_layout(node_id);
 +    ) -> bool {
-+        let mut unrounded = self.get_unrounded_layout(node_id);
-+        let mut parent_pos = parent_pos;
-+        // mnext: Blink paints what is under such an element from a whole pixel: the fraction of the element's own
-+        // place is dropped, for its box, its text and everything in it
-+        let node = self.node_from_id_mut(node_id);
-+        let turned = node.transform().is_some();
-+        if drops_fraction(node) {
-+            let device = Point { x: (parent_pos.x + unrounded.location.x) * scale, y: (parent_pos.y + unrounded.location.y) * scale };
-+            unrounded.location = Point { x: device.x.round() / scale, y: device.y.round() / scale };
-+            parent_pos = Point::ZERO;
-+        }
-         let rounded = round_node_layout(unrounded, parent_pos, rounded_parent_device_pos, scale);
-+        let before = *self.node_from_id(node_id).final_layout();
-+        // (a transform's origin and percentages are of the box before it is rounded, which can change alone)
-+        let mut changed = turned || before.size != rounded.layout.size || before.location != rounded.layout.location;
-+        // nothing inside was laid out again or has another transform (damage below shows on the nodes above it; not on
-+        // anonymous boxes) and the box is where it was: every layout below rounds to what it is
-+        let (pos, dev) = (rounded.pos, rounded.rounded_device_pos);
-+        let at = [pos.x, pos.y, dev.x, dev.y, scale];
-+        let node = self.node_from_id_mut(node_id);
-+        let calm = !node.is_anonymous() && node.damage().is_some_and(|d| d.is_empty());
-+        let same = calm && !node.round_due && node.rounded_at == at && before == rounded.layout;
-+        (node.round_due, node.rounded_at) = (false, at);
-+        if same {
-+            node.layout_changed = false;
-+            return false;
-+        }
-         self.set_final_layout(node_id, &rounded.layout);
-         set_content_box_subpixel_offset(
-             self.node_from_id_mut(node_id),
-@@ -143,12 +189,14 @@
+         let unrounded = self.get_unrounded_layout(node_id);
+-        let rounded = round_node_layout(unrounded, parent_pos, rounded_parent_device_pos, scale);
+-        self.set_final_layout(node_id, &rounded.layout);
+-        set_content_box_subpixel_offset(
+-            self.node_from_id_mut(node_id),
+-            rounded.content_box_subpixel_offset,
+-        );
++        let Some((rounded, mut changed)) = round_node(self.node_from_id_mut(node_id), unrounded, parent_pos, rounded_parent_device_pos, scale) else { return false };
+ 
          for index in 0..self.child_count(node_id) {
              let child = self.get_child_id(node_id, index);
              if !self.is_out_of_flow(child) {
@@ -3422,6 +3435,81 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
      }
  
      fn resolve_calc_value(&self, calc: CalcHandle, parent_size: f32) -> f32 {
+diff -ruN a/vendor/blitz-dom/src/layout/writing_mode.rs b/vendor/blitz-dom/src/layout/writing_mode.rs
+--- a/vendor/blitz-dom/src/layout/writing_mode.rs
++++ b/vendor/blitz-dom/src/layout/writing_mode.rs
+@@ -241,11 +241,13 @@
+         parent_pos: Point<f32>,
+         rounded_parent_device_pos: Point<f32>,
+         scale: f32,
+-    ) {
++    ) -> bool {
+         let node = &self.doc.nodes[dom_node_id(node_id)];
+-        let overflow = node.layout_style().overflow();
+-        let is_scroll_container =
+-            overflow.x.is_scroll_container() || overflow.y.is_scroll_container();
++        // mnext: (what is in a box that is hidden now has no style)
++        let is_scroll_container = node.primary_styles().is_some() && {
++            let overflow = node.layout_style().overflow();
++            overflow.x.is_scroll_container() || overflow.y.is_scroll_container()
++        };
+         let unrounded = physical_layout(
+             self.get_unrounded_layout(node_id),
+             placer_wm,
+@@ -253,25 +255,23 @@
+             is_scroll_container,
+         );
+         let size = unrounded.size;
+-        let rounded = super::round::round_node_layout(
+-            unrounded,
+-            parent_pos,
+-            rounded_parent_device_pos,
+-            scale,
+-        );
+-
++        let wm = self.layout_wm_of(dom_node_id(node_id));
+         // `unrounded_layout` is left in the placer's writing mode: Taffy's cache may skip re-placing
+         // this node on a later layout, and only `final_layout` is read downstream.
+-        self.set_final_layout(node_id, &rounded.layout);
+-
+-        let wm = self.layout_wm_of(dom_node_id(node_id));
+         let node = self.node_from_id_mut(node_id);
++        // mnext: (the lines of a box that run another way now are a change too)
++        node.round_due |= node.placed_across != placer_wm.is_vertical() || node.layout_data().writing_mode != wm;
++        node.placed_across = placer_wm.is_vertical();
+         node.layout_data_mut().writing_mode = wm;
+-        super::round::set_content_box_subpixel_offset(node, rounded.content_box_subpixel_offset);
++        let Some((rounded, mut changed)) =
++            super::round::round_node(node, unrounded, parent_pos, rounded_parent_device_pos, scale)
++        else {
++            return false;
++        };
+         for index in 0..self.child_count(node_id) {
+             let child = self.get_child_id(node_id, index);
+             if !self.is_out_of_flow(child) {
+-                self.physicalise_and_round_inner(
++                changed |= self.physicalise_and_round_inner(
+                     child,
+                     wm,
+                     size,
+@@ -283,7 +283,7 @@
+         }
+         for index in 0..self.hoisted_child_count(node_id) {
+             let child = self.get_hoisted_child_id(node_id, index);
+-            self.physicalise_and_round_inner(
++            changed |= self.physicalise_and_round_inner(
+                 child,
+                 wm,
+                 size,
+@@ -292,6 +292,8 @@
+                 scale,
+             );
+         }
++        self.node_from_id_mut(node_id).layout_changed = changed;
++        changed
+     }
+ }
+ 
 diff -ruN a/vendor/blitz-dom/src/lib.rs b/vendor/blitz-dom/src/lib.rs
 --- a/vendor/blitz-dom/src/lib.rs
 +++ b/vendor/blitz-dom/src/lib.rs
@@ -4006,7 +4094,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
      /// Anonymous block boxes created for this node during layout construction.
      ///
      /// Anonymous blocks live only in the slab (they are not part of the DOM
-@@ -126,6 +132,15 @@
+@@ -126,6 +132,17 @@
      /// when the subtree is skipped as clean. Empty for stacking-context roots.
      pub sc_contribution_cache: RefCell<ThinVec<HoistedPaintChild>>,
  
@@ -4016,13 +4104,15 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
 +    /// mnext: this box has been laid out, not answered from the cache, since its layout was last rounded: only then
 +    /// can anything inside it have another unrounded layout.
 +    pub round_due: bool,
++    /// mnext: the box that places this one has vertical lines: its `unrounded_layout` has the two axes the other way round.
++    pub placed_across: bool,
 +    /// Where it was when it was last rounded (exact and rounded place on the page, scale).
 +    pub rounded_at: [f32; 5],
 +
      // Flags
      pub flags: NodeFlags,
      /// Whether the node's box is out of flow (absolutely positioned and not `display: none`).
-@@ -159,6 +174,15 @@
+@@ -159,6 +176,15 @@
      }
  }
  
@@ -4038,7 +4128,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
  /// Generates forwarding accessors for fields that live on both [`ElementData`]
  /// (element / anonymous block nodes) and [`DocumentData`] (the document node).
  macro_rules! universal_accessors {
-@@ -269,6 +293,12 @@
+@@ -269,6 +295,12 @@
          }
      }
  
@@ -4051,7 +4141,24 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
      /// Clear this node's taffy layout cache without allocating `LayoutData`
      /// for nodes that have never been laid out.
      #[inline]
-@@ -471,29 +501,36 @@
+@@ -306,6 +338,16 @@
+         &self.layout_data().unrounded_layout
+     }
+ 
++    /// mnext: the size, border and padding of the box before they are rounded, along the page's axes
++    pub fn exact_layout(&self) -> Layout {
++        let mut l = *self.unrounded_layout();
++        if self.placed_across {
++            l.size = l.size.transpose();
++            (l.border, l.padding) = (self.final_layout().border, self.final_layout().padding);
++        }
++        l
++    }
++
+     #[inline]
+     pub fn unrounded_layout_mut(&mut self) -> &mut Layout {
+         &mut self.layout_data_mut().unrounded_layout
+@@ -471,29 +513,37 @@
              children: ThinVec::new(),
              layout_parent: Cell::new(None),
              oof_containing_block: Cell::new(None),
@@ -4064,6 +4171,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
              sc_contribution_cache: RefCell::new(ThinVec::new()),
 +            layout_changed: true,
 +            round_due: true,
++            placed_across: false,
 +            rounded_at: [f32::NAN; 5],
  
              flags: NodeFlags::empty(),
@@ -4080,7 +4188,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
              let reference_box = crate::stylo_to_kurbo::css_transform_reference_box(
 -                self.final_layout(),
 +                // mnext: percentages and the origin go by the box before it was rounded to whole pixels, as in Blink
-+                self.unrounded_layout(),
++                &self.exact_layout(),
                  box_styles.transform_box,
              );
              // Resolve the transform in CSS pixels, then convert it to device-pixel space
@@ -4091,7 +4199,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
                  let scale = scale as f64;
                  let [m11, m12, m21, m22, m41, m42] = t.as_coeffs();
                  Affine::new([m11, m12, m21, m22, m41 * scale, m42 * scale])
-@@ -574,7 +611,7 @@
+@@ -574,7 +624,7 @@
          match display.outside() {
              DisplayOutside::None => false,
              DisplayOutside::Block => true,
@@ -4100,7 +4208,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
          }
      }
  
-@@ -1271,16 +1308,16 @@
+@@ -1271,16 +1321,16 @@
              }
          }
  
@@ -4108,8 +4216,9 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
          #[cfg(feature = "writing-mode")]
 -        {
 -            // Own-layout_wm by default: the node's own algorithm reads its style in its own axes
+-            let layout_wm = styles.writing_mode;
 +        let mut style = {
-             let layout_wm = styles.writing_mode;
++            let layout_wm = self.writing_mode();
              stylo_taffy::TaffyStyloStyle::new_in(styles, flags, layout_wm)
 -        }
 +        };
@@ -4123,7 +4232,16 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
      }
  
      /// The node's style for Taffy, expressed in the axes of the writing mode `layout_wm` (the writing
-@@ -1444,10 +1481,16 @@
+@@ -1322,6 +1372,8 @@
+     pub fn writing_mode(&self) -> stylo_taffy::WritingMode {
+         self.primary_styles()
+             .map(|s| s.writing_mode)
++            // mnext: upright letters are laid out as horizontal lines one under another (`layout::inline::build::upright`)
++            .filter(|m| !(m.is_vertical() && m.is_upright()))
+             .unwrap_or(stylo_taffy::WritingMode::empty())
+     }
+ 
+@@ -1444,10 +1496,16 @@
              || !matches!(box_style.rotate, Rotate::None)
              || !matches!(box_style.scale, Scale::None)
              || !matches!(box_style.translate, Translate::None)
@@ -4140,7 +4258,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
          if self.applies_atomic_paint_effect() {
              return true;
          }
-@@ -1665,6 +1708,7 @@
+@@ -1665,6 +1723,7 @@
              let Some(child) = self.tree().get(*child_id) else {
                  continue;
              };
@@ -4148,7 +4266,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
              let child_position = child.position();
              let mut child_x = x;
              let mut child_y = y;
-@@ -1768,8 +1812,8 @@
+@@ -1768,8 +1827,8 @@
              if node.flags.is_inline_root() {
                  return Some(node);
              }
@@ -4159,7 +4277,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
          }
      }
  
-@@ -1887,108 +1931,129 @@
+@@ -1887,108 +1946,129 @@
          }
      }
  
@@ -4373,7 +4491,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
      }
  
      /// CSSOM View's `offsetLeft`/`offsetTop`: the offset of this node's border box from the
-@@ -2001,8 +2066,8 @@
+@@ -2001,8 +2081,8 @@
          // Non-atomic inlines have no layout box of their own: start from the first
          // fragment box (relative to the inline root's border box) and continue the
          // walk from the inline root.
@@ -5604,7 +5722,7 @@ diff -ruN a/vendor/blitz-dom/src/stylo/dom.rs b/vendor/blitz-dom/src/stylo/dom.r
 +        // The size the container had at its last layout (its content box). Style runs before layout, so a container
 +        // that has not been laid out yet answers nothing and its queries do not match until the next style pass.
 +        // mnext: the size before rounding to whole pixels, cut to 1/64 px as Chromium's layout keeps it
-+        let l = self.0.unrounded_layout();
++        let l = self.0.exact_layout();
 +        if l.size.width <= 0.0 && l.size.height <= 0.0 {
 +            return Default::default();
 +        }
@@ -5645,14 +5763,6 @@ diff -ruN a/vendor/blitz-dom/src/stylo/prefs.rs b/vendor/blitz-dom/src/stylo/pre
          style_config::set_pref!("layout.css.contain.enabled", true);
          style_config::set_pref!("layout.css.content.alt-text.enabled", true);
          style_config::set_pref!("layout.css.corner-shape.enabled", true);
-@@ -43,6 +56,7 @@
-         style_config::set_pref!("layout.css.transform-box.enabled", true);
-         style_config::set_pref!("layout.css.view-transitions.enabled", true);
-         style_config::set_pref!("layout.css.writing-mode.text-orientation.enabled", true);
-+        style_config::set_pref!("layout.css.writing-mode.enabled", true); // mnext: upright text only (see `upright`)
-         style_config::set_pref!("layout.css.zoom.enabled", true);
-         style_config::set_pref!("layout.threads", -1);
-     });
 diff -ruN a/vendor/blitz-dom/src/stylo/presentational_hints.rs b/vendor/blitz-dom/src/stylo/presentational_hints.rs
 --- a/vendor/blitz-dom/src/stylo/presentational_hints.rs
 +++ b/vendor/blitz-dom/src/stylo/presentational_hints.rs
@@ -6156,7 +6266,7 @@ diff -ruN a/vendor/blitz-dom/src/util.rs b/vendor/blitz-dom/src/util.rs
          }
          ImageData::Svg(svg) => Some(usvg::ImageKind::SVG((*svg.tree).clone())),
          ImageData::None => None,
-@@ -328,3 +345,403 @@
+@@ -328,3 +345,415 @@
          ::core::matches!(*$tag, $($crate::local_name!($name))|+)
      };
  }
@@ -6346,13 +6456,16 @@ diff -ruN a/vendor/blitz-dom/src/util.rs b/vendor/blitz-dom/src/util.rs
 +    Ok(Some((size.0, size.1, first)))
 +}
 +/// mnext: the padding and the border of an inline box in CSS px, each as [left, top, right, bottom]
++///
++/// In vertical text the sides are those the line has: its start, what is over it, its end, what is under it.
 +pub fn inline_box_edges(s: &style::properties::ComputedValues) -> ([f32; 4], [f32; 4]) {
 +    let (p, b) = (s.get_padding(), s.get_border());
 +    let len = |v: &style::values::computed::LengthPercentage| v.to_length().map(|l| l.px()).unwrap_or(0.0).max(0.0);
 +    let side = |w: app_units::Au, st: style::values::specified::BorderStyle| if st.none_or_hidden() { 0.0 } else { w.to_f32_px() };
++    let turn = line_sides(s);
 +    (
-+        [len(&p.padding_left.0), len(&p.padding_top.0), len(&p.padding_right.0), len(&p.padding_bottom.0)],
-+        [side(b.border_left_width.0, b.border_left_style), side(b.border_top_width.0, b.border_top_style), side(b.border_right_width.0, b.border_right_style), side(b.border_bottom_width.0, b.border_bottom_style)],
++        turn([len(&p.padding_left.0), len(&p.padding_top.0), len(&p.padding_right.0), len(&p.padding_bottom.0)]),
++        turn([side(b.border_left_width.0, b.border_left_style), side(b.border_top_width.0, b.border_top_style), side(b.border_right_width.0, b.border_right_style), side(b.border_bottom_width.0, b.border_bottom_style)]),
 +    )
 +}
 +
@@ -6361,7 +6474,16 @@ diff -ruN a/vendor/blitz-dom/src/util.rs b/vendor/blitz-dom/src/util.rs
 +    use style::values::generics::length::GenericMargin;
 +    let m = s.get_margin();
 +    let len = |v: &style::values::computed::Margin| match v { GenericMargin::LengthPercentage(lp) => lp.to_length().map(|l| l.px()).unwrap_or(0.0), _ => 0.0 };
-+    [len(&m.margin_left), len(&m.margin_right)]
++    let [start, _, end, _] = line_sides(s)([len(&m.margin_left), len(&m.margin_top), len(&m.margin_right), len(&m.margin_bottom)]);
++    [start, end]
++}
++
++/// Left, top, right and bottom as the sides of a line in the writing mode of `s` (see `inline_box_edges`)
++fn line_sides(s: &style::properties::ComputedValues) -> impl Fn([f32; 4]) -> [f32; 4] {
++    use style::logical_geometry::WritingMode;
++    let mode = s.writing_mode;
++    let (vertical, up) = (mode.is_vertical() && !mode.is_upright(), mode.contains(WritingMode::WRITING_MODE_SIDEWAYS_LR));
++    move |[left, top, right, bottom]| if !vertical { [left, top, right, bottom] } else if up { [bottom, left, top, right] } else { [top, right, bottom, left] }
 +}
 +
 +/// mnext: the families whose web fonts are held back (see `hold_fonts`): until they come in, a font of the machine by

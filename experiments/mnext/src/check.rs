@@ -136,6 +136,36 @@ fn upright_text(doc: &BaseDocument, n: &blitz_dom::Node, cv: &ComputedValues) ->
         && matches!(value("text-align").as_str(), "start" | "left") && value("text-emphasis-style") != "filled" && matches!(value("word-spacing").as_str(), "0px" | "normal")
 }
 
+/// Whether the lines of a vertical box are drawn: turned a quarter, letters of scripts that lie down in such a line,
+/// all of one size, in one column where the columns go from left to right.
+fn turned_text(doc: &BaseDocument, n: &blitz_dom::Node, cv: &ComputedValues) -> bool {
+    let value = |cv: &ComputedValues, p: &str| longhand(p).map(|l| cv.computed_value_to_string(PropertyDeclarationId::Longhand(l))).unwrap_or_default();
+    if value(cv, "display").contains("table") || n.element_data().is_some_and(|e| e.list_item_data.is_some()) { return false; }
+    let Some(lines) = n.element_data().and_then(|e| e.inline_layout_data.as_ref()) else { return true };
+    if value(cv, "writing-mode") != "vertical-rl" && lines.layout.len() > 1 { return false; }
+    // (the letters that stand upright among them)
+    let lies = |c: char| (c as u32) < 0x1100 && !matches!(c, '§' | '©' | '®' | '±' | '¼'..='¾' | '×' | '÷') && !('\u{590}'..='\u{8ff}').contains(&c)
+        || matches!(c, '\u{2000}'..='\u{200d}' | '\u{2010}'..='\u{2015}' | '\u{2018}'..='\u{201f}' | '•' | '…' | '€' | '→' | '←' | '\u{2060}' | '\u{fffc}');
+    if !lines.text.chars().all(lies) || value(cv, "direction") != "ltr" { return false; }
+    let size = cv.get_font().font_size.computed_size().px();
+    fn all<'a>(doc: &'a BaseDocument, n: &'a blitz_dom::Node, good: &dyn Fn(&blitz_dom::Node, &ComputedValues) -> Option<bool>) -> bool {
+        n.children.iter().filter_map(|c| doc.get_node(*c)).all(|c| {
+            let Some(cv) = c.primary_styles() else { return true };
+            if !c.is_element() || c.is_out_of_flow() { return true; }
+            good(c, &cv).unwrap_or_else(|| all(doc, c, good))
+        })
+    }
+    value(cv, "text-decoration-line") == "none" && n.before().is_none() && n.after().is_none() && all(doc, n, &|c, cv| {
+        let display = value(cv, "display");
+        let same = (cv.get_font().font_size.computed_size().px() - size).abs() < 0.01 && value(cv, "alignment-baseline") == "baseline" && matches!(value(cv, "baseline-shift").as_str(), "0px" | "0%" | "baseline") && value(cv, "text-decoration-line") == "none";
+        if display == "none" || display == "contents" { return None; }
+        if !display.starts_with("inline") { return Some(true); }
+        // (a box in the line that is as high as its text stands as the text does)
+        if !same || matches!(c.element_data().map(|e| &*e.name.local), Some("img" | "svg" | "canvas" | "video" | "input" | "button")) { return Some(false); }
+        if display == "inline" { None } else { Some(display == "inline-block" && c.flags.is_inline_root() && ["left", "right"].iter().all(|s| value(cv, &format!("padding-{s}")) == "0px" && value(cv, &format!("margin-{s}")) == "0px" && value(cv, &format!("border-{s}-width")) == "0px")) }
+    })
+}
+
 /// Whether `will-change` names something that moves the box (`translate`, `rotate` and `scale` count as `transform`).
 fn moves(cv: &ComputedValues) -> bool { cv.get_box().will_change.bits.contains(style::values::specified::box_::WillChangeBits::TRANSFORM) }
 
@@ -464,7 +494,7 @@ impl Checker {
                             self.found.insert(format!("css: line-clamp around a box in the line ({})", whose()));
                         }
                     }
-                    if now.vertical && !upright_text(doc, n, cv) { self.found.insert(format!("css: writing-mode with more than one column of upright text, on {}", whose())); }
+                    if now.vertical && !(if cv.writing_mode.is_upright() { upright_text(doc, n, cv) } else { turned_text(doc, n, cv) }) { self.found.insert(format!("css: writing-mode with text of several sizes, upright or underlined letters, or a table, on {}", whose())); }
                     // Chromium breaks words by itself where it has a dictionary for the language (none for Indonesian)
                     if now.hyphens { self.found.insert(format!("css: hyphens on {}", whose())); }
                     if !now.clean {

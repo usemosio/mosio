@@ -1,0 +1,15 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:Inter;font-weight:400;src:url(/assets/fonts/Inter-Regular.otf)}@font-face{font-family:Inter;font-weight:600;src:url(/assets/fonts/Inter-SemiBold.otf)}@font-face{font-family:Inter;font-weight:900;src:url(/assets/fonts/Inter-Black.otf)}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#fff}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:Inter;font-size:16px;color:#123}
+#root{background:#fff;color:#123;font:16px/1.4 Inter}.b{position:absolute}</style></head><body><div id="root"><div class="b" style="left:20px;top:20px;height:200px;writing-mode:vertical-rl;background:#eef"><p style="margin:0 8px">Paragraf pertama</p><p style="margin:0 8px;font-size:24px">Kedua</p><div style="padding:10px;border:2px solid #a22">Kotak</div></div>
+<div class="b" style="left:200px;top:20px;writing-mode:vertical-rl;font:800 40px Inter"><span class="h" style="display:inline-block">G</span><span class="h" style="display:inline-block">E</span><span class="h" style="display:inline-block">R</span><span class="h" style="display:inline-block">A</span><span class="h" style="display:inline-block">K</span></div>
+<div class="b" style="left:300px;top:20px;writing-mode:vertical-rl;text-orientation:upright;font:800 24px Inter">TEGAK</div>
+<div class="b" style="left:360px;top:20px;writing-mode:vertical-rl;text-orientation:sideways;font:600 24px Inter">Miring</div>
+<div class="b" style="left:420px;top:20px;writing-mode:vertical-rl;font:800 48px Inter;color:transparent;-webkit-text-stroke:1px #a22">GARIS</div>
+<div class="b" style="left:500px;top:20px;writing-mode:vertical-rl;font:800 48px Inter;background:linear-gradient(#f46,#7df);-webkit-background-clip:text;color:transparent">WARNA</div></div><script>
+const tl=gsap.timeline({paused:true});
+const h=[...document.querySelectorAll(".h")];window.__hf={duration:1,seek(t){h.forEach((e,i)=>e.style.transform=`translateY(${Math.sin(t*6+i)*10}px)`)}}
+tl.to({},{duration:0.01},0.1233);
+__mosio.timeline(tl);
+</script></body></html>
