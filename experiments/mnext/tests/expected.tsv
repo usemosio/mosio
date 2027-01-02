@@ -157,7 +157,7 @@ w_fx/goo_html	0.9970
 w_fx/group_placed_body	0.9990
 w_fx/group_placed_hidden	0.9997
 w_fx/group_placed_inline	0.9991
-w_fx/group_placed_inline_blend	none
+w_fx/group_placed_inline_blend	0.9997
 w_fx/group_placed_kinds	0.9991
 w_fx/group_placed_nested	0.9991
 w_fx/group_placed_own	0.9990
@@ -165,6 +165,7 @@ w_fx/group_placed_page	0.9996
 w_fx/group_placed_report	1.0000
 w_fx/group_placed_round	0.9986
 w_fx/group_placed_tween	0.9975
+w_fx/inline_layers	0.9986
 w_fx/leaf_corners	0.9928
 w_fx/r_angle_vs_kw	0.9991
 w_fx/r_bgpos_anim	0.9969
@@ -271,6 +272,7 @@ w_layout/dashboard_b	0.9989
 w_layout/float_changes	0.99400
 w_layout/grid_img_rows	0.9969
 w_layout/inline_block_last	0.9535
+w_layout/inline_z	0.9998
 w_layout/layoutanim	0.9990
 w_layout/measured	0.9960
 w_layout/moved_about	0.99960

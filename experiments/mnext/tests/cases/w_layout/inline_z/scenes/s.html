@@ -1,0 +1,10 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:Inter;font-weight:400;src:url(/assets/fonts/Inter-Regular.otf)}@font-face{font-family:Inter;font-weight:600;src:url(/assets/fonts/Inter-SemiBold.otf)}@font-face{font-family:Inter;font-weight:900;src:url(/assets/fonts/Inter-Black.otf)}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#fff}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:Inter;font-size:16px;color:#123}
+#root{padding:10px}.h{font:900 44px/.7 Inter;color:#27a}.b{background:#fd8;padding:6px}.c{position:absolute;width:290px;height:160px}.f{float:left;width:70px;height:50px;background:#a22c;margin:0 8px 0 0}.btn{display:inline-block;position:relative;z-index:0;padding:12px 24px;color:#fff;margin:10px}.btn::before{content:"";position:absolute;inset:0;background:#27a;border-radius:20px;z-index:-1}.un{position:relative;z-index:1}.un::after{content:"";position:absolute;left:-4px;right:-4px;bottom:2px;height:12px;background:#fd8;z-index:-1}</style></head><body><div id="root"><a class="btn">Label</a><a class="btn">Other</a><h1><span class="un">Marked words</span> here</h1><div style="position:relative;z-index:0;width:200px">a block<div style="position:absolute;z-index:-1;inset:0;background:#cdf"></div><p>with p</p></div></div><script>
+const tl=gsap.timeline({paused:true});
+
+tl.to({},{duration:0.01},0.0900);
+__mosio.timeline(tl);
+</script></body></html>

@@ -170,11 +170,10 @@ pub struct Checker { tline: Option<LonghandId>, owidth: Option<LonghandId>, rule
 /// read nothing else found nothing (`clean`), so they need not be made again.
 #[derive(Clone)]
 struct Styled { cv: Arc<ComputedValues>, at: u32, clean: bool,
-    /// No check at all found anything, and nothing but its computed values, its own attributes and (with `abs_inset`) what
-    /// is round it can change that: such an element is passed over until one of these does.
+    /// No check at all found anything, and nothing but its computed values, its own attributes
+    /// can change that: such an element is passed over until one of these does.
     quiet: bool,
-    /// whether a box in it is placed against it, and then whether it is inline
-    host: Option<bool>, subgrid: bool, display: Rc<str>, will_change: bool, hyphens: bool, offset: Option<Rc<str>>, svg_css: bool, non_scaling: bool, clip_url: Option<Rc<str>>, line_clamp: bool, abs_inset: bool, url_filter: bool, vertical: bool }
+    subgrid: bool, display: Rc<str>, will_change: bool, hyphens: bool, offset: Option<Rc<str>>, svg_css: bool, non_scaling: bool, clip_url: Option<Rc<str>>, line_clamp: bool, url_filter: bool, vertical: bool }
 /// A text that had all its glyphs, in this style, with this many font files in the page.
 struct Text { cv: Arc<ComputedValues>, at: u32, faces: usize, text: String }
 /// What a <style> sheet's text holds: `line-clamp`, a container style query, and the selectors that hide content.
@@ -269,19 +268,19 @@ impl Checker {
         self.hinted = false;
         let whole = std::mem::take(&mut self.whole);
         #[cfg(feature = "check-both")] { self.looked = 0; }
-        // how many elements and texts there are to remember, and whether what boxes are placed against is another
-        let (mut elements, mut texts, mut hosts) = (0, 0, false);
+        // how many elements and texts there are to remember
+        let (mut elements, mut texts) = (0, 0);
         let mut stack = vec![doc.root_node().id];
         while let Some(id) = stack.pop() {
             let Some(n) = doc.get_node(id) else { continue };
             match &n.data {
                 NodeData::Element(el) => {
                     let hides = |css: &str| css.contains("content-visibility") && css.split_whitespace().collect::<String>().contains("content-visibility:hidden");
-                    let Some(cv) = n.primary_styles() else { hosts |= self.styled.remove(&id).is_some(); stack.extend(n.children.iter().copied()); continue };
+                    let Some(cv) = n.primary_styles() else { self.styled.remove(&id); stack.extend(n.children.iter().copied()); continue };
                     let cv: &Arc<ComputedValues> = &cv;
                     elements += 1;
                     if !whole {
-                        if let Some(k) = self.styled.get_mut(&id).filter(|k| k.quiet && Arc::ptr_eq(&k.cv, cv) && !(hosts && k.abs_inset) && plain(n, el)) {
+                        if let Some(k) = self.styled.get_mut(&id).filter(|k| k.quiet && Arc::ptr_eq(&k.cv, cv) && plain(n, el)) {
                             k.at = scans;
                             self.hinted |= k.will_change;
                             if &*k.display != "none" { stack.extend(n.children.iter().copied()); }
@@ -291,14 +290,11 @@ impl Checker {
                     #[cfg(feature = "check-both")] { self.looked += 1; }
                     let get = |l: LonghandId| cv.computed_value_to_string(PropertyDeclarationId::Longhand(l));
                     let known = self.styled.get_mut(&id).filter(|k| Arc::ptr_eq(&k.cv, cv)).map(|k| { k.at = scans; k.clone() });
-                    let host = self.styled.get(&id).map(|k| k.host);
                     let mut now = known.unwrap_or_else(|| {
                         let tag = el.name.local.as_ref() as &str;
                         let value = |p: &str| longhand(p).map(get).unwrap_or_default();
                         let display: Rc<str> = self.display.map(get).unwrap_or_default().into();
-                        let placed_against = cv.get_box().position != style::computed_values::position::T::Static || !cv.get_box().transform.0.is_empty();
                         Styled { cv: cv.clone(), at: scans, clean: false, quiet: false,
-                            host: placed_against.then_some(&*display == "inline"),
                             subgrid: display.contains("grid") && ["grid-template-columns", "grid-template-rows"].iter().any(|p| value(p).starts_with("subgrid")),
                             display,
                             will_change: moves(cv),
@@ -315,11 +311,8 @@ impl Checker {
                             clip_url: if el.name.ns == blitz_dom::ns!(svg) { None } else { value("clip-path").split_once("url(").and_then(|c| c.1.split_once('#')).map(|c| c.1.split(['"', ')']).next().unwrap_or("").into()) },
                             line_clamp: longhand("line-clamp").map(get).is_some_and(|v| v != "none"),
                             url_filter: (el.name.ns != blitz_dom::ns!(svg) || tag == "svg") && ["filter", "backdrop-filter"].iter().any(|p| value(p).contains("url(")),
-                            abs_inset: value("position") == "absolute" && ["top", "right", "bottom", "left"].iter().any(|s| longhand(s).map(get).is_some_and(|v| v != "auto")),
                         }
                     });
-                    // (an element is looked at before what is in it)
-                    hosts |= host != Some(now.host);
                     let display: &str = &now.display.clone();
                     if display == "none" { now.quiet = true; self.styled.insert(id, now); continue; }
                     // what this element alone gives, to know whether it gives anything
@@ -327,6 +320,8 @@ impl Checker {
                     // the checks that read nothing but the computed values (and the element's name): made again only
                     // when those are others, or when they found something the last time
                     let mut style_found: Vec<String> = vec![];
+                    // (an inline element with an effect is judged by how it was laid out, which its computed values do not tell)
+                    let mut laid_out = false;
                     let tag = el.name.local.as_ref() as &str;
                     // the HyperFrames runtime redraws such a video or picture through a shader of its own
                     if el.attrs().iter().any(|a| &*a.name.local == "data-color-grading") {
@@ -479,27 +474,17 @@ impl Checker {
                             self.found.insert(format!("css: line-clamp on right-aligned text or around a box in the line ({})", whose()));
                         }
                     }
-                    // Chromium places a box against a positioned inline element around it; here it is placed against the block
-                    if now.abs_inset {
-                        let mut at = n.parent;
-                        while let Some(a) = at.and_then(|a| doc.get_node(a)) {
-                            let value = |p: &str| a.primary_styles().and_then(|c| longhand(p).map(|l| c.computed_value_to_string(PropertyDeclarationId::Longhand(l)))).unwrap_or_default();
-                            if value("position") != "static" && !value("position").is_empty() || !matches!(value("transform").as_str(), "" | "none") {
-                                if value("display") == "inline" { self.found.insert(format!("css: a box placed against a positioned inline element ({})", whose())); }
-                                break;
-                            }
-                            at = a.parent;
-                        }
-                    }
                     if now.vertical && !upright_text(doc, n, cv) { self.found.insert(format!("css: writing-mode with more than one column of upright text, on {}", whose())); }
                     // Chromium breaks words by itself where it has a dictionary for the language (none for Indonesian)
                     if now.hyphens { self.found.insert(format!("css: hyphens on {}", whose())); }
                     if !now.clean {
-                        // Text in a positioned inline element is drawn over the positioned boxes of its block, which is
-                        // where `z-index: auto` puts it. Any other z-index is an order that is not kept.
+                        // An inline element with a z-index, a filter or a blend mode is drawn on its own at its place in the
+                        // order; one that a block in it cuts in parts is not put together again
+                        let cut = || display == "inline" && n.is_non_atomic_inline() && n.is_or_contains_block();
                         if display == "inline" && longhand("position").map(get).is_some_and(|v| v == "relative")
                             && longhand("z-index").map(get).is_some_and(|v| v != "auto") {
-                            style_found.push(format!("css: z-index on a positioned inline element ({})", whose()));
+                            laid_out = true;
+                            if cut() { style_found.push(format!("css: z-index on a positioned inline element with a block in it ({})", whose())); }
                         }
                         // An inline element is no box of the layout: its `opacity` is put on its text and on the boxes in it
                         // one by one, and what makes one picture of all of them is not done
@@ -509,7 +494,8 @@ impl Checker {
                             for p in ["mix-blend-mode", "filter", "clip-path", "mask-image"] {
                                 let set = longhand(p).map(get).is_some_and(|v| !matches!(v.as_str(), "none" | "normal") && !v.contains("url(#")
                                     && !(p == "filter" && v.split(' ').all(|f| nothing.contains(&f))));
-                                if set { style_found.push(format!("css: {p} on an inline element ({})", whose())); }
+                                laid_out |= set;
+                                if set && (matches!(p, "clip-path" | "mask-image") || cut()) { style_found.push(format!("css: {p} on an inline element ({})", whose())); }
                             }
                         }
                         // `box-decoration-break: clone` is laid out for lines that run one way and are broken once
@@ -565,10 +551,10 @@ impl Checker {
                             if !v.split(", ").all(|p| ok.contains(&p)) { style_found.push(format!("{m} on {}", whose())); }
                         }
                     }
-                    now.clean = style_found.is_empty();
+                    now.clean = style_found.is_empty() && !laid_out;
                     self.found.extend(style_found);
                     // (the last ones ask other elements, the text or the layout)
-                    now.quiet = self.found.is_empty() && !(now.offset.is_some() || now.non_scaling || now.clip_url.is_some() || now.url_filter || now.subgrid || now.line_clamp || now.vertical
+                    now.quiet = self.found.is_empty() && !(laid_out || now.offset.is_some() || now.non_scaling || now.clip_url.is_some() || now.url_filter || now.subgrid || now.line_clamp || now.vertical
                         || matches!(tag, "use" | "foreignObject" | "fePointLight" | "feSpotLight") || el.attr(blitz_dom::local_name!("filter")).is_some());
                     let own = std::mem::replace(&mut self.found, others);
                     self.found.extend(own);

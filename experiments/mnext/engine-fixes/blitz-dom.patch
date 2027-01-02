@@ -1987,7 +1987,29 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/
          if perform_layout {
              inline_layout.block_offset = block_offset;
          }
-@@ -1368,6 +1655,8 @@
+@@ -1186,6 +1473,7 @@
+                         let mut output =
+                             self.compute_child_layout(taffy::NodeId::from(ibox.id), box_inputs);
+                         let size = output.size;
++                        let in_shifted = self.nodes[NodeId::from_u64(ibox.id)].shift_of_inlines(&self.nodes[node_id], container_content_size);
+                         let node = &mut self.nodes[NodeId::from_u64(ibox.id)];
+ 
+                         let is_relative = position == taffy::Position::Relative;
+@@ -1206,11 +1494,11 @@
+                         layout.size = size;
+                         layout.scrollable_overflow_rect = output.scrollable_overflow_rect;
+                         layout.location.x =
+-                            (ibox.x / scale) + margin.left + container_pb.left + inset_offset.x;
++                            (ibox.x / scale) + margin.left + container_pb.left + inset_offset.x + in_shifted.x;
+                         // Parley positions the margin box; offset to the border box even
+                         // when a negative top margin makes it extend above the margin box.
+                         layout.location.y =
+-                            (ibox.y / scale) + margin.top + line_box_top + inset_offset.y;
++                            (ibox.y / scale) + margin.top + line_box_top + inset_offset.y + in_shifted.y;
+                         layout.padding = padding; //.map(|p| p / scale);
+                         layout.border = border; //.map(|p| p / scale);
+                         layout.margin = margin;
+@@ -1368,6 +1656,8 @@
  
          if perform_layout {
              inline_layout.span_cb_flags = span_cb_flags;
@@ -2333,7 +2355,38 @@ diff -ruN a/vendor/blitz-dom/src/layout/mod.rs b/vendor/blitz-dom/src/layout/mod
                      let mut output = compute_grid_layout(&mut table_wrapper, node_id, inputs);
  
                      // Absolutely positioned children take no part in the table grid. Their
-@@ -836,11 +849,21 @@
+@@ -760,6 +773,30 @@
+         self.doc.clear_hoisted_children(self.node_from_id(node_id));
+     }
+ 
++    fn inline_positioning_area(&self, owner: NodeId, node: NodeId) -> Option<taffy::tree::OofPositioningArea> {
++        let root = self.node_from_id(owner);
++        if !root.flags.is_inline_root() { return None; }
++        let node = self.node_from_id(node);
++        let fixed = node.position() == style::computed_values::position::T::Fixed;
++        let block = if root.is_anonymous() { root.parent } else { None };
++        let inline = std::iter::successors(node.parent, |id| self.nodes.get(*id)?.parent)
++            .take_while(|id| *id != root.id && Some(*id) != block)
++            .map(|id| &self.nodes[id])
++            .find(|n| n.is_non_atomic_inline() && n.primary_styles().is_some_and(|s| {
++                let claims = stylo_taffy::convert::inline_containing_block_claims(&s);
++                if fixed { claims.fixed } else { claims.absolute }
++            }))?;
++        // (from the start of its first line to the end of its last one, without the border)
++        let boxes = inline.inline_fragments(root);
++        let (first, last) = (boxes.first()?, boxes.last()?);
++        let border = crate::util::inline_box_edges(&*inline.primary_styles()?).1;
++        let offset = taffy::Point { x: first.left + border[0], y: first.top + border[1] };
++        Some(taffy::tree::OofPositioningArea {
++            size: taffy::Size { width: (last.right - border[2] - offset.x).max(0.0), height: (last.bottom - border[3] - offset.y).max(0.0) },
++            offset,
++        })
++    }
++
+     fn add_hoisted_children(&mut self, node_id: NodeId, hoisted: &[NodeId]) {
+         let containing_block = dom_node_id(node_id);
+         let node = self.node_from_id(node_id);
+@@ -836,11 +873,21 @@
          &mut self,
          node_id: NodeId,
          inputs: taffy::LayoutInput,
@@ -2359,7 +2412,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/mod.rs b/vendor/blitz-dom/src/layout/mod
      }
  }
  
-@@ -944,6 +967,17 @@
+@@ -944,6 +991,17 @@
          self.child_layout_style(self.node_from_id(child_node_id))
      }
  
@@ -2380,7 +2433,16 @@ diff -ruN a/vendor/blitz-dom/src/layout/mod.rs b/vendor/blitz-dom/src/layout/mod
 diff -ruN a/vendor/blitz-dom/src/layout/paint_tree.rs b/vendor/blitz-dom/src/layout/paint_tree.rs
 --- a/vendor/blitz-dom/src/layout/paint_tree.rs
 +++ b/vendor/blitz-dom/src/layout/paint_tree.rs
-@@ -63,6 +63,17 @@
+@@ -34,6 +34,8 @@
+ pub fn hoisted_child_position(tree: &NodeTree, sc_root_id: NodeId, child_id: NodeId) -> Point<f32> {
+     let child = &tree[child_id];
+     let mut position = Point::ZERO;
++    // mnext: an inline element that draws boxes itself has them where its block has them
++    let sc_root_id = Some(&tree[sc_root_id]).filter(|n| n.is_inline_layer()).and_then(|n| n.inline_root_ancestor()).map_or(sc_root_id, |n| n.id);
+     let mut current = child.containing_block();
+ 
+     // A fixed-position box whose containing block is the root element is
+@@ -63,6 +65,17 @@
          position.y += location.y - scroll_offset.y as f32;
          current = node.containing_block();
      }
@@ -2398,7 +2460,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/paint_tree.rs b/vendor/blitz-dom/src/lay
      position
  }
  
-@@ -340,9 +351,13 @@
+@@ -340,9 +353,13 @@
                      let child = &self.nodes[child_id];
                      let z_index = child.z_index();
                      let paint_order = node_to_paint_order(child, is_flex_or_grid);
@@ -2413,7 +2475,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/paint_tree.rs b/vendor/blitz-dom/src/lay
                          // Positioned boxes paint above all in-flow content of
                          // the nearest positioned (or clipping) ancestor, not just
                          // of their parent: lift them out of this static box.
-@@ -371,12 +386,12 @@
+@@ -371,12 +388,16 @@
                  while let Some(&(anchor, hoisted_id)) = hoisted_past_parent.get(next_hoisted)
                      && anchor == index
                  {
@@ -2425,10 +2487,90 @@ diff -ruN a/vendor/blitz-dom/src/layout/paint_tree.rs b/vendor/blitz-dom/src/lay
              for &(_, hoisted_id) in &hoisted_past_parent[next_hoisted..] {
 -                self.attach_hoisted_past_parent(hoisted_id, is_flex_or_grid, &mut entries);
 +                self.attach_hoisted_past_parent(node_id, hoisted_id, is_flex_or_grid, &mut entries);
++            }
++
++            if self.nodes[node_id].flags.is_inline_root() {
++                self.take_inline_layers(node_id, is_layer_root, keyed_base, &mut entries);
              }
  
              self.scratch.keyed_children[keyed_base..].sort_by_key(|&(paint_order, _)| paint_order);
-@@ -430,6 +445,7 @@
+@@ -410,6 +431,75 @@
+         }
+     }
+ 
++    /// mnext: the inline elements in the lines of `root_id` that are drawn on their own (see `Node::is_inline_layer`)
++    /// take their place among the positioned boxes, and one that is a stacking context takes the boxes in it
++    fn take_inline_layers(&mut self, root_id: NodeId, is_layer_root: bool, keyed_base: usize, entries: &mut ThinVec<HoistedPaintChild>) {
++        fn find(nodes: &NodeTree, id: NodeId, group: Option<NodeId>, out: &mut Vec<(NodeId, Option<NodeId>)>) {
++            let node = &nodes[id];
++            for id in node.before().into_iter().chain(node.children.iter().copied()).chain(node.after()) {
++                let Some(child) = nodes.get(id) else { continue };
++                if child.is_text_node() { continue; }
++                let contents = child.display_style().is_some_and(|d| d.is_contents());
++                if !contents && !child.is_non_atomic_inline() { continue; }
++                let mut group = group;
++                if !contents && child.is_inline_layer() {
++                    out.push((id, group));
++                    if child.is_inline_stacking_context() { group = Some(id); }
++                }
++                find(nodes, id, group, out);
++            }
++        }
++        let mut layers = Vec::new();
++        find(&self.nodes, root_id, None, &mut layers);
++        if layers.is_empty() { return; }
++        // (each with whether it takes the positioned boxes in it, or only those that stand in its line)
++        let groups: Vec<(NodeId, bool)> = layers.iter().map(|l| (l.0, self.nodes[l.0].is_inline_stacking_context())).collect();
++        let group_of = |doc: &Self, id: NodeId, level: i32| {
++            std::iter::successors(doc.nodes[id].parent, |id| doc.nodes.get(*id)?.parent).take_while(|id| *id != root_id).find(|id| groups.iter().any(|g| g.0 == *id && (g.1 || level == 0)))
++        };
++
++        let mut inside: Vec<(NodeId, Vec<((i32, i32), NodeId)>, ThinVec<HoistedPaintChild>)> = groups.iter().map(|g| (g.0, Vec::new(), ThinVec::new())).collect();
++        let mut left = ThinVec::new();
++        let mut own = Vec::new();
++        for (order, id) in self.scratch.keyed_children.split_off(keyed_base) {
++            match group_of(self, id, order.0).and_then(|g| inside.iter_mut().find(|i| i.0 == g)) {
++                Some(group) => group.1.push((order, id)),
++                None if order.0 == 2 && !is_layer_root => left.push(HoistedPaintChild::new(id, 0)),
++                None => own.push((order, id)),
++            }
++        }
++        for entry in entries.drain(..) {
++            match group_of(self, entry.node_id, 2).and_then(|g| inside.iter_mut().find(|i| i.0 == g)) {
++                Some(group) if entry.z_index == 0 => group.1.push(((2, 0), entry.node_id)),
++                Some(group) => group.2.push(entry),
++                None => left.push(entry),
++            }
++        }
++        for &(id, group) in &layers {
++            let z = if self.nodes[id].is_inline_stacking_context() && self.nodes[id].position() != Position::Static { self.nodes[id].z_index() } else { 0 };
++            let (keyed, entries, keeps) = match group.and_then(|g| inside.iter_mut().find(|i| i.0 == g)) {
++                Some(group) => (&mut group.1, &mut group.2, true),
++                None => (&mut own, &mut left, is_layer_root),
++            };
++            if z == 0 && keeps { keyed.push(((2, 0), id)) } else { entries.push(HoistedPaintChild::new(id, z)) }
++        }
++        let mut paths = std::collections::HashMap::new();
++        let mut path = |doc: &Self, id: NodeId| paths.entry(id).or_insert_with(|| doc.tree_order(root_id, id)).clone();
++        own.sort_by_cached_key(|(order, id)| (*order, if order.0 == 2 { path(self, *id) } else { Vec::new() }));
++        left.sort_by_cached_key(|e| path(self, e.node_id));
++        self.scratch.keyed_children.extend(own);
++        entries.extend(left);
++        for &(id, _) in &layers {
++            let (keyed, entries) = inside.iter_mut().find(|i| i.0 == id).map(|i| (std::mem::take(&mut i.1), std::mem::take(&mut i.2))).unwrap_or_default();
++            let (mut keyed, mut entries) = (keyed, entries);
++            keyed.sort_by_cached_key(|(order, id)| (*order, if order.0 == 2 { path(self, *id) } else { Vec::new() }));
++            entries.sort_by_cached_key(|e| path(self, e.node_id));
++            let node = &mut self.nodes[id];
++            *node.paint_children.borrow_mut() = Some(keyed.into_iter().map(|(_, id)| id).collect());
++            node.stacking_context = Some(Box::new(StackingContext::from_children(entries)));
++        }
++    }
++
+     /// The layout child of `node_id` whose subtree contains `id`, following
+     /// `layout_parent`.
+     fn layout_child_containing(&self, node_id: NodeId, id: NodeId) -> Option<NodeId> {
+@@ -430,6 +520,7 @@
      /// positioned boxes (the caller's stable sort keeps tree order).
      fn attach_hoisted_past_parent(
          &mut self,
@@ -2436,7 +2578,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/paint_tree.rs b/vendor/blitz-dom/src/lay
          child_id: NodeId,
          is_flex_or_grid: bool,
          entries: &mut ThinVec<HoistedPaintChild>,
-@@ -443,7 +459,37 @@
+@@ -443,7 +534,37 @@
          );
  
          let z_index = self.nodes[child_id].z_index();
@@ -2475,7 +2617,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/paint_tree.rs b/vendor/blitz-dom/src/lay
              entries.push(HoistedPaintChild::new(child_id, z_index));
          } else {
              let paint_order = node_to_paint_order(&self.nodes[child_id], is_flex_or_grid);
-@@ -452,6 +498,50 @@
+@@ -452,6 +573,50 @@
      }
  }
  
@@ -3722,7 +3864,21 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
      // Flags
      pub flags: NodeFlags,
      /// Whether the node's box is out of flow (absolutely positioned and not `display: none`).
-@@ -269,6 +284,12 @@
+@@ -163,7 +178,12 @@
+ /// (element / anonymous block nodes) and [`DocumentData`] (the document node).
+ macro_rules! universal_accessors {
+     ($($(#[$meta:meta])* $field:ident / $field_mut:ident : $ty:ty),* $(,)?) => {
+-        impl Node {
++        fn inline_group(style: &style::properties::ComputedValues) -> bool {
++    let effects = style.get_effects();
++    !effects.filter.0.is_empty() || effects.mix_blend_mode != style::computed_values::mix_blend_mode::T::Normal
++}
++
++impl Node {
+             $(
+                 $(#[$meta])*
+                 #[inline]
+@@ -269,6 +289,12 @@
          }
      }
  
@@ -3735,7 +3891,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
      /// Clear this node's taffy layout cache without allocating `LayoutData`
      /// for nodes that have never been laid out.
      #[inline]
-@@ -471,29 +492,36 @@
+@@ -471,29 +497,36 @@
              children: ThinVec::new(),
              layout_parent: Cell::new(None),
              oof_containing_block: Cell::new(None),
@@ -3775,7 +3931,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
                  let scale = scale as f64;
                  let [m11, m12, m21, m22, m41, m42] = t.as_coeffs();
                  Affine::new([m11, m12, m21, m22, m41 * scale, m42 * scale])
-@@ -574,7 +602,7 @@
+@@ -574,7 +607,7 @@
          match display.outside() {
              DisplayOutside::None => false,
              DisplayOutside::Block => true,
@@ -3784,7 +3940,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
          }
      }
  
-@@ -1271,16 +1299,16 @@
+@@ -1271,16 +1304,16 @@
              }
          }
  
@@ -3807,7 +3963,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
      }
  
      /// The node's style for Taffy, expressed in the axes of the writing mode `layout_wm` (the writing
-@@ -1444,10 +1472,16 @@
+@@ -1444,10 +1477,16 @@
              || !matches!(box_style.rotate, Rotate::None)
              || !matches!(box_style.scale, Scale::None)
              || !matches!(box_style.translate, Translate::None)
@@ -3824,7 +3980,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
          if self.applies_atomic_paint_effect() {
              return true;
          }
-@@ -1665,6 +1699,7 @@
+@@ -1665,6 +1704,7 @@
              let Some(child) = self.tree().get(*child_id) else {
                  continue;
              };
@@ -3832,7 +3988,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
              let child_position = child.position();
              let mut child_x = x;
              let mut child_y = y;
-@@ -1887,108 +1922,117 @@
+@@ -1887,108 +1927,129 @@
          }
      }
  
@@ -3984,14 +4140,6 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
 +                    f.4 = (f.4.0.max(m.0), f.4.1.max(m.1));
                  }
              }
--
--            line_rect.map(|rect| taffy::Rect {
--                left: origin_x + rect.left / scale,
--                top: origin_y + rect.top / scale,
--                right: origin_x + rect.right / scale,
--                bottom: origin_y + rect.bottom / scale,
--            })
--        }))
 +            lines.extend(found);
 +        }
 +        let own = lines.iter().find_map(|l| l.3);
@@ -4032,10 +4180,29 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
 +            shift.y += inset(&p.top, size.height).or(inset(&p.bottom, size.height).map(|v| -v)).unwrap_or(0.0);
 +        }
 +        shift
++    }
+ 
+-            line_rect.map(|rect| taffy::Rect {
+-                left: origin_x + rect.left / scale,
+-                top: origin_y + rect.top / scale,
+-                right: origin_x + rect.right / scale,
+-                bottom: origin_y + rect.bottom / scale,
+-            })
+-        }))
++    /// mnext: whether this inline element is drawn on its own, over the rest of its lines: one that is positioned, or
++    /// that a filter or a blend mode makes one picture of
++    pub fn is_inline_layer(&self) -> bool {
++        self.primary_styles().is_some_and(|s| s.get_box().position != Position::Static || inline_group(&s))
++            && self.is_non_atomic_inline() && !self.is_or_contains_block()
++    }
++
++    /// mnext: whether such an element is a stacking context
++    pub fn is_inline_stacking_context(&self) -> bool {
++        self.is_inline_layer() && self.primary_styles().is_some_and(|s| matches!(s.get_box().position, Position::Sticky | Position::Fixed) || !s.clone_z_index().is_auto() && s.get_box().position != Position::Static || inline_group(&s))
      }
  
      /// CSSOM View's `offsetLeft`/`offsetTop`: the offset of this node's border box from the
-@@ -2001,8 +2045,8 @@
+@@ -2001,8 +2062,8 @@
          // Non-atomic inlines have no layout box of their own: start from the first
          // fragment box (relative to the inline root's border box) and continue the
          // walk from the inline root.

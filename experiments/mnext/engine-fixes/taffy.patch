@@ -621,6 +621,18 @@ diff -ruN a/vendor/taffy/src/compute/mod.rs b/vendor/taffy/src/compute/mod.rs
 +    let max = style.max_size().maybe_resolve(inputs.parent_size, calc);
 +    Size { width: Some(width), height: None }.maybe_apply_aspect_ratio(ratio).maybe_clamp(min, max).height
 +}
+diff -ruN a/vendor/taffy/src/compute/oof.rs b/vendor/taffy/src/compute/oof.rs
+--- a/vendor/taffy/src/compute/oof.rs
++++ b/vendor/taffy/src/compute/oof.rs
+@@ -853,6 +853,8 @@
+         let candidate = worklist[index];
+         index += 1;
+         hoisted.push(candidate.node);
++        let (area_size, area_offset) =
++            tree.inline_positioning_area(node_id, candidate.node).map_or((area_size, area_offset), |a| (a.size, a.offset));
+ 
+         let OofBoxLayout {
+             layout,
 diff -ruN a/vendor/taffy/src/lib.rs b/vendor/taffy/src/lib.rs
 --- a/vendor/taffy/src/lib.rs
 +++ b/vendor/taffy/src/lib.rs
@@ -667,7 +679,21 @@ diff -ruN a/vendor/taffy/src/style/mod.rs b/vendor/taffy/src/style/mod.rs
 diff -ruN a/vendor/taffy/src/tree/traits.rs b/vendor/taffy/src/tree/traits.rs
 --- a/vendor/taffy/src/tree/traits.rs
 +++ b/vendor/taffy/src/tree/traits.rs
-@@ -347,6 +347,14 @@
+@@ -231,6 +231,13 @@
+     /// so that lists recorded by previous layout runs do not persist.
+     fn clear_hoisted_children(&mut self, node_id: NodeId);
+ 
++    /// mnext: the area `node` is positioned in where that is not the one of the node that lays it out, `owner`, but that
++    /// of an inline element in it, which has no layout node
++    fn inline_positioning_area(&self, owner: NodeId, node: NodeId) -> Option<crate::tree::OofPositioningArea> {
++        let _ = (owner, node);
++        None
++    }
++
+     /// Append to the list of out-of-flow boxes whose containing block is `node_id`.
+     ///
+     /// This is called by each containing block for the boxes it lays out, and by
+@@ -347,6 +354,14 @@
      /// Interpreted in the container's axes (see [`LayoutPartialTree::get_core_container_style`]).
      fn get_grid_child_style(&self, child_node_id: NodeId) -> Self::GridItemStyle<'_>;
  
