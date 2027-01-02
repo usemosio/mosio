@@ -32,6 +32,9 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   frame. The process that runs a page's scripts ahead of the workers drew all of it, and workers waited for it where a
   canvas had much on it: 120 frames of the film above took it 2 to 2.5 s. A draft of that film took 13.0 to 15.4 s on eight
   cores and 14.7 to 18.3 s without this. The frames are the same.
+- **mnext begins to draw a long video with WebGL while its page is still checked (Linux).** It waited for the check, which
+  keeps few cores busy. Now it starts at once where five cores or more have nothing to do. As before, no video is written
+  when a scene is refused. On a busy machine one copy checks the page, and not half as many as there are cores.
 - **mnext opens a page with large pictures sooner.** The PNG, JPEG and WebP files a page names, or that are in the folders it
   names, are decoded on other cores while the page opens. Before, each was decoded when the page came to it. WebP files are
   decoded by libwebp, as in Chromium, in about half the time and with the same pixels.

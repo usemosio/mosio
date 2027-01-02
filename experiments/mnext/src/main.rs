@@ -248,52 +248,68 @@ fn main() {
         unsafe { std::env::set_var("MNEXT_ENC", enc) };
     }
     // Before any frame is drawn or encoded: the page at a few moments, and whether it can be rendered at all.
-    // --check stops there and only reports. --check-too: copies of this process do that, each at some of the moments, and
-    // this one, which has the page open and at its beginning, renders when it is told to. Without copies it only reports,
-    // as with --check.
-    let mut looks = flag("--check");
-    let (mut lookers, mut looker) = (None, None);
-    if flag("--check-too") {
-        let said = format!("{}.check", out.as_deref().unwrap());
-        let n = (std::thread::available_parallelism().map_or(1, |n| n.get()) / 2).clamp(1, 4);
-        match ahead::aside(&said, n) {
-            ahead::Aside::Look(all) => lookers = Some(all),
-            ahead::Aside::Here(k) => { looks = true; looker = Some((said, k, n)); }
-            ahead::Aside::Alone => looks = true,
-        }
-    }
+    // --check stops there and only reports. --check-too: this process, which has the page open, goes through the first frame,
+    // copies of it look at the other moments, each at some, and it renders when it is told to. Without copies it only
+    // reports, as with --check.
+    let (looks, too) = (flag("--check"), flag("--check-too"));
+    // the copies, while this process does not wait for them
+    let mut lookers = None;
     // (macOS and Windows: a worker does it too, so that its page has been through the same frames as with one worker)
-    while opt("--range").is_none() || cfg!(any(target_os = "macos", windows)) {
-        let mut at: Vec<u32> = if looks { let mut v: Vec<u32> = (0..=8).map(|i| (frames - 1) * i / 8).collect(); v.dedup(); v } else { vec![0] };
-        if let Some((_, k, n)) = looker { at = at.into_iter().skip(k).step_by(n).collect(); }
-        for f in at {
-            let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
-            let st = st();
-            st.apply(&ops);
-            st.step(f as f64 / fps as f64);
-            st.animate(f, fps);
-            st.show_canvases();
-            st.inspect();
-        }
-        // a video decoder started here would be shared by every worker (the videos stay: the page holds their ids)
-        st().media.videos.values_mut().for_each(|v| v.close());
-        // (the style engine takes the pixel ratio to be 1)
-        if as_drawn && scale != 1.0 && RATIO.load(std::sync::atomic::Ordering::Relaxed) { st().unsup.push(format!("css: a media query about the resolution, at scale {scale}")); }
-        let blocking = st().blocking();
-        if let Some((said, k, _)) = looker { ahead::said(&said, k, &blocking); }
-        if let Some(all) = lookers.take() {
-            // (without one of them this process looks itself)
-            let Some(mut found) = all.found() else { looks = true; continue };
-            found.extend(blocking);
-            found.sort();
-            found.dedup();
-            println!("{}", json!({ "renders": true, "unsupported": found }));
-            if !found.is_empty() { return; }
-            break;
-        }
-        if !blocking.is_empty() { refuse(&blocking, out.as_deref()); }
-        if looks { println!("{}", json!({ "rendered": false, "unsupported": st().blocking(), "checked_frames": 9.min(frames) })); return; }
-        break;
+    if opt("--range").is_none() || cfg!(any(target_os = "macos", windows)) {
+        let mut moments: Vec<u32> = if looks || too { (0..=8).map(|i| (frames - 1) * i / 8).collect() } else { vec![0] };
+        moments.dedup();
+        let mut see = |at: &[u32]| {
+            for &f in at {
+                let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
+                let st = st();
+                st.apply(&ops);
+                st.step(f as f64 / fps as f64);
+                st.animate(f, fps);
+                st.show_canvases();
+                st.inspect();
+            }
+            // a video decoder started here would be shared by every worker (the videos stay: the page holds their ids)
+            st().media.videos.values_mut().for_each(|v| v.close());
+            // (the style engine takes the pixel ratio to be 1)
+            if as_drawn && scale != 1.0 && RATIO.load(std::sync::atomic::Ordering::Relaxed) { st().unsup.push(format!("css: a media query about the resolution, at scale {scale}")); }
+            st().blocking()
+        };
+        // (what the first frame sets up, a WebGL page's shaders above all, every copy then has)
+        let blocking = see(&moments[..if too { 1 } else { moments.len() }]);
+        if too {
+            let (said, rest) = (format!("{}.check", out.as_deref().unwrap()), &moments[1..]);
+            // (on a busy machine several would only take longer together than one)
+            let idle = ahead::idle();
+            let n = (idle / 2).clamp(1, 4);
+            match ahead::aside(&said, n) {
+                ahead::Aside::Here(k) => {
+                    let own: Vec<u32> = rest.iter().copied().skip(k).step_by(n).collect();
+                    let mut found = see(&own);
+                    found.extend(blocking);
+                    ahead::said(&said, k, n, &found)
+                }
+                // With cores to spare this process draws meanwhile, which takes several threads: if the page is refused, `mnext project`
+                // ends it, and all it made is in a folder that goes away.
+                ahead::Aside::Look(all) if idle >= n + 4 && blocking.is_empty() && ahead::can(frames, 0, 2 * fps) => lookers = Some(all),
+                all => {
+                    let found = if let ahead::Aside::Look(all) = all { all.found() } else { None };
+                    if found.as_ref().is_some_and(|f| !f.is_empty()) { return; }
+                    if found.is_none() {
+                        // (without one of them this process looks itself, and its page is then at the last frame)
+                        let mut found = see(rest);
+                        found.extend(blocking);
+                        found.sort();
+                        found.dedup();
+                        println!("{}", json!({ "renders": false, "unsupported": found }));
+                        return;
+                    }
+                }
+            }
+        } else if looks {
+            if !blocking.is_empty() { refuse(&blocking, out.as_deref()); }
+            println!("{}", json!({ "rendered": false, "unsupported": blocking, "checked_frames": 9.min(frames) }));
+            return;
+        } else if !blocking.is_empty() { refuse(&blocking, out.as_deref()); }
     }
     // --workers N, or auto: where a worker is a copy of this process, one per core with at least 15 frames each, or
     // --max-workers N of them; where it opens the page itself, and with WebGL, up to that many, when they are found to be worth it
@@ -332,8 +348,12 @@ fn main() {
     // (MNEXT_PIECE: another length, to try a page with many pieces)
     let piece = |workers: u32| std::env::var("MNEXT_PIECE").ok().and_then(|v| v.parse().ok()).unwrap_or(2 * fps).min(frames.div_ceil(workers)).max(1);
     let open_ms = t_open.elapsed().as_secs_f64() * 1e3;
-    // (no frame before the end of the input: `mnext project` still checks the other scenes)
-    if flag("--check-too") { let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink()); }
+    // (the end of the input: `mnext project` has checked the other scenes too)
+    let told = || { let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink()); };
+    if too && lookers.is_none() { told(); }
+    // (a copy of this process has none of them)
+    let lookers = std::cell::RefCell::new(lookers);
+    let lost = || if !ahead::copied() && lookers.borrow_mut().as_mut().is_some_and(ahead::Lookers::failed) { eprintln!("mnext: the check did not finish"); std::process::exit(1) };
     let t_all = Instant::now();
     let mut stats;
     if let Ok(p) = std::env::var("MNEXT_PIECES") {
@@ -347,7 +367,7 @@ fn main() {
         let auto = std::cell::RefCell::new(Auto::new(out, (frames, fps), piece(max), max, open_ms, Box::new(kind)));
         let mut own = Some((0, frames, Out::File(out.to_string())));
         let mut next = |pace| own.take().or_else(|| auto.borrow().next(pace));
-        let own = frames_range(scope, &mut next, &mut |s| auto.borrow_mut().cut(s), 0, &mut |_| Turn::Draw, w, h, fps, &enc_args);
+        let own = frames_range(scope, &mut next, &mut |s| { let cut = auto.borrow_mut().cut(s); lost(); cut }, 0, &mut |_| Turn::Draw, w, h, fps, &enc_args);
         let mut auto = auto.into_inner();
         if let Some(a) = auto.ahead() { a.go(scope, w, h, fps, &enc_args); }
         stats = auto.end(own);
@@ -357,7 +377,7 @@ fn main() {
         if !all.copies(0, 0, workers) { all.hand_out(0, workers, true, share::Guess::blind(open_ms, piece(workers))); }
         if let Some(a) = all.ahead() { a.go(scope, w, h, fps, &enc_args); }
         let all = std::cell::RefCell::new(all);
-        let own = frames_range(scope, &mut |pace| all.borrow().next(pace), &mut |s| all.borrow_mut().cut(s), 0, &mut |_| Turn::Draw, w, h, fps, &enc_args);
+        let own = frames_range(scope, &mut |pace| all.borrow().next(pace), &mut |s| { let cut = all.borrow_mut().cut(s); lost(); cut }, 0, &mut |_| Turn::Draw, w, h, fps, &enc_args);
         let mut all = all.into_inner();
         if let Some(a) = all.ahead() { a.go(scope, w, h, fps, &enc_args); }
         stats = all.end(own);
@@ -434,6 +454,10 @@ fn main() {
         if bad { join::start_over(&parts, &out); }
         stats = join::join(&out, frames, &parts, &reports, failed);
         stats["workers"] = json!(workers); stats["own_page_per_worker"] = json!(!fork); stats["pieces"] = json!(if pieces { parts.len() } else { 0 });
+    }
+    // what was drawn before the check was over counts only when it has passed
+    if let Some(all) = lookers.take() {
+        match all.found() { None => { eprintln!("mnext: the check did not finish"); std::process::exit(1) } Some(found) if !found.is_empty() => refuse(&found, out.as_deref()), _ => told() }
     }
     let st = st();
     let blocking = st.blocking();

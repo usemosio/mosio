@@ -134,6 +134,13 @@ pub(crate) fn begin(out: &str, at: u32, first: u32, n: u32) -> Begun {
     }
 }
 
+/// The cores with nothing to do at this moment, by the number of threads that run or could (`/proc/loadavg`).
+pub(crate) fn idle() -> usize {
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let run = std::fs::read_to_string("/proc/loadavg").ok().and_then(|l| l.split_whitespace().nth(3)?.split('/').next()?.parse::<usize>().ok()).unwrap_or(cores);
+    // (this one is among them)
+    (cores + 1).saturating_sub(run)
+}
 /// Copies look at the page in place of this process, which goes on; this is one of them, with its number; there are none.
 pub(crate) enum Aside { Look(Lookers), Here(usize), Alone }
 pub(crate) struct Lookers { file: String, n: usize, copies: Copies }
@@ -146,29 +153,42 @@ pub(crate) fn aside(file: &str, n: usize) -> Aside {
         match copy(works) {
             Copy::Made(pid) => copies.0.push(pid),
             Copy::Here => return Aside::Here(k),
+            // (the last of them would have said it: so nothing is said yet)
             Copy::None => { copies.wait(); for k in 0..k { remove(&format!("{file}{k}")); } return Aside::Alone; }
         }
     }
     Aside::Look(Lookers { file: file.into(), n, copies })
 }
 impl Lookers {
-    /// What they found together. None when one of them failed.
+    /// Whether one of them has failed by now, so that nothing will be said.
+    pub(crate) fn failed(&mut self) -> bool { self.copies.failed() }
+    /// What they found together, when all are done. None when one of them failed.
     pub(crate) fn found(mut self) -> Option<Vec<String>> {
         let ok = self.copies.wait();
-        let mut all = vec![];
-        let mut whole = ok;
-        for k in 0..self.n {
-            let file = format!("{}{k}", self.file);
-            match std::fs::read(&file).ok().and_then(|b| serde_json::from_slice::<Vec<String>>(&b).ok()) { Some(mut v) => all.append(&mut v), None => whole = false }
-            remove(&file);
-        }
-        all.sort();
-        all.dedup();
-        whole.then_some(all)
+        let all = read(&self.file);
+        remove(&self.file);
+        swept(&self.file, self.n);
+        all.filter(|_| ok)
     }
 }
-/// Ends one of them.
-pub(crate) fn said(file: &str, k: usize, what: &[String]) -> ! { end(std::fs::write(format!("{file}{k}"), serde_json::json!(what).to_string()).is_err() as i32) }
+fn read(file: &str) -> Option<Vec<String>> { serde_json::from_slice(&std::fs::read(file).ok()?).ok() }
+/// Ends one of the `n` of them, which has found `what`. The last one puts together what all have found and says it: the
+/// process they are copies of may be drawing.
+pub(crate) fn said(file: &str, k: usize, n: usize, what: &[String]) -> ! {
+    let own = format!("{file}{k}");
+    // (whoever sees a file sees all of it)
+    let write = |to: &str, what: &[String]| { let new = format!("{own}.new"); std::fs::write(&new, serde_json::json!(what).to_string()).and_then(|()| std::fs::rename(&new, to)) };
+    if write(&own, what).is_err() { end(1) }
+    let all = || -> Option<Vec<String>> { let mut all = vec![]; for k in 0..n { all.append(&mut read(&format!("{file}{k}"))?); } all.sort(); all.dedup(); Some(all) };
+    let Some(all) = all() else { end(0) };
+    // (two can be the last)
+    if std::fs::OpenOptions::new().write(true).create_new(true).open(format!("{file}.last")).is_err() { end(0) }
+    let ok = write(file, &all).is_ok();
+    if ok { println!("{}", serde_json::json!({ "renders": true, "unsupported": all })); }
+    end(!ok as i32)
+}
+/// Takes away what `said` left.
+fn swept(file: &str, n: usize) { for k in 0..n { remove(&format!("{file}{k}")); } remove(&format!("{file}.last")); }
 
 #[derive(PartialEq)]
 enum Role { /* goes past frames, and leaves copies */ Ahead, /* draws */ Worker, /* draws one frame, to be compared */ Probe }
