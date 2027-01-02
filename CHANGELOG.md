@@ -41,6 +41,7 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 - **mnext renders pages it left to Chromium**, with:
   - `z-index`, `filter` and `mix-blend-mode` on an inline element, and a box placed against one (a marker behind a word, a
     tooltip)
+  - `-webkit-line-clamp` on right-aligned text, and a `line-clamp` beside it
 
 ## [0.2.4] - 2027-01-02
 

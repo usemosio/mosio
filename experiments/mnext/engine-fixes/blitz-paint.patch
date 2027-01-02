@@ -3798,13 +3798,18 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
  ) {
      let TextPaintOptions {
          scale,
-@@ -133,7 +319,45 @@
+@@ -133,7 +319,50 @@
      // ancestor chain on every run, we cache each node's resolved values here and,
      // for each run, only resolve styles for the nodes newly descended into (popping
      // as we ascend). `path_scratch` is a reusable buffer for the run's node path.
 -    for line in lines {
-+    // mnext: `line-clamp` (lines after the last one are not drawn, the last one ends in an ellipsis) and
++    // mnext: `line-clamp` (the last line ends in an ellipsis; those after it are past the box, whose padding may still
++    // show them) and
 +    // `text-overflow: ellipsis` (a line wider than the box it is clipped by ends in one)
++    let moved = doc.get_node(inline_root_id).and_then(|n| n.primary_styles()).is_some_and(|s| {
++        use style::values::specified::text::TextAlignKeyword as A;
++        matches!(s.clone_text_align(), A::Right | A::End | A::Center | A::MozRight | A::MozCenter)
++    });
 +    let (max_lines, ellipsis_at) = doc
 +        .get_node(inline_root_id)
 +        .and_then(|node| {
@@ -3828,13 +3833,13 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
 +        // (in Blink's units of 1/64 px)
 +        let top = ((block_start + line.metrics().block_min_coord as f64) * 64.0).round() / 64.0;
 +        let transform = unshifted.pre_translate(kurbo::Vec2::new(0.0, (top + 0.5).floor() - top));
-+        if max_lines.is_some_and(|n| line_index >= n) {
-+            break;
-+        }
 +        let cut_at: Option<f64> = ellipsis_at.and_then(|(width, overflow)| {
 +            let last_of_clamp = max_lines == Some(line_index + 1)
 +                && lines.peek().is_some_and(|(_, next)| next.items().next().is_some());
-+            (last_of_clamp || (overflow && line.metrics().advance as f64 > width + 0.5)).then_some(width)
++            let too_wide = overflow && line.metrics().advance as f64 > width + 0.5;
++            // (the line stays where its alignment put it: at the right of the box, its ellipsis is past the edge)
++            let start = if last_of_clamp && !too_wide && moved { glyph_runs(&line).map(|r| r.offset()).fold(f32::MAX, f32::min) as f64 } else { 0.0 };
++            (last_of_clamp || too_wide).then_some(width + start)
 +        });
 +        // The last line of a clamp ends in an ellipsis even when all of it fits: after its last letter, not after
 +        // the white space it wraps at.
@@ -3845,7 +3850,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
          // Decorations accumulated for this line, keyed by decorating box, so each box is
          // painted once (spanning all its runs) using its own font — matching Firefox, which
          // draws one decoration per box rather than one stepped segment per differently-sized
-@@ -195,10 +419,21 @@
+@@ -195,10 +424,21 @@
              let fill_color = brush_override.unwrap_or(fill_color);
              let shadows = shadows.filter(|_| brush_override.is_none());
              line_has_shadows |= shadows.is_some();
@@ -3868,7 +3873,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
  
              // Accumulate this run's contribution to each decorating box on its ancestor
              // path. The decoration is drawn once per box after the whole line has been
-@@ -223,6 +458,8 @@
+@@ -223,6 +463,8 @@
                  if entry.decoration.is_none() {
                      continue;
                  }
@@ -3877,7 +3882,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
                  let idx = match deco_boxes.iter().position(|d| d.node_id == entry.node_id) {
                      Some(idx) => idx,
                      None => {
-@@ -267,7 +504,30 @@
+@@ -267,7 +509,30 @@
          }
  
          // Pass 2: text shadows, beneath all of the line's text and decorations.
@@ -3909,7 +3914,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
              draw_line_text_shadows(
                  scene,
                  &line,
-@@ -277,12 +537,31 @@
+@@ -277,12 +542,31 @@
                  transform,
                  options,
                  inline_root_id,
@@ -3943,7 +3948,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
          }
  
          // Pass 4: decorations, on top of the glyphs.
-@@ -311,6 +590,10 @@
+@@ -311,6 +595,10 @@
      }
  }
  
@@ -3954,7 +3959,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
  /// The glyph runs of a line, in order (matching the order of the recorded `RunRecord`s).
  pub(crate) fn glyph_runs<'a, 'b>(
      line: &'b Line<'a, TextBrush>,
-@@ -328,6 +611,51 @@
+@@ -328,6 +616,51 @@
      color: Color,
      transform: Affine,
      hint: bool,
@@ -4006,7 +4011,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
  ) {
      let run = glyph_run.run();
      let font_size = run.font_size();
-@@ -339,10 +667,15 @@
+@@ -339,10 +672,15 @@
      let glyph_xform = run
          .synthesis()
          .skew()
@@ -4022,7 +4027,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
      } else {
          kurbo::Vec2::default()
      };
-@@ -356,22 +689,23 @@
+@@ -356,22 +694,23 @@
      };
  
      let normalized_coords: &[i16] = bytemuck::cast_slice(run.normalized_coords());
@@ -4053,7 +4058,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
          AntiAliasing::Enabled,
      );
  }
-@@ -436,6 +770,8 @@
+@@ -436,6 +775,8 @@
  /// Scales Pathfinder's stem-darkening factors by the text's relative luminance. CoreText
  /// dilates light text more than dark text; the points are fitted to Safari's ink for text
  /// colours from black to white on black and white backgrounds.

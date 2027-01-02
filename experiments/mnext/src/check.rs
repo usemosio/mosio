@@ -176,8 +176,8 @@ struct Styled { cv: Arc<ComputedValues>, at: u32, clean: bool,
     subgrid: bool, display: Rc<str>, will_change: bool, hyphens: bool, offset: Option<Rc<str>>, svg_css: bool, non_scaling: bool, clip_url: Option<Rc<str>>, line_clamp: bool, url_filter: bool, vertical: bool }
 /// A text that had all its glyphs, in this style, with this many font files in the page.
 struct Text { cv: Arc<ComputedValues>, at: u32, faces: usize, text: String }
-/// What a <style> sheet's text holds: `line-clamp`, a container style query, and the selectors that hide content.
-struct Sheet { line_clamp: bool, style_query: bool, hidden: Vec<String> }
+/// What a <style> sheet's text holds: a container style query, and the selectors that hide content.
+struct Sheet { style_query: bool, hidden: Vec<String> }
 impl Checker {
     pub fn new() -> Self {
         Checker { rules: RULES.iter().filter_map(|(p, ok, m)| Some((longhand(p)?, *ok, *m))).collect(), tline: longhand("text-decoration-line"), owidth: longhand("outline-width"), display: longhand("display"), family: longhand("font-family"), whole: true,
@@ -465,13 +465,12 @@ impl Checker {
                             }
                         }
                     }
-                    // Chromium's ellipsis at the end of a right-aligned clamp goes past the box, and a box in the line
-                    // (a picture, an inline block) is cut off whole where it is in the ellipsis' way: neither is done
+                    // a box in the line (a picture, an inline block) is cut off whole where it is in the ellipsis' way
                     if now.line_clamp {
                         let atomic = |c: &blitz_dom::NodeId| doc.get_node(*c).is_some_and(|c| c.element_data().is_some_and(|e| matches!(&*e.name.local, "img" | "svg" | "video" | "canvas")
                             || c.primary_styles().zip(longhand("display")).is_some_and(|(s, l)| s.computed_value_to_string(PropertyDeclarationId::Longhand(l)).starts_with("inline-"))));
-                        if longhand("text-align").map(get).is_some_and(|v| v == "right" || v == "end" || v == "-moz-right") || n.children.iter().any(atomic) {
-                            self.found.insert(format!("css: line-clamp on right-aligned text or around a box in the line ({})", whose()));
+                        if n.children.iter().any(atomic) {
+                            self.found.insert(format!("css: line-clamp around a box in the line ({})", whose()));
                         }
                     }
                     if now.vertical && !upright_text(doc, n, cv) { self.found.insert(format!("css: writing-mode with more than one column of upright text, on {}", whose())); }
@@ -602,8 +601,6 @@ impl Checker {
                 let Some(css) = doc.get_node(id).map(|n| n.text_content()) else { continue };
                 // the text is read once; which of its selectors match is asked every time
                 self.on_page.push(self.sheets.entry(css).or_insert_with_key(|css| Rc::new(Sheet {
-                    // Chromium reads only the `-webkit-` spelling of line clamping
-                    line_clamp: css.match_indices("line-clamp").any(|(i, _)| !css[..i].ends_with("-webkit-") && css[i + 10..].trim_start().starts_with(':')),
                     // a `@container style(..)` query is never true here, without a word from the parser
                     style_query: css.split("@container").skip(1).any(|r| r.split('{').next().is_some_and(|q| q.contains("style("))),
                     hidden: css.split('}').filter(|rule| rule.split_whitespace().collect::<String>().contains("content-visibility:hidden"))
@@ -612,7 +609,6 @@ impl Checker {
             }
         }
         for sheet in &self.on_page {
-            if sheet.line_clamp { self.found.insert("css: line-clamp".into()); }
             if sheet.style_query { self.found.insert("css: @container style(..)".into()); }
             for selector in &sheet.hidden {
                 if !matches!(doc.query_selector_all(selector), Ok(v) if v.is_empty()) { self.found.insert(format!("css: content-visibility: hidden ({selector})")); }

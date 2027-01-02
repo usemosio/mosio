@@ -471,7 +471,7 @@ diff -ruN a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
          }))
      }
  
-@@ -4595,3 +4750,44 @@
+@@ -4595,3 +4750,47 @@
          assert!(doc.has_changes());
      }
  }
@@ -482,10 +482,12 @@ diff -ruN a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
 +/// with a clamp and another `display` had no `-webkit-box` and is refused (`check.rs`), as is a stylesheet where
 +/// the three are not all there, which is reported as not understood.
 +pub fn rewrite_legacy_line_clamp(css: &str) -> std::borrow::Cow<'_, str> {
++    if !css.contains("line-clamp") { return std::borrow::Cow::Borrowed(css); }
 +    let packed: String = css.split_whitespace().collect::<String>().to_ascii_lowercase();
-+    if !(packed.contains("-webkit-line-clamp:") && packed.contains("display:-webkit-box") && packed.contains("-webkit-box-orient:vertical")) || packed.contains("-webkit-box-orient:horizontal") {
-+        return std::borrow::Cow::Borrowed(css);
-+    }
++    let whole = packed.contains("-webkit-line-clamp:") && packed.contains("display:-webkit-box") && packed.contains("-webkit-box-orient:vertical") && !packed.contains("-webkit-box-orient:horizontal");
++    // (the spelling without `-webkit-`, which many write beside it, is nothing to Chromium)
++    let bare = packed.match_indices("line-clamp:").any(|(i, _)| !packed[..i].ends_with("-webkit-"));
++    if !whole && !bare { return std::borrow::Cow::Borrowed(css); }
 +    let mut out = String::with_capacity(css.len());
 +    let mut rest = css;
 +    // a block is the text between a `{` and the next `}` with no `{` in it
@@ -496,8 +498,9 @@ diff -ruN a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
 +        let value = |d: &str| d.split_once(':').map_or(String::new(), |v| v.1.trim().to_ascii_lowercase());
 +        let kept: Vec<String> = rest[open..close]
 +            .split(';')
-+            .filter(|d| name(d) != "-webkit-box-orient")
++            .filter(|d| name(d) != "line-clamp" && !(whole && name(d) == "-webkit-box-orient"))
 +            .map(|d| match name(d).as_str() {
++                _ if !whole => d.to_string(),
 +                "display" if value(d).starts_with("-webkit-box") => format!("display:flow-root{}", if value(d).ends_with("!important") { "!important" } else { "" }),
 +                "-webkit-line-clamp" => format!("line-clamp:{}", d.split_once(':').map_or("", |v| v.1)),
 +                _ => d.to_string(),
