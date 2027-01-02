@@ -21,10 +21,12 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   with a worker for each core. With one worker, and in shorter videos, all cores draw as before.
 - **mnext opens the page of the first scene once and not twice (Linux).** Every scene was opened to be checked and again to be
   rendered, which took two to three seconds of a long video. Now a copy of the process checks the page, and the process
-  itself renders it when all scenes have passed.
+  itself renders it when all scenes have passed. A long scene with WebGL that is refused was refused 0.5 to 1 s later in
+  most of the runs measured (6 to 9 s in all, on a busy machine with four cores); on a quiet one this is not proven.
 
-  Together these four, for a film of 60 s (1920x1080) on eight cores: 15.6 to 16.9 s, and 26.5 to 28.5 s with 0.2.4. The
-  processor works 100 s for it and not 180 s.
+  Together these four, for a film of 60 s (1920x1080) on eight cores: 15.6 to 16.9 s, and 26.5 to 28.5 s with 0.2.4. That
+  was with an earlier form of the last one, which was 0.1 to 2.2 s quicker than this one but kept a refused scene waiting
+  2 to 4 s longer. The processor works 110 s for the film and not 170 to 185 s.
 
 - **`mosio render` lets mnext use every core.** Without `--workers` mnext may start one worker for each CPU, up to eight, and
   counts with less memory for each than a browser needs. Before, it was one fewer than the CPUs, and on a machine with 8
