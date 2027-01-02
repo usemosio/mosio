@@ -1,3 +1,32 @@
+diff -ruN a/vendor/stylo/device/servo.rs b/vendor/stylo/device/servo.rs
+--- a/vendor/stylo/device/servo.rs
++++ b/vendor/stylo/device/servo.rs
+@@ -55,6 +55,10 @@
+     ) -> FontMetrics;
+     /// Gets the base size given a generic font family.
+     fn base_size_for_generic(&self, generic: GenericFontFamily) -> Length;
++    /// mnext: the height of a line of this font where `line-height` is `normal`, in the pixels of `base_size`.
++    fn normal_line_height(&self, _font: &Font, _base_size: CSSPixelLength) -> CSSPixelLength {
++        CSSPixelLength::new(0.)
++    }
+ }
+ 
+ #[derive(Debug, MallocSizeOf)]
+@@ -148,8 +152,12 @@
+         _element: Option<()>,
+     ) -> NonNegativeLength {
+         (match font.line_height {
+-            // TODO: compute `normal` from the font metrics
+-            LineHeight::Normal => CSSPixelLength::new(0.),
++            // mnext: in whole pixels of the device, as the lines themselves are
++            LineHeight::Normal => {
++                let ratio = self.extra.media_data.device_pixel_ratio.0;
++                let size = CSSPixelLength::new(font.font_size.computed_size().px() * ratio);
++                CSSPixelLength::new(self.extra.font_metrics_provider.normal_line_height(font, size).px() / ratio)
++            },
+             LineHeight::Number(number) => font.font_size.computed_size() * number.0,
+             LineHeight::Length(length) => length.0,
+         })
 diff -ruN a/vendor/stylo/properties/counted_unknown_properties.py b/vendor/stylo/properties/counted_unknown_properties.py
 --- a/vendor/stylo/properties/counted_unknown_properties.py
 +++ b/vendor/stylo/properties/counted_unknown_properties.py

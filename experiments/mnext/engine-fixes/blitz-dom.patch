@@ -4563,6 +4563,29 @@ diff -ruN a/vendor/blitz-dom/src/text/parley/document.rs b/vendor/blitz-dom/src/
      );
      query.set_attributes(Attributes {
          width: stylo_to_parley::font_width(font_styles.font_width),
+@@ -166,6 +166,22 @@
+         }
+     }
+ 
++    /// mnext: Blink rounds the ascent, the descent and the gap each to whole pixels.
++    fn normal_line_height(&self, font_styles: &FontStyles, font_size: CSSPixelLength) -> CSSPixelLength {
++        use parley::fontique::QueryStatus;
++        let mut font_ctx = self.font_ctx.lock().unwrap();
++        let mut query = query_for_font_styles(&mut font_ctx, font_styles);
++        let mut height = 0.0;
++        query.matches_with(|font| {
++            let Ok(font) = skrifa::FontRef::from_index(font.blob.as_ref(), font.index) else { return QueryStatus::Continue };
++            if font.charmap().map(' ').is_none() { return QueryStatus::Continue }
++            let m = font.metrics(skrifa::instance::Size::new(font_size.px()), skrifa::instance::LocationRef::default());
++            height = m.ascent.round() + (-m.descent).round() + m.leading.round();
++            QueryStatus::Stop
++        });
++        CSSPixelLength::new(height)
++    }
++
+     fn base_size_for_generic(
+         &self,
+         generic: style::values::computed::font::GenericFontFamily,
 diff -ruN a/vendor/blitz-dom/src/text/parley/inline.rs b/vendor/blitz-dom/src/text/parley/inline.rs
 --- a/vendor/blitz-dom/src/text/parley/inline.rs
 +++ b/vendor/blitz-dom/src/text/parley/inline.rs

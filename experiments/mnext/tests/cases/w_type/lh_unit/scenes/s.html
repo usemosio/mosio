@@ -1,0 +1,10 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:Inter;font-weight:400;src:url(/assets/fonts/Inter-Regular.otf)}@font-face{font-family:Inter;font-weight:600;src:url(/assets/fonts/Inter-SemiBold.otf)}@font-face{font-family:Inter;font-weight:900;src:url(/assets/fonts/Inter-Black.otf)}@font-face{font-family:SerifT;src:url(/assets/fonts/Serif.ttf)}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#fff}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:Inter;font-size:16px;color:#123}
+div div{position:absolute;background:#9bd;width:120px;padding:0 6px}</style></head><body><div id="root"><div style="left:10px;top:10px;height:3lh">tiga baris</div><div style="left:150px;top:10px;height:2lh;font-size:30px">dua</div><div style="left:290px;top:10px;height:3lh;line-height:1.5">satu setengah</div><div style="left:430px;top:10px;font-family:SerifT;font-size:22px;padding-top:1lh;height:4lh">serif</div><div style="left:10px;top:150px;margin-top:1lh;font-size:21px">turun satu baris</div><div style="left:150px;top:calc(150px + 2lh);font-weight:900;font-size:27px">dua baris</div></div><script>
+const tl=gsap.timeline({paused:true});
+
+tl.to({},{duration:0.01},0.0900);
+__mosio.timeline(tl);
+</script></body></html>
