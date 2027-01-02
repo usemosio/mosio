@@ -560,13 +560,13 @@ w_widened/use_var_by_rule	none
 w_widened/use_var_colours	0.9997
 w_widened/use_var_gradient	0.9995
 w_xform/camera	0.9994
-w_xform/carousel	0.9980
+w_xform/carousel	0.9990
 w_xform/curve	0.9998
 w_xform/curve_b	0.9998
 w_xform/depth	0.9964
 w_xform/dissolve	0.9954
 w_xform/dommatrix	0.9999
-w_xform/flip	0.9937
+w_xform/flip	0.9974
 w_xform/footage	0.9677
 w_xform/footage_b	0.9677
 w_xform/glass	0.9987
@@ -588,6 +588,7 @@ w_xform/masks	0.9976
 w_xform/pageturn	0.9966
 w_xform/panels	0.9980
 w_xform/parallax	0.9982
+w_xform/perspective_cards	0.9983
 w_xform/projtrans	0.9984
 w_xform/r_bdb	0.9989
 w_xform/r_clipurl	0.9999
@@ -623,7 +624,7 @@ w_xform/shadow3d	0.9972
 w_xform/shimmer	0.9992
 w_xform/t2d	0.9954
 w_xform/t2d_b	0.9956
-w_xform/tilt	0.9975
+w_xform/tilt	0.9985
 w_xform/wipes	0.9989
 w_xform/wipeshapes	0.9989
 w_xform/zoomthru	0.9996

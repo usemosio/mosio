@@ -150,7 +150,7 @@ diff -ruN a/vendor/anyrender_skia/src/blur.rs b/vendor/anyrender_skia/src/blur.r
 diff -ruN a/vendor/anyrender_skia/src/bounded.rs b/vendor/anyrender_skia/src/bounded.rs
 --- a/vendor/anyrender_skia/src/bounded.rs
 +++ b/vendor/anyrender_skia/src/bounded.rs
-@@ -0,0 +1,423 @@
+@@ -0,0 +1,499 @@
 +//! mnext: a layer for `opacity` or blending is as large as its clip, and blitz-paint's clip for one is the whole
 +//! page: twelve cards that fade were twelve full-size pictures cleared and composited every frame. A recorded
 +//! scene says what is drawn in each layer, so the layer is made only that large (Chromium's layers are).
@@ -177,6 +177,16 @@ diff -ruN a/vendor/anyrender_skia/src/bounded.rs b/vendor/anyrender_skia/src/bou
 +        (Some(kurbo::PathEl::MoveTo(a)), Some(kurbo::PathEl::LineTo(b))) if b.y == RASTER => Some((l.transform, a.x, a.y, b.x as u8)),
 +        _ => None,
 +    }
++}
++
++/// A projection (blitz-paint's mark for a 3D transform): the scale its picture is made at, how the element's own pixels
++/// get to where it is drawn flat, and what is known of it, as above.
++fn projection_mark(c: &C) -> Option<(f64, f64, Affine, u8)> {
++    if !crate::kept::marked(c) || raster_mark(c).is_some() { return None; }
++    let C::PushLayer(l) = c else { return None };
++    let at = |i: usize| match l.clip.elements().get(i) { Some(kurbo::PathEl::LineTo(p)) => Some(*p), _ => None };
++    let (k, a, b, t, holds) = (at(2)?, at(3)?, at(4)?, at(5)?, at(6)?);
++    Some((k.x, k.y, Affine::new([a.x, a.y, b.x, b.y, t.x, t.y]), holds.x as u8))
 +}
 +
 +/// How much a layer's picture is stretched on the screen.
@@ -234,12 +244,30 @@ diff -ruN a/vendor/anyrender_skia/src/bounded.rs b/vendor/anyrender_skia/src/bou
 +    /// The same for a part of a scene, which is read where it is and not copied.
 +    pub(crate) fn replay_commands(&mut self, cmds: &[C], tolerance: f64) {
 +        self.layer_queue = self.measure(cmds, false).0.into();
-+        if !cmds.iter().any(|c| raster_mark(c).is_some()) {
++        if !cmds.iter().any(crate::kept::marked) {
 +            self.replay_kept(cmds, tolerance);
 +        } else {
 +            let mut from = 0;
 +            let mut i = 0;
 +            while i < cmds.len() {
++                // an element turned in 3D with no other in it: Chromium has its pixels flat and samples those
++                if let Some(mark) = projection_mark(&cmds[i]) {
++                    let end = closing(cmds, i);
++                    let inside = &cmds[i + 1..end.max(i + 1)];
++                    let whole = |c: &C| match c { C::PushLayer(l) => l.backdrop_filter.is_none() && (!crate::kept::marked(c) || raster_mark(c).is_some()), _ => true };
++                    if end < cmds.len() && inside.iter().all(whole) {
++                        self.replay_kept(&cmds[from..=i], tolerance);
++                        let rest = std::mem::take(&mut self.layer_queue);
++                        if !self.projected_part(inside, mark, tolerance) { self.replay_commands(inside, tolerance); }
++                        self.layer_queue = rest;
++                        let skipped = inside.iter().filter(|c| matches!(c, C::PushLayer(_))).count();
++                        self.layer_queue.drain(..skipped.min(self.layer_queue.len()));
++                        self.pop_layer();
++                        i = end + 1;
++                        from = i;
++                        continue;
++                    }
++                }
 +                let Some(mark) = raster_mark(&cmds[i]) else {
 +                    // a filter over such layers: made as one picture, if it is one that is made here
 +                    if matches!(&cmds[i], C::PushLayer(l) if l.filter.is_some()) {
@@ -426,6 +454,54 @@ diff -ruN a/vendor/anyrender_skia/src/bounded.rs b/vendor/anyrender_skia/src/bou
 +                skia_safe::SamplingOptions::new(skia_safe::FilterMode::Linear, skia_safe::MipmapMode::None), &paint);
 +        }
 +        self.inner.restore();
++    }
++
++    /// The content of an element drawn through the projection that is open, from its picture. False: draw it as it comes.
++    fn projected_part(&mut self, cmds: &[C], (kx, ky, flat, holds): (f64, f64, Affine, u8), tolerance: f64) -> bool {
++        if flat.determinant().abs() < 1e-12 { return false; }
++        let mut layer = Scene { tolerance, commands: vec![] };
++        for c in cmds { layer.commands.push(c.clone()); }
++        let from = flat * Affine::scale_non_uniform(1.0 / kx, 1.0 / ky);
++        let mut own = Scene { tolerance, commands: vec![] };
++        layer.replay(&mut own, from.inverse());
++        crate::kept::settle(&mut own.commands);
++        let Some(content) = crate::scene::without_projections(|| self.bounds(&own.commands)) else { return false };
++        if content.width() <= 0.0 || content.height() <= 0.0 { return true; }
++        // one picture and nothing else: its own pixels are the layer's
++        let mut drawn = own.commands.iter().filter(|c| !matches!(c, C::PushClipLayer(_) | C::PopLayer | C::PushLayer(_)));
++        if let (Some(C::Fill(f)), None, 0) = (drawn.next(), drawn.next(), holds & 6) {
++            if matches!(f.brush, anyrender::Paint::Image(_)) { return false; }
++        }
++        // no more of it than can be seen, when it is larger than the screen
++        let size = self.inner.base_layer_size();
++        let (w, h) = (f64::from(size.width), f64::from(size.height));
++        let r = if content.area() <= w * h { content } else {
++            let (left, top) = crate::kept::origin();
++            let Some(seen) = crate::scene::behind_projection(from, Rect::new(-4.0, -4.0, w + 4.0, h + 4.0) + kurbo::Vec2::new(left.into(), top.into())) else { return false };
++            let step = |v: f64, up: bool| { let v = v / 256.0; (if up { v.ceil() } else { v.floor() }) * 256.0 };
++            content.intersect(Rect::new(step(seen.x0, false), step(seen.y0, false), step(seen.x1, true), step(seen.y1, true)))
++        };
++        if r.width() <= 0.0 || r.height() <= 0.0 { return true; }
++        let place = IRect::new(r.x0.floor() as i32, r.y0.floor() as i32, r.x1.ceil() as i32, r.y1.ceil() as i32);
++        if place.width() > 8192 || place.height() > 8192 || r.area() > 6.0 * w * h { return false; }
++        let picture = match self.cache.kept.layer_picture(&own.commands, place) {
++            Some(p) => p,
++            None => {
++                let Some(p) = crate::scene::without_projections(|| self.make_layer(&own, place)) else { return false };
++                self.cache.kept.keep_layer(own.commands, place, p.clone());
++                p
++            }
++        };
++        let Some((image, used)) = picture else { return true };
++        self.inner.save();
++        self.set_matrix(from * Affine::translate((f64::from(used.left), f64::from(used.top))));
++        let all = skia_safe::Rect::from_iwh(used.width(), used.height());
++        let mut paint = skia_safe::Paint::default();
++        paint.set_anti_alias(true);
++        self.inner.draw_image_rect_with_sampling_options(&image, Some((&all, skia_safe::canvas::SrcRectConstraint::Strict)), all,
++            skia_safe::SamplingOptions::new(skia_safe::FilterMode::Linear, skia_safe::MipmapMode::None), &paint);
++        self.inner.restore();
++        true
 +    }
 +
 +    /// The pixels `place` of a layer, as far as something is drawn in them (`Some(None)`: nowhere).
@@ -1936,11 +2012,13 @@ diff -ruN a/vendor/anyrender_skia/src/scene.rs b/vendor/anyrender_skia/src/scene
      fn reset_paint(&mut self) {
          self.cache.paint.reset();
          self.cache.paint.set_anti_alias(true);
-@@ -127,7 +160,12 @@
+@@ -126,8 +159,13 @@
+             .set_blend_mode(sk_peniko::blend_mode_from(blend_mode.into()));
      }
  
-     fn set_matrix(&self, transform: kurbo::Affine) {
+-    fn set_matrix(&self, transform: kurbo::Affine) {
 -        self.inner.set_matrix(&sk_kurbo::m44_from_affine(transform));
++    pub(crate) fn set_matrix(&self, transform: kurbo::Affine) {
 +        let m = sk_kurbo::m44_from_affine(transform);
 +        // mnext: inside a projection layer every transform is under the projection
 +        match PROJECTIONS.with(|p| p.borrow().last().map(|e| e.0.clone())) {
@@ -2470,7 +2548,7 @@ diff -ruN a/vendor/anyrender_skia/src/scene.rs b/vendor/anyrender_skia/src/scene
          let m = affine.as_coeffs();
          let scale_x = m[0] as f32;
          let shear_y = m[1] as f32;
-@@ -1918,3 +2164,51 @@
+@@ -1918,3 +2164,79 @@
          assert!(weak.upgrade().is_none(), "blob outlived the cache");
      }
  }
@@ -2522,6 +2600,34 @@ diff -ruN a/vendor/anyrender_skia/src/scene.rs b/vendor/anyrender_skia/src/scene
 +
 +/// mnext: whether what is drawn now goes through a projection
 +pub(crate) fn projected() -> bool { PROJECTIONS.with(|p| !p.borrow().is_empty()) }
++
++/// mnext: runs `f` for a canvas that is flat: the projections that are open are not for it.
++pub(crate) fn without_projections<T>(f: impl FnOnce() -> T) -> T {
++    let outer = PROJECTIONS.with(|p| std::mem::take(&mut *p.borrow_mut()));
++    let r = f();
++    PROJECTIONS.with(|p| *p.borrow_mut() = outer);
++    r
++}
++
++/// mnext: what is drawn with `from` in `seen` of the frame, through the projection that is open. None: part of `seen`
++/// is behind the eye.
++pub(crate) fn behind_projection(from: kurbo::Affine, seen: kurbo::Rect) -> Option<kurbo::Rect> {
++    let base = PROJECTIONS.with(|p| p.borrow().last().map(|e| e.0.clone()))?;
++    let m = skia_safe::M44::concat(&base, &sk_kurbo::m44_from_affine(from)).to_m33();
++    let back = m.invert()?;
++    let mut out: Option<kurbo::Rect> = None;
++    for (x, y) in [(seen.x0, seen.y0), (seen.x1, seen.y0), (seen.x0, seen.y1), (seen.x1, seen.y1)] {
++        let mut p = [skia_safe::Point3::default()];
++        back.map_homogeneous_points(&mut p, &[skia_safe::Point3::new(x as f32, y as f32, 1.0)]);
++        let p = p[0];
++        // (the sign of what the way back divides by is that of the distance from the eye)
++        if p.z <= 1e-6 { return None; }
++        let at = kurbo::Point::new(f64::from(p.x / p.z), f64::from(p.y / p.z));
++        let one = kurbo::Rect::from_points(at, at);
++        out = Some(out.map_or(one, |o| o.union(one)));
++    }
++    out
++}
 diff -ruN a/vendor/anyrender_skia/src/soft_shadow.rs b/vendor/anyrender_skia/src/soft_shadow.rs
 --- a/vendor/anyrender_skia/src/soft_shadow.rs
 +++ b/vendor/anyrender_skia/src/soft_shadow.rs

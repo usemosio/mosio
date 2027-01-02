@@ -35,7 +35,7 @@ Both scripts need GNU patch and GNU diff.
 **blitz-paint** (what is drawn, from the laid out page)
 - The order of CSS: the backgrounds of all blocks, then floats, then what is in lines.
 - What is placed in a group (opacity, a blend mode, a mask) is drawn in it, outside the `overflow` clips it is not in.
-- 3D layers: perspective, `preserve-3d` with planes that cut each other, layers that Chromium composites on their own.
+- 3D layers: flat pictures at the scale Chromium takes, perspective, `preserve-3d` with planes that cut each other, layers that Chromium composites on their own.
 - Backgrounds: blend modes, gradient colour spaces, small tiles recorded once and repeated.
 - Borders: `inset` and `outset` colours, dashes and dots round corners, gradient border images, collapsed tables. What is
   measured in pixels is measured in those of the video, also when it is smaller than the page.

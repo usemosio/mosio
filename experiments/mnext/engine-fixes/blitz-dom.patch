@@ -4019,6 +4019,17 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
              let child_position = child.position();
              let mut child_x = x;
              let mut child_y = y;
+@@ -1768,8 +1808,8 @@
+             if node.flags.is_inline_root() {
+                 return Some(node);
+             }
+-            let id = node.layout_parent.get()?;
+-            node = self.with(id);
++            // (the block it was in may be gone: it is laid out again)
++            node = self.tree().get(node.layout_parent.get()?)?;
+         }
+     }
+ 
 @@ -1887,108 +1927,129 @@
          }
      }
