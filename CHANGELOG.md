@@ -4,6 +4,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.2.4] - 2027-01-02
+
 ### Fixed
 
 - **`mosio render --draft` is rendered by mnext.** mnext refused every output preset with a `scale`, so Chromium rendered
