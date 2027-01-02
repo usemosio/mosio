@@ -420,7 +420,7 @@ impl Checker {
                         let inline = display == "inline" && !matches!(tag, "img" | "svg" | "video" | "canvas");
                         let backdrop = cv.get_effects().backdrop_filter.0.iter().any(|f| matches!(f, style::values::generics::effects::Filter::Url(_)));
                         let why = if backdrop { Some("as a backdrop-filter") } else if inline { Some("on inline text") } else {
-                            blitz_paint::convert_element_filters(doc, &cv.get_effects().filter.0, kurbo::Rect::new(0.0, 0.0, l.width as f64, l.height as f64), &blitz_dom::CopyStyleGetters::clone_color(&**cv)).err() };
+                            blitz_paint::convert_element_filters(doc, &cv.get_effects().filter.0, kurbo::Rect::new(0.0, 0.0, l.width as f64, l.height as f64), &blitz_dom::CopyStyleGetters::clone_color(&**cv), 1.0).err() };
                         if let Some(why) = why { self.found.insert(format!("css: filter: url() {why} ({})", whose())); }
                     }
                     if let Some((_, m)) = ELEMENTS.iter().find(|e| e.0 == tag) { self.found.insert(m.to_string()); }

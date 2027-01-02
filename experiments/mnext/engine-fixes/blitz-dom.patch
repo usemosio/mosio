@@ -789,15 +789,26 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
      layout::replaced::is_inline_box_element,
      node::{
          InlineLayoutBox, InlineLayoutBoxKind, ListItemLayout, ListItemLayoutPosition, Marker,
-@@ -54,6 +53,7 @@
+@@ -54,6 +53,18 @@
          .map(|s| stylo_to_parley::case_transform(s))
          .unwrap_or(CaseTransform::NONE);
  
 +    let own_style = parley_style.clone();
++    // mnext: the room a symbol inside the item takes (see below)
++    let symbol_room = match root_node.element_data().and_then(|el| el.list_item_data.as_deref()) {
++        Some(ListItemLayout { marker: Marker::Char(char), position: ListItemLayoutPosition::Inside, .. }) => {
++            let font_size = root_node_style.as_deref().map(|s| s.get_font().font_size.computed_size().px()).unwrap_or(16.0);
++            if matches!(char, '▾' | '▸') { 1.06 * font_size } else {
++                let ascent = root_node_style.as_deref().and_then(|s| crate::text::parley::document::first_font_ascent(font_ctx, s.get_font(), font_size * scale)).unwrap_or(font_size * scale).round() as i32;
++                font_size + (((ascent * 2 / 3 + 1) / 2) as f32 + 1.0) / scale
++            }
++        }
++        _ => 0.0,
++    };
      let runs = layout_ctx.style_run_builder(font_ctx, scale, true);
      let mut builder = InlineBuilder::new(
          runs,
-@@ -62,6 +62,11 @@
+@@ -62,6 +73,11 @@
          text_transform,
          std::mem::take(&mut text_layout.text),
      );
@@ -809,7 +820,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
      if let Some(style) = root_node_style.as_deref() {
          builder.set_base_direction(stylo_to_parley::base_direction(
              style.clone_direction(),
-@@ -80,19 +85,25 @@
+@@ -80,19 +96,23 @@
      {
          let marker_id = inline_context_root_node_id.as_u64();
          match marker {
@@ -817,16 +828,15 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
 -            // path already asks for it; without the same span here a marker like
 -            // disclosure-closed (U+25B8) falls back to the element's own font and
 -            // renders as a missing glyph.
+-            Marker::Char(char) => {
 +            // mnext: a symbol inside the item is a shape Blink draws in a box of its own (the painter does that).
-+            // The text starts four thirds of the font size from where the line does (measured in Chromium 158,
-+            // within a pixel for Inter and the generic families), a disclosure triangle 1.06 of it. Here a
-+            // no-break space of no size, spaced that wide, keeps the room.
-             Marker::Char(char) => {
-+                let font_size = root_node_style.as_deref().map(|s| s.get_font().font_size.computed_size().px()).unwrap_or(16.0);
-+                let room = if matches!(char, '▾' | '▸') { 1.06 * font_size } else { (font_size * 4.0 / 3.0).floor() + 1.0 };
++            // The text starts the font size, the symbol and a pixel from where the line does, after a disclosure
++            // triangle 1.06 of the font size (measured in Chromium 158). Here a no-break space of no size, spaced
++            // that wide, keeps the room.
++            Marker::Char(_) => {
                  builder.push_modified_span(
 -                    [parley::StyleProperty::FontFamily(BULLET_FONT_FAMILY.into())],
-+                    [parley::StyleProperty::FontSize(0.001), parley::StyleProperty::LetterSpacing(room * scale)],
++                    [parley::StyleProperty::FontSize(0.001), parley::StyleProperty::LetterSpacing(symbol_room)],
                      CaseTransform::NONE,
                  );
 -                builder.push_generated_text(marker_id, &format!("{char} "));
@@ -842,7 +852,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
          }
      };
      // The marker is a separate box, so words in the content don't continue from it.
-@@ -100,11 +111,38 @@
+@@ -100,11 +120,38 @@
      let boxes = &mut text_layout.boxes;
      boxes.clear();
  
@@ -882,7 +892,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
      return;
  
      fn build_inline_children(
-@@ -112,15 +150,16 @@
+@@ -112,15 +159,16 @@
          boxes: &mut Vec<InlineLayoutBox>,
          nodes: &crate::NodeTree,
          node: &crate::Node,
@@ -902,7 +912,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
          }
      }
  
-@@ -129,6 +168,7 @@
+@@ -129,6 +177,7 @@
          boxes: &mut Vec<InlineLayoutBox>,
          nodes: &crate::NodeTree,
          node_id: NodeId,
@@ -910,7 +920,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
      ) {
          let node = &nodes[node_id];
  
-@@ -170,7 +210,7 @@
+@@ -170,7 +219,7 @@
                          });
                          builder
                              .push_modified_span(properties.into_iter().flatten(), text_transform);
@@ -919,7 +929,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
                          builder.pop_span();
                      }
                      (DisplayOutside::Inline, DisplayInside::Flow)
-@@ -189,9 +229,61 @@
+@@ -189,9 +238,61 @@
                                      white_space_collapse: WhiteSpaceCollapse::Collapse,
                                      ..Default::default()
                                  });
@@ -984,7 +994,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
                          }
                      }
                      (_, _) => {
-@@ -224,7 +316,13 @@
+@@ -224,7 +325,13 @@
                              };
                              (
                                  InlineLayoutBoxKind::Inline,
@@ -999,7 +1009,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
                              )
                          };
                          boxes.push(InlineLayoutBox {
-@@ -235,7 +333,15 @@
+@@ -235,7 +342,15 @@
                      }
                  };
              }
@@ -1016,7 +1026,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
              NodeData::Comment { .. } => {
                  // node.remove_damage(CONSTRUCT_DESCENDENT | CONSTRUCT_FC | CONSTRUCT_BOX);
              }
-@@ -243,3 +349,69 @@
+@@ -243,3 +358,69 @@
          }
      }
  }
@@ -4693,7 +4703,7 @@ diff -ruN a/vendor/blitz-dom/src/text/parley/document.rs b/vendor/blitz-dom/src/
      );
      query.set_attributes(Attributes {
          width: stylo_to_parley::font_width(font_styles.font_width),
-@@ -166,6 +166,22 @@
+@@ -166,6 +166,20 @@
          }
      }
  
@@ -4704,9 +4714,7 @@ diff -ruN a/vendor/blitz-dom/src/text/parley/document.rs b/vendor/blitz-dom/src/
 +        let mut query = query_for_font_styles(&mut font_ctx, font_styles);
 +        let mut height = 0.0;
 +        query.matches_with(|font| {
-+            let Ok(font) = skrifa::FontRef::from_index(font.blob.as_ref(), font.index) else { return QueryStatus::Continue };
-+            if font.charmap().map(' ').is_none() { return QueryStatus::Continue }
-+            let m = font.metrics(skrifa::instance::Size::new(font_size.px()), skrifa::instance::LocationRef::default());
++            let Some(m) = metrics_of(font, font_size.px()) else { return QueryStatus::Continue };
 +            height = m.ascent.round() + (-m.descent).round() + m.leading.round();
 +            QueryStatus::Stop
 +        });
@@ -4716,6 +4724,28 @@ diff -ruN a/vendor/blitz-dom/src/text/parley/document.rs b/vendor/blitz-dom/src/
      fn base_size_for_generic(
          &self,
          generic: style::values::computed::font::GenericFontFamily,
+@@ -177,3 +191,21 @@
+         style::values::computed::Length::from(Au::from_f32_px(size))
+     }
+ }
++
++/// mnext: the metrics of a font that has a space (the first of a list that does is the one a line is measured by)
++fn metrics_of(font: &parley::fontique::QueryFont, size: f32) -> Option<skrifa::metrics::Metrics> {
++    let font = skrifa::FontRef::from_index(font.blob.as_ref(), font.index).ok()?;
++    font.charmap().map(' ')?;
++    Some(font.metrics(skrifa::instance::Size::new(size), skrifa::instance::LocationRef::default()))
++}
++
++/// mnext: the ascent at `size` of the first font of `font_styles`.
++pub(crate) fn first_font_ascent(font_ctx: &mut parley::FontContext, font_styles: &FontStyles, size: f32) -> Option<f32> {
++    use parley::fontique::QueryStatus;
++    let mut ascent = None;
++    query_for_font_styles(font_ctx, font_styles).matches_with(|font| match metrics_of(font, size) {
++        Some(m) => { ascent = Some(m.ascent); QueryStatus::Stop }
++        None => QueryStatus::Continue,
++    });
++    ascent
++}
 diff -ruN a/vendor/blitz-dom/src/text/parley/inline.rs b/vendor/blitz-dom/src/text/parley/inline.rs
 --- a/vendor/blitz-dom/src/text/parley/inline.rs
 +++ b/vendor/blitz-dom/src/text/parley/inline.rs

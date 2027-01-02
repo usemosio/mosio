@@ -134,7 +134,7 @@ diff -ruN a/vendor/blitz-paint/src/composited.rs b/vendor/blitz-paint/src/compos
 diff -ruN a/vendor/blitz-paint/src/filters.rs b/vendor/blitz-paint/src/filters.rs
 --- a/vendor/blitz-paint/src/filters.rs
 +++ b/vendor/blitz-paint/src/filters.rs
-@@ -2,21 +2,22 @@
+@@ -2,23 +2,25 @@
  use style::color::AbsoluteColor;
  pub(crate) use style::computed_values::filter::single_value::T as StyloFilter;
  
@@ -144,28 +144,38 @@ diff -ruN a/vendor/blitz-paint/src/filters.rs b/vendor/blitz-paint/src/filters.r
  
 -pub(crate) fn convert_filters(filters: &[StyloFilter], bounds: Rect) -> Option<Filter> {
 +/// `current` is the element's `color`, which a `drop-shadow` with `currentColor` or no colour is drawn in
-+pub(crate) fn convert_filters(filters: &[StyloFilter], bounds: Rect, current: &AbsoluteColor) -> Option<Filter> {
++pub(crate) fn convert_filters(filters: &[StyloFilter], bounds: Rect, current: &AbsoluteColor, scale: f32) -> Option<Filter> {
      if filters.is_empty() {
          return None;
      }
  
      Some(Filter::linear_list(
 -        filters.iter().filter_map(convert_single_filter),
-+        filters.iter().filter_map(|f| convert_single_filter(f, current)),
++        filters.iter().filter_map(|f| convert_single_filter(f, current, scale)),
          bounds,
      ))
  }
  
 -pub(crate) fn convert_single_filter(filter: &StyloFilter) -> Option<FilterEffect> {
-+pub(crate) fn convert_single_filter(filter: &StyloFilter, current: &AbsoluteColor) -> Option<FilterEffect> {
++/// mnext: `scale` is how many pixels of the picture a CSS pixel is: a length in a filter is made that much longer
++pub(crate) fn convert_single_filter(filter: &StyloFilter, current: &AbsoluteColor, scale: f32) -> Option<FilterEffect> {
      Some(match filter {
-         StyloFilter::Blur(radius) => FilterEffect::blur(radius.px()),
+-        StyloFilter::Blur(radius) => FilterEffect::blur(radius.px()),
++        StyloFilter::Blur(radius) => FilterEffect::blur(radius.px() * scale),
          StyloFilter::Brightness(amount) => FilterEffect::brightness(amount.0),
-@@ -31,12 +32,34 @@
-             shadow.horizontal.px(),
-             shadow.vertical.px(),
-             shadow.blur.px(),
+         StyloFilter::Contrast(amount) => FilterEffect::contrast(amount.0),
+         StyloFilter::Grayscale(amount) => FilterEffect::grayscale(amount.0),
+@@ -28,15 +30,37 @@
+         StyloFilter::Saturate(amount) => FilterEffect::saturate(amount.0),
+         StyloFilter::Sepia(amount) => FilterEffect::sepia(amount.0),
+         StyloFilter::DropShadow(shadow) => FilterEffect::drop_shadow(
+-            shadow.horizontal.px(),
+-            shadow.vertical.px(),
+-            shadow.blur.px(),
 -            // TODO: pass in correct currentColor
++            shadow.horizontal.px() * scale,
++            shadow.vertical.px() * scale,
++            shadow.blur.px() * scale,
              shadow
                  .color
 -                .resolve_to_absolute(&AbsoluteColor::BLACK)
@@ -179,9 +189,9 @@ diff -ruN a/vendor/blitz-paint/src/filters.rs b/vendor/blitz-paint/src/filters.r
 +/// mnext: `convert_filters` for an element, whose `filter` may name a `<filter>` of the page: that one works on the
 +/// border box (its region and the units of `objectBoundingBox`). What cannot be converted is an error (the checker
 +/// refuses the page for it) and drawn without.
-+pub fn convert_element_filters(doc: &blitz_dom::BaseDocument, filters: &[StyloFilter], border_box: Rect, current: &AbsoluteColor) -> Result<Option<Filter>, &'static str> {
++pub fn convert_element_filters(doc: &blitz_dom::BaseDocument, filters: &[StyloFilter], border_box: Rect, current: &AbsoluteColor, scale: f64) -> Result<Option<Filter>, &'static str> {
 +    let wide = border_box.inflate(1.0e5, 1.0e5);
-+    if !filters.iter().any(|f| matches!(f, StyloFilter::Url(_))) { return Ok(convert_filters(filters, wide, current)); }
++    if !filters.iter().any(|f| matches!(f, StyloFilter::Url(_))) { return Ok(convert_filters(filters, wide, current, scale as f32)); }
 +    let mut graph = Filter::new(wide);
 +    let mut last = None;
 +    for f in filters {
@@ -190,7 +200,7 @@ diff -ruN a/vendor/blitz-paint/src/filters.rs b/vendor/blitz-paint/src/filters.r
 +            // Chromium leaves out the whole list when one of its references is to nothing
 +            let Some(svg) = doc.css_url_filter(&id, border_box.width() as f32, border_box.height() as f32)? else { return Ok(None) };
 +            last = Some(anyrender_svg::add_filters(&mut graph, &svg, last).ok_or("a primitive that is not drawn")?);
-+        } else if let Some(effect) = convert_single_filter(f, current) {
++        } else if let Some(effect) = convert_single_filter(f, current, scale as f32) {
 +            graph.set_region(wide);
 +            let inputs = FilterInputs { primary: last.map(FilterInput::Result), secondary: None };
 +            last = Some(graph.add_with_color_space(effect, inputs, FilterColorSpace::Srgb));
@@ -280,6 +290,23 @@ diff -ruN a/vendor/blitz-paint/src/gradient.rs b/vendor/blitz-paint/src/gradient
      match gradient {
          // https://developer.mozilla.org/en-US/docs/Web/CSS/gradient/linear-gradient
          GenericGradient::Linear {
+@@ -74,14 +135,14 @@
+             flags,
+             // compat_mode,
+             ..
+-        } => radial_gradient((shape, position, items, *flags), origin_rect, current_color),
++        } => radial_gradient((shape, position, items, *flags), origin_rect, scale, current_color),
+         GenericGradient::Conic {
+             angle,
+             position,
+             items,
+             flags,
+             ..
+-        } => conic_gradient((angle, position, items, *flags), origin_rect, current_color),
++        } => conic_gradient((angle, position, items, *flags), origin_rect, scale, current_color),
+     }
+ }
+ 
 @@ -94,7 +155,10 @@
  ) -> (peniko::Gradient, Option<Affine>) {
      let (direction, items, flags) = gradient;
@@ -318,6 +345,126 @@ diff -ruN a/vendor/blitz-paint/src/gradient.rs b/vendor/blitz-paint/src/gradient
 +            }
          }
      };
+ 
+@@ -154,6 +220,15 @@
+             end: end + (start - end) * (1.0 - last_offset) as f64,
+         });
+     }
++    // mnext: where the middle of a pixel lies just on the edge between two colours it has the second of them, in
++    // Chromium every time; here the rounding of the numbers decided
++    if (repeating || gradient.stops.windows(2).any(|s| s[0].offset == s[1].offset)) && start != end {
++        if let peniko::GradientKind::Linear(line) = &mut gradient.kind {
++            let back = (end - start).normalize() * 1e-3;
++            line.start -= back;
++            line.end -= back;
++        }
++    }
+ 
+     (gradient, None)
+ }
+@@ -161,6 +236,7 @@
+ fn radial_gradient(
+     gradient: RadialGradient,
+     rect: Rect,
++    px: f64,
+     current_color: &AbsoluteColor,
+ ) -> (peniko::Gradient, Option<Affine>) {
+     let (shape, position, items, flags) = gradient;
+@@ -173,8 +249,8 @@
+     });
+ 
+     let (width_px, height_px) = (
+-        resolve_gradient_length(&position.horizontal, rect.width()),
+-        resolve_gradient_length(&position.vertical, rect.height()),
++        resolve_gradient_length(&position.horizontal, rect.width(), px),
++        resolve_gradient_length(&position.vertical, rect.height(), px),
+     );
+ 
+     let gradient_scale: Option<Vec2> = match shape {
+@@ -197,7 +273,7 @@
+                         .hypot(height_px.abs().min((rect.height() - height_px).abs())),
+                     _ => 0.0,
+                 },
+-                GenericCircle::Radius(radius) => radius.0.px() as f64,
++                GenericCircle::Radius(radius) => radius.0.px() as f64 * px,
+             };
+             Some(Vec2::new(scale, scale))
+         }
+@@ -226,8 +302,8 @@
+                 _ => None,
+             },
+             GenericEllipse::Radii(x, y) => Some(Vec2::new(
+-                resolve_gradient_length(&x.0, rect.width()),
+-                resolve_gradient_length(&y.0, rect.height()),
++                resolve_gradient_length(&x.0, rect.width(), px),
++                resolve_gradient_length(&y.0, rect.height(), px),
+             )),
+         },
+     };
+@@ -238,7 +314,7 @@
+             let (first_offset, last_offset) = resolve_length_color_stops(
+                 current_color,
+                 items,
+-                CSSPixelLength::new(gradient_scale.x as f32),
++                CSSPixelLength::new((gradient_scale.x / px) as f32),
+                 &mut gradient,
+                 repeating,
+             );
+@@ -249,7 +325,7 @@
+             };
+             Some(
+                 Affine::scale_non_uniform(gradient_scale.x * scale, gradient_scale.y * scale)
+-                    .then_translate(get_translation(position, rect)),
++                    .then_translate(get_translation(position, rect, px)),
+             )
+         } else {
+             None
+@@ -262,6 +338,7 @@
+ fn conic_gradient(
+     gradient: ConicGradient,
+     rect: Rect,
++    px: f64,
+     current_color: &AbsoluteColor,
+ ) -> (peniko::Gradient, Option<Affine>) {
+     let (angle, position, items, flags) = gradient;
+@@ -291,7 +368,7 @@
+ 
+     let gradient_transform = Some(
+         Affine::rotate(angle.radians() as f64 - std::f64::consts::PI / 2.0)
+-            .then_translate(get_translation(position, rect)),
++            .then_translate(get_translation(position, rect, px)),
+     );
+ 
+     (gradient, gradient_transform)
+@@ -493,22 +570,25 @@
+ }
+ 
+ #[inline]
+-fn resolve_gradient_length(value: &LengthPercentage, basis: f64) -> f64 {
++/// mnext: `basis` and the result are in the pixels of the picture, `px` of them to a CSS pixel
++fn resolve_gradient_length(value: &LengthPercentage, basis: f64, px: f64) -> f64 {
+     // Percentage resolution can overflow even though computed lengths are finite.
+     value
+-        .resolve(CSSPixelLength::new(basis as f32))
++        .resolve(CSSPixelLength::new((basis / px) as f32))
+         .px()
+         .clamp(f32::MIN, f32::MAX) as f64
++        * px
+ }
+ 
+ #[inline]
+ fn get_translation(
+     position: &GenericPosition<LengthPercentage, LengthPercentage>,
+     rect: Rect,
++    px: f64,
+ ) -> Vec2 {
+     Vec2::new(
+-        rect.x0 + resolve_gradient_length(&position.horizontal, rect.width()),
+-        rect.y0 + resolve_gradient_length(&position.vertical, rect.height()),
++        rect.x0 + resolve_gradient_length(&position.horizontal, rect.width(), px),
++        rect.y0 + resolve_gradient_length(&position.vertical, rect.height(), px),
+     )
+ }
  
 diff -ruN a/vendor/blitz-paint/src/lib.rs b/vendor/blitz-paint/src/lib.rs
 --- a/vendor/blitz-paint/src/lib.rs
@@ -493,7 +640,7 @@ diff -ruN a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src
      }
  
      fn draw_raster_image_layer(&self, scene: &mut impl PaintScene, layer: &ImageLayerStyles) {
-@@ -653,12 +690,14 @@
+@@ -653,12 +690,16 @@
              bg_size.height,
          );
  
@@ -503,7 +650,9 @@ diff -ruN a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src
 +        let tile_rect = Rect::new(0.0, 0.0, x.rect_len, y.rect_len);
 +        // mnext: many small tiles (a dot grid, a hatch) are one tile recorded once and repeated as a pattern.
 +        // Upstream drew nothing past 500 tiles, in silence.
-+        let as_pattern = tiles > 64 && x.stride == x.rect_len && y.stride == y.rect_len && x.rect_len >= 1.0 && y.rect_len >= 1.0;
++        // (so is a tile that is not whole pixels, which Chromium makes a picture of and stretches)
++        let whole = x.rect_len.fract() == 0.0 && y.rect_len.fract() == 0.0;
++        let as_pattern = tiles > if whole { 64 } else { 1 } && x.stride == x.rect_len && y.stride == y.rect_len && x.rect_len >= 1.0 && y.rect_len >= 1.0;
 +        if tiles > 500 && !as_pattern {
              return;
          }
@@ -512,7 +661,7 @@ diff -ruN a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src
          let bounding_box = self.frame.border_box.bounding_box();
          let current_color = self.style.clone_color();
  
-@@ -676,6 +715,15 @@
+@@ -676,6 +717,15 @@
              y: y.translate,
          });
  
@@ -528,7 +677,7 @@ diff -ruN a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src
          for hc in 0..y.count {
              for wc in 0..x.count {
                  let transform = transform.pre_translate(Vec2 {
-@@ -1016,7 +1064,7 @@
+@@ -1016,7 +1066,7 @@
  fn layer_paints_nothing(layer: &ImageLayerStyles) -> bool {
      match layer.stylo_image {
          GenericImage::None => true,
@@ -612,7 +761,21 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
      }
  }
  
-@@ -105,6 +87,19 @@
+@@ -95,16 +77,29 @@
+ ///
+ /// Matches Chrome: borders that are at least 3px use a 2:1 dash-to-gap ratio,
+ /// while thinner borders use longer dashes and gaps (3:2) so they still read as
+-/// dashes rather than dots or a solid line. `thickness` and `scale` are in device
+-/// pixels; the 3px threshold is applied in CSS pixels.
+-fn dashed_ratios(thickness: f64, scale: f64) -> (f64, f64) {
+-    if thickness >= 3.0 * scale {
++/// dashes rather than dots or a solid line. `thickness` is in device
++/// pixels, and so is the 3px threshold (mnext: in Chromium too).
++fn dashed_ratios(thickness: f64) -> (f64, f64) {
++    if thickness >= 3.0 {
+         (2.0, 1.0)
+     } else {
+         (3.0, 2.0)
      }
  }
  
@@ -790,12 +953,12 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
 +                    if narrow <= 0.0 || (wide - gap).abs() < (narrow - gap).abs() { wide } else { narrow }
 +                };
 +                let stroke = if style0 == BorderStyle::Dashed {
-+                    let (dash_ratio, gap_ratio) = dashed_ratios(width, self.scale);
++                    let (dash_ratio, gap_ratio) = dashed_ratios(width);
 +                    let (dash, gap) = (dash_ratio * width, gap_ratio * width);
 +                    if length <= 2.0 * dash { Stroke::new(width).with_caps(kurbo::Cap::Butt) }
 +                    else if length <= 2.0 * dash + 2.0 * gap { let m = length / (2.0 * dash + 2.0 * gap); Stroke::new(width).with_caps(kurbo::Cap::Butt).with_dashes(0.0, [dash * m, gap * m]) }
 +                    else { Stroke::new(width).with_caps(kurbo::Cap::Butt).with_dashes(0.0, [dash, best_gap(dash, gap)]) }
-+                } else if width <= 3.0 * self.scale {
++                } else if width <= 3.0 {
 +                    // thin dots are squares
 +                    Stroke::new(width).with_caps(kurbo::Cap::Butt).with_dashes(0.0, [width, best_gap(width, width)])
 +                } else if length < 2.0 * width {
@@ -830,12 +993,21 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
 -                BorderStyle::Dotted => self.draw_dotted_border_edge(scene, frame, edge, color),
 -                BorderStyle::Dashed => self.draw_dashed_border_edge(scene, frame, edge, color),
 +                // mnext: thin dots are squares in Chromium, drawn as dashes as long as the line is thick
-+                BorderStyle::Dotted if frame.edge_width(edge) <= 3.0 * self.scale => self.draw_dashed_border_edge(scene, frame, edge, color, (1.0, 1.0), mitred),
++                BorderStyle::Dotted if frame.edge_width(edge) <= 3.0 => self.draw_dashed_border_edge(scene, frame, edge, color, (1.0, 1.0), mitred),
 +                BorderStyle::Dotted => self.draw_dotted_border_edge(scene, frame, edge, color, mitred),
-+                BorderStyle::Dashed => self.draw_dashed_border_edge(scene, frame, edge, color, dashed_ratios(frame.edge_width(edge), self.scale), mitred),
++                BorderStyle::Dashed => self.draw_dashed_border_edge(scene, frame, edge, color, dashed_ratios(frame.edge_width(edge)), mitred),
  
                  // A double border is two solid lines separated by a gap, splitting
                  // the border width into three equal parts (outer line / gap / inner
+@@ -289,7 +404,7 @@
+                     // Needs at least 3px (one device pixel per line and per gap) to
+                     // render as two lines; thinner borders fall back to a solid
+                     // fill, matching browser behaviour.
+-                    let path = if frame.edge_width(edge) < 3.0 * self.scale {
++                    let path = if frame.edge_width(edge) < 3.0 {
+                         frame.border_edge_shape(edge)
+                     } else {
+                         let mut path = frame.border_slice(0.0, 1.0 / 3.0).border_edge_shape(edge);
 @@ -370,14 +485,16 @@
          frame: &CssBox,
          edge: Edge,
@@ -2034,10 +2206,10 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  let border_box = cx.frame.border_box_path().bounding_box();
 -                let filter = convert_filters(&effects.filter.0, border_box).map(Arc::new);
 +                // mnext: a CSS filter works on all that the element draws, its shadow and what reaches out of its box too
-+                let filter = crate::filters::convert_element_filters(cx.context.dom, &effects.filter.0, border_box, &styles.clone_color()).ok().flatten().map(Arc::new);
++                let filter = crate::filters::convert_element_filters(cx.context.dom, &effects.filter.0, border_box, &styles.clone_color(), self.scale).ok().flatten().map(Arc::new);
                  let backdrop_filter =
 -                    convert_filters(&effects.backdrop_filter.0, border_box).map(Arc::new);
-+                    convert_filters(&effects.backdrop_filter.0, border_box, &styles.clone_color()).map(Arc::new);
++                    convert_filters(&effects.backdrop_filter.0, border_box, &styles.clone_color(), self.scale as f32).map(Arc::new);
  
                  // Adjust effect layer clip by filter expansion area
                  //
@@ -2370,7 +2542,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
              // Render text selection highlight (if any) using cached selection ranges
              if let Some(&(sel_start, sel_end)) = self.context.selection_ranges.get(&self.node.id) {
-@@ -1165,11 +1814,98 @@
+@@ -1165,11 +1814,99 @@
          }
      }
  
@@ -2381,31 +2553,32 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 +        fn ascent_of<B: parley::Brush>(line: &parley::Line<'_, B>) -> f32 {
 +            line.items().filter_map(|i| match i { parley::PositionedLayoutItem::GlyphRun(r) => Some(r.run().font_metrics().ascent), _ => None }).fold(0.0, f32::max)
 +        }
-+        // the ascent of the font and where the baseline of the marker's line is, from the top of the content box
++        // (Blink reckons all this in the pixels it draws in) the ascent of the font and where the baseline of the marker's line is, from the top of the content box
 +        let (ascent, baseline, line_x) = match (&item.position, &first_line) {
 +            (ListItemLayoutPosition::Outside(layout), text) => {
 +                let Some(own) = layout.lines().next() else { return };
-+                let ascent = ascent_of(&own) / layout.scale();
++                let ascent = ascent_of(&own);
 +                let _ = text;
 +                (ascent, self.first_baseline().unwrap_or_else(|| own.metrics().baseline / layout.scale()), 0.0)
 +            }
 +            (ListItemLayoutPosition::Inside, Some((t, line))) => {
 +                let scale = t.layout.scale();
 +                let x = line.items().find_map(|i| match i { parley::PositionedLayoutItem::GlyphRun(r) => Some(r.offset() / scale), _ => None }).unwrap_or(0.0);
-+                (ascent_of(line) / scale, line.metrics().baseline / scale + t.block_offset, x)
++                (ascent_of(line), line.metrics().baseline / scale + t.block_offset, x)
 +            }
 +            _ => return,
 +        };
 +        let ascent = ascent.round() as i32;
 +        let style = item.style.as_deref().unwrap_or(&self.style);
-+        let font_size = style.get_font().font_size.computed_size().px();
++        let k = self.scale as f32;
++        let font_size = style.get_font().font_size.computed_size().px() * k;
 +        let disclosure = matches!(symbol, '▾' | '▸');
 +        // Blink's box of the symbol, from the start of the marker's own box and the top of its line
 +        let (bx, by, size) = if disclosure { let s = 0.66 * font_size; (0.0, ascent as f32 - s, s) } else { (1.0, (3 * (ascent - ascent * 2 / 3) / 2) as f32, ((ascent * 2 / 3 + 1) / 2) as f32) };
 +        // where the marker's box starts: inside, a pixel before the line (not for a triangle); outside, 2/3 of the
 +        // ascent and eight pixels before the content
 +        let start = match item.position {
-+            ListItemLayoutPosition::Inside => line_x - if disclosure { 0.0 } else { 1.0 },
++            ListItemLayoutPosition::Inside => line_x * k - if disclosure { 0.0 } else { 1.0 },
 +            ListItemLayoutPosition::Outside(_) if disclosure => -1.06 * font_size,
 +            ListItemLayoutPosition::Outside(_) => -((ascent * 2 / 3) as f32 + 8.0),
 +        };
@@ -2414,16 +2587,16 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 +        let start = if matches!(item.position, ListItemLayoutPosition::Outside(_)) && self.style.clone_direction() == Direction::Rtl {
 +            let layout = self.node.final_layout();
 +            let edge = layout.size.width - layout.padding.left - layout.border.left;
-+            edge - start - 2.0 * bx - size_px
++            edge * k - start - 2.0 * bx - size_px
 +        } else { start };
-+        let x = (pos.x + (item.content_box_subpixel_offset.x + start + bx) as f64) * self.scale;
-+        let y = (pos.y + (item.content_box_subpixel_offset.y + baseline - ascent as f32 + by) as f64) * self.scale;
-+        let size = size as f64 * self.scale;
++        let x = (pos.x + item.content_box_subpixel_offset.x as f64) * self.scale + (start + bx) as f64;
++        let y = (pos.y + (item.content_box_subpixel_offset.y + baseline) as f64) * self.scale + (by - ascent as f32) as f64;
++        let size = size as f64;
 +        let rect = if disclosure { Rect::new(x, y, x + size, y + size) } else { Rect::new(x.round(), y.round(), (x + size).round(), (y + size).round()) };
 +        let color = style.clone_color().as_srgb_color();
 +        match symbol {
 +            '•' => scene.fill(Fill::NonZero, self.transform, color, None, &kurbo::Ellipse::from_rect(rect), AntiAliasing::Enabled),
-+            '◦' => scene.stroke(&kurbo::Stroke::new(self.scale), self.transform, color, None, &kurbo::Ellipse::from_rect(rect.inset(-0.5 * self.scale)), AntiAliasing::Enabled),
++            '◦' => scene.stroke(&kurbo::Stroke::new(1.0), self.transform, color, None, &kurbo::Ellipse::from_rect(rect.inset(-0.5)), AntiAliasing::Enabled),
 +            '▪' => scene.fill(Fill::NonZero, self.transform, color, None, &rect, AntiAliasing::Enabled),
 +            _ => {
 +                let points: [(f64, f64); 3] = if symbol == '▾' { [(0.0, 0.07), (0.5, 0.93), (1.0, 0.07)] } else { [(0.0, 0.0), (0.86, 0.5), (0.0, 1.0)] };
@@ -2469,7 +2642,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
          }) = self.list_item
          {
              let x_padding = match marker {
-@@ -1186,22 +1922,11 @@
+@@ -1186,22 +1923,11 @@
              };
  
              // Align the marker with the baseline of the first line of text in the list item
@@ -2495,7 +2668,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  y: pos.y + (content_box_subpixel_offset.y + y_offset) as f64,
              };
  
-@@ -1216,7 +1941,7 @@
+@@ -1216,7 +1942,7 @@
                  transform,
                  TextPaintOptions {
                      scale: self.scale,
@@ -2504,7 +2677,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                      hint: self.visual_zoom == 1.0,
                  },
                  self.node.id,
-@@ -1231,6 +1956,23 @@
+@@ -1231,6 +1957,23 @@
          parent_style_transform: Affine,
          clip_rect: Rect,
      ) {
@@ -2528,7 +2701,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
          // Negative z_index hoisted nodes
  
          if let Some(hoisted) = &self.node.stacking_context {
-@@ -1240,12 +1982,7 @@
+@@ -1240,12 +1983,7 @@
                      x: position.x as f64 * self.scale,
                      y: position.y as f64 * self.scale,
                  };
@@ -2542,7 +2715,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              }
          }
  
-@@ -1273,7 +2010,7 @@
+@@ -1273,7 +2011,7 @@
                  } else {
                      parent_style_transform
                  };
@@ -2551,7 +2724,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              }
          }
  
-@@ -1285,16 +2022,43 @@
+@@ -1285,16 +2023,43 @@
                      x: position.x as f64 * self.scale,
                      y: position.y as f64 * self.scale,
                  };
@@ -2601,7 +2774,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
      #[cfg(feature = "svg")]
      fn draw_svg(&self, scene: &mut impl PaintScene) {
          use style::properties::generated::longhands::object_fit::computed_value::T as ObjectFit;
-@@ -1306,7 +2070,7 @@
+@@ -1306,7 +2071,7 @@
          let content_box = self.frame.content_box();
          let width = content_box.width() as f32;
          let height = content_box.height() as f32;
@@ -2610,7 +2783,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
          let x = content_box.origin().x;
          let y = content_box.origin().y;
-@@ -1356,7 +2120,19 @@
+@@ -1356,7 +2121,19 @@
                  x_offset.px(),
                  y_offset.px(),
                  |scene| {
@@ -2631,7 +2804,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  },
              );
              return;
-@@ -1382,7 +2158,7 @@
+@@ -1382,7 +2159,7 @@
              None,
              None,
              |scene| {
@@ -2640,7 +2813,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              },
          );
      }
-@@ -1434,9 +2210,11 @@
+@@ -1434,9 +2211,11 @@
                  width: content_box.width() as f32,
                  height: content_box.height() as f32,
              };
@@ -2654,7 +2827,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              };
              let paint_size = compute_object_fit(container_size, Some(object_size), object_fit);
  
-@@ -1450,8 +2228,14 @@
+@@ -1450,8 +2229,14 @@
              let x = x + x_offset.px() as f64;
              let y = y + y_offset.px() as f64;
  
@@ -2671,7 +2844,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              let transform = self
                  .transform
                  .pre_translate(Vec2 { x, y })
-@@ -1464,7 +2248,10 @@
+@@ -1464,7 +2249,10 @@
                  x_offset.px(),
                  y_offset.px(),
                  |scene| {
@@ -2683,7 +2856,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  },
              );
          }
-@@ -1618,3 +2405,38 @@
+@@ -1618,3 +2406,38 @@
          _ => frame.padding_box_shape(),
      }
  }
@@ -3032,7 +3205,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
 +                    let m = run.run().font_metrics();
 +                    let real = run.run().font_size() > 0.01;
 +                    (Some(run.style().brush.id), run.offset() as f64, (run.offset() + run.advance()) as f64, run.baseline() as f64, // Chromium rounds a font's ascent and descent to whole pixels, and a box is as high as their sum
-+                    real.then_some(((m.ascent as f64 / scale).round() * scale, (m.descent as f64 / scale).round() * scale)))
++                    real.then_some(((m.ascent as f64).round(), (m.descent as f64).round())))
 +                }
 +                PositionedLayoutItem::InlineBox(b) => (
 +                    doc.get_node(NodeId::from_u64(b.id)).and_then(|n| n.parent), b.x as f64, (b.x + b.width) as f64, (b.y + b.baseline.unwrap_or(b.height)) as f64, None,
@@ -3623,10 +3796,11 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
              lp.resolve(Length::new(css_font_size as f32)).px() as f64 * scale
          }
          GenericTextDecorationLength::FromFont => metric_size as f64,
-         GenericTextDecorationLength::Auto => (css_font_size / 10.0).max(1.0) * scale,
+-        GenericTextDecorationLength::Auto => (css_font_size / 10.0).max(1.0) * scale,
 -    })
 -    .floor()
 -    .max(1.0) as f32
++        GenericTextDecorationLength::Auto => (css_font_size * scale / 10.0).max(1.0),
 +    };
 +    // mnext: a wavy line keeps the fraction of its thickness in Blink (a 26px font gives it 2.6px, and the wave is
 +    // measured from that); the other lines are whole pixels
@@ -3634,7 +3808,14 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
  }
  
  /// Draws a single decoration line of the given `text-decoration-style` spanning
-@@ -310,11 +393,15 @@
+@@ -304,17 +387,21 @@
+ fn draw_decoration_line<S: PaintScene>(
+     scene: &mut S,
+     transform: Affine,
+-    scale: f64,
++    _scale: f64,
+     x0: f64,
+     width: f64,
      baseline: f32,
      offset: f32,
      size: f32,
@@ -3656,15 +3837,15 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
  
 +    // mnext: skip-ink. The band is the line's own, or for a wavy line all the wave reaches; a stretch a glyph is in
 +    // is left out with the line's thickness (13px at most) to both sides, as Blink has it.
-+    let (wavelength, cp) = { let (l, c) = wave(size / scale); (l * scale, c * scale) };
++    let (wavelength, cp) = wave(size);
 +    // (a wavy line through the text is not moved: only an underline or overline, which are the ones that skip ink)
-+    let wavy_y = y_top + if skip_ink.is_some() { double_dir * (size + scale) } else { 0.0 };
++    let wavy_y = y_top + if skip_ink.is_some() { double_dir * (size + 1.0) } else { 0.0 };
 +    let band = match deco_style {
 +        TextDecorationStyle::Wavy => { let reach = 0.2887 * cp + size / 2.0; (wavy_y - reach, wavy_y + reach) }
-+        TextDecorationStyle::Double => if double_dir < 0.0 { (y_top - size - scale, y_top + size) } else { (y_top, y_top + 2.0 * size + scale) },
++        TextDecorationStyle::Double => if double_dir < 0.0 { (y_top - size - 1.0, y_top + size) } else { (y_top, y_top + 2.0 * size + 1.0) },
 +        _ => (y_top, y_top + size),
 +    };
-+    let cuts = if skip_ink == Some(true) { ink_cuts(band.0, band.1, size.min(13.0 * scale)) } else { Vec::new() };
++    let cuts = if skip_ink == Some(true) { ink_cuts(band.0, band.1, size.min(13.0)) } else { Vec::new() };
 +    let cuts: Vec<(f64, f64)> = cuts.into_iter().filter(|c| c.1 > x && c.0 < x + w).collect();
 +    let inked = !cuts.is_empty();
 +    if inked {
@@ -3676,9 +3857,16 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
      let [_, b, c, d, _, f] = transform.as_coeffs();
      let axis_aligned = b == 0.0 && c == 0.0 && d != 0.0;
      let draw_solid_line = |scene: &mut S, line_y_top: f64| {
-@@ -376,7 +482,8 @@
-                 scale
-             };
+@@ -370,13 +476,10 @@
+         // and sits further from the text (below for underline, above for
+         // overline).
+         TextDecorationStyle::Double => {
+-            let gap = if axis_aligned {
+-                scale.round().max(1.0)
+-            } else {
+-                scale
+-            };
++            let gap = 1.0;
              draw_solid_line(scene, y_top);
 -            draw_solid_line(scene, y_top + double_dir * (size + gap));
 +            // Blink places it the unrounded thickness and a pixel further
@@ -3686,7 +3874,7 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
          }
          // Round dots (diameter = line thickness) spaced one dot apart.
          TextDecorationStyle::Dotted => {
-@@ -424,38 +531,24 @@
+@@ -424,38 +527,24 @@
                  dx += dash + gap;
              }
          }
@@ -3736,7 +3924,7 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
  }
  
  /// Paint the decorations accumulated for one line, one line per decorating box.
-@@ -545,8 +638,11 @@
+@@ -545,8 +634,11 @@
                  geom.underline_size,
                  geom.css_font_size,
                  scale,
@@ -3748,7 +3936,7 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
              // `text-underline-offset` moves the underline away from the text. `auto` keeps
              // the font's suggested position; otherwise it resolves against the font size
              // (percentages relative to 1em).
-@@ -569,7 +665,13 @@
+@@ -569,7 +661,13 @@
              } else {
                  geom.underline_offset
              };
@@ -3757,13 +3945,13 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
 +            // mnext: Blink does not take the font's underline position unless asked (`from-font`). Its line starts
 +            // a gap under the baseline, the gap being half the thickness (a pixel at least), or the offset asked under it.
 +            if !deco.underline_under && !deco.underline_from_font {
-+                let gap = if deco.underline_offset.is_some() { 0.0 } else { ((full as f64 / scale / 2.0).ceil().max(1.0) * scale) as f32 };
-+                offset = geom.baseline - geom.baseline.round() - gap - (extra_underline_offset / scale).round() as f32 * scale as f32;
++                let gap = if deco.underline_offset.is_some() { 0.0 } else { (full as f64 / 2.0).ceil().max(1.0) as f32 };
++                offset = geom.baseline - geom.baseline.round() - gap - extra_underline_offset.round() as f32;
 +            }
  
              // A `double` underline extends downward, away from the text.
              draw_decoration_line(
-@@ -581,11 +683,13 @@
+@@ -581,11 +679,13 @@
                  geom.baseline,
                  offset,
                  size,
@@ -3777,7 +3965,7 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
              );
          }
          if deco.line.contains(TextDecorationLine::OVERLINE) {
-@@ -602,6 +706,7 @@
+@@ -602,6 +702,7 @@
                  geom.underline_size,
                  geom.css_font_size,
                  scale,
@@ -3785,7 +3973,7 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
              );
              let ascent =
                  win_ascent(win_ascent_ratios, &geom.font, geom.font_size).unwrap_or(geom.ascent);
-@@ -617,11 +722,13 @@
+@@ -617,11 +718,13 @@
                  geom.baseline,
                  offset,
                  size,
@@ -3799,7 +3987,7 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
              );
          }
          if deco.line.contains(TextDecorationLine::LINE_THROUGH) {
-@@ -630,6 +737,7 @@
+@@ -630,6 +733,7 @@
                  geom.strikethrough_size,
                  geom.css_font_size,
                  scale,
@@ -3807,7 +3995,7 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
              );
  
              // Centre the line-through a third of the ascent above the baseline, matching
-@@ -649,11 +757,13 @@
+@@ -649,11 +753,13 @@
                  geom.baseline,
                  offset,
                  size,
@@ -3821,7 +4009,7 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
              );
          }
          if clip.is_some() {
-@@ -680,6 +790,7 @@
+@@ -680,6 +786,7 @@
      transform: Affine,
      options: TextPaintOptions,
      inline_root_id: NodeId,
@@ -3829,7 +4017,7 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
  ) {
      let line_metrics = line.metrics();
      let line_baseline = line_metrics.baseline;
-@@ -750,8 +861,8 @@
+@@ -750,8 +857,8 @@
              }
  
              let shadow_transform = transform * Affine::translate(shadow.offset);

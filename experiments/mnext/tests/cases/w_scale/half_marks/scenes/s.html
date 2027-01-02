@@ -1,0 +1,10 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:Inter;font-weight:400;src:url(/assets/fonts/Inter-Regular.otf)}@font-face{font-family:Inter;font-weight:600;src:url(/assets/fonts/Inter-SemiBold.otf)}@font-face{font-family:Inter;font-weight:900;src:url(/assets/fonts/Inter-Black.otf)}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#fff}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:Inter;font-size:16px;color:#123}
+ul,ol{position:absolute;padding-left:40px}li{line-height:1.5}</style></head><body><div id="root"><ul style="left:5px;top:5px"><li>satu<li style="font-size:21px">dua<li style="font-size:33px">tiga<li style="list-style:square">empat<li style="list-style:circle;font-size:25px">lima</ul><ul style="left:160px;top:5px;list-style-position:inside"><li>satu<li style="font-size:21px">dua<li style="font-size:33px">tiga<li style="list-style:square">empat</ul><div style="position:absolute;left:330px;top:5px;font-size:21px;line-height:1.7"><u>garis bawah</u> <s>coret</s> <span style="text-decoration:underline wavy #c33">ombak</span><br><span style="text-decoration:underline dotted">titik titik</span> <span style="text-decoration:underline dashed">putus</span> <span style="text-decoration:underline double">dobel</span><br><span style="text-decoration:underline;text-decoration-thickness:5px;text-underline-offset:5px">tebal jarak</span> <span style="text-decoration:overline">atas</span></div><div style="position:absolute;left:330px;top:130px;font-size:33px;line-height:1.7"><u>garis bawah</u> <s>coret</s> <span style="text-decoration:underline wavy #c33">ombak</span><br><span style="text-decoration:underline dotted">titik titik</span> <span style="text-decoration:underline dashed">putus</span></div></div><script>
+const tl=gsap.timeline({paused:true});
+
+tl.to({},{duration:0.01},0.0900);
+__mosio.timeline(tl);
+</script></body></html>
