@@ -365,7 +365,24 @@ diff -ruN a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
                  // TODO: Investigate eliminating double-box
                  let mut global_font_ctx = self.font_ctx.lock().unwrap();
                  global_font_ctx
-@@ -3025,6 +3120,12 @@
+@@ -1900,7 +1995,7 @@
+                         self.queue_ua_event(node_id, DomEventData::Load, timestamp);
+                     }
+                 }
+-                ImageType::Background(idx) | ImageType::Mask(idx) => {
++                ImageType::Background(idx) | ImageType::Mask(idx) | ImageType::Border(idx) => {
+                     let Some(node) = self.get_node_mut(node_id) else {
+                         continue;
+                     };
+@@ -1908,6 +2003,7 @@
+                         let images = match image_type {
+                             ImageType::Background(_) => &mut el.background_images,
+                             ImageType::Mask(_) => &mut el.mask_images,
++                            ImageType::Border(_) => &mut el.border_images,
+                             ImageType::Image => unreachable!(),
+                         };
+                         images.get_mut(idx)
+@@ -3025,6 +3121,12 @@
  
      /// Invalidate the styles that a change to the stylist's device affects.
      /// `viewport_units_changed` is whether styles that used viewport units need recomputing.
@@ -378,7 +395,7 @@ diff -ruN a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
      fn restyle_for_device_change(&mut self, viewport_units_changed: bool) {
          let origins = {
              let guard = &self.guard;
-@@ -3279,6 +3380,60 @@
+@@ -3279,6 +3381,60 @@
          }
      }
  
@@ -439,7 +456,7 @@ diff -ruN a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
      /// Computes per-line-box fragment rects for a non-atomic inline element by walking
      /// the containing inline root's text layout. Returns `None` for nodes that have
      /// their own layout box (which should use `get_client_bounding_rect` instead).
-@@ -3291,19 +3446,19 @@
+@@ -3291,19 +3447,19 @@
          // Only non-atomic inline elements lack their own layout box: they are
          // flattened into the containing inline root's text layout as style spans.
          let fragments = node.inline_fragment_boxes()?;
@@ -471,7 +488,7 @@ diff -ruN a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
          }))
      }
  
-@@ -4595,3 +4750,47 @@
+@@ -4595,3 +4751,47 @@
          assert!(doc.has_changes());
      }
  }
@@ -1099,7 +1116,29 @@ diff -ruN a/vendor/blitz-dom/src/layout/damage.rs b/vendor/blitz-dom/src/layout/
      };
  
      let text_shaping_needs_recollect = || {
-@@ -585,7 +591,11 @@
+@@ -548,6 +554,7 @@
+             }
+             self.flush_image_layers_from_style(node_id, ImageLayerKind::Background);
+             self.flush_image_layers_from_style(node_id, ImageLayerKind::Mask);
++            self.flush_image_layers_from_style(node_id, ImageLayerKind::Border);
+         }
+     }
+ 
+@@ -573,19 +580,24 @@
+             return;
+         };
+ 
+-        let (style_images, elem_images) = match kind {
++        let (style_images, elem_images): (&[style::values::computed::Image], _) = match kind {
+             ImageLayerKind::Background => (
+                 &style.get_background().background_image.0,
+                 &mut elem.background_images,
+             ),
+             ImageLayerKind::Mask => (&style.get_svg().mask_image.0, &mut elem.mask_images),
++            ImageLayerKind::Border => (std::slice::from_ref(&style.get_border().border_image_source), &mut elem.border_images),
+         };
+ 
+         let len = style_images.len();
          elem_images.resize(len, None);
  
          for idx in 0..len {
@@ -3757,8 +3796,12 @@ diff -ruN a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/ele
  pub struct ElementData {
      /// The elements tag name, namespace and prefix
      pub name: QualName,
-@@ -86,6 +128,11 @@
+@@ -84,8 +126,15 @@
+     pub background_images: ThinVec<Option<ImageResourceData>>,
+ 
      pub mask_images: ThinVec<Option<ImageResourceData>>,
++    /// mnext: the picture of `border-image-source`
++    pub border_images: ThinVec<Option<ImageResourceData>>,
  
      /// Parley text layout (elements with inline inner display mode only)
 +    /// mnext: device pixels per CSS pixel of the picture shown (`srcset`): its natural size is divided by it
@@ -3769,7 +3812,7 @@ diff -ruN a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/ele
      pub inline_layout_data: Option<Box<TextLayout>>,
  
      /// Data associated with display: list-item. Note that this display mode
-@@ -124,6 +171,12 @@
+@@ -124,6 +173,12 @@
      // Pseudo element nodes
      pub before: Option<NodeId>,
      pub after: Option<NodeId>,
@@ -3782,7 +3825,7 @@ diff -ruN a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/ele
  
      /// Detailed layout information from the most recent layout (currently
      /// grid track sizing information for grid containers only). Used by
-@@ -323,6 +376,8 @@
+@@ -323,10 +378,13 @@
              classes: self.classes.clone(),
              attrs: self.attrs.clone(),
              is_focussable: self.is_focussable,
@@ -3791,7 +3834,12 @@ diff -ruN a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/ele
              style_attribute: self.style_attribute.clone(),
              special_data: self.special_data.clone(),
              background_images: self.background_images.clone(),
-@@ -344,6 +399,9 @@
+             mask_images: self.mask_images.clone(),
++            border_images: self.border_images.clone(),
+             inline_layout_data: self.inline_layout_data.clone(),
+             list_item_data: self.list_item_data.clone(),
+             template_contents: self.template_contents,
+@@ -344,6 +402,9 @@
              may_have_animations: AtomicBool::new(false),
              before: None,
              after: None,
@@ -3801,7 +3849,7 @@ diff -ruN a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/ele
              detailed_layout_info: taffy::DetailedLayoutInfo::None,
              display_constructed_as: StyloDisplay::Block,
              layout_data: None,
-@@ -443,6 +501,8 @@
+@@ -443,10 +504,13 @@
              presentational_hints: OnceLock::new(),
              inline_layout_data: None,
              list_item_data: None,
@@ -3810,7 +3858,12 @@ diff -ruN a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/ele
              special_data: SpecialElementData::None,
              template_contents: None,
              background_images: ThinVec::new(),
-@@ -459,6 +519,9 @@
+             mask_images: ThinVec::new(),
++            border_images: ThinVec::new(),
+ 
+             stylo_element_data: Default::default(),
+             selector_flags: AtomicSelectorFlags::default(),
+@@ -459,6 +523,9 @@
              may_have_animations: AtomicBool::new(false),
              before: None,
              after: None,
@@ -3820,7 +3873,7 @@ diff -ruN a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/ele
              detailed_layout_info: taffy::DetailedLayoutInfo::None,
              display_constructed_as: StyloDisplay::Block,
              layout_data: None,
-@@ -766,7 +829,7 @@
+@@ -766,7 +833,7 @@
              ServoArc::new(guard.wrap(parse_style_attribute(
                  &attr.value,
                  url_extra_data,
@@ -3829,7 +3882,7 @@ diff -ruN a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/ele
                  QuirksMode::NoQuirks,
                  CssRuleType::Style,
              )))
-@@ -935,6 +998,9 @@
+@@ -935,6 +1002,9 @@
      pub height: u32,
      /// The raw image data in RGBA8 format
      pub data: Blob<u8>,
@@ -3839,7 +3892,7 @@ diff -ruN a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/ele
  }
  impl RasterImageData {
      pub fn new(width: u32, height: u32, data: Arc<Vec<u8>>) -> Self {
-@@ -942,6 +1008,7 @@
+@@ -942,6 +1012,7 @@
              width,
              height,
              data: Blob::new(data),
@@ -3847,7 +3900,7 @@ diff -ruN a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/ele
          }
      }
  }
-@@ -1013,6 +1080,8 @@
+@@ -1013,6 +1084,8 @@
  #[derive(Clone)]
  pub struct ListItemLayout {
      pub marker: Marker,
@@ -5604,6 +5657,13 @@ diff -ruN a/vendor/blitz-dom/src/stylo/traversal.rs b/vendor/blitz-dom/src/stylo
                  (Image::Url(ComputedUrl::Valid(url)), Some(data)) => **url != *data.url,
                  (Image::Url(ComputedUrl::Valid(_)), None) => true,
                  (_, Some(_)) => true,
+@@ -395,5 +401,6 @@
+             &style.get_background().background_image.0,
+             &el.background_images,
+         ) || out_of_sync(&style.get_svg().mask_image.0, &el.mask_images)
++            || out_of_sync(std::slice::from_ref(&style.get_border().border_image_source), &el.border_images)
+     })
+ }
 diff -ruN a/vendor/blitz-dom/src/stylo_to_kurbo.rs b/vendor/blitz-dom/src/stylo_to_kurbo.rs
 --- a/vendor/blitz-dom/src/stylo_to_kurbo.rs
 +++ b/vendor/blitz-dom/src/stylo_to_kurbo.rs
@@ -5970,7 +6030,32 @@ diff -ruN a/vendor/blitz-dom/src/text/svg_fonts.rs b/vendor/blitz-dom/src/text/s
 diff -ruN a/vendor/blitz-dom/src/util.rs b/vendor/blitz-dom/src/util.rs
 --- a/vendor/blitz-dom/src/util.rs
 +++ b/vendor/blitz-dom/src/util.rs
-@@ -178,7 +178,8 @@
+@@ -48,6 +48,8 @@
+ pub enum ImageLayerKind {
+     Background,
+     Mask,
++    /// mnext: `border-image-source`, a list of one
++    Border,
+ }
+ 
+ impl ImageLayerKind {
+@@ -55,6 +57,7 @@
+         match self {
+             Self::Background => ImageType::Background(idx),
+             Self::Mask => ImageType::Mask(idx),
++            Self::Border => ImageType::Border(idx),
+         }
+     }
+ }
+@@ -64,6 +67,7 @@
+     Image,
+     Background(usize),
+     Mask(usize),
++    Border(usize),
+ }
+ 
+ /// A point
+@@ -178,7 +182,8 @@
          },
          font: &crate::text::svg_fonts::SvgFontResolver::new(font_ctx),
      };
@@ -5980,7 +6065,7 @@ diff -ruN a/vendor/blitz-dom/src/util.rs b/vendor/blitz-dom/src/util.rs
  }
  
  /// A loaded image as an image usvg can render
-@@ -189,7 +190,19 @@
+@@ -189,7 +194,19 @@
          // TODO: hand usvg the decoded pixels instead of re-encoding them once
          // usvg supports that: https://github.com/linebender/resvg/issues/1096
          ImageData::Raster(raster) => {
@@ -6001,7 +6086,7 @@ diff -ruN a/vendor/blitz-dom/src/util.rs b/vendor/blitz-dom/src/util.rs
          }
          ImageData::Svg(svg) => Some(usvg::ImageKind::SVG((*svg.tree).clone())),
          ImageData::None => None,
-@@ -328,3 +341,403 @@
+@@ -328,3 +345,403 @@
          ::core::matches!(*$tag, $($crate::local_name!($name))|+)
      };
  }

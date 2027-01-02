@@ -30,10 +30,6 @@ const RULES: &[(&str, &[&str], &str)] = &[
     ("text-justify", &["auto"], "css: text-justify"),
     ("list-style-image", &["none"], "css: list-style-image"),
     ("empty-cells", &["show"], "css: empty-cells"),
-    ("border-image-source", &["none"], "css: border-image"),
-    ("border-image-repeat", &["stretch"], "css: border-image-repeat"),
-    ("border-image-outset", &["0"], "css: border-image-outset"),
-    ("border-image-width", &["1"], "css: border-image-width"),
     ("list-style-type", &["disc", "circle", "square", "decimal", "none", "decimal-leading-zero", "lower-alpha", "upper-alpha", "lower-latin", "upper-latin", "lower-roman", "upper-roman", "lower-greek", "disclosure-open", "disclosure-closed"], "css: list-style-type"),
 ];
 /// Elements Chromium draws with something of its own.
@@ -544,8 +540,6 @@ impl Checker {
                             if m.ends_with("text-decoration-style") && self.tline.map(get).is_none_or(|l| l == "none") { continue; }
                             // paint-order is drawn for text, and by the SVG renderer for fill and stroke (not for markers)
                             if m.ends_with("paint-order") && (el.name.ns == blitz_dom::ns!(svg) && !v.starts_with("markers") || !matches!(tag, "svg" | "g" | "path" | "rect" | "circle" | "ellipse" | "line" | "polyline" | "polygon" | "text" | "tspan" | "use")) { continue; }
-                            // a gradient as the border's image is drawn; a picture is not
-                            if m.ends_with("border-image") && v.contains("gradient(") { continue; }
                             if m.ends_with("outline-style") && self.owidth.map(get).is_none_or(|w| w == "0px") { continue; }
                             if !v.split(", ").all(|p| ok.contains(&p)) { style_found.push(format!("{m} on {}", whose())); }
                         }

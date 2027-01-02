@@ -833,7 +833,11 @@ diff -ruN a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src
 diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/render/border.rs
 --- a/vendor/blitz-paint/src/render/border.rs
 +++ b/vendor/blitz-paint/src/render/border.rs
-@@ -4,14 +4,15 @@
+@@ -1,18 +1,19 @@
+ use anyrender::{AntiAliasing, PaintScene};
+ use blitz_dom::CopyStyleGetters;
+-use blitz_dom::node::SpecialElementData;
++use blitz_dom::node::{ImageData, SpecialElementData};
  use kurbo::{BezPath, Cap, Circle, Insets, Join, PathEl, Point, Rect, Shape as _, Stroke, Vec2};
  use peniko::{Color, Fill};
  use smallvec::SmallVec;
@@ -846,11 +850,13 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
  use crate::{
 -    color::{ToColorColor as _, contrast_ratio},
 -    kurbo_css::{CssBox, Edge},
+-    render::{ElementCx, PhysicalTracks},
 +    color::ToColorColor as _,
 +    kurbo_css::{CssBox, Edge, NonUniformRoundedRectRadii},
-     render::{ElementCx, PhysicalTracks},
++    render::{ElementCx, PhysicalTracks, to_peniko_image},
  };
  
+ /// A darker version of a colour (mirrors WebKit/Blink's `Color::Dark`): the
 @@ -42,40 +43,21 @@
      Color::new([r * multiplier, g * multiplier, b * multiplier, a])
  }
@@ -963,46 +969,137 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          };
          let sides = [
              side(border.border_top_style, &border.border_top_color),
-@@ -167,6 +173,38 @@
+@@ -167,9 +173,129 @@
              side(border.border_bottom_style, &border.border_bottom_color),
              side(border.border_left_style, &border.border_left_color),
          ];
-+        // mnext: `border-image` with a gradient. The image is as large as the border box; its four slices cut it
-+        // into nine parts, and each part is stretched over its part of the border (the middle only with `fill`).
-+        // The border's own lines are not drawn and the corners are not rounded. Tiling (`round`, `repeat`),
-+        // an outset and a width other than the border's are left to the checker to refuse.
-+        if let style::values::generics::image::GenericImage::Gradient(gradient) = &border.border_image_source {
-+            use style::values::computed::NumberOrPercentage;
-+            let (bb, pb) = (self.frame.border_box, self.frame.padding_box());
-+            let (w, h) = (bb.width(), bb.height());
-+            let slice = &border.border_image_slice;
-+            let cut = |v: &style::values::computed::NonNegativeNumberOrPercentage, of: f64| match v.0 {
-+                NumberOrPercentage::Number(n) => (n as f64 * self.scale).min(of),
-+                NumberOrPercentage::Percentage(p) => (p.0 as f64 * of).min(of),
-+            };
-+            let (top, right, bottom, left) = (cut(&slice.offsets.0, h), cut(&slice.offsets.1, w), cut(&slice.offsets.2, h), cut(&slice.offsets.3, w));
-+            let from_x = [0.0, left, w - right, w];
-+            let from_y = [0.0, top, h - bottom, h];
-+            let to_x = [bb.x0, pb.x0, pb.x1, bb.x1];
-+            let to_y = [bb.y0, pb.y0, pb.y1, bb.y1];
-+            let (brush, brush_transform) = crate::gradient::to_peniko_gradient(gradient, Rect::new(0.0, 0.0, w, h), bb.bounding_box(), self.scale, &current_color);
-+            let brush = anyrender::Paint::Gradient(&brush);
-+            for row in 0..3 {
-+                for col in 0..3 {
-+                    if row == 1 && col == 1 && !slice.fill { continue; }
-+                    let from = Rect::new(from_x[col], from_y[row], from_x[col + 1], from_y[row + 1]);
-+                    let to = Rect::new(to_x[col], to_y[row], to_x[col + 1], to_y[row + 1]);
-+                    if from.width() <= 0.0 || from.height() <= 0.0 || to.width() <= 0.0 || to.height() <= 0.0 { continue; }
-+                    let place = kurbo::Affine::translate((to.x0, to.y0)) * kurbo::Affine::scale_non_uniform(to.width() / from.width(), to.height() / from.height()) * kurbo::Affine::translate((-from.x0, -from.y0));
-+                    scene.fill(Fill::NonZero, self.transform * place, brush.clone(), brush_transform, &from, AntiAliasing::Enabled);
-+                }
-+            }
-+            return;
-+        }
++        if self.draw_border_image(scene) { return; }
          self.draw_border_frame(scene, &self.frame, sides);
      }
  
-@@ -212,7 +250,10 @@
++    /// mnext: `border-image`: a gradient, a picture or a drawing. Its four slices cut it into nine parts, and each part is
++    /// stretched over its part of the border or set beside itself along it, as Blink's NinePieceImageGrid does (the
++    /// middle only with `fill`). The border's own lines are not drawn then and the corners are not rounded.
++    /// False: there is none, or its file is not there.
++    fn draw_border_image(&self, scene: &mut impl PaintScene) -> bool {
++        use style::values::computed::{BorderImageSideWidth, NumberOrPercentage};
++        use style::values::generics::image::GenericImage;
++        use style::values::generics::length::GenericLengthOrNumber as Outset;
++        use style::values::specified::border::BorderImageRepeatKeyword as Tiling;
++        let border = self.style.get_border();
++        let data = self.element.border_images.first().and_then(|i| i.as_ref()).map(|i| &i.image);
++        let lines = self.frame.border_width;
++        let outset = |o: &style::values::computed::NonNegativeLengthOrNumber, line: f64| match o { Outset::Number(n) => n.0 as f64 * line, Outset::Length(l) => l.px() as f64 * self.scale };
++        let o = &border.border_image_outset;
++        let out = Insets::new(outset(&o.3, lines.x0), outset(&o.0, lines.y0), outset(&o.1, lines.x1), outset(&o.2, lines.y1));
++        let area = self.frame.border_box + out;
++        // the picture's own size, in its own units, and how many of those a `<number>` of a slice is
++        let (w, h, unit) = match (&border.border_image_source, data) {
++            (GenericImage::Gradient(_), _) => (area.width(), area.height(), self.scale),
++            (_, Some(ImageData::Raster(r))) => (r.width as f64, r.height as f64, 1.0),
++            #[cfg(feature = "svg")]
++            (_, Some(ImageData::Svg(svg))) if !svg.intrinsic_dimensions.degenerate_view_box => {
++                let sides = (svg.intrinsic_width().filter(|w| *w > 0.0), svg.intrinsic_height().filter(|h| *h > 0.0));
++                match sides { (Some(w), Some(h)) => (w as f64, h as f64, 1.0), _ => (area.width(), area.height(), self.scale) }
++            }
++            _ => return false,
++        };
++        if !(w > 0.0 && h > 0.0) { return false; }
++        let slice = &border.border_image_slice;
++        let cut = |v: &style::values::computed::NonNegativeNumberOrPercentage, of: f64| match v.0 {
++            NumberOrPercentage::Number(n) => (n as f64 * unit).min(of),
++            NumberOrPercentage::Percentage(p) => (p.0 as f64 * of).min(of),
++        };
++        let (top, right, bottom, left) = (cut(&slice.offsets.0, h), cut(&slice.offsets.1, w), cut(&slice.offsets.2, h), cut(&slice.offsets.3, w));
++        let side = |v: &BorderImageSideWidth, line: f64, own: f64, of: f64| match v {
++            BorderImageSideWidth::Number(n) => n.0 as f64 * line,
++            BorderImageSideWidth::LengthPercentage(l) => l.0.resolve(style::values::computed::Length::new((of / self.scale) as f32)).px() as f64 * self.scale,
++            BorderImageSideWidth::Auto => own / unit * self.scale,
++        };
++        let wide = &border.border_image_width;
++        let mut to = [side(&wide.0, lines.y0, top, area.height()), side(&wide.1, lines.x1, right, area.width()), side(&wide.2, lines.y1, bottom, area.height()), side(&wide.3, lines.x0, left, area.width())];
++        // (sides that would lie over each other are all made thinner)
++        let fit = (area.width() / (to[1] + to[3])).min(area.height() / (to[0] + to[2]));
++        if fit < 1.0 { to.iter_mut().for_each(|v| *v *= fit); }
++        let to = to.map(|v| v.round());
++        let from_x = [0.0, left, w - right, w];
++        let from_y = [0.0, top, h - bottom, h];
++        let to_x = [area.x0, area.x0 + to[3], area.x1 - to[1], area.x1];
++        let to_y = [area.y0, area.y0 + to[0], area.y1 - to[2], area.y1];
++        let current_color = self.style.clone_color();
++        let gradient = match &border.border_image_source {
++            GenericImage::Gradient(g) => Some(crate::gradient::to_peniko_gradient(g, Rect::new(0.0, 0.0, w, h), Rect::new(0.0, 0.0, w, h), self.scale, &current_color)),
++            _ => None,
++        };
++        let quality = crate::render::to_image_quality(self.style.clone_image_rendering());
++        let mut put = |from: Rect, at: Rect| {
++            let place = self.transform * kurbo::Affine::translate((at.x0, at.y0)) * kurbo::Affine::scale_non_uniform(at.width() / from.width(), at.height() / from.height()) * kurbo::Affine::translate((-from.x0, -from.y0));
++            match (&gradient, data) {
++                (Some((brush, brush_transform)), _) => scene.fill(Fill::NonZero, place, anyrender::Paint::Gradient(brush), *brush_transform, &from, AntiAliasing::Enabled),
++                (None, Some(ImageData::Raster(r))) => scene.fill(Fill::NonZero, place, to_peniko_image(r, quality).as_ref(), None, &from, AntiAliasing::Enabled),
++                #[cfg(feature = "svg")]
++                (None, Some(ImageData::Svg(svg))) => {
++                    scene.push_clip_layer(Fill::NonZero, place, &from);
++                    let viewport = super::svg_viewport_affine(svg, w as f32, h as f32);
++                    self.context.draw_svg_image(scene, &svg.tree, place * viewport, false);
++                    scene.pop_layer();
++                }
++                _ => {}
++            }
++        };
++        // where the tiles of a part lie along one axis: the first one, how long each is and how far apart they start
++        let along = |tiling: Tiling, start: f64, room: f64, tile: f64| -> Option<(f64, f64, f64, usize)> {
++            if tile <= 0.0 { return None; }
++            Some(match tiling {
++                Tiling::Stretch => (start, room, room, 1),
++                Tiling::Round => { let n = (room / tile).round().max(1.0); (start, room / n, room / n, n as usize) }
++                Tiling::Repeat => {
++                    let first = (room - tile) / 2.0;
++                    let before = (first / tile).ceil().max(0.0);
++                    (start + first - before * tile, tile, tile, (2.0 * before) as usize + 1)
++                }
++                Tiling::Space => {
++                    let n = (room / tile).floor();
++                    if n < 1.0 { return None; }
++                    let gap = (room - n * tile) / (n + 1.0);
++                    (start + gap, tile, tile + gap, n as usize)
++                }
++            })
++        };
++        for row in 0..3 {
++            for col in 0..3 {
++                if row == 1 && col == 1 && !slice.fill { continue; }
++                let from = Rect::new(from_x[col], from_y[row], from_x[col + 1], from_y[row + 1]);
++                let part = Rect::new(to_x[col], to_y[row], to_x[col + 1], to_y[row + 1]);
++                if from.width() <= 0.0 || from.height() <= 0.0 || part.width() <= 0.0 || part.height() <= 0.0 { continue; }
++                // a side is as much larger than its slice as it is thick; the middle as the sides beside it are
++                let of = |to: f64, from: f64| (from > 0.0 && to > 0.0).then_some(to / from);
++                let one = self.scale / unit;
++                let scale_x = match row { 0 => of(part.height(), from.height()), 2 => of(part.height(), from.height()), _ => of(to[0], top).or(of(to[2], bottom)) }.unwrap_or(one);
++                let scale_y = match col { 0 => of(part.width(), from.width()), 2 => of(part.width(), from.width()), _ => of(to[3], left).or(of(to[1], right)) }.unwrap_or(one);
++                let x = along(if col == 1 { border.border_image_repeat.0 } else { Tiling::Stretch }, part.x0, part.width(), from.width() * scale_x);
++                let y = along(if row == 1 { border.border_image_repeat.1 } else { Tiling::Stretch }, part.y0, part.height(), from.height() * scale_y);
++                let (Some((x0, tile_w, step_x, across)), Some((y0, tile_h, step_y, down))) = (x, y) else { continue };
++                if across * down > 10000 { continue; }
++                for j in 0..down {
++                    for i in 0..across {
++                        let tile = Rect::new(x0 + i as f64 * step_x, y0 + j as f64 * step_y, x0 + i as f64 * step_x + tile_w, y0 + j as f64 * step_y + tile_h);
++                        let seen = tile.intersect(part);
++                        if seen.width() <= 1e-6 || seen.height() <= 1e-6 { continue; }
++                        let (kx, ky) = (from.width() / tile_w, from.height() / tile_h);
++                        let of_it = Rect::new(from.x0 + (seen.x0 - tile.x0) * kx, from.y0 + (seen.y0 - tile.y0) * ky, from.x1 - (tile.x1 - seen.x1) * kx, from.y1 - (tile.y1 - seen.y1) * ky);
++                        put(of_it, seen);
++                    }
++                }
++            }
++        }
++        true
++    }
++
+     /// Draw the border region of `frame`, with `sides` giving the style and colour of
+     /// its top, right, bottom and left edges. Paints both borders and outlines.
+     fn draw_border_frame(
+@@ -212,7 +338,10 @@
                      // draws a rounded outer edge against a sharp inner corner, which a
                      // stroke can't represent — leave those to the per-edge fill.
                      let is_exact = |r: Vec2| r.x == 0.0 || r.x >= width;
@@ -1014,7 +1111,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
                          && is_exact(radii.top_right)
                          && is_exact(radii.bottom_right)
                          && is_exact(radii.bottom_left);
-@@ -221,6 +262,19 @@
+@@ -221,6 +350,19 @@
                          // Center-line rect, and corner radii shrunk to match.
                          let centerline_box = bb - Insets::uniform(half_width);
                          let centerline_radius = |r: Vec2| (r.x - half_width).max(0.0);
@@ -1034,7 +1131,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
                          let radii = kurbo::RoundedRectRadii::new(
                              centerline_radius(radii.top_left),
                              centerline_radius(radii.top_right),
-@@ -228,14 +282,11 @@
+@@ -228,14 +370,11 @@
                              centerline_radius(radii.bottom_left),
                          );
                          let rr = kurbo::RoundedRect::from_rect(centerline_box, radii);
@@ -1054,7 +1151,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
                          return;
                      }
                  } else if frame.is_elliptical_border() {
-@@ -256,6 +307,70 @@
+@@ -256,6 +395,70 @@
              }
          }
  
@@ -1125,7 +1222,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          // (colour, path) pairs to be filled. Several entries may share a colour;
          // they are grouped before filling so that adjacent same-coloured regions
          // are drawn together, avoiding anti-aliasing seams between them.
-@@ -265,6 +380,11 @@
+@@ -265,6 +468,11 @@
          let mut borders: SmallVec<[(Color, BezPath); 8]> = SmallVec::new();
  
          let edges = [Edge::Top, Edge::Right, Edge::Bottom, Edge::Left];
@@ -1137,7 +1234,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          for (edge, side) in edges.into_iter().zip(sides) {
              let color = side.color;
              if color.components[3] <= 0.0 {
-@@ -278,8 +398,10 @@
+@@ -278,8 +486,10 @@
  
                  // Dashed and dotted edges are drawn immediately as their own
                  // (clipped) shapes rather than being batched with the solid edges.
@@ -1150,7 +1247,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
  
                  // A double border is two solid lines separated by a gap, splitting
                  // the border width into three equal parts (outer line / gap / inner
-@@ -289,7 +411,7 @@
+@@ -289,7 +499,7 @@
                      // Needs at least 3px (one device pixel per line and per gap) to
                      // render as two lines; thinner borders fall back to a solid
                      // fill, matching browser behaviour.
@@ -1159,7 +1256,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
                          frame.border_edge_shape(edge)
                      } else {
                          let mut path = frame.border_slice(0.0, 1.0 / 3.0).border_edge_shape(edge);
-@@ -370,14 +492,16 @@
+@@ -370,14 +580,16 @@
          frame: &CssBox,
          edge: Edge,
          color: Color,
@@ -1178,7 +1275,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          // Work out the centre line to stroke and the dash/gap lengths along it.
          let (centerline, dash, gap) = if frame.has_border_radius() {
              // Rounded corners: stroke the rounded centre line running through the
-@@ -429,22 +553,29 @@
+@@ -429,22 +641,29 @@
              }
              let dash0 = dash_ratio * thickness;
              let gap0 = gap_ratio * thickness;
@@ -1214,7 +1311,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          scene.stroke(
              &stroke,
              self.transform,
-@@ -453,7 +584,7 @@
+@@ -453,7 +672,7 @@
              &centerline,
              AntiAliasing::Enabled,
          );
@@ -1223,7 +1320,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
      }
  
      /// Draw a single `dotted` border edge.
-@@ -469,6 +600,7 @@
+@@ -469,6 +688,7 @@
          frame: &CssBox,
          edge: Edge,
          color: Color,
@@ -1231,7 +1328,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
      ) {
          let thickness = frame.edge_width(edge);
          if thickness <= 0.0 {
-@@ -530,7 +662,7 @@
+@@ -530,7 +750,7 @@
          }
  
          let clip = frame.border_edge_shape(edge);
@@ -1240,7 +1337,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          scene.fill(
              Fill::NonZero,
              self.transform,
-@@ -539,7 +671,7 @@
+@@ -539,7 +759,7 @@
              &path,
              AntiAliasing::Enabled,
          );
@@ -1249,7 +1346,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
      }
  
      pub(crate) fn draw_table_borders(&self, scene: &mut impl PaintScene) {
-@@ -547,84 +679,70 @@
+@@ -547,84 +767,70 @@
              return;
          };
          // Borders are only handled at the table level when BorderCollapse::Collapse
@@ -1265,7 +1362,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
 -        let Some(border_style) = table.border_style.as_deref() else {
 -            return;
 -        };
- 
+-
 -        let outer_border_style = self.style.get_border();
 -
 -        let cols = PhysicalTracks::from_tracks(&grid_info.columns);
@@ -1277,7 +1374,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
 -            .border_top_color
 -            .resolve_to_absolute(&current_color)
 -            .as_srgb_color();
--
+ 
 -        // No need to draw transparent borders (as they won't be visible anyway)
 -        if border_color == Color::TRANSPARENT {
 -            return;

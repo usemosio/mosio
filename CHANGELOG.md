@@ -42,6 +42,7 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   - `z-index`, `filter` and `mix-blend-mode` on an inline element, and a box placed against one (a marker behind a word, a
     tooltip)
   - `-webkit-line-clamp` on right-aligned text, and a `line-clamp` beside it
+  - `border-image` with a picture, and all its ways to fill a side
 
 ## [0.2.4] - 2027-01-02
 
