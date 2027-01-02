@@ -1,0 +1,10 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:Inter;font-weight:400;src:url(/assets/fonts/Inter-Regular.otf)}@font-face{font-family:Inter;font-weight:600;src:url(/assets/fonts/Inter-SemiBold.otf)}@font-face{font-family:Inter;font-weight:900;src:url(/assets/fonts/Inter-Black.otf)}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#fff}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:Inter;font-size:16px;color:#123}
+#root{background:#fff;color:#123;font:20px/1.4 Inter}.b{position:absolute;left:0;top:0}.t{display:table;background:#eef;border:2px solid #27a;padding:4px 10px}.c{display:table-cell;background:#fd8;padding:6px;vertical-align:middle}</style></head><body><div id="root"><div style="padding:12px"><div class="c">a cell alone</div><div style="margin-top:10px"><div class="c" style="width:220px;height:90px;text-align:center;vertical-align:middle"><b>in the</b><br>middle</div></div><p style="margin-top:10px">a <span class="c">cell in a line</span> b</p><div style="margin-top:10px"><div class="c" style="height:60px;vertical-align:bottom;border:3px solid #a22"><p>low</p><p>block</p></div></div></div></div><script>
+const tl=gsap.timeline({paused:true});
+
+tl.to({},{duration:0.01},0.0900);
+__mosio.timeline(tl);
+</script></body></html>

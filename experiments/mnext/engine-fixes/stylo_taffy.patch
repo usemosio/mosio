@@ -10,7 +10,16 @@ diff -ruN a/vendor/stylo_taffy/src/wrapper.rs b/vendor/stylo_taffy/src/wrapper.r
      /// The writing mode of the algorithm laying this box out, whose inline/block axes the Taffy
      /// getters are expressed in (see [`crate::writing_mode`]). Defaults to the style's own.
      #[cfg(feature = "writing-mode")]
-@@ -80,6 +82,7 @@
+@@ -72,6 +74,8 @@
+         }
+     }
+ 
++    fn is_cell(&self) -> bool { self.effective_display().inside() == stylo::DisplayInside::TableCell }
++
+     /// Create a new [`TaffyStyloStyle`] from a stylo style and [`StyleFlags`], expressed in the
+     /// style's own writing mode
+     pub fn new(style: T, flags: StyleFlags) -> Self {
+@@ -80,6 +84,7 @@
          Self {
              style,
              flags,
@@ -18,7 +27,7 @@ diff -ruN a/vendor/stylo_taffy/src/wrapper.rs b/vendor/stylo_taffy/src/wrapper.r
              #[cfg(feature = "writing-mode")]
              layout_wm,
              #[cfg(feature = "writing-mode")]
-@@ -96,6 +99,7 @@
+@@ -96,6 +101,7 @@
          Self {
              style,
              flags,
@@ -26,7 +35,26 @@ diff -ruN a/vendor/stylo_taffy/src/wrapper.rs b/vendor/stylo_taffy/src/wrapper.r
              #[cfg(feature = "writing-mode")]
              layout_wm,
              #[cfg(feature = "writing-mode")]
-@@ -276,6 +280,12 @@
+@@ -252,7 +258,8 @@
+         let position_styles = self.style.get_position();
+         self.size(taffy::Size {
+             width: convert::dimension(&position_styles.width),
+-            height: convert::dimension(&position_styles.height),
++            // mnext: the `height` of a table cell is the least it has
++            height: if self.is_cell() { <taffy::Dimension as taffy::style_helpers::TaffyAuto>::AUTO } else { convert::dimension(&position_styles.height) },
+         })
+     }
+ 
+@@ -261,7 +268,7 @@
+         let position_styles = self.style.get_position();
+         self.size(taffy::Size {
+             width: convert::min_size(&position_styles.min_width),
+-            height: convert::min_size(&position_styles.min_height),
++            height: if self.is_cell() && !position_styles.height.is_auto() { convert::min_size(&position_styles.height) } else { convert::min_size(&position_styles.min_height) },
+         })
+     }
+ 
+@@ -276,6 +283,12 @@
  
      #[inline]
      fn aspect_ratio(&self) -> Option<f32> {
@@ -39,7 +67,7 @@ diff -ruN a/vendor/stylo_taffy/src/wrapper.rs b/vendor/stylo_taffy/src/wrapper.r
          let ratio = convert::aspect_ratio(self.style.get_position().aspect_ratio);
          self.layout_wm().logical_aspect_ratio(ratio)
      }
-@@ -319,6 +329,14 @@
+@@ -319,6 +332,14 @@
      #[inline]
      fn border(&self) -> taffy::Rect<taffy::LengthPercentage> {
          let border_styles = self.style.get_border();
@@ -54,7 +82,18 @@ diff -ruN a/vendor/stylo_taffy/src/wrapper.rs b/vendor/stylo_taffy/src/wrapper.r
          self.rect(taffy::Rect {
              left: convert::border(
                  &border_styles.border_left_width,
-@@ -700,6 +718,13 @@
+@@ -481,7 +502,9 @@
+ impl<T: Deref<Target = ComputedValues>> taffy::BlockItemStyle for TaffyStyloStyle<T> {
+     #[inline]
+     fn is_table(&self) -> bool {
+-        convert::is_table(self.effective_display())
++        // mnext: a cell in a block is in a table of its own that no element stands for
++        let display = self.effective_display();
++        convert::is_table(display) || display.inside() == stylo::DisplayInside::TableCell
+     }
+ 
+     #[inline]
+@@ -700,6 +723,13 @@
  /// given Taffy role in the layout writing mode (rows and columns swap in a vertical one).
  #[cfg(feature = "grid")]
  impl<T: Deref<Target = ComputedValues>> TaffyStyloStyle<T> {
@@ -68,7 +107,7 @@ diff -ruN a/vendor/stylo_taffy/src/wrapper.rs b/vendor/stylo_taffy/src/wrapper.r
      #[inline]
      fn template_rows_source(&self) -> &stylo::GenericGridTemplateComponent<LengthPercentage, i32> {
          let position_styles = self.style.get_position();
-@@ -872,6 +897,17 @@
+@@ -872,6 +902,17 @@
      }
  
      #[inline]
@@ -86,7 +125,7 @@ diff -ruN a/vendor/stylo_taffy/src/wrapper.rs b/vendor/stylo_taffy/src/wrapper.r
      fn grid_auto_flow(&self) -> taffy::GridAutoFlow {
          convert::grid_auto_flow(self.style.get_position().grid_auto_flow)
      }
-@@ -949,6 +985,10 @@
+@@ -949,6 +990,10 @@
  
      #[inline]
      fn align_self(&self) -> Option<taffy::AlignSelf> {
@@ -97,7 +136,7 @@ diff -ruN a/vendor/stylo_taffy/src/wrapper.rs b/vendor/stylo_taffy/src/wrapper.r
          self.self_alignment(
              self.style.get_position().align_self.0,
              !self.align_axis_is_inline(),
-@@ -957,6 +997,9 @@
+@@ -957,6 +1002,9 @@
  
      #[inline]
      fn justify_self(&self) -> Option<taffy::AlignSelf> {
