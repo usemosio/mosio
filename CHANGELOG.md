@@ -19,6 +19,16 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   the files are bigger: `mosio render --draft` of the film in `experiments/mnext/tests/film` went from
   1.9 to 7.3 MB for 6 % less processor time, and `mnext project --draft` of it (crf 18) from 9 to 23 MB. Only the
   preset `draft` and `--draft` change; `--fast` and `--quality fast` stay at `veryfast`.
+- **mnext's workers go through fewer frames of a WebGL page they do not draw.** To draw a frame a worker has to run the
+  scripts of all frames before it, and with two seconds of the video each in turn every worker ran those of nearly the
+  whole video. Now each draws a long run of frames, and who is done takes the second part of another's. The process that
+  started the workers, which has the page open anyway, is one of them. The frames are those one worker draws, as before. A
+  film of 60 s took about 8 % less processor time with four workers. Pages without WebGL are shared as before, and so
+  are videos of up to three pieces for each worker (24 s with four). With `--workers auto`, which is what `mosio render` asks for,
+  the others also start earlier on a page with WebGL.
+- **mnext keeps more results of `querySelectorAll` from one frame to the next.** Setting an attribute threw away every
+  result whose selector had its name anywhere in it: `d` of an SVG path that of `video`, for one. Now only where the
+  selector asks for the attribute.
 
 ## [0.2.3] - 2027-01-01
 

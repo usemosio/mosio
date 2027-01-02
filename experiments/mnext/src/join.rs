@@ -50,6 +50,7 @@ pub(crate) fn not_rendered(mut stats: Value) -> ! {
 /// Pieces that do not fit together: all of the video once more, every worker going through all the frames before its own.
 pub(crate) fn start_over(parts: &[Part], out: &str) -> ! {
     for p in parts { remove(&p.2); }
+    for f in 0..parts.last().map_or(0, |p| p.1) { remove(crate::share::left(out, f)); }
     eprintln!("mnext: a frame of this page depends on the ones before it: rendering again without jumps");
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     if let Some(i) = args.iter().position(|a| a == "--out") { args[i + 1] = out.into(); }
@@ -76,7 +77,7 @@ pub(crate) fn join(out: &str, frames: u32, parts: &[Part], reports: &[Value], fa
     for p in reports { for u in p["notes"].as_array().into_iter().flatten() { if let Some(u) = u.as_str() { note(u.to_string()); } } }
     for p in reports { for u in p["unsupported"].as_array().into_iter().flatten() { if let Some(u) = u.as_str() { st().unsup.push(u.to_string()); } } }
     let mut all = json!({ "failed_workers": failed, "joined": ok, "rendered_again": straight(), "guard": seen, "workers_drawn": of("drawn"), "workers_ms": of("busy_ms") });
-    for key in ["drawn", "media_ms", "preroll_ms", "script_ms", "resolve_ms", "paint_ms", "encode_ms", "canvas_ms", "cpu_ms", "held_frames", "part_frames", "part_bad"] { all[key] = json!(sum(key)); }
+    for key in ["drawn", "media_ms", "preroll_ms", "script_ms", "resolve_ms", "paint_ms", "encode_ms", "canvas_ms", "cpu_ms", "held_frames", "left_frames", "part_frames", "part_bad"] { all[key] = json!(sum(key)); }
     // (a page can ask for WebGL after the first frame, and then only a worker knows what drew it)
     if let Some(p) = reports.iter().find(|p| p["webgl_renderer"].is_string()) { for key in ["webgl", "webgl_renderer"] { all[key] = p[key].clone(); } }
     all

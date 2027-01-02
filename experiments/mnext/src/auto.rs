@@ -10,6 +10,7 @@
 use crate::frames::Step;
 use crate::join::{self, Part};
 use crate::machine::{cores, cpu_ms};
+use crate::share::{Guess, Out, Pace};
 use crate::workers::{Pieces, Table, pieces, remove, set_pieces};
 use serde_json::{Value, json};
 use std::collections::VecDeque;
@@ -24,6 +25,9 @@ pub(crate) struct Kind { /* pieces from a table, else one share each */ pub piec
 const USED: f64 = 0.8;
 /// How long the drawing is expected to go on, of the time it has taken.
 const AHEAD: f64 = 0.5;
+/// The same for a page with WebGL, whose scenes are seldom over after an entrance. What is risked is little: this process
+/// draws on while the others open the page, and they end when there is nothing for them.
+const AHEAD_GL: f64 = 2.0;
 /// Frames that are looked at to tell what the next ones take.
 const RECENT: usize = 15;
 
@@ -87,12 +91,12 @@ impl Auto {
         // as many as may be, where fewer are not clearly sooner done
         let (mut n, (with, mut cuts)) = plans.into_iter().rev().find(|p| p.1.0 <= best * 1.05)?;
         if always { n = self.max; cuts = (1..n).map(|k| s.at + (self.frames - s.at) * k / n).collect(); }
-        let sure = ((AHEAD * self.drawn_ms / frame) as u32).clamp(1, self.frames - s.at);
+        let kind = (self.kind)();
+        let sure = ((if kind.look { AHEAD_GL } else { AHEAD } * self.drawn_ms / frame) as u32).clamp(1, self.frames - s.at);
         let saved = |frames: u32, with: f64| (frames - s.at) as f64 * frame - with;
         let gain = saved(self.frames, with).min(saved(s.at + sure, plan(s.at, s.at + sure, frame, skip, self.open_ms, n, speed).0));
         self.seen = json!({ "at": s.at, "open_ms": self.open_ms, "frame_ms": frame, "skip_ms": skip, "busy_cores": busy, "cores": self.cores, "drawn_ms": self.drawn_ms, "alone_ms": (self.frames - s.at) as f64 * frame, "shared_ms": with, "gain_ms": gain, "workers": n });
         if gain <= self.open_ms && !always { return None; }
-        let kind = (self.kind)();
         if !kind.pieces {
             let ends = cuts.iter().skip(1).copied().chain([self.frames]);
             let shares: Vec<(u32, u32)> = cuts.iter().copied().zip(ends).filter(|s| s.0 < s.1).collect();
@@ -104,17 +108,22 @@ impl Auto {
         }
         let first = s.at.div_ceil(self.len);
         if first * self.len >= self.frames { return None; }
-        let file = self.table();
-        let table = Table::create(self.frames, file.as_ref()).unwrap_or_else(|e| panic!("{file}: {e}")).from(first);
-        set_pieces(Some(Pieces::of(table, kind.look)));
-        for i in first..self.frames.div_ceil(self.len) { self.parts.push((i * self.len, ((i + 1) * self.len).min(self.frames), self.seg(i))); }
-        for _ in 1..n { self.children.push(join::worker((0, self.frames), &self.out, Some(format!("{}:{file}", self.len)))); }
+        self.hand_out(first, n, kind.look, Guess { skip: (skip / frame).min(0.9), open: self.open_ms / frame });
         Some(first * self.len)
     }
 
-    /// The pieces this process takes when its own range is done.
-    pub(crate) fn next(&self) -> Option<Part> {
-        pieces()?.take(self.len, self.frames).map(|(i, lo, hi)| (lo, hi, self.seg(i)))
+    /// Starts `n` workers less one, this process, and shares the frames from piece `first` on among them.
+    pub(crate) fn hand_out(&mut self, first: u32, n: u32, look: bool, guess: Guess) {
+        let file = self.table();
+        let table = Table::create(self.frames, file.as_ref()).unwrap_or_else(|e| panic!("{file}: {e}")).begin(self.len, first, look.then_some((n, guess)));
+        set_pieces(Some(Pieces::of(table)));
+        for i in first..self.frames.div_ceil(self.len) { self.parts.push((i * self.len, ((i + 1) * self.len).min(self.frames), self.seg(i))); }
+        for _ in 1..n { self.children.push(join::worker((0, self.frames), &self.out, Some(format!("{}:{file}", self.len)))); }
+    }
+
+    /// The frames this process takes when its own range is done.
+    pub(crate) fn next(&self, pace: Pace) -> Option<(u32, u32, Out)> {
+        pieces()?.next(&self.out, self.len, self.frames, pace)
     }
 
     /// Waits for the others and joins what all made; `own` is this process's report.

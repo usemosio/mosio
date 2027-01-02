@@ -34,7 +34,27 @@ impl Queries {
     pub(crate) fn attribute(&mut self, name: &str) {
         if name.eq_ignore_ascii_case("class") || name.eq_ignore_ascii_case("id") { return self.0.clear(); }
         if self.0.is_empty() { return; }
-        let name = name.to_ascii_lowercase();
-        self.0.retain(|s, _| !s.to_ascii_lowercase().contains(&name));
+        self.0.retain(|s, _| !Self::names(s, name));
+    }
+    /// Whether the selector asks for attribute `name`, which it can only between a bracket and what follows the name
+    /// (`[a]`, `[a=b]`, `[x|a]`). A bracket in a value or a comment may say so of one that does not.
+    fn names(selector: &str, name: &str) -> bool {
+        if selector.contains("/*") { return true; }
+        let local = name.rsplit(':').next().unwrap();
+        selector.split('[').skip(1).any(|p| p[..p.find(['=', ']']).unwrap_or(p.len())]
+            .split(|c: char| c.is_ascii() && !c.is_ascii_alphanumeric() && c != '-' && c != '_')
+            .any(|n| n.eq_ignore_ascii_case(name) || n.eq_ignore_ascii_case(local)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_attribute_is_named_in_brackets_only() {
+        for s in ["[d]", "a [ d ]", "[x|d]", "[*|D]", "[d='1']", "[d|=en]", "[d~=x]", "[e][d^=x]", ":not(b, [d])", "a/* [ */[d]"] { assert!(Queries::names(s, "d"), "{s}"); }
+        for s in ["video", "div > #d.d", "[data-d]", "[id]", "[src=d]"] { assert!(!Queries::names(s, "d"), "{s}"); }
+        assert!(Queries::names("[*|href]", "xlink:href"));
     }
 }
