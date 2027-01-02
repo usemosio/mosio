@@ -233,6 +233,7 @@ w_fx/r_turb_b	0.9997
 w_fx/r_turb_c	0.9993
 w_fx/r_turb_hi	0.9993
 w_fx/r_turb_srgb	0.9998
+w_fx/round_dashes	0.9935
 w_fx/s01_mesh	0.9932
 w_fx/s02_glass	0.9938
 w_fx/s03_neon	0.9968

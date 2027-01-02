@@ -963,7 +963,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
                          return;
                      }
                  } else if frame.is_elliptical_border() {
-@@ -256,6 +307,63 @@
+@@ -256,6 +307,70 @@
              }
          }
  
@@ -979,8 +979,10 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
 +            if bw.x0 == bw.y0 && bw.x0 == bw.x1 && bw.x0 == bw.y1 && bw.x0 > 0.0 && rounded && frame.is_uniform_corner_border() {
 +                let bb = frame.border_box;
 +                let width = (bb.width() - frame.padding_box().width()) / 2.0;
-+                let mid = bb - Insets::uniform(width / 2.0);
-+                let r = |v: Vec2| (v.x - width / 2.0).max(0.0);
++                // (half the width in whole pixels: in a line of 5px it lies 2px deep)
++                let depth = (width / 2.0 + 1e-3).floor();
++                let mid = bb - Insets::uniform(depth);
++                let r = |v: Vec2| (v.x - depth).max(0.0);
 +                let (tl, tr, br, bl) = (r(radii.top_left), r(radii.top_right), r(radii.bottom_right), r(radii.bottom_left));
 +                const K: f64 = 0.5522847498;
 +                let mut path = BezPath::new();
@@ -1019,7 +1021,12 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
 +                } else {
 +                    Stroke::new(width).with_caps(kurbo::Cap::Round).with_dashes(0.0, [0.0, width + best_gap(width, width)])
 +                };
++                // such a line sticks out of the border, where it is cut off; dashes are wide enough to fill it all the same
++                let out = width / 2.0 - depth > 1e-3;
++                let stroke = if out && stroke.start_cap == kurbo::Cap::Butt { Stroke { width: 2.0 * (width - depth), ..stroke } } else { stroke };
++                if out { scene.push_clip_layer(Fill::NonZero, self.transform, &frame.border_box_path()); }
 +                scene.stroke(&stroke, self.transform, color, None, &path, AntiAliasing::Enabled);
++                if out { scene.pop_layer(); }
 +                return;
 +            }
 +        }
@@ -1027,7 +1034,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          // (colour, path) pairs to be filled. Several entries may share a colour;
          // they are grouped before filling so that adjacent same-coloured regions
          // are drawn together, avoiding anti-aliasing seams between them.
-@@ -265,6 +373,11 @@
+@@ -265,6 +380,11 @@
          let mut borders: SmallVec<[(Color, BezPath); 8]> = SmallVec::new();
  
          let edges = [Edge::Top, Edge::Right, Edge::Bottom, Edge::Left];
@@ -1039,7 +1046,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          for (edge, side) in edges.into_iter().zip(sides) {
              let color = side.color;
              if color.components[3] <= 0.0 {
-@@ -278,8 +391,10 @@
+@@ -278,8 +398,10 @@
  
                  // Dashed and dotted edges are drawn immediately as their own
                  // (clipped) shapes rather than being batched with the solid edges.
@@ -1052,7 +1059,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
  
                  // A double border is two solid lines separated by a gap, splitting
                  // the border width into three equal parts (outer line / gap / inner
-@@ -289,7 +404,7 @@
+@@ -289,7 +411,7 @@
                      // Needs at least 3px (one device pixel per line and per gap) to
                      // render as two lines; thinner borders fall back to a solid
                      // fill, matching browser behaviour.
@@ -1061,7 +1068,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
                          frame.border_edge_shape(edge)
                      } else {
                          let mut path = frame.border_slice(0.0, 1.0 / 3.0).border_edge_shape(edge);
-@@ -370,14 +485,16 @@
+@@ -370,14 +492,16 @@
          frame: &CssBox,
          edge: Edge,
          color: Color,
@@ -1080,7 +1087,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          // Work out the centre line to stroke and the dash/gap lengths along it.
          let (centerline, dash, gap) = if frame.has_border_radius() {
              // Rounded corners: stroke the rounded centre line running through the
-@@ -429,22 +546,29 @@
+@@ -429,22 +553,29 @@
              }
              let dash0 = dash_ratio * thickness;
              let gap0 = gap_ratio * thickness;
@@ -1116,7 +1123,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          scene.stroke(
              &stroke,
              self.transform,
-@@ -453,7 +577,7 @@
+@@ -453,7 +584,7 @@
              &centerline,
              AntiAliasing::Enabled,
          );
@@ -1125,7 +1132,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
      }
  
      /// Draw a single `dotted` border edge.
-@@ -469,6 +593,7 @@
+@@ -469,6 +600,7 @@
          frame: &CssBox,
          edge: Edge,
          color: Color,
@@ -1133,7 +1140,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
      ) {
          let thickness = frame.edge_width(edge);
          if thickness <= 0.0 {
-@@ -530,7 +655,7 @@
+@@ -530,7 +662,7 @@
          }
  
          let clip = frame.border_edge_shape(edge);
@@ -1142,7 +1149,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          scene.fill(
              Fill::NonZero,
              self.transform,
-@@ -539,7 +664,7 @@
+@@ -539,7 +671,7 @@
              &path,
              AntiAliasing::Enabled,
          );
@@ -1151,7 +1158,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
      }
  
      pub(crate) fn draw_table_borders(&self, scene: &mut impl PaintScene) {
-@@ -547,84 +672,70 @@
+@@ -547,84 +679,70 @@
              return;
          };
          // Borders are only handled at the table level when BorderCollapse::Collapse
