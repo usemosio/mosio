@@ -1,0 +1,10 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:Inter;font-weight:400;src:url(/assets/fonts/Inter-Regular.otf)}@font-face{font-family:Inter;font-weight:600;src:url(/assets/fonts/Inter-SemiBold.otf)}@font-face{font-family:Inter;font-weight:900;src:url(/assets/fonts/Inter-Black.otf)}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#fff}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:Inter;font-size:16px;color:#123}
+#root{background:#fff;color:#123;font:16px/1.4 Inter}.b{position:absolute}.a li::marker{content:"→ ";color:#f46}.c li::marker{content:counter(list-item) ") ";font-weight:700}.d li::marker{content:"✓  ";font-size:1.4em}.e li::marker{content:none}.f{list-style-position:inside}.f li::marker{color:#f46;content:"# "}.g{list-style-position:inside}.g li::marker{color:#f46}</style></head><body><div id="root"><ul class="b a" style="left:40px;top:20px"><li>satu</li><li>dua baris<br>di sini</li></ul><ol class="b c" style="left:180px;top:20px"><li>satu</li><li>dua</li></ol><ul class="b d" style="left:320px;top:20px"><li>satu</li><li>dua</li></ul><ul class="b e" style="left:460px;top:20px"><li>satu</li><li>dua</li></ul><ul class="b f" style="left:40px;top:160px"><li>satu</li><li>dua</li></ul><ol class="b g" style="left:180px;top:160px"><li>satu</li><li>dua</li></ol></div><script>
+const tl=gsap.timeline({paused:true});
+
+tl.to({},{duration:0.01},0.0233);
+__mosio.timeline(tl);
+</script></body></html>

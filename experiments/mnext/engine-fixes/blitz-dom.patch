@@ -812,7 +812,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
                  });
                  return push_hoisted_children_and_pseudos(doc, container_node_id, out, wrap);
              }
-@@ -671,20 +824,123 @@
+@@ -671,20 +824,146 @@
      }
  }
  
@@ -857,6 +857,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
 +        let owner = node.parent.unwrap_or(id);
 +        apply(scope, &style, owner);
 +        let pseudo = |which: usize| node.try_stylo_element_data().and_then(|d| d.get()).and_then(|d| d.styles.pseudos.as_array()[which].clone());
++        if id == target && target_pseudo == MARKER { return true; }
 +        // the array has ::after first
 +        if let Some(before) = pseudo(1) { apply(scope, &before, id); }
 +        if id == target && target_pseudo == 1 { return true; }
@@ -875,6 +876,19 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
 +    let root = doc.root_element().id;
 +    visit(doc, root, &mut scope, target, target_pseudo);
 +    scope.into_iter().map(|c| (c.0, c.2)).collect()
++}
++
++/// The `pseudo` of a list item's `::marker` in `counters_at` and `content_text`
++const MARKER: usize = 2;
++
++/// mnext: what `content` makes a list item's marker: None where it is `normal`, no text where it is `none`. `value` is
++/// the item's number, the `list-item` counter.
++pub(crate) fn marker_content(doc: &BaseDocument, node_id: NodeId, style: &style::properties::ComputedValues, value: i32) -> Option<String> {
++    match &style.get_counters().content {
++        Content::Normal => None,
++        Content::None => Some(String::new()),
++        Content::Items(_) => Some(content_text(doc, node_id, MARKER, style, Some(value)).unwrap_or_default()),
++    }
 +}
 +
 +/// The name the depth of the quotes goes under among the counters
@@ -896,6 +910,11 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
 +    if style.pseudo() == Some(style::selector_parser::PseudoElement::FirstLetter) {
 +        return first_letter(doc, node_id).map(|(text, _)| text.2);
 +    }
++    content_text(doc, node_id, pseudo, style, None)
++}
++
++/// The text of `content`; `list_item` is the value of the counter of that name where it is known
++fn content_text(doc: &BaseDocument, node_id: NodeId, pseudo: usize, style: &style::properties::ComputedValues, list_item: Option<i32>) -> Option<String> {
      match &style.get_counters().content {
          Content::Items(item_data) => {
              let items = &item_data.items[0..item_data.alt_start];
@@ -927,6 +946,10 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
 +                        text.push_str(owned_str);
 +                        has_string = true;
 +                    }
++                    ContentItem::Counter(name, counter_style) if list_item.is_some() && &*name.0 == "list-item" => {
++                        text.push_str(&crate::layout::list::counter_text(counter_style, list_item.unwrap_or(0)));
++                        has_string = true;
++                    }
 +                    ContentItem::Counter(name, counter_style) => {
 +                        let scope = scope.get_or_insert_with(|| counters_at(doc, node_id, pseudo));
 +                        let value = scope.iter().rfind(|c| c.0 == name.0).map(|c| c.1).unwrap_or(0);
@@ -944,7 +967,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
                  }
              }
              has_string.then_some(text)
-@@ -693,6 +949,38 @@
+@@ -693,6 +972,38 @@
      }
  }
  
@@ -983,7 +1006,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
  fn flush_pseudo_elements(doc: &mut BaseDocument, node_id: NodeId) {
      let (before_style, after_style, before_node_id, after_node_id) = {
          let node = &doc.nodes[node_id];
-@@ -711,6 +999,16 @@
+@@ -711,6 +1022,16 @@
  
          (before_style, after_style, before_node_id, after_node_id)
      };
@@ -1000,7 +1023,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
  
      // Sync pseudo element
      // TODO: Make incremental
-@@ -739,7 +1037,7 @@
+@@ -739,7 +1060,7 @@
                      .insert(NodeFlags::IS_IN_DOCUMENT);
              }
  
@@ -1009,7 +1032,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
                  let text_node_id = doc.create_text_node(&text);
                  doc.nodes[text_node_id].parent = Some(new_node_id);
                  doc.nodes[new_node_id].children.push(text_node_id);
-@@ -770,7 +1068,7 @@
+@@ -770,7 +1091,7 @@
              // the style-pointer comparison below, as the pseudo-element's style may
              // already have been updated by `sync_pseudo_element_styles` during the
              // style traversal without the text having been updated.
@@ -1018,7 +1041,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
              let existing_text_node_id = doc.nodes[pe_node_id]
                  .children
                  .first()
-@@ -881,10 +1179,15 @@
+@@ -881,10 +1202,15 @@
                  let wrap = Some(WrapContext {
                      container_node_id,
                      needs_wrap,
@@ -1034,7 +1057,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
          // Push nodes that need wrapping into the current "anonymous block container".
          // If there is not an open one then we create one.
          else if needs_wrap(
-@@ -1009,19 +1312,24 @@
+@@ -1009,19 +1335,24 @@
  ) {
      flush_inline_pseudos_recursive(doc, inline_context_root_node_id);
  
@@ -1061,7 +1084,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
                  .display_style()
                  .unwrap_or(Display::inline());
              let do_recurse = match (display.outside(), display.inside()) {
-@@ -1032,7 +1340,7 @@
+@@ -1032,7 +1363,7 @@
              if do_recurse {
                  flush_inline_pseudos_recursive(doc, child_id);
              }
@@ -1070,7 +1093,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
      }
  
      fn find_inline_layout_embedded_boxes_recursive(
-@@ -1040,8 +1348,11 @@
+@@ -1040,8 +1371,11 @@
          parent_id: NodeId,
          node_id: NodeId,
          layout_children: &mut ThinVec<NodeId>,
@@ -1082,7 +1105,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
  
          // Set layout_parent for node.
          node.layout_parent.set(Some(parent_id));
-@@ -1069,6 +1380,7 @@
+@@ -1069,6 +1403,7 @@
                                  parent_id,
                                  child_id,
                                  layout_children,
@@ -1090,7 +1113,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
                              );
                          });
                      }
-@@ -1087,6 +1399,7 @@
+@@ -1087,6 +1422,7 @@
                                      node_id,
                                      child_id,
                                      layout_children,
@@ -1193,7 +1216,15 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
      if let Some(style) = root_node_style.as_deref() {
          builder.set_base_direction(stylo_to_parley::base_direction(
              style.clone_direction(),
-@@ -80,19 +96,23 @@
+@@ -73,6 +89,7 @@
+     if let Some(ListItemLayout {
+         marker,
+         position: ListItemLayoutPosition::Inside,
++        style: marker_style,
+         ..
+     }) = root_node
+         .element_data()
+@@ -80,19 +97,33 @@
      {
          let marker_id = inline_context_root_node_id.as_u64();
          match marker {
@@ -1217,7 +1248,17 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
 +                builder.pop_span();
 +            }
 +            Marker::String(str) => {
-+                builder.push_modified_span([parley::StyleProperty::FontFeatures("\"tnum\"".into())], CaseTransform::NONE);
++                match marker_style.as_deref() {
++                    // mnext: a marker a rule of the page styles has a font of its own, and its white space stays
++                    Some(s) => {
++                        let mut style = stylo_to_parley::style(inline_context_root_node_id, s);
++                        style.white_space_collapse = WhiteSpaceCollapse::Preserve;
++                        style.font_features = parley::FontFeatures::Source("\"tnum\"".into());
++                        style.brush.marker = true;
++                        builder.push_span(style, CaseTransform::NONE);
++                    }
++                    None => builder.push_modified_span([parley::StyleProperty::FontFeatures("\"tnum\"".into())], CaseTransform::NONE),
++                }
 +                builder.push_generated_text(marker_id, str);
                  builder.pop_span();
              }
@@ -1225,7 +1266,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
          }
      };
      // The marker is a separate box, so words in the content don't continue from it.
-@@ -100,11 +120,38 @@
+@@ -100,11 +131,38 @@
      let boxes = &mut text_layout.boxes;
      boxes.clear();
  
@@ -1265,7 +1306,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
      return;
  
      fn build_inline_children(
-@@ -112,15 +159,18 @@
+@@ -112,15 +170,18 @@
          boxes: &mut Vec<InlineLayoutBox>,
          nodes: &crate::NodeTree,
          node: &crate::Node,
@@ -1287,7 +1328,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
          }
      }
  
-@@ -129,7 +179,11 @@
+@@ -129,7 +190,11 @@
          boxes: &mut Vec<InlineLayoutBox>,
          nodes: &crate::NodeTree,
          node_id: NodeId,
@@ -1299,7 +1340,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
          let node = &nodes[node_id];
  
          let style = node.primary_styles();
-@@ -170,7 +224,7 @@
+@@ -170,7 +235,7 @@
                          });
                          builder
                              .push_modified_span(properties.into_iter().flatten(), text_transform);
@@ -1308,7 +1349,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
                          builder.pop_span();
                      }
                      (DisplayOutside::Inline, DisplayInside::Flow)
-@@ -179,9 +233,11 @@
+@@ -179,9 +244,11 @@
                          if *tag_name == local_name!("br") {
                              // TODO: update span id for br spans
                              builder.push_line_break(node_id.as_u64());
@@ -1320,7 +1361,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
                          {
                              let style = style
                                  .map(|s| stylo_to_parley::style(node.id, s))
-@@ -189,9 +245,68 @@
+@@ -189,9 +256,68 @@
                                      white_space_collapse: WhiteSpaceCollapse::Collapse,
                                      ..Default::default()
                                  });
@@ -1392,7 +1433,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
                          }
                      }
                      (_, _) => {
-@@ -224,7 +339,14 @@
+@@ -224,7 +350,14 @@
                              };
                              (
                                  InlineLayoutBoxKind::Inline,
@@ -1408,7 +1449,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
                              )
                          };
                          boxes.push(InlineLayoutBox {
-@@ -235,7 +357,22 @@
+@@ -235,7 +368,22 @@
                      }
                  };
              }
@@ -1432,7 +1473,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
              NodeData::Comment { .. } => {
                  // node.remove_damage(CONSTRUCT_DESCENDENT | CONSTRUCT_FC | CONSTRUCT_BOX);
              }
-@@ -243,3 +380,144 @@
+@@ -243,3 +391,144 @@
          }
      }
  }
@@ -2120,15 +2161,22 @@ diff -ruN a/vendor/blitz-dom/src/layout/list.rs b/vendor/blitz-dom/src/layout/li
  ) -> Option<ListItemLayout> {
      let node = &doc.nodes[child_id];
  
-@@ -76,19 +85,26 @@
+@@ -75,20 +84,32 @@
+     let styles = node.primary_styles().unwrap();
      let list_style_type = styles.get_list_style_type();
      let list_style_position = styles.clone_list_style_position();
-     let marker = marker_for_style(list_style_type, index)?;
+-    let marker = marker_for_style(list_style_type, index)?;
 +    // mnext: `::marker` is a pseudo-element Stylo only styles when asked
 +    let marker_style = {
 +        let guard = doc.guard.read();
 +        doc.stylist.lazily_compute_pseudo_element_style(&style::shared_lock::StylesheetGuards::same(&guard), crate::stylo::BlitzNode(node),
 +            &style::selector_parser::PseudoElement::Marker, style::stylist::RuleInclusion::All, &styles, true, None)
++    };
++
++    let marker = match marker_style.as_deref().and_then(|m| super::construct::marker_content(doc, child_id, m, index)) {
++        Some(text) if text.is_empty() => return None,
++        Some(text) => Marker::String(text),
++        None => marker_for_style(list_style_type, index)?,
 +    };
  
      let position = match list_style_position {
@@ -2151,7 +2199,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/list.rs b/vendor/blitz-dom/src/layout/li
  
              let mut font_ctx = doc.font_ctx.lock().unwrap();
              let runs = doc
-@@ -101,12 +117,11 @@
+@@ -101,12 +122,11 @@
                  CaseTransform::NONE,
                  String::new(),
              );
@@ -2167,7 +2215,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/list.rs b/vendor/blitz-dom/src/layout/li
                  Marker::String(str) => builder.push_generated_text(marker_id, str),
              };
  
-@@ -121,13 +136,25 @@
+@@ -121,13 +141,25 @@
  
      Some(ListItemLayout {
          marker,
@@ -2194,7 +2242,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/list.rs b/vendor/blitz-dom/src/layout/li
      Some(match &list_style_type.0 {
          CounterStyle::None => return None,
          CounterStyle::Name(name) => match &*name.0 {
-@@ -142,6 +169,18 @@
+@@ -142,6 +174,18 @@
                  Marker::String(format!("{}. ", marker.to_ascii_uppercase()))
              }
              "decimal" => Marker::String(format!("{}. ", index + 1)),
@@ -2213,7 +2261,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/list.rs b/vendor/blitz-dom/src/layout/li
              "cjk-decimal" => Marker::String(cjk_decimal_marker(index + 1)),
              "disc" => Marker::Char('•'),
              "circle" => Marker::Char('◦'),
-@@ -187,13 +226,35 @@
+@@ -187,13 +231,35 @@
      marker
  }
  
@@ -2254,7 +2302,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/list.rs b/vendor/blitz-dom/src/layout/li
  }
  
  const ALPHABET: [char; 26] = [
-@@ -229,24 +290,24 @@
+@@ -229,24 +295,24 @@
  
      #[test]
      fn test_marker_for_disc() {
@@ -2286,7 +2334,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/list.rs b/vendor/blitz-dom/src/layout/li
          assert_eq!(result_1, Some(Marker::String("a. ".to_string())));
          assert_eq!(result_2, Some(Marker::String("b. ".to_string())));
          assert_eq!(result_extended_1, Some(Marker::String("aa. ".to_string())));
-@@ -255,10 +316,10 @@
+@@ -255,10 +321,10 @@
  
      #[test]
      fn test_marker_for_upper_alpha() {
@@ -5891,6 +5939,23 @@ diff -ruN a/vendor/blitz-dom/src/text/parley/inline.rs b/vendor/blitz-dom/src/te
  }
  
  impl TextLayout {
+diff -ruN a/vendor/blitz-dom/src/text/parley/mod.rs b/vendor/blitz-dom/src/text/parley/mod.rs
+--- a/vendor/blitz-dom/src/text/parley/mod.rs
++++ b/vendor/blitz-dom/src/text/parley/mod.rs
+@@ -14,10 +14,12 @@
+ pub struct TextBrush {
+     /// The node id for the span
+     pub id: NodeId,
++    /// mnext: whether the span is the `::marker` inside a list item, `id`
++    pub marker: bool,
+ }
+ 
+ impl TextBrush {
+     pub(crate) fn from_id(id: NodeId) -> Self {
+-        Self { id }
++        Self { id, marker: false }
+     }
+ }
 diff -ruN a/vendor/blitz-dom/src/text/parley/stylo_to_parley.rs b/vendor/blitz-dom/src/text/parley/stylo_to_parley.rs
 --- a/vendor/blitz-dom/src/text/parley/stylo_to_parley.rs
 +++ b/vendor/blitz-dom/src/text/parley/stylo_to_parley.rs

@@ -34,7 +34,7 @@ const CSS = [
   ['non-scaling', svg('<g transform="scale(2 1)"><path id="t" d="M5 5L50 50" stroke="red"/></g>'), 'vector-effect:non-scaling-stroke', 'svg: non-scaling-stroke'],
   ['filter-inline', `${svg(filter)}<p><span id="t">words</span></p>`, 'filter:url(#f)', 'css: filter: url()'],
   ['backdrop-url', `${svg(filter)}${BOX}`, 'backdrop-filter:url(#f)', 'css: filter: url()'],
-  ['marker-inside', '<ol class="red"><li id="t">one</li></ol>', 'list-style-position:inside', 'css: ::marker styled inside'],
+  ['marker-inside', '<ol class="red"><li id="t">one</li></ol>', 'list-style-position:inside', null],
   ['legend', '<fieldset id="t" style="display:none"><legend>l</legend></fieldset>', 'display:block !important', "css: a fieldset's <legend>"],
   ['subgrid-names', '<div style="display:grid;grid-template-columns:1fr 1fr"><div id="t" style="display:grid;grid-column:span 2"><p>a</p></div></div>', 'grid-template-columns:subgrid [a] [b]', 'css: a subgrid'],
   ['subgrid-baseline-parent', '<div id="t" style="display:grid;grid-template-columns:1fr 1fr"><div style="display:grid;grid-column:span 2;grid-template-columns:subgrid"><p>a</p></div></div>', 'align-items:baseline', 'css: a subgrid'],
@@ -90,7 +90,7 @@ const THERE = [
   ['ruby', '<ruby>a<rt id="t">b</rt></ruby>', "css: a fieldset's <legend> or ruby"],
   ['foreign', svg('<foreignObject width="50" height="50"><p id="t">a</p></foreignObject>'), 'svg: <foreignObject>'],
   ['clamp-picture', `<div class="clamp">some words <img id="t" src="${PNG}" width="9" height="9"> in two lines</div>`, 'css: line-clamp around a box'],
-  ['marker-content', '<ul class="signs"><li id="t">one</li></ul>', 'css: content on ::marker'],
+  ['marker-content', '<ul class="signs"><li id="t">one</li></ul>', 'css: a picture as the content of ::marker'],
   ['before-image', '<p class="before" id="t">a</p>', 'css: an image in `content`'],
   ['beside-hint', '<p class="hint" id="t">a</p>', null],
 ];
@@ -137,7 +137,7 @@ function page(name, finding, body, script, css = '') {
 *{margin:0;padding:0;box-sizing:border-box}html,body{width:320px;height:180px;overflow:hidden;background:#101018}
 #root{width:320px;height:180px;overflow:hidden;font-family:"Inter";font-weight:700;color:#fff;font-size:16px}
 .clamp{width:150px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.red li::marker{color:red}.signs li::marker{content:"x"}.before::before{content:url(${PNG})}.hint::after{content:"a";will-change:transform}.letter::first-letter{color:red}
+.red li::marker{color:red}.signs li::marker{content:url(${PNG})}.before::before{content:url(${PNG})}.hint::after{content:"a";will-change:transform}.letter::first-letter{color:red}
 ${css}</style><style id="late">#t{}</style></head><body><div id="lead"></div><div id="root">${body}<p id="other">and more</p></div>
 <script src="/_lib/gsap@3.15.1/gsap.min.js"></script><script>
 const $ = (i) => document.getElementById(i), t = $('t'), root = $('root'), lead = $('lead'), late = $('late');

@@ -43,6 +43,7 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
     tooltip)
   - `-webkit-line-clamp` on right-aligned text, and a `line-clamp` beside it
   - `border-image` with a picture, and all its ways to fill a side
+  - `::marker` with a `content`, and one with its own colour inside the item
 
 ## [0.2.4] - 2027-01-02
 

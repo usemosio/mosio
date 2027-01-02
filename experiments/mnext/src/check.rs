@@ -415,15 +415,10 @@ impl Checker {
                         if let Some(why) = why { self.found.insert(format!("css: filter: url() {why} ({})", whose())); }
                     }
                     if let Some((_, m)) = ELEMENTS.iter().find(|e| e.0 == tag) { self.found.insert(m.to_string()); }
-                    // `::marker` is drawn with its own color, and outside the item with its own font
-                    if let Some(item) = el.list_item_data.as_deref() {
-                        if let Some(m) = &item.style {
-                            let content = longhand("content").map(|l| m.computed_value_to_string(PropertyDeclarationId::Longhand(l))).unwrap_or_default();
-                            if content != "normal" { self.found.insert(format!("css: content on ::marker of {}", whose())); }
-                            if matches!(item.position, blitz_dom::node::ListItemLayoutPosition::Inside) && matches!(item.marker, blitz_dom::node::Marker::String(_)) {
-                                self.found.insert(format!("css: ::marker styled inside the item ({})", whose()));
-                            }
-                        }
+                    // `content` of a `::marker` is drawn where it is text
+                    if let Some(m) = el.list_item_data.as_deref().and_then(|i| i.style.as_deref()) {
+                        let content = longhand("content").map(|l| m.computed_value_to_string(PropertyDeclarationId::Longhand(l))).unwrap_or_default();
+                        if content.contains("url(") || content.contains("gradient(") { self.found.insert(format!("css: a picture as the content of ::marker ({})", whose())); }
                     }
                     // Chromium sets a `<legend>` into its fieldset's top border and stacks `<rt>` over its ruby base
                     if el.name.ns == blitz_dom::ns!(html) && matches!(&*el.name.local, "legend" | "rt") {

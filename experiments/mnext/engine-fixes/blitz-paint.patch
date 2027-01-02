@@ -3947,8 +3947,13 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
          // Decorations accumulated for this line, keyed by decorating box, so each box is
          // painted once (spanning all its runs) using its own font — matching Firefox, which
          // draws one decoration per box rather than one stepped segment per differently-sized
-@@ -195,10 +424,21 @@
-             let fill_color = brush_override.unwrap_or(fill_color);
+@@ -192,13 +421,25 @@
+                 .last()
+                 .map(|e| (e.fill_color, e.text_shadows.clone()))
+                 .unwrap_or((Color::BLACK, None));
+-            let fill_color = brush_override.unwrap_or(fill_color);
++            let marker = style.brush.marker.then(|| doc.get_node(inline_root_id)?.element_data()?.list_item_data.as_ref()?.style.as_ref().map(|s| s.clone_color().as_srgb_color())).flatten();
++            let fill_color = brush_override.or(marker).unwrap_or(fill_color);
              let shadows = shadows.filter(|_| brush_override.is_none());
              line_has_shadows |= shadows.is_some();
 +            let skip = TEXT_LAYER.get().skips(doc, style.brush.id, inline_root_id);
@@ -3970,7 +3975,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
  
              // Accumulate this run's contribution to each decorating box on its ancestor
              // path. The decoration is drawn once per box after the whole line has been
-@@ -223,6 +463,8 @@
+@@ -223,6 +464,8 @@
                  if entry.decoration.is_none() {
                      continue;
                  }
@@ -3979,7 +3984,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
                  let idx = match deco_boxes.iter().position(|d| d.node_id == entry.node_id) {
                      Some(idx) => idx,
                      None => {
-@@ -267,7 +509,30 @@
+@@ -267,7 +510,30 @@
          }
  
          // Pass 2: text shadows, beneath all of the line's text and decorations.
@@ -4011,7 +4016,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
              draw_line_text_shadows(
                  scene,
                  &line,
-@@ -277,12 +542,31 @@
+@@ -277,12 +543,31 @@
                  transform,
                  options,
                  inline_root_id,
@@ -4045,7 +4050,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
          }
  
          // Pass 4: decorations, on top of the glyphs.
-@@ -311,6 +595,10 @@
+@@ -311,6 +596,10 @@
      }
  }
  
@@ -4056,7 +4061,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
  /// The glyph runs of a line, in order (matching the order of the recorded `RunRecord`s).
  pub(crate) fn glyph_runs<'a, 'b>(
      line: &'b Line<'a, TextBrush>,
-@@ -328,6 +616,51 @@
+@@ -328,6 +617,51 @@
      color: Color,
      transform: Affine,
      hint: bool,
@@ -4108,7 +4113,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
  ) {
      let run = glyph_run.run();
      let font_size = run.font_size();
-@@ -339,10 +672,15 @@
+@@ -339,10 +673,15 @@
      let glyph_xform = run
          .synthesis()
          .skew()
@@ -4124,7 +4129,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
      } else {
          kurbo::Vec2::default()
      };
-@@ -356,22 +694,23 @@
+@@ -356,22 +695,23 @@
      };
  
      let normalized_coords: &[i16] = bytemuck::cast_slice(run.normalized_coords());
@@ -4155,7 +4160,7 @@ diff -ruN a/vendor/blitz-paint/src/text/parley.rs b/vendor/blitz-paint/src/text/
          AntiAliasing::Enabled,
      );
  }
-@@ -436,6 +775,8 @@
+@@ -436,6 +776,8 @@
  /// Scales Pathfinder's stem-darkening factors by the text's relative luminance. CoreText
  /// dilates light text more than dark text; the points are fitted to Safari's ink for text
  /// colours from black to white on black and white backgrounds.

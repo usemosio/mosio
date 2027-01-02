@@ -471,6 +471,7 @@ w_type/inline_space	0.9993
 w_type/lh_unit	0.9998
 w_type/line_clamp_padded	0.9998
 w_type/list_numbers	0.9949
+w_type/marker_content	0.9998
 w_type/r_balance	0.9996
 w_type/r_bgpos	0.9986
 w_type/r_bgpos_plain	1.0000
