@@ -505,6 +505,21 @@ diff -ruN a/vendor/taffy/src/compute/grid/types/grid_item.rs b/vendor/taffy/src/
              .maybe_apply_aspect_ratio(self.aspect_ratio)
              .maybe_add(box_sizing_adjustment)
              .get(axis)
+@@ -799,9 +808,12 @@
+                 // If the item is a compressible replaced element, and has a definite preferred size or maximum size in the
+                 // relevant axis, the size suggestion is capped by those sizes; for this purpose, any indefinite percentages
+                 // in these sizes are resolved against zero (and considered definite).
++                // mnext: in the block axis Chromium takes such a percentage for `auto`, so a picture with `height: 100%`
++                // makes its row as high as it is.
+                 if self.is_compressible_replaced {
+-                    let size = self.size.get(axis).maybe_resolve(Some(0.0), |val, basis| tree.calc(val, basis));
+-                    let max_size = self.max_size.get(axis).maybe_resolve(Some(0.0), |val, basis| tree.calc(val, basis));
++                    let basis = if axis == AbstractAxis::Inline { Some(0.0) } else { None };
++                    let size = self.size.get(axis).maybe_resolve(basis, |val, basis| tree.calc(val, basis));
++                    let max_size = self.max_size.get(axis).maybe_resolve(basis, |val, basis| tree.calc(val, basis));
+                     minimum_contribution = minimum_contribution.maybe_min(size).maybe_min(max_size);
+                 }
+ 
 diff -ruN a/vendor/taffy/src/compute/mod.rs b/vendor/taffy/src/compute/mod.rs
 --- a/vendor/taffy/src/compute/mod.rs
 +++ b/vendor/taffy/src/compute/mod.rs

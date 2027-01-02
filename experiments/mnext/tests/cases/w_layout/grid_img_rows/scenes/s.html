@@ -1,0 +1,10 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:Inter;font-weight:400;src:url(/assets/fonts/Inter-Regular.otf)}@font-face{font-family:Inter;font-weight:600;src:url(/assets/fonts/Inter-SemiBold.otf)}@font-face{font-family:Inter;font-weight:900;src:url(/assets/fonts/Inter-Black.otf)}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#fff}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:Inter;font-size:16px;color:#123}
+.g{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:10px;padding:10px;height:360px}.g>*{min-width:0}img{width:100%;height:100%;object-fit:cover}</style></head><body><div id="root"><div class="g"><img src="/assets/img/photo.jpg"><img src="/assets/img/photo.jpg"><img src="/assets/img/photo.jpg"><img src="/assets/img/product-1.png" style="object-fit:scale-down;background:#eee"><img src="/assets/img/product-1.png"><img src="/assets/img/product-1.png"><img src="/assets/img/photo.jpg" style="max-height:100%"><b>teks</b></div></div><script>
+const tl=gsap.timeline({paused:true});
+
+tl.to({},{duration:0.01},0.0900);
+__mosio.timeline(tl);
+</script></body></html>
