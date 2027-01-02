@@ -719,7 +719,7 @@ diff -ruN a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src
      }
  
      fn draw_raster_image_layer(&self, scene: &mut impl PaintScene, layer: &ImageLayerStyles) {
-@@ -548,8 +600,24 @@
+@@ -548,18 +600,37 @@
              BackgroundSizeComputeMode::Size(image_width as f32, image_height as f32),
          );
  
@@ -746,7 +746,29 @@ diff -ruN a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src
  
          let x_ratio = bg_size.width / image_width;
          let y_ratio = bg_size.height / image_height;
-@@ -602,6 +670,12 @@
+ 
+         let BackgroundRepeat(repeat_x, repeat_y) = layer.repeat;
+ 
++        let clip_rect = if self.layer_is_fixed(layer) { origin_rect } else { self.box_rect(layer.clip) };
+         let x = raster_axis_tiling(
+             *repeat_x,
+             origin_rect.x0,
+             origin_rect.width(),
++            clip_rect.x0,
++            clip_rect.width(),
+             bg_pos.x,
+             bg_size.width,
+             image_width,
+@@ -569,6 +640,8 @@
+             *repeat_y,
+             origin_rect.y0,
+             origin_rect.height(),
++            clip_rect.y0,
++            clip_rect.height(),
+             bg_pos.y,
+             bg_size.height,
+             image_height,
+@@ -602,6 +675,12 @@
          }
      }
  
@@ -759,7 +781,7 @@ diff -ruN a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src
      fn draw_gradient_layer(
          &self,
          scene: &mut impl PaintScene,
-@@ -653,22 +727,40 @@
+@@ -653,22 +732,43 @@
              bg_size.height,
          );
  
@@ -767,11 +789,14 @@ diff -ruN a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src
 -        if x.count as u64 * y.count as u64 > 500 {
 +        let tiles = x.count as u64 * y.count as u64;
 +        let tile_rect = Rect::new(0.0, 0.0, x.rect_len, y.rect_len);
++        // (with `space` the room after a tile is part of it)
++        let step = |a: &AxisTiling| if a.count > 1 { a.stride } else { a.rect_len };
++        let cell = Rect::new(0.0, 0.0, step(&x), step(&y));
 +        // mnext: many small tiles (a dot grid, a hatch) are one tile recorded once and repeated as a pattern.
 +        // Upstream drew nothing past 500 tiles, in silence.
 +        // (so is a tile that is not whole pixels, which Chromium makes a picture of and stretches)
-+        let whole = x.rect_len.fract() == 0.0 && y.rect_len.fract() == 0.0;
-+        let as_pattern = tiles > if whole { 64 } else { 1 } && x.stride == x.rect_len && y.stride == y.rect_len && x.rect_len >= 1.0 && y.rect_len >= 1.0;
++        let whole = cell.x1.fract() == 0.0 && cell.y1.fract() == 0.0;
++        let as_pattern = tiles > if whole { 64 } else { 1 } && x.rect_len >= 1.0 && y.rect_len >= 1.0;
 +        if tiles > 500 && !as_pattern {
              return;
          }
@@ -805,15 +830,15 @@ diff -ruN a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src
          let brush = anyrender::Paint::Gradient(&gradient);
  
          let transform = base_transform.pre_translate(Vec2 {
-@@ -676,6 +768,15 @@
+@@ -676,6 +776,15 @@
              y: y.translate,
          });
  
 +        if as_pattern {
 +            let mut tile = anyrender::Scene::new();
 +            tile.fill(peniko::Fill::NonZero, kurbo::Affine::IDENTITY, brush.clone(), gradient_transform, &tile_rect, AntiAliasing::Enabled);
-+            let pattern = anyrender::Pattern::new(tile, tile_rect);
-+            let area = Rect::new(0.0, 0.0, x.count as f64 * x.stride, y.count as f64 * y.stride);
++            let pattern = anyrender::Pattern::new(tile, cell);
++            let area = Rect::new(0.0, 0.0, x.count as f64 * cell.x1, y.count as f64 * cell.y1);
 +            scene.fill(peniko::Fill::NonZero, transform, anyrender::Paint::Pattern(&pattern), None, &area, AntiAliasing::Enabled);
 +            return;
 +        }
@@ -821,7 +846,84 @@ diff -ruN a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src
          for hc in 0..y.count {
              for wc in 0..x.count {
                  let transform = transform.pre_translate(Vec2 {
-@@ -1016,7 +1117,7 @@
+@@ -911,6 +1020,8 @@
+     repeat: BackgroundRepeatKeyword,
+     origin_start: f64,
+     origin_len: f64,
++    clip_start: f64,
++    clip_len: f64,
+     bg_pos: f64,
+     tile_len: f64,
+     image_len: f64,
+@@ -920,22 +1031,20 @@
+ 
+     match repeat {
+         Repeat | Round => {
+-            let extend_len = extend(bg_pos, tile_len);
++            // (the tiles go on under the border, as far as the box is painted)
++            let start = origin_start.min(clip_start);
++            let end = (origin_start + origin_len).max(clip_start + clip_len);
++            let extend_len = extend(origin_start - start + bg_pos, tile_len);
+             AxisTiling {
+-                translate: origin_start - extend_len,
+-                rect_len: (origin_len + extend_len) / ratio,
++                translate: start - extend_len,
++                rect_len: (end - start + extend_len) / ratio,
+                 count: 1,
+                 stride: 0.0,
+             }
+         }
+         Space => {
+-            let (count, stride) = compute_space_count_and_stride(origin_len, tile_len);
+-            AxisTiling {
+-                translate: origin_start + if count == 1 { bg_pos } else { 0.0 },
+-                rect_len: image_len,
+-                count,
+-                stride,
+-            }
++            let (translate, count, stride) = space_tiles(origin_start, origin_len, clip_start, clip_len, bg_pos, tile_len);
++            AxisTiling { translate, rect_len: image_len, count, stride }
+         }
+         NoRepeat => AxisTiling {
+             translate: origin_start + bg_pos,
+@@ -982,13 +1091,8 @@
+             }
+         }
+         Space => {
+-            let (count, stride) = compute_space_count_and_stride(origin_len, tile_len);
+-            AxisTiling {
+-                translate: origin_start + if count == 1 { bg_pos } else { 0.0 },
+-                rect_len: tile_len,
+-                count,
+-                stride,
+-            }
++            let (translate, count, stride) = space_tiles(origin_start, origin_len, clip_start, clip_len, bg_pos, tile_len);
++            AxisTiling { translate, rect_len: tile_len, count, stride }
+         }
+         NoRepeat => AxisTiling {
+             translate: origin_start + bg_pos,
+@@ -999,8 +1103,19 @@
+     }
+ }
+ 
++/// mnext: where the first tile of `background-repeat: space` is, how many there are, and from one to the next. The
++/// tiles that fit in the positioning area say how far apart they are; they go on as far as the box is painted.
++fn space_tiles(origin_start: f64, origin_len: f64, clip_start: f64, clip_len: f64, bg_pos: f64, tile_len: f64) -> (f64, u32, f64) {
++    let (count, stride) = compute_space_count_and_stride(origin_len, tile_len);
++    if count == 1 { return (origin_start + bg_pos, 1, stride); }
++    let before = ((origin_start - clip_start) / stride - 1e-6).ceil().max(0.0);
++    let start = origin_start - before * stride;
++    let after = ((clip_start + clip_len - start) / stride - 1e-6).ceil().max(1.0);
++    (start, after as u32, stride)
++}
++
+ fn compute_space_count_and_stride(bg_size: f64, size: f64) -> (u32, f64) {
+-    let modulo = bg_size % size;
++    let modulo = (bg_size - (bg_size / size + 1e-6).floor() * size).max(0.0);
+     let count = (((bg_size - modulo) / size) as u32).max(1);
+     let stride = if count > 1 {
+         modulo / (count - 1) as f64
+@@ -1016,7 +1131,7 @@
  fn layer_paints_nothing(layer: &ImageLayerStyles) -> bool {
      match layer.stylo_image {
          GenericImage::None => true,

@@ -38,6 +38,7 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   - cards and letters that are turned in 3D, which are softer there
   - labels beside layers that move and are scaled
   - scan lines and other fine repeating gradients at half the size
+  - `background-repeat: space`
 - **mnext renders pages it left to Chromium**, with:
   - `z-index`, `filter` and `mix-blend-mode` on an inline element, and a box placed against one (a marker behind a word, a
     tooltip)
