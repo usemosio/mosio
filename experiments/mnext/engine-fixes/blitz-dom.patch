@@ -1856,74 +1856,17 @@ diff -ruN a/vendor/blitz-dom/src/layout/mod.rs b/vendor/blitz-dom/src/layout/mod
                                      },
                                      DEFAULT_OBJECT_SIZE,
                                  )
-@@ -587,7 +598,66 @@
+@@ -587,7 +598,9 @@
                      let mut table_wrapper = TableTreeWrapper {
                          doc: self,
                          ctx: context,
 +                        over: None,
                      };
-+                    // mnext: a table wider than its content gives the room that is left to its `auto` columns in
-+                    // proportion to how wide their content is (a grid gives every `auto` track the same). Two
-+                    // passes find that out: one as narrow as the content asks, one as the table is.
-+                    {
-+                        use taffy::GridTemplateComponent as G;
-+                        let is_auto = |c: &G<Atom>| matches!(c, G::Single(t) if t.min.is_auto() && t.max.is_auto());
-+                        let base = table_wrapper.ctx.style.clone();
-+                        if base.grid_template_columns.iter().filter(|c| is_auto(c)).count() > 1 {
-+                            let widths = |w: &TableTreeWrapper| -> Vec<f32> { w.ctx.computed_grid_info.borrow().as_ref().map(|i| i.columns.positions.iter().map(|l| l.end - l.start).collect()).unwrap_or_default() };
-+                            let mut narrow = base.clone();
-+                            narrow.size.width = taffy::Dimension::auto();
-+                            narrow.min_size.width = taffy::style_helpers::auto();
-+                            table_wrapper.over = Some(narrow);
-+                            let mut m = inputs;
-+                            m.run_mode = RunMode::PerformLayout;
-+                            m.known_dimensions.width = None;
-+                            m.available_space.width = AvailableSpace::MaxContent;
-+                            compute_grid_layout(&mut table_wrapper, node_id, m);
-+                            let content = widths(&table_wrapper);
-+                            table_wrapper.over = None;
-+                            let mut a = inputs;
-+                            a.run_mode = RunMode::PerformLayout;
-+                            compute_grid_layout(&mut table_wrapper, node_id, a);
-+                            let actual = widths(&table_wrapper);
-+                            if content.len() == actual.len() && content.len() == base.grid_template_columns.len() && actual.iter().sum::<f32>() > content.iter().sum::<f32>() + 0.5 {
-+                                let mut wide = base.clone();
-+                                for (c, w) in wide.grid_template_columns.iter_mut().zip(&content) {
-+                                    if is_auto(c) && *w > 0.0 { *c = G::Single(taffy::style_helpers::minmax(taffy::style_helpers::auto(), taffy::style_helpers::fr(*w))); }
-+                                }
-+                                table_wrapper.over = Some(wide);
-+                            }
-+                            // A table narrower than its content gives each column its narrowest width and shares
-+                            // the rest in proportion to how much more each would take unwrapped, as Chromium does
-+                            let room: f32 = actual.iter().sum();
-+                            if content.len() == actual.len() && content.len() == base.grid_template_columns.len() && base.grid_template_columns.iter().all(is_auto) && content.iter().sum::<f32>() > room + 0.5 {
-+                                let mut narrow = base.clone();
-+                                narrow.size.width = taffy::Dimension::auto();
-+                                narrow.min_size.width = taffy::style_helpers::auto();
-+                                table_wrapper.over = Some(narrow);
-+                                let mut m = inputs;
-+                                m.run_mode = RunMode::PerformLayout;
-+                                m.known_dimensions.width = None;
-+                                m.available_space.width = AvailableSpace::MinContent;
-+                                compute_grid_layout(&mut table_wrapper, node_id, m);
-+                                let least = widths(&table_wrapper);
-+                                table_wrapper.over = None;
-+                                let least_total: f32 = least.iter().sum();
-+                                let spread: f32 = content.iter().zip(&least).map(|(max, min)| (max - min).max(0.0)).sum();
-+                                if least.len() == content.len() && least_total < room && spread > 0.0 {
-+                                    let mut shared = base.clone();
-+                                    for ((c, max), min) in shared.grid_template_columns.iter_mut().zip(&content).zip(&least) {
-+                                        *c = G::Single(taffy::style_helpers::length(min + (room - least_total) * (max - min).max(0.0) / spread));
-+                                    }
-+                                    table_wrapper.over = Some(shared);
-+                                }
-+                            }
-+                        }
-+                    }
++                    table_wrapper.size_columns(node_id, inputs);
                      let mut output = compute_grid_layout(&mut table_wrapper, node_id, inputs);
  
                      // Absolutely positioned children take no part in the table grid. Their
-@@ -944,6 +1014,17 @@
+@@ -944,6 +957,17 @@
          self.child_layout_style(self.node_from_id(child_node_id))
      }
  
@@ -2196,17 +2139,19 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
  }
  
  // Deliberately not `Clone`: `style` may hold raw pointers into `calc_values`.
-@@ -48,7 +50,8 @@
+@@ -48,7 +50,10 @@
      pub rows: Vec<TableRow>,
      pub columns: Vec<TableColumn>,
      pub computed_grid_info: AtomicRefCell<Option<DetailedGridInfo<Atom>>>,
 -    pub border_style: Option<ServoArc<Border>>,
++    /// mnext: the widths the columns of an automatic table ask for (empty with the fixed layout)
++    asked: Vec<AskedWidth>,
 +    /// mnext: with `border-collapse: collapse`, the border of every piece of the grid's lines
 +    pub collapsed: Option<CollapsedBorders>,
      pub border_collapse: BorderCollapse,
      /// Backing storage for `calc()` track sizes synthesised by the table layout code.
      /// Taffy stores calc values as raw pointers, so these must outlive the `style`.
-@@ -56,6 +59,98 @@
+@@ -56,6 +61,98 @@
      calc_values: Vec<LengthPercentage>,
  }
  
@@ -2305,7 +2250,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
  // #[derive(Debug, Clone, Eq, PartialEq)]
  // pub enum TableItemKind {
  //     Row,
-@@ -70,6 +165,9 @@
+@@ -70,6 +167,9 @@
      pub row: u16,
      /// Index of the column the cell originates in
      pub column: u16,
@@ -2315,7 +2260,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
      style: taffy::Style<Atom>,
  }
  
-@@ -108,7 +206,8 @@
+@@ -108,7 +208,8 @@
              self.rowspans.resize(end as usize, 0);
          }
          for remaining in &mut self.rowspans[self.col as usize..end as usize] {
@@ -2325,26 +2270,49 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
          }
          self.col = end;
          self.num_columns = self.num_columns.max(end);
-@@ -257,7 +356,8 @@
-             }
+@@ -249,15 +350,17 @@
+     for child_id in children.iter().copied() {
+         collect_columns(doc, child_id, wm, &mut columns, &mut column_sizes);
+     }
+-    // Percentage column widths only take effect in the fixed table layout algorithm
++    // mnext: in the automatic layout every cell of a column has a say in its width, not only the first row's
++    let mut asked: Vec<AskedWidth> = Vec::new();
+     if !is_fixed {
+         for column in column_sizes.iter_mut() {
+-            if column.max.into_raw().tag() == taffy::CompactLength::PERCENT_TAG {
+-                *column = style_helpers::auto();
+-            }
++            let (tag, value) = (column.max.into_raw().tag(), column.max.into_raw().value());
++            asked.push(AskedWidth { length: (tag == taffy::CompactLength::LENGTH_TAG).then_some(value), percent: (tag == taffy::CompactLength::PERCENT_TAG).then_some(value) });
++            if matches!(tag, taffy::CompactLength::LENGTH_TAG | taffy::CompactLength::PERCENT_TAG) { *column = style_helpers::auto(); }
          }
      }
 -    let mut first_cell_border: Option<ServoArc<Border>> = None;
-+    // mnext: the first-row cells of a table with collapsed borders whose width sets their column
-+    let mut collapsed_widths: Vec<(u16, f32)> = Vec::new();
++    // mnext: the cells of a table with collapsed borders whose width sets their column (row, column, width)
++    let mut collapsed_widths: Vec<(u16, u16, f32)> = Vec::new();
      // Percentage widths set on first-row cells: (column index, percentage, padding + border)
      let mut percent_columns: Vec<(u16, f32, f32)> = Vec::new();
      let mut calc_values: Vec<LengthPercentage> = Vec::new();
-@@ -289,7 +389,7 @@
+@@ -289,8 +392,9 @@
                  &mut oof_children,
                  &mut rows,
                  &mut column_sizes,
 -                &mut first_cell_border,
 +                &mut collapsed_widths,
                  &mut percent_columns,
++                &mut asked,
              );
          }
-@@ -388,30 +488,64 @@
+     }
+@@ -305,6 +409,7 @@
+         && column_sizes
+             .last()
+             .is_some_and(|c| c.min.into_raw().tag() == taffy::CompactLength::AUTO_TAG)
++        && asked.get(column_sizes.len() - 1).is_none_or(|a| a.length.is_none() && a.percent.is_none())
+     {
+         column_sizes.pop();
+         columns.pop();
+@@ -388,30 +493,77 @@
                  height: style_helpers::length(spacing_y),
              }
          }
@@ -2420,53 +2388,74 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
 +                node.clear_layout_cache();
 +            }
 +            // a `content-box` width has this cell's share of the lines added to it
-+            if let Some((_, extra)) = collapsed_widths.iter().find(|w| w.0 == cell.column).filter(|_| r == 0) {
-+                if let Some(column) = style.grid_template_columns.get_mut(c) {
-+                    *column = style_helpers::length::<_, TrackSizingFunction>(extra + sides.left + sides.right).into();
++            if let Some((_, _, extra)) = collapsed_widths.iter().find(|w| w.0 == cell.row && w.1 == cell.column) {
++                let width = extra + sides.left + sides.right;
++                if let Some(column) = asked.get_mut(c).filter(|_| !is_fixed) {
++                    column.length = Some(column.length.unwrap_or(0.0).max(width));
++                } else if let Some(column) = style.grid_template_columns.get_mut(c) {
++                    *column = style_helpers::length::<_, TrackSizingFunction>(width).into();
 +                }
 +            }
 +        }
 +        style.border = length(lines.sides(0..lines.rows, 0..lines.columns, false));
++    }
++
++    // mnext: a column that asks for a length has it, or the width of its content if that is more
++    if !is_fixed {
++        asked.resize(num_columns as usize, AskedWidth::default());
++        for (column, asked) in style.grid_template_columns.iter_mut().zip(&asked) {
++            if let (Some(length), None) = (asked.length, asked.percent) {
++                *column = style_helpers::minmax::<TrackSizingFunction>(style_helpers::min_content(), style_helpers::length(length)).into();
++            }
++        }
      }
  
      let layout_children = cells
-@@ -431,7 +565,7 @@
+@@ -430,8 +582,9 @@
+             rows,
              columns,
              computed_grid_info: AtomicRefCell::new(None),
++            asked,
              border_collapse,
 -            border_style: first_cell_border,
 +            collapsed,
              calc_values,
          },
          layout_children,
-@@ -527,7 +661,7 @@
+@@ -527,8 +680,9 @@
      oof_children: &mut Vec<(NodeId, taffy::Position)>,
      rows: &mut Vec<TableRow>,
      columns: &mut Vec<TrackSizingFunction>,
 -    first_cell_border: &mut Option<ServoArc<Border>>,
-+    collapsed_widths: &mut Vec<(u16, f32)>,
++    collapsed_widths: &mut Vec<(u16, u16, f32)>,
      percent_columns: &mut Vec<(u16, f32, f32)>,
++    asked: &mut Vec<AskedWidth>,
  ) {
      let node = &mut doc.nodes[node_id];
-@@ -577,7 +711,7 @@
+ 
+@@ -577,8 +731,9 @@
                      oof_children,
                      rows,
                      columns,
 -                    first_cell_border,
 +                    collapsed_widths,
                      percent_columns,
++                    asked,
                  );
              }
-@@ -618,7 +752,7 @@
+             doc.nodes[node_id].children = children;
+@@ -618,8 +773,9 @@
                      oof_children,
                      rows,
                      columns,
 -                    first_cell_border,
 +                    collapsed_widths,
                      percent_columns,
++                    asked,
                  );
              }
-@@ -639,16 +773,11 @@
+             doc.nodes[node_id].children = children;
+@@ -639,16 +795,11 @@
              let mut style = table_taffy_style(stylo_style, wm);
              let col = cursor.next_free();
  
@@ -2484,17 +2473,40 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
              // In the fixed table layout algorithm the widths of columns are not
              // affected by cell contents, so cells must not impose a min-content
              // floor on their tracks.
-@@ -665,6 +794,9 @@
+@@ -659,12 +810,31 @@
+             // Column widths from `<col>` elements take precedence over cell widths
+             let col_needs_width =
+                 (col as usize) >= columns.len() || columns[col as usize].max.is_auto();
+-            if *row == 1 && col_needs_width {
++            if !is_fixed && colspan == 1 {
++                let (padding, border) = (style.padding.resolve_or_zero(None, resolve_calc_value), style.border.resolve_or_zero(None, resolve_calc_value));
++                let content_box = style.box_sizing == taffy::BoxSizing::ContentBox;
++                if asked.len() <= col as usize { asked.resize(col as usize + 1, AskedWidth::default()); }
++                let column = &mut asked[col as usize];
++                match style.size.width.tag() {
++                    taffy::CompactLength::LENGTH_TAG => {
++                        let edges = if content_box { padding.left + padding.right + border.left + border.right } else { 0.0 };
++                        let len = style.size.width.value() + edges;
++                        if content_box && border_collapse == BorderCollapse::Collapse { collapsed_widths.push((*row - 1, col, len)); }
++                        column.length = Some(column.length.unwrap_or(0.0).max(len));
++                    }
++                    taffy::CompactLength::PERCENT_TAG => column.percent = Some(column.percent.unwrap_or(0.0).max(style.size.width.value())),
++                    _ => {}
++                }
++            }
++            if is_fixed && *row == 1 && col_needs_width {
+                 let column: TrackSizingFunction = match style.size.width.tag() {
+                     taffy::CompactLength::LENGTH_TAG => {
                          let len = style.size.width.value();
                          let padding = style.padding.resolve_or_zero(None, resolve_calc_value);
                          let border = style.border.resolve_or_zero(None, resolve_calc_value);
 +                        if border_collapse == BorderCollapse::Collapse && style.box_sizing == taffy::BoxSizing::ContentBox {
-+                            collapsed_widths.push((col, len + padding.left + padding.right));
++                            collapsed_widths.push((*row - 1, col, len + padding.left + padding.right));
 +                        }
                          match style.box_sizing {
                              taffy::BoxSizing::ContentBox => style_helpers::length(
                                  len + padding.left + padding.right + border.left + border.right,
-@@ -734,6 +866,8 @@
+@@ -734,6 +904,8 @@
                  node_id,
                  row: row.saturating_sub(1),
                  column: col,
@@ -2503,7 +2515,125 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
                  style,
              });
  
-@@ -814,7 +948,7 @@
+@@ -772,6 +944,117 @@
+     }
+ }
+ 
++/// mnext: the width a column of an automatic table is asked to have, by its `<col>` and its cells.
++#[derive(Debug, Clone, Copy, Default)]
++pub struct AskedWidth {
++    length: Option<f32>,
++    percent: Option<f32>,
++}
++
++/// mnext: Blink's `DistributeInlineSizeToComputedInlineSizeAuto`: `room` shared out over columns whose content is at
++/// least `min` and at most `max` wide.
++fn share_columns(asked: &[AskedWidth], min: &[f32], max: &[f32], room: f32) -> Vec<f32> {
++    let units = |x: f32| (x * 64.0 + 0.01).floor() / 64.0;
++    let most = |i: usize| match asked[i].percent { Some(p) => (p * room).max(min[i]), None => max[i].max(min[i]) };
++    let n = asked.len();
++    // the four guesses, each wider than the one before
++    let guess = |step: usize| -> Vec<f32> {
++        (0..n).map(|i| if asked[i].percent.is_some() && step >= 1 || asked[i].percent.is_none() && asked[i].length.is_some() && step >= 2 || step >= 3 { most(i) } else { min[i] }).collect()
++    };
++    let sum = |v: &[f32]| v.iter().sum::<f32>();
++    let guesses = [guess(0), guess(1), guess(2), guess(3)];
++    let mut out = if room <= sum(&guesses[0]) {
++        return guesses[0].clone();
++    } else if let Some(k) = (1..4).find(|k| room + 0.02 < sum(&guesses[*k])) {
++        let (below, above) = (&guesses[k - 1], &guesses[k]);
++        let part = (room - sum(below)) / (sum(above) - sum(below));
++        (0..n).map(|i| units(below[i] + (above[i] - below[i]) * part)).collect::<Vec<_>>()
++    } else {
++        // what is left goes to the columns without a width, or to those with a length, or to the percentages
++        let (last, rest) = (&guesses[3], room - sum(&guesses[3]));
++        if rest < 0.02 { return guesses[3].clone(); }
++        let auto = |i: usize| asked[i].percent.is_none() && asked[i].length.is_none();
++        let length = |i: usize| asked[i].percent.is_none() && asked[i].length.is_some();
++        let takes: Vec<f32> = if (0..n).any(auto) {
++            let none = (0..n).filter(|i| auto(*i)).all(|i| last[i] <= 0.0);
++            (0..n).map(|i| if !auto(i) { 0.0 } else if none { 1.0 } else { last[i] }).collect()
++        } else if (0..n).any(length) {
++            (0..n).map(|i| if length(i) { last[i] } else { 0.0 }).collect()
++        } else {
++            (0..n).map(|i| asked[i].percent.unwrap_or(0.0)).collect()
++        };
++        let all = sum(&takes);
++        (0..n).map(|i| if all > 0.0 { units(last[i] + rest * takes[i] / all) } else { last[i] }).collect()
++    };
++    let left = room - sum(&out);
++    if let Some(last) = out.last_mut() { *last += left; }
++    out
++}
++
++impl TableTreeWrapper<'_, '_> {
++    /// mnext: the widths of the columns of an automatic table, as Chromium shares them out (a grid gives every `auto`
++    /// track the same). Passes as wide and as narrow as the content asks find out what there is to share.
++    pub(crate) fn size_columns(&mut self, node_id: taffy::NodeId, inputs: taffy::tree::LayoutInput) {
++        use taffy::{AvailableSpace, GridTemplateComponent as G, RunMode};
++        let ctx = std::sync::Arc::clone(&self.ctx);
++        let (base, asked) = (&ctx.style, &ctx.asked);
++        let n = base.grid_template_columns.len();
++        let auto = asked.iter().filter(|a| a.length.is_none() && a.percent.is_none()).count();
++        let any_percent = asked.iter().any(|a| a.percent.is_some());
++        if asked.len() != n || n == 0 || (auto == 1 && !any_percent) { return; }
++        // (columns that all have a length only grow in a table that is given a width)
++        let given = inputs.known_dimensions.width.is_some() || !base.size.width.is_auto();
++        if auto == 0 && !any_percent && !given { return; }
++        let mut pass = |style: taffy::Style<Atom>, width: Option<AvailableSpace>| -> Vec<f32> {
++            self.over = Some(style);
++            let mut i = inputs;
++            i.run_mode = RunMode::PerformLayout;
++            if let Some(width) = width {
++                i.known_dimensions.width = None;
++                i.available_space.width = width;
++            }
++            taffy::compute_grid_layout(self, node_id, i);
++            self.over = None;
++            self.ctx.computed_grid_info.borrow().as_ref().map(|i| i.columns.positions.iter().map(|l| l.end - l.start).collect()).unwrap_or_default()
++        };
++        let mut free = base.clone();
++        free.size.width = taffy::Dimension::auto();
++        free.min_size.width = style_helpers::auto();
++        let content = pass(free.clone(), Some(AvailableSpace::MaxContent));
++        // (a length takes no part in how wide the table is: its column must be able to stretch)
++        let mut open = base.clone();
++        if auto == 0 { open.grid_template_columns.iter_mut().for_each(|c| *c = G::Single(style_helpers::auto())); }
++        let actual = pass(open, None);
++        if content.len() != n || actual.len() != n { return; }
++        let total: f32 = content.iter().sum();
++        let mut room: f32 = actual.iter().sum();
++        let plain = auto == n;
++        if plain && (room - total).abs() <= 0.5 { return; }
++        let least = if plain && room > total { content.clone() } else {
++            pass(free, Some(AvailableSpace::MinContent))
++        };
++        if least.len() != n { return; }
++        if any_percent && room <= total + 0.5 {
++            // no width of its own: wide enough for every percentage to be true
++            let (mut sum, mut wants) = (0.0f32, 0.0f32);
++            for (a, c) in asked.iter().zip(&content) {
++                if let Some(p) = a.percent.filter(|p| *p > 0.0) { sum += p; wants = wants.max(c / p); }
++            }
++            let rest: f32 = asked.iter().zip(&content).filter(|(a, _)| a.percent.is_none()).map(|(_, c)| c).sum();
++            if rest > 0.0 && sum < 1.0 { wants = wants.max(rest / (1.0 - sum)); }
++            if wants > total {
++                let mut wide = base.clone();
++                let shares = share_columns(asked, &least, &content, wants);
++                for (c, w) in wide.grid_template_columns.iter_mut().zip(&shares) { *c = G::Single(style_helpers::minmax(style_helpers::min_content(), style_helpers::length(*w))); }
++                room = room.max(pass(wide, None).iter().sum());
++            }
++        }
++        let mut shared = base.clone();
++        for (c, w) in shared.grid_template_columns.iter_mut().zip(share_columns(asked, &least, &content, room)) { *c = G::Single(style_helpers::length(w)); }
++        self.over = Some(shared);
++    }
++}
++
+ pub struct RangeIter(range::RangeIter<usize>);
+ 
+ impl Iterator for RangeIter {
+@@ -814,7 +1097,7 @@
      type CustomIdent = Atom;
  
      fn get_core_container_style(&self, _node_id: taffy::NodeId) -> &taffy::Style<Atom> {
