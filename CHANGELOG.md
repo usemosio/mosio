@@ -4,6 +4,15 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+
+- **mnext opens a WebGL page once for all its workers (Linux).** Every worker opened the page itself and ran the scripts of
+  the frames before its own, because the threads of the WebGL driver are not there after a `fork()`. Now the process is
+  copied with its threads: one copy runs the scripts ahead of the others and leaves a copy of itself wherever a worker is
+  to begin. The frames are those one worker draws, as before, and so are the WebGL libraries. Pages with CSS animations,
+  transitions, `will-change` or `<video>`, WebGL on a graphics card, macOS and Windows are rendered as before. A film of
+  60 s (1920x1080) took 34 to 37 s on four cores with four workers, and 38 to 40 s before.
+
 ### Fixed
 
 - **A draft made with mnext looks like Chromium's.** mnext laid a page out at its whole size and drew that smaller, so

@@ -1,9 +1,9 @@
 #!/bin/bash
 # tests/stopped.sh <lib>
-# A render that is stopped leaves nothing behind. Four long renders (workers that are copies of one process, workers that
-# open a page with WebGL themselves, `--workers auto`, and a project of two scenes) are stopped while every worker draws:
+# A render that is stopped leaves nothing behind. Four long renders (a page without WebGL, one with it, `--workers auto`,
+# and a project of two scenes) are stopped while every worker draws:
 # by Ctrl-C (SIGINT to the process group), by SIGINT, SIGTERM, SIGHUP and SIGKILL to the mnext that was started alone,
-# and by SIGKILL to a scene's process and to one worker. Each time all processes of the render have to end soon, FFmpeg's
+# and by SIGKILL to a scene's process and to one worker, also to one that is a copy of a worker (WebGL on Linux). Each time all processes of the render have to end soon, FFmpeg's
 # too, the exit code says how it ended, no file is left, and the video an earlier render put at --out is still there.
 # On Linux and macOS (there a page with WebGL is drawn by one process unless told otherwise, so `auto` has the page without;
 # Windows: a step of .github/workflows/mnext-ports.yml).
@@ -56,7 +56,7 @@ none() { [ -z "$(all)" ]; }
 clean() { [ "$(ls -A "$OUT")" = o.mp4 ] && [ "$(cat "$OUT/o.mp4")" = earlier ]; }
 
 stop() { # <page> <workers> <how>
-  local name="$1, $2 workers, $3" top scene worker code want asked=$2 count=3 processes=4 began
+  local name="$1, $2 workers, $3" top scene worker copy code want asked=$2 count=3 processes=4 began
   OUT=$WORK/out/$1-$2-$3
   mkdir -p "$OUT"; echo earlier > "$OUT/o.mp4"
   # (the scene's process draws too, with two others: with auto, and on a page with WebGL)
@@ -71,6 +71,7 @@ stop() { # <page> <workers> <how>
   else
     scene=$(mnexts | awk -v p=$top '$2 == p {print $1}')
     worker=$(mnexts | awk -v p="$scene" '$2 == p {print $1; exit}')
+    copy=$(mnexts | awk -v p="$worker" '$2 == p {print $1; exit}')
     case $3 in
       ctrl-c) want=130; kill -INT -- -$top ;;
       INT) want=130; kill -INT $top ;;
@@ -79,6 +80,7 @@ stop() { # <page> <workers> <how>
       KILL) want=137; kill -KILL $top ;;
       scene) want=3; kill -KILL "$scene" ;;
       worker) want=3; kill -KILL "$worker" ;;
+      copy) want=3; [ -n "$copy" ] || fail "$name: no worker is a copy of another"; kill -KILL "${copy:-$worker}" ;;
     esac
     began=$SECONDS
     if ! until_true 20 none; then fail "$name: processes are left"; all | cut -c1-200
@@ -93,13 +95,15 @@ stop() { # <page> <workers> <how>
   wait $top
   rm -rf "$OUT"
 }
-# the page of which `auto` starts others that open it themselves
+# the page of which `auto` starts others after the first frames
 [ "$(uname)" = Darwin ] && shared=cards || shared=webgl
 for how in ${STOPS:-ctrl-c INT TERM HUP KILL scene worker}; do
   stop cards 3 $how
   stop webgl 3 $how
   stop $shared auto $how
   stop scenes 3 $how
+  # (there each worker of a page with WebGL is a copy of the one that goes ahead)
+  [ "$how $(uname -sm)" != "worker Linux x86_64" ] || stop webgl 3 copy
 done 2> "$WORK/jobs.txt"
 
 # a render that is let go on to its end leaves the video alone, with `mnext project` and with one page

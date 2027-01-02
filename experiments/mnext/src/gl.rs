@@ -188,6 +188,29 @@ impl Driver {
         (if self.gpu { "gpu" } else if r.contains("llvmpipe") { "lavapipe" } else if r.is_empty() || r.contains("SwiftShader") { "swiftshader" } else { r }, r)
     }
 }
+impl Driver {
+    /// Whether what is asked of the driver is still done: waits for the end of everything it was given, without touching the
+    /// state of a context. For a copy of the process (src/copy.rs).
+    #[cfg(target_os = "linux")]
+    pub fn works(&self) -> bool {
+        if self.current == 0 { return true; }
+        // SAFETY: the names are EGL extensions that ANGLE has, with these C signatures; a display and a context are there
+        unsafe {
+            let get = |name: &CStr| (self.egl.GetProcAddress)(name.as_ptr());
+            let (new, wait, gone) = (get(c"eglCreateSyncKHR"), get(c"eglClientWaitSyncKHR"), get(c"eglDestroySyncKHR"));
+            if new.is_null() || wait.is_null() || gone.is_null() { return false; }
+            let new: unsafe extern "C" fn(H, u32, *const i32) -> H = std::mem::transmute(new);
+            let wait: unsafe extern "C" fn(H, H, i32, u64) -> i32 = std::mem::transmute(wait);
+            let gone: unsafe extern "C" fn(H, H) -> u32 = std::mem::transmute(gone);
+            // EGL_SYNC_FENCE_KHR; EGL_SYNC_FLUSH_COMMANDS_BIT_KHR, five seconds; EGL_CONDITION_SATISFIED_KHR
+            let sync = new(self.dpy, 0x30F9, std::ptr::null());
+            if sync.is_null() { return false; }
+            let done = wait(self.dpy, sync, 1, 5_000_000_000) == 0x30F6;
+            gone(self.dpy, sync);
+            done
+        }
+    }
+}
 /// Where ANGLE's libraries are: `--gl`, `MNEXT_GL`, or `gl` beside this program.
 pub fn dir(asked: Option<String>) -> std::path::PathBuf {
     asked.or(std::env::var("MNEXT_GL").ok()).map(Into::into).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().join("gl"))
