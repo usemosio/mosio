@@ -24,9 +24,10 @@ Both scripts need GNU patch and GNU diff.
 ## What each patch is for
 
 **blitz-dom** (document, styles to layout, text layout)
-- Layout: tables with collapsed borders, floats inside lines, natural sizes of pictures and inline SVG, rounding to pixels.
+- Layout: the widths of table columns, collapsed borders, floats inside lines, natural sizes of pictures and inline SVG,
+  rounding to pixels.
 - Text: `text-wrap: balance` and `pretty`, line breaks around punctuation, right-to-left text, `::first-letter`, vertical text.
-- Counters, list markers and Chromium's default styles for tables, buttons and the like.
+- Counters, list markers and their numbers, and Chromium's default styles for tables, buttons and the like.
 - Transforms: 4x4 matrices for 3D, `offset-path`, the order things are painted in.
 - Pictures and fonts: `srcset` and `<picture>`, JPEG and AVIF decoding, which font a generic family stands for.
 - Inline SVG that uses other parts of the page, and reports of CSS that the parser did not take.
@@ -35,9 +36,11 @@ Both scripts need GNU patch and GNU diff.
 - What is placed in a group (opacity, a blend mode, a mask) is drawn in it, outside the `overflow` clips it is not in.
 - 3D layers: perspective, `preserve-3d` with planes that cut each other, layers that Chromium composites on their own.
 - Backgrounds: blend modes, gradient colour spaces, small tiles recorded once and repeated.
-- Borders: `inset` and `outset` colours, dashes and dots round corners, gradient border images, collapsed tables.
+- Borders: `inset` and `outset` colours, dashes and dots round corners, gradient border images, collapsed tables. What is
+  measured in pixels is measured in those of the video, also when it is smaller than the page.
+- Pictures: fitted into the box as it is laid out, then rounded to pixels.
 - Filters and clips that name an SVG `<filter>` or `<clipPath>` of the page.
-- Text: underlines that skip ink, wavy lines, text strokes, `background-clip: text`.
+- Text: underlines that skip ink, dotted, dashed and wavy lines, text strokes, `background-clip: text`.
 - `<button>`, `<progress>` and `<meter>` as Chromium draws them.
 
 **anyrender_skia** (drawing with Skia)

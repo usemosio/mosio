@@ -4,6 +4,29 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+
+- **A draft made with mnext looks like Chromium's.** mnext laid a page out at its whole size and drew that smaller, so
+  lines of text stood between two pixels and thin borders faded. Now it lays the page out in the pixels of the video, as
+  Chromium does, for `mosio render --draft` and for every output with a `scale`. What it measures in pixels when it draws
+  (underlines, list markers, dashes, gradients, filters, scroll offsets) is measured in those as well. At half the
+  size 548 of 563 test pages now match Chromium (0.99 or more on the worst frame), and 453 did before.
+- **mnext no longer stops on a page that hides an element with a `::before`** (`invalid SlotMap key used`), and moves the
+  text beside a float when the float is added, removed or animated.
+- **A script reads the sizes in mnext that it reads in Chromium.** `getComputedStyle().width` and `offsetWidth` come from
+  the box before it is rounded to pixels, and `clientWidth` leaves out the borders.
+- **mnext draws these as Chromium does, at any size:**
+  - a table: the widths of its columns, and its collapsed lines over the fill of its cells
+  - a grid row with a picture of `height: 100%` in it, which was far too high
+  - the unit `lh`, and the height of lines with `<sub>` and `<sup>` in them
+  - lists with `start`, `reversed` and `value`, and the distance of a marker inside its item
+  - `text-decoration` that is dotted, dashed or wavy, and a thickness with a fraction
+  - corners whose radii are larger than half the box (`border-radius: 80% 20%`)
+  - dashed and dotted borders of odd widths round a corner
+  - pictures and backgrounds that cover a box, or are contained in one, of an uneven size
+  - an inline SVG whose size is not whole pixels, and a blur that reaches over the edge of its SVG filter's region
+  - a `<canvas>` shown at less than half its size
+
 ## [0.2.4] - 2027-01-02
 
 ### Fixed

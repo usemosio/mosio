@@ -126,11 +126,12 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
 - **Another size** (`mnext project --scale S`, which is how `mosio render --draft` and an output with a `scale` are
   rendered): the video is S times the size of the project, drawn at that size and not scaled afterwards. Only sizes that
   come out whole and even are made, and a media query about the resolution is refused. The page reads S as its
-  `devicePixelRatio`, and its canvases have the size it gives them, as in Chromium. Chromium lays a page out on the pixels
-  of the smaller size (a line of text begins on a whole one, a border is at least one wide), mnext draws the layout of the
-  whole size smaller. So at half the size 453 of 563 cases have 0.99 or more against Chromium at half the size. Of the
-  other 110, 109 are closer than Chromium's to its render at the whole size, brought down to half (0.988 against 0.960 on
-  average).
+  `devicePixelRatio`, and its canvases have the size it gives them, as in Chromium. The page is laid out in the pixels of
+  that size, as in Chromium: a line of text begins on a whole one, a border is at least one wide, and
+  what is measured in pixels when it is drawn (dashes, underlines, list markers, scroll offsets) is measured in those. At
+  half the size 570 of the 591 cases that are drawn have 0.99 or more against Chromium at half the size on their worst
+  frame (of the 563 there were before the page was laid out so, 453 had, and 548 have now). The lowest are fine repeating
+  gradients (0.90), where Chromium's picture changes at the edges of the tiles it draws in.
 - **Draft** (`--draft`): the frame is drawn at half size and scaled up by the encoder, with a quicker encode
   (`ultrafast`, crf 23; `mnext project` takes the crf of the output). `--scale S` sets the size alone. A 2D canvas is drawn at the smaller size too; a WebGL one is not.
 
@@ -489,9 +490,9 @@ Not there yet:
 - WebGPU: only the three scenes above have been run, all on SwiftShader.
 - Only these scenes, thirteen short ones and one of two minutes, have been run.
 
-After three rounds of fixes across painting, inline SVG, layout, type, animation timing, Canvas 2D, media and
-speed, the suite in `tests/` stands at 473 of the 510 cases that can run here matching Chromium (0.99 or more on the
-worst frame), 31 refused and 6 drawn below 0.99; 15 more need files that are not in the repository. Both sides are
+After four rounds of fixes across painting, inline SVG, layout, type, animation timing, Canvas 2D, media and
+speed, the suite in `tests/` stands at 590 of the 604 cases that can run here matching Chromium (0.99 or more on the
+worst frame), 11 refused and 3 drawn below 0.99; 15 more need files that are not in the repository. Both sides are
 measured without loss: the reference is Chromium's PNG screenshots, mnext's output is lossless x264. With the JPEG
 references and crf 18 output used before, the same build scored 450, because noisy pictures (`feTurbulence`) lost
 up to 0.04 to the encoders alone. Cases with a video keep a JPEG reference: Chromium does not show the same video
