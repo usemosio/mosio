@@ -142,6 +142,8 @@ impl Canvas2D {
         let mut surface = gpu.and_then(|g| sk::gpu::surfaces::render_target(g, sk::gpu::Budgeted::Yes, &info, None, sk::gpu::SurfaceOrigin::TopLeft, Some(&surface_props()), false, None))
             .unwrap_or_else(|| surfaces::raster(&info, None, Some(&surface_props())).unwrap());
         surface.canvas().clear(sk::Color::TRANSPARENT);
+        // (what `reset` goes back to: a clip stays until the `save` before it is restored)
+        surface.canvas().save();
         if scale != 1.0 { surface.canvas().scale((scale, scale)); }
         let black = Color4f::new(0.0, 0.0, 0.0, 1.0);
         let st = State {
@@ -161,6 +163,7 @@ impl Canvas2D {
         c.restore_to_count(1);
         c.reset_matrix();
         c.clear(sk::Color::TRANSPARENT);
+        c.save();
         if self.scale != 1.0 { c.scale((self.scale, self.scale)); }
         self.st = fresh.st;
         (self.stack, self.path, self.paths, self.dirty) = (vec![], PathBuilder::new(), vec![], true);
@@ -610,4 +613,18 @@ fn base64(bytes: &[u8]) -> String {
         for i in 0..4 { out.push(if i <= c.len() { A[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' }); }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// A clip set outside any `save` is gone after `reset`, as all else is.
+    #[test]
+    fn reset_takes_the_clip_away() {
+        let fonts = Fonts::new(&[], &[]);
+        let (mut c, mut others, mut media) = (Canvas2D::new(8, 8, 1.0, &fonts, None), HashMap::new(), Default::default());
+        // rect(0, 0, 2, 2), clip(), reset(), fillRect(0, 0, 8, 8)
+        for _ in 0..2 { c.run(&[10.0, 16.0, 0.0, 0.0, 2.0, 2.0, 32.0, 0.0, 8.0, 33.0, 0.0, 0.0, 8.0, 8.0], &[], &fonts, &mut others, &mut media); }
+        assert!(c.pixels().chunks(4).all(|p| p == [0, 0, 0, 255]));
+    }
 }
