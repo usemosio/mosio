@@ -276,7 +276,18 @@ diff -ruN a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
      pub fn get_node(&self, node_id: NodeId) -> Option<&Node> {
          self.nodes.get(node_id)
      }
-@@ -1651,7 +1711,7 @@
+@@ -1328,6 +1388,10 @@
+     /// it so that stale NodeIds are never dereferenced after the slot is freed.
+     pub(crate) fn remove_node_from_tree(&mut self, node_id: NodeId) -> Option<Node> {
+         self.clear_interaction_state_for_removed_node(node_id);
++        // mnext: a box that was placed in this one, and has been moved elsewhere since, is not in it any more
++        if let Some(node) = self.nodes.get(node_id) {
++            self.clear_hoisted_children(node);
++        }
+         self.nodes.remove(node_id)
+     }
+ 
+@@ -1651,7 +1715,7 @@
  
      pub fn make_stylesheet(&self, css: impl AsRef<str>, origin: Origin) -> DocumentStyleSheet {
          let data = Stylesheet::from_str(
@@ -285,7 +296,7 @@ diff -ruN a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
              self.url.url_extra_data(),
              origin,
              ServoArc::new(self.guard.wrap(MediaList::empty())),
-@@ -1664,7 +1724,7 @@
+@@ -1664,7 +1728,7 @@
                  abort_signal: self.abort_signal.clone(),
                  import_depth: 0,
              }),
@@ -294,7 +305,7 @@ diff -ruN a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
              QuirksMode::NoQuirks,
              AllowImportRules::Yes,
          );
-@@ -1749,6 +1809,20 @@
+@@ -1749,6 +1813,20 @@
          }
      }
  
@@ -315,7 +326,7 @@ diff -ruN a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
      /// Whether the Document has pending requests for "critical" resources (that should block rendering)
      pub fn has_pending_critical_resources(&self) -> bool {
          !self.pending_critical_resources.is_empty()
-@@ -1756,6 +1830,11 @@
+@@ -1756,6 +1834,11 @@
  
      pub fn load_resource(&mut self, res: ResourceLoadResponse) {
          self.pending_critical_resources.remove(&res.request_id);
@@ -327,7 +338,7 @@ diff -ruN a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
  
          let resource = match res.result {
              Ok(resource) => resource,
-@@ -1820,13 +1899,25 @@
+@@ -1820,13 +1903,25 @@
                      .map(parley::fontique::UnicodeRangeSet::new);
                  let info_override = parley::fontique::FontInfoOverride {
                      family_name: overrides.family_name.as_deref(),
@@ -354,7 +365,7 @@ diff -ruN a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
                  // TODO: Investigate eliminating double-box
                  let mut global_font_ctx = self.font_ctx.lock().unwrap();
                  global_font_ctx
-@@ -3025,6 +3116,12 @@
+@@ -3025,6 +3120,12 @@
  
      /// Invalidate the styles that a change to the stylist's device affects.
      /// `viewport_units_changed` is whether styles that used viewport units need recomputing.
@@ -367,7 +378,7 @@ diff -ruN a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
      fn restyle_for_device_change(&mut self, viewport_units_changed: bool) {
          let origins = {
              let guard = &self.guard;
-@@ -4595,3 +4692,44 @@
+@@ -4595,3 +4696,44 @@
          assert!(doc.has_changes());
      }
  }
@@ -1802,6 +1813,15 @@ diff -ruN a/vendor/blitz-dom/src/layout/mod.rs b/vendor/blitz-dom/src/layout/mod
              },
              DEFAULT_OBJECT_SIZE,
          );
+@@ -192,7 +193,7 @@
+         }
+     }
+ 
+-    fn clear_hoisted_children(&self, containing_block: &Node) {
++    pub(crate) fn clear_hoisted_children(&self, containing_block: &Node) {
+         let mut hoisted = containing_block.hoisted_children.borrow_mut();
+         for &hoisted_id in hoisted.iter() {
+             // A box which has since been claimed by another containing block
 @@ -241,6 +242,7 @@
          inputs: taffy::tree::LayoutInput,
          block_ctx: Option<&mut BlockContext<'_>>,
@@ -4403,6 +4423,38 @@ diff -ruN a/vendor/blitz-dom/src/resolve.rs b/vendor/blitz-dom/src/resolve.rs
  
          let w = self.nodes[node_id].final_layout().size.width as f64 * scale;
          let h = self.nodes[node_id].final_layout().size.height as f64 * scale;
+@@ -262,6 +268,10 @@
+             if self.nodes[pseudo].is_out_of_flow() {
+                 continue;
+             }
++            // mnext: one of an element that has been hidden is in no box, and the anonymous one it was in may be gone
++            if self.nodes[pseudo].containing_block().is_some_and(|id| !self.nodes.contains_key(id)) {
++                continue;
++            }
+             let child_rect_in_self = self.resolve_transforms(pseudo, resolve_all);
+             overflow = overflow.union(child_rect_in_self);
+         }
+@@ -333,13 +343,14 @@
+             } else {
+                 //if damage.contains(CONSTRUCT_DESCENDENT) {
+                 let layout_children = doc.nodes[node_id].layout_children.borrow_mut().take();
+-                if let Some(layout_children) = layout_children {
++                if let Some(mut layout_children) = layout_children {
++                    // Anonymous blocks and pseudo-elements can be removed from the
++                    // slab between render passes; drop stale IDs.
++                    // mnext: dropped and not only skipped, since layout walks this list too
++                    if layout_children.iter().any(|id| !doc.nodes.contains_key(*id)) {
++                        layout_children.retain(|id| doc.nodes.contains_key(*id));
++                    }
+                     for child_id in layout_children.iter().copied() {
+-                        // Anonymous blocks and pseudo-elements can be removed from the
+-                        // slab between render passes; skip stale IDs.
+-                        if !doc.nodes.contains_key(child_id) {
+-                            continue;
+-                        }
+                         resolve_layout_children_recursive(doc, child_id);
+                         doc.nodes[child_id].layout_parent.set(Some(node_id));
+                     }
 diff -ruN a/vendor/blitz-dom/src/resolved_style.rs b/vendor/blitz-dom/src/resolved_style.rs
 --- a/vendor/blitz-dom/src/resolved_style.rs
 +++ b/vendor/blitz-dom/src/resolved_style.rs
