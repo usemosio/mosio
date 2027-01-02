@@ -121,6 +121,17 @@ diff -ruN a/vendor/anyrender_svg/src/util.rs b/vendor/anyrender_svg/src/util.rs
  pub(crate) fn to_blend_mode(blend_mode: usvg::BlendMode) -> BlendMode {
      let mix = match blend_mode {
          usvg::BlendMode::PlusLighter => return BlendMode::new(Mix::Normal, Compose::PlusLighter),
+@@ -135,8 +149,8 @@
+     use peniko::ImageData;
+ 
+     let quality = match rendering_mode {
+-        usvg::ImageRendering::HighQuality => peniko::ImageQuality::High,
+-        usvg::ImageRendering::OptimizeQuality | usvg::ImageRendering::Smooth => {
++        // (`High` is for a canvas here; Chromium draws these three as `auto`)
++        usvg::ImageRendering::HighQuality | usvg::ImageRendering::OptimizeQuality | usvg::ImageRendering::Smooth => {
+             peniko::ImageQuality::Medium
+         }
+         usvg::ImageRendering::OptimizeSpeed
 @@ -251,12 +265,12 @@
                  * Affine::translate((rect.x() as f64, rect.y() as f64));
              let alpha = opacity.get();

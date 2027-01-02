@@ -2886,7 +2886,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              },
          );
      }
-@@ -1421,6 +2205,8 @@
+@@ -1421,22 +2205,30 @@
              if content_box.width() <= 0.0 || content_box.height() <= 0.0 {
                  return;
              }
@@ -2895,7 +2895,18 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              let x = content_box.origin().x;
              let y = content_box.origin().y;
  
-@@ -1434,9 +2220,11 @@
+             let object_fit = self.style.clone_object_fit();
+             let object_position = self.style.get_object_position();
+             let image_rendering = self.style.clone_image_rendering();
+-            let quality = to_image_quality(image_rendering);
++            let quality = match to_image_quality(image_rendering) {
++                // mnext: see `shader_from_image`
++                peniko::ImageQuality::Medium if *self.element.name.local == *"canvas" => peniko::ImageQuality::High,
++                quality => quality,
++            };
+ 
+             // Apply object-fit algorithm
+             let container_size = taffy::Size {
                  width: content_box.width() as f32,
                  height: content_box.height() as f32,
              };
@@ -2909,7 +2920,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              };
              let paint_size = compute_object_fit(container_size, Some(object_size), object_fit);
  
-@@ -1450,8 +2238,24 @@
+@@ -1450,8 +2242,24 @@
              let x = x + x_offset.px() as f64;
              let y = y + y_offset.px() as f64;
  
@@ -2936,7 +2947,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              let transform = self
                  .transform
                  .pre_translate(Vec2 { x, y })
-@@ -1464,7 +2268,10 @@
+@@ -1464,7 +2272,10 @@
                  x_offset.px(),
                  y_offset.px(),
                  |scene| {
@@ -2948,7 +2959,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  },
              );
          }
-@@ -1618,3 +2425,38 @@
+@@ -1618,3 +2429,38 @@
          _ => frame.padding_box_shape(),
      }
  }
