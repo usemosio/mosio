@@ -53,7 +53,7 @@ jobs:
       - name: Build
         run: |
           cd angle
-          gn gen out/Release --args='is_debug=false is_component_build=false symbol_level=0 dcheck_always_on=false angle_build_tests=false angle_enable_vulkan=true angle_enable_swiftshader=true angle_enable_gl=false angle_enable_null=false angle_enable_wgpu=false angle_enable_cl=false use_remoteexec=false'
+          gn gen out/Release --args='is_debug=false is_component_build=false symbol_level=0 dcheck_always_on=false angle_build_tests=false angle_enable_vulkan=true angle_enable_swiftshader=true angle_enable_gl=false angle_enable_null=false angle_enable_wgpu=false angle_enable_cl=false use_remoteexec=false use_swiftshader_with_subzero=false'
           gn ls out/Release | grep -i -E "swiftshader.*(libvulkan|icd)|vulkan-loader.*:libvulkan" || true
           time autoninja -C out/Release libEGL libGLESv2
           autoninja -C out/Release third_party/SwiftShader/src/Vulkan:swiftshader_libvulkan third_party/SwiftShader/src/Vulkan:icd_file || true
@@ -77,11 +77,12 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mnext-angle-linux-x64
+          name: mnext-angle-linux-x64-llvm
           path: pkg
           retention-days: 90   # npm-package.yml takes the libraries of a release from here
 
   ports:
+    if: ${{ false }}
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
