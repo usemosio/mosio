@@ -1047,7 +1047,81 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
  /// Return `count` points spaced `spacing` apart (by arc length) along `path`,
  /// starting at its beginning. Used to place dots along a rounded border.
  fn sample_points_along_path(path: &BezPath, spacing: f64, count: usize) -> Vec<Point> {
-@@ -155,11 +150,22 @@
+@@ -152,14 +147,96 @@
+     color: Color,
+ }
+ 
++/// mnext: the dots of a straight line of `length` px that is 1, 2 or 3 px thick, as from and to. Chromium draws them as
++/// squares on whole pixels, one at either end and the others two widths apart; what does not come out even makes the
++/// first gap (and the last) a pixel wider or narrower.
++fn thin_dots(length: f64, thick: f64) -> Option<Vec<(f64, f64)>> {
++    let (l, w) = (length.round(), thick.round());
++    if (length - l).abs() > 1e-3 || (thick - w).abs() > 1e-3 || !(1.0..=3.0).contains(&w) { return None; }
++    if l < 2.0 * w { return Some(vec![(0.0, w.min(l))]); }
++    let left = (l - w) % (2.0 * w);
++    let end = if w == 3.0 && left == 3.0 { 4.0 } else { w };
++    let shift = if left == 0.0 { 0.0 } else if left < w || w == 3.0 && left == 3.0 { 1.0 } else { -1.0 };
++    let mut dots = vec![(0.0, end)];
++    let mut at = 2.0 * w + shift;
++    while at + w <= l - end { dots.push((at, at + w)); at += 2.0 * w; }
++    dots.push((l - end, l));
++    Some(dots)
++}
++
++/// mnext: the line down the middle of a border that is as wide on every side and has round corners, as Blink strokes it
++/// with dashes or dots, with how wide the border is and how deep in it the line lies.
++fn round_line(frame: &CssBox, style: BorderStyle) -> Option<(BezPath, Stroke, f64, f64)> {
++    let bw = frame.border_width;
++    let radii = frame.border_radii;
++    let rounded = [radii.top_left, radii.top_right, radii.bottom_right, radii.bottom_left].iter().any(|r| r.x > 0.0);
++    if !(bw.x0 == bw.y0 && bw.x0 == bw.x1 && bw.x0 == bw.y1 && bw.x0 > 0.0 && rounded && frame.is_uniform_corner_border()) { return None; }
++    let bb = frame.border_box;
++    let width = (bb.width() - frame.padding_box().width()) / 2.0;
++    // (half the width in whole pixels: in a line of 5px it lies 2px deep)
++    let depth = (width / 2.0 + 1e-3).floor();
++    let mid = bb - Insets::uniform(depth);
++    let r = |v: Vec2| (v.x - depth).max(0.0);
++    let (tl, tr, br, bl) = (r(radii.top_left), r(radii.top_right), r(radii.bottom_right), r(radii.bottom_left));
++    const K: f64 = 0.5522847498;
++    let mut path = BezPath::new();
++    path.move_to((mid.x0 + tl, mid.y0));
++    path.line_to((mid.x1 - tr, mid.y0));
++    path.curve_to((mid.x1 - tr + K * tr, mid.y0), (mid.x1, mid.y0 + tr - K * tr), (mid.x1, mid.y0 + tr));
++    path.line_to((mid.x1, mid.y1 - br));
++    path.curve_to((mid.x1, mid.y1 - br + K * br), (mid.x1 - br + K * br, mid.y1), (mid.x1 - br, mid.y1));
++    path.line_to((mid.x0 + bl, mid.y1));
++    path.curve_to((mid.x0 + bl - K * bl, mid.y1), (mid.x0, mid.y1 - bl + K * bl), (mid.x0, mid.y1 - bl));
++    path.line_to((mid.x0, mid.y0 + tl));
++    path.curve_to((mid.x0, mid.y0 + tl - K * tl), (mid.x0 + tl - K * tl, mid.y0), (mid.x0 + tl, mid.y0));
++    path.close_path();
++    // Chromium measures with Skia, which adds up chords: a little less than the true length, and that
++    // decides between two numbers of dashes when the length falls halfway between them
++    // (and Blink hands the length on as a whole number)
++    let length: f64 = path.segments().map(|seg| chord_length(seg.to_cubic(), 0)).sum::<f64>().floor();
++    // Blink's SelectBestDashGap for a closed path: as many gaps as dashes
++    let best_gap = |dash: f64, gap: f64| {
++        let fewer = (length / (dash + gap)).floor();
++        let more = fewer + 1.0;
++        let (wide, narrow) = ((length - fewer * dash) / fewer, (length - more * dash) / more);
++        if narrow <= 0.0 || (wide - gap).abs() < (narrow - gap).abs() { wide } else { narrow }
++    };
++    let stroke = if style == BorderStyle::Dashed {
++        let (dash_ratio, gap_ratio) = dashed_ratios(width);
++        let (dash, gap) = (dash_ratio * width, gap_ratio * width);
++        if length <= 2.0 * dash { Stroke::new(width).with_caps(kurbo::Cap::Butt) }
++        else if length <= 2.0 * dash + 2.0 * gap { let m = length / (2.0 * dash + 2.0 * gap); Stroke::new(width).with_caps(kurbo::Cap::Butt).with_dashes(0.0, [dash * m, gap * m]) }
++        else { Stroke::new(width).with_caps(kurbo::Cap::Butt).with_dashes(0.0, [dash, best_gap(dash, gap)]) }
++    } else if width <= 3.0 {
++        // thin dots are squares, as far apart as they are wide; the last meets the first as it comes
++        Stroke::new(width).with_caps(kurbo::Cap::Butt).with_dashes(0.0, [width, width])
++    } else if length < 2.0 * width {
++        Stroke::new(width).with_caps(kurbo::Cap::Round).with_dashes(0.0, [0.0, 2.0 * width])
++    } else {
++        Stroke::new(width).with_caps(kurbo::Cap::Round).with_dashes(0.0, [0.0, width + best_gap(width, width)])
++    };
++    Some((path, stroke, width, depth))
++}
++
  impl ElementCx<'_, '_> {
      /// Draw all borders for a node
      pub(crate) fn draw_border(&self, scene: &mut impl PaintScene) {
@@ -1071,7 +1145,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          };
          let sides = [
              side(border.border_top_style, &border.border_top_color),
-@@ -167,9 +173,129 @@
+@@ -167,9 +244,129 @@
              side(border.border_bottom_style, &border.border_bottom_color),
              side(border.border_left_style, &border.border_left_color),
          ];
@@ -1201,7 +1275,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
      /// Draw the border region of `frame`, with `sides` giving the style and colour of
      /// its top, right, bottom and left edges. Paints both borders and outlines.
      fn draw_border_frame(
-@@ -212,7 +338,10 @@
+@@ -212,7 +409,10 @@
                      // draws a rounded outer edge against a sharp inner corner, which a
                      // stroke can't represent — leave those to the per-edge fill.
                      let is_exact = |r: Vec2| r.x == 0.0 || r.x >= width;
@@ -1213,7 +1287,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
                          && is_exact(radii.top_right)
                          && is_exact(radii.bottom_right)
                          && is_exact(radii.bottom_left);
-@@ -221,6 +350,19 @@
+@@ -221,6 +421,19 @@
                          // Center-line rect, and corner radii shrunk to match.
                          let centerline_box = bb - Insets::uniform(half_width);
                          let centerline_radius = |r: Vec2| (r.x - half_width).max(0.0);
@@ -1233,7 +1307,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
                          let radii = kurbo::RoundedRectRadii::new(
                              centerline_radius(radii.top_left),
                              centerline_radius(radii.top_right),
-@@ -228,14 +370,11 @@
+@@ -228,14 +441,11 @@
                              centerline_radius(radii.bottom_left),
                          );
                          let rr = kurbo::RoundedRect::from_rect(centerline_box, radii);
@@ -1253,7 +1327,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
                          return;
                      }
                  } else if frame.is_elliptical_border() {
-@@ -256,6 +395,70 @@
+@@ -256,6 +466,23 @@
              }
          }
  
@@ -1263,54 +1337,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
 +        // each side with a pattern of its own puts the dashes elsewhere.
 +        let style0 = sides[0].style;
 +        if matches!(style0, BorderStyle::Dashed | BorderStyle::Dotted) && sides.iter().all(|side| side.style == style0 && side.color == color) && color.components[3] > 0.0 {
-+            let bw = frame.border_width;
-+            let radii = frame.border_radii;
-+            let rounded = [radii.top_left, radii.top_right, radii.bottom_right, radii.bottom_left].iter().any(|r| r.x > 0.0);
-+            if bw.x0 == bw.y0 && bw.x0 == bw.x1 && bw.x0 == bw.y1 && bw.x0 > 0.0 && rounded && frame.is_uniform_corner_border() {
-+                let bb = frame.border_box;
-+                let width = (bb.width() - frame.padding_box().width()) / 2.0;
-+                // (half the width in whole pixels: in a line of 5px it lies 2px deep)
-+                let depth = (width / 2.0 + 1e-3).floor();
-+                let mid = bb - Insets::uniform(depth);
-+                let r = |v: Vec2| (v.x - depth).max(0.0);
-+                let (tl, tr, br, bl) = (r(radii.top_left), r(radii.top_right), r(radii.bottom_right), r(radii.bottom_left));
-+                const K: f64 = 0.5522847498;
-+                let mut path = BezPath::new();
-+                path.move_to((mid.x0 + tl, mid.y0));
-+                path.line_to((mid.x1 - tr, mid.y0));
-+                path.curve_to((mid.x1 - tr + K * tr, mid.y0), (mid.x1, mid.y0 + tr - K * tr), (mid.x1, mid.y0 + tr));
-+                path.line_to((mid.x1, mid.y1 - br));
-+                path.curve_to((mid.x1, mid.y1 - br + K * br), (mid.x1 - br + K * br, mid.y1), (mid.x1 - br, mid.y1));
-+                path.line_to((mid.x0 + bl, mid.y1));
-+                path.curve_to((mid.x0 + bl - K * bl, mid.y1), (mid.x0, mid.y1 - bl + K * bl), (mid.x0, mid.y1 - bl));
-+                path.line_to((mid.x0, mid.y0 + tl));
-+                path.curve_to((mid.x0, mid.y0 + tl - K * tl), (mid.x0 + tl - K * tl, mid.y0), (mid.x0 + tl, mid.y0));
-+                path.close_path();
-+                // Chromium measures with Skia, which adds up chords: a little less than the true length, and that
-+                // decides between two numbers of dashes when the length falls halfway between them
-+                // (and Blink hands the length on as a whole number)
-+                let length: f64 = path.segments().map(|seg| chord_length(seg.to_cubic(), 0)).sum::<f64>().floor();
-+                // Blink's SelectBestDashGap for a closed path: as many gaps as dashes
-+                let best_gap = |dash: f64, gap: f64| {
-+                    let fewer = (length / (dash + gap)).floor();
-+                    let more = fewer + 1.0;
-+                    let (wide, narrow) = ((length - fewer * dash) / fewer, (length - more * dash) / more);
-+                    if narrow <= 0.0 || (wide - gap).abs() < (narrow - gap).abs() { wide } else { narrow }
-+                };
-+                let stroke = if style0 == BorderStyle::Dashed {
-+                    let (dash_ratio, gap_ratio) = dashed_ratios(width);
-+                    let (dash, gap) = (dash_ratio * width, gap_ratio * width);
-+                    if length <= 2.0 * dash { Stroke::new(width).with_caps(kurbo::Cap::Butt) }
-+                    else if length <= 2.0 * dash + 2.0 * gap { let m = length / (2.0 * dash + 2.0 * gap); Stroke::new(width).with_caps(kurbo::Cap::Butt).with_dashes(0.0, [dash * m, gap * m]) }
-+                    else { Stroke::new(width).with_caps(kurbo::Cap::Butt).with_dashes(0.0, [dash, best_gap(dash, gap)]) }
-+                } else if width <= 3.0 {
-+                    // thin dots are squares
-+                    Stroke::new(width).with_caps(kurbo::Cap::Butt).with_dashes(0.0, [width, best_gap(width, width)])
-+                } else if length < 2.0 * width {
-+                    Stroke::new(width).with_caps(kurbo::Cap::Round).with_dashes(0.0, [0.0, 2.0 * width])
-+                } else {
-+                    Stroke::new(width).with_caps(kurbo::Cap::Round).with_dashes(0.0, [0.0, width + best_gap(width, width)])
-+                };
++            if let Some((path, stroke, width, depth)) = round_line(frame, style0) {
 +                // such a line sticks out of the border, where it is cut off; dashes are wide enough to fill it all the same
 +                let out = width / 2.0 - depth > 1e-3;
 +                let stroke = if out && stroke.start_cap == kurbo::Cap::Butt { Stroke { width: 2.0 * (width - depth), ..stroke } } else { stroke };
@@ -1324,7 +1351,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          // (colour, path) pairs to be filled. Several entries may share a colour;
          // they are grouped before filling so that adjacent same-coloured regions
          // are drawn together, avoiding anti-aliasing seams between them.
-@@ -265,6 +468,11 @@
+@@ -265,12 +492,26 @@
          let mut borders: SmallVec<[(Color, BezPath); 8]> = SmallVec::new();
  
          let edges = [Edge::Top, Edge::Right, Edge::Bottom, Edge::Left];
@@ -1336,7 +1363,22 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          for (edge, side) in edges.into_iter().zip(sides) {
              let color = side.color;
              if color.components[3] <= 0.0 {
-@@ -278,8 +486,10 @@
+                 continue;
+             }
+ 
++            // mnext: a side with a colour or a style of its own is its piece of the line that goes all around
++            if let Some((path, stroke, width, depth)) = matches!(side.style, BorderStyle::Dashed | BorderStyle::Dotted).then(|| round_line(frame, side.style)).flatten() {
++                let stroke = if stroke.start_cap == kurbo::Cap::Butt { Stroke { width: 2.0 * (width - depth), ..stroke } } else { stroke };
++                scene.push_clip_layer(Fill::NonZero, self.transform, &frame.border_edge_shape(edge));
++                scene.stroke(&stroke, self.transform, color, None, &path, AntiAliasing::Enabled);
++                scene.pop_layer();
++                continue;
++            }
++
+             match side.style {
+                 // `none`/`hidden` produce a zero-width border during layout, but
+                 // guard against drawing them anyway.
+@@ -278,8 +519,10 @@
  
                  // Dashed and dotted edges are drawn immediately as their own
                  // (clipped) shapes rather than being batched with the solid edges.
@@ -1349,7 +1391,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
  
                  // A double border is two solid lines separated by a gap, splitting
                  // the border width into three equal parts (outer line / gap / inner
-@@ -289,7 +499,7 @@
+@@ -289,7 +532,7 @@
                      // Needs at least 3px (one device pixel per line and per gap) to
                      // render as two lines; thinner borders fall back to a solid
                      // fill, matching browser behaviour.
@@ -1358,7 +1400,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
                          frame.border_edge_shape(edge)
                      } else {
                          let mut path = frame.border_slice(0.0, 1.0 / 3.0).border_edge_shape(edge);
-@@ -370,14 +580,16 @@
+@@ -370,32 +613,37 @@
          frame: &CssBox,
          edge: Edge,
          color: Color,
@@ -1377,8 +1419,54 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          // Work out the centre line to stroke and the dash/gap lengths along it.
          let (centerline, dash, gap) = if frame.has_border_radius() {
              // Rounded corners: stroke the rounded centre line running through the
-@@ -429,22 +641,29 @@
+             // whole perimeter. Every edge uses the same centre line and pattern, so
+             // dashes stay continuous and aligned as they wrap around each corner.
+-            // Dash and gap keep their ratio, sized so a whole number of periods fit
+-            // exactly around the perimeter (kurbo merges the dash across the seam).
++            // mnext: the dash keeps its length and the gap is made to fit (Blink's SelectBestDashGap for a closed
++            // path); squares for thin dots are as far apart as they are wide, and the last meets the first as it comes.
+             let mut centerline = frame.border_slice(0.0, 0.5).padding_box_path();
+             centerline.close_path();
+             let perimeter = centerline.perimeter(0.1);
+             if perimeter <= 0.0 {
+                 return;
              }
+-            let period0 = (dash_ratio + gap_ratio) * thickness;
+-            let count = (perimeter / period0).round().max(1.0);
+-            let period = perimeter / count;
+-            let dash = period * dash_ratio / (dash_ratio + gap_ratio);
+-            (centerline, dash, period - dash)
++            let (dash, gap) = (dash_ratio * thickness, gap_ratio * thickness);
++            if dash == gap {
++                (centerline, dash, gap)
++            } else {
++                let fewer = (perimeter / (dash + gap)).floor().max(1.0);
++                let (wide, narrow) = (perimeter / fewer - dash, perimeter / (fewer + 1.0) - dash);
++                (centerline, dash, if narrow <= 0.0 || (wide - gap).abs() < (narrow - gap).abs() { wide.max(0.0) } else { narrow })
++            }
+         } else {
+             // Square corners: stroke a straight line through the middle of the edge,
+             // corner to corner. Dash and gap keep their ratio but are scaled so the
+@@ -427,24 +675,47 @@
+             if length <= 0.0 {
+                 return;
+             }
++            if let Some(dots) = (dash_ratio == 1.0 && gap_ratio == 1.0).then(|| thin_dots(length, thickness)).flatten() {
++                let mut path = BezPath::new();
++                for (from, to) in dots {
++                    let dot = match edge {
++                        Edge::Top => Rect::new(bb.x0 + from, bb.y0, bb.x0 + to, bb.y0 + thickness),
++                        Edge::Bottom => Rect::new(bb.x0 + from, bb.y1 - thickness, bb.x0 + to, bb.y1),
++                        Edge::Left => Rect::new(bb.x0, bb.y0 + from, bb.x0 + thickness, bb.y0 + to),
++                        Edge::Right => Rect::new(bb.x1 - thickness, bb.y0 + from, bb.x1, bb.y0 + to),
++                    };
++                    path.extend(dot.path_elements(0.1));
++                }
++                if mitred { scene.push_clip_layer(Fill::NonZero, self.transform, &frame.border_edge_shape(edge)); }
++                scene.fill(Fill::NonZero, self.transform, color, None, &path, AntiAliasing::Enabled);
++                if mitred { scene.pop_layer(); }
++                return;
++            }
              let dash0 = dash_ratio * thickness;
              let gap0 = gap_ratio * thickness;
 -            // `count` dashes with `count - 1` gaps between them.
@@ -1413,7 +1501,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          scene.stroke(
              &stroke,
              self.transform,
-@@ -453,7 +672,7 @@
+@@ -453,7 +724,7 @@
              &centerline,
              AntiAliasing::Enabled,
          );
@@ -1422,7 +1510,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
      }
  
      /// Draw a single `dotted` border edge.
-@@ -469,6 +688,7 @@
+@@ -469,6 +740,7 @@
          frame: &CssBox,
          edge: Edge,
          color: Color,
@@ -1430,7 +1518,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
      ) {
          let thickness = frame.edge_width(edge);
          if thickness <= 0.0 {
-@@ -530,7 +750,7 @@
+@@ -530,7 +802,7 @@
          }
  
          let clip = frame.border_edge_shape(edge);
@@ -1439,7 +1527,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          scene.fill(
              Fill::NonZero,
              self.transform,
-@@ -539,7 +759,7 @@
+@@ -539,7 +811,7 @@
              &path,
              AntiAliasing::Enabled,
          );
@@ -1448,7 +1536,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
      }
  
      pub(crate) fn draw_table_borders(&self, scene: &mut impl PaintScene) {
-@@ -547,84 +767,107 @@
+@@ -547,84 +819,107 @@
              return;
          };
          // Borders are only handled at the table level when BorderCollapse::Collapse
@@ -1466,10 +1554,10 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
 -        };
 -
 -        let outer_border_style = self.style.get_border();
- 
+-
 -        let cols = PhysicalTracks::from_tracks(&grid_info.columns);
 -        let rows = PhysicalTracks::from_tracks(&grid_info.rows);
--
+ 
 -        // TODO: support different colors for different borders
 -        let current_color = self.style.clone_color();
 -        let border_color = border_style

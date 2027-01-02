@@ -27,7 +27,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   - lists with `start`, `reversed` and `value`, and the distance of a marker inside its item
   - `text-decoration` that is dotted, dashed or wavy, and a thickness with a fraction
   - corners whose radii are larger than half the box (`border-radius: 80% 20%`)
-  - dashed and dotted borders of odd widths round a corner
+  - dashed and dotted borders of odd widths round a corner, and with sides of different colours there
+  - dotted borders of 1, 2 and 3 pixels, which were blurred on one side or another
   - pictures and backgrounds that cover a box, or are contained in one, of an uneven size
   - an inline SVG whose size is not whole pixels, and a blur that reaches over the edge of its SVG filter's region
   - a `<canvas>` shown at less than half its size
