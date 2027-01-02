@@ -150,7 +150,7 @@ diff -ruN a/vendor/anyrender_skia/src/blur.rs b/vendor/anyrender_skia/src/blur.r
 diff -ruN a/vendor/anyrender_skia/src/bounded.rs b/vendor/anyrender_skia/src/bounded.rs
 --- a/vendor/anyrender_skia/src/bounded.rs
 +++ b/vendor/anyrender_skia/src/bounded.rs
-@@ -0,0 +1,499 @@
+@@ -0,0 +1,513 @@
 +//! mnext: a layer for `opacity` or blending is as large as its clip, and blitz-paint's clip for one is the whole
 +//! page: twelve cards that fade were twelve full-size pictures cleared and composited every frame. A recorded
 +//! scene says what is drawn in each layer, so the layer is made only that large (Chromium's layers are).
@@ -370,17 +370,31 @@ diff -ruN a/vendor/anyrender_skia/src/bounded.rs b/vendor/anyrender_skia/src/bou
 +    fn with_text(&mut self, cmds: &[C], parts: &[Vec<C>], inner: &[(Vec<C>, std::ops::Range<usize>, Mark)]) -> Vec<bool> {
 +        let texts: Vec<bool> = parts.iter().map(|p| p.iter().any(|c| matches!(c, C::GlyphRun(_)))).collect();
 +        if inner.is_empty() || !texts.contains(&true) || !texts.contains(&false) { return texts; }
-+        let draws = |p: &[C]| p.iter().any(|c| !matches!(c, C::PushLayer(_) | C::PushClipLayer(_) | C::PushMaskLayer(_) | C::PopLayer));
-+        let bounds: Vec<Option<Rect>> = parts.iter().map(|p| if draws(p) { self.bounds(p) } else { Some(Rect::ZERO) }).collect();
++        // (each thing that is drawn is looked at by itself, as each positioned element is there: a text far from the
++        // box drawn before it can go with what is under both)
++        let mut pieces: Vec<(usize, Bounds, bool)> = vec![];
++        for (k, part) in parts.iter().enumerate() {
++            let mut i = 0;
++            while i < part.len() {
++                let end = match part[i] { C::PushLayer(_) | C::PushClipLayer(_) | C::PushMaskLayer(_) => closing(part, i).min(part.len() - 1), _ => i };
++                let piece = &part[i..=end];
++                i = end + 1;
++                if piece.iter().all(|c| matches!(c, C::PushLayer(_) | C::PushClipLayer(_) | C::PushMaskLayer(_) | C::PopLayer)) { continue; }
++                let bounds = self.bounds(piece);
++                pieces.push((k, bounds, piece.iter().any(|c| matches!(c, C::GlyphRun(_)))));
++            }
++        }
++        // (all of it against all of it: only where that is little)
++        if pieces.len() > 256 { return texts; }
 +        let between: Vec<Option<Rect>> = inner.iter().map(|(_, r, _)| self.bounds(&cmds[r.clone()])).collect();
 +        // (the bounds have two pixels of room on each side)
 +        let apart = |a: Rect, b: Rect| { let o = a.inflate(-2.0, -2.0).intersect(b.inflate(-2.0, -2.0)); o.width() <= 0.0 || o.height() <= 0.0 };
-+        let mut group: Vec<usize> = (0..parts.len()).collect();
-+        let mut whole = bounds.clone();
-+        for k in 1..parts.len() {
-+            let Some(own) = bounds[k] else { continue };
++        let mut group: Vec<usize> = (0..pieces.len()).collect();
++        let mut whole: Vec<Bounds> = pieces.iter().map(|p| p.1).collect();
++        for k in 1..pieces.len() {
++            let Some(own) = pieces[k].1 else { continue };
 +            for j in (0..k).rev() {
-+                if between[j].is_none_or(|b| !apart(own, b)) { break; }
++                if (pieces[j].0..pieces[j + 1].0).any(|l| between[l].is_none_or(|b| !apart(own, b))) { break; }
 +                let g = group[j];
 +                let Some(there) = whole[g] else { break };
 +                if there.is_zero_area() { continue; }
@@ -389,7 +403,7 @@ diff -ruN a/vendor/anyrender_skia/src/bounded.rs b/vendor/anyrender_skia/src/bou
 +                if !apart(own, there) { break; }
 +            }
 +        }
-+        (0..parts.len()).map(|k| (0..parts.len()).any(|j| group[j] == group[k] && texts[j])).collect()
++        (0..parts.len()).map(|n| texts[n] || (0..pieces.len()).any(|k| pieces[k].0 == n && (0..pieces.len()).any(|j| group[j] == group[k] && pieces[j].2))).collect()
 +    }
 +
 +    fn raster_part(&mut self, commands: Vec<C>, (at, rx, ry): (Affine, f64, f64), bare: bool, tolerance: f64) {
