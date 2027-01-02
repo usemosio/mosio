@@ -3793,7 +3793,7 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
      }
  }
  
-@@ -280,16 +361,18 @@
+@@ -280,16 +361,19 @@
      metric_size: f32,
      css_font_size: f64,
      scale: f64,
@@ -3802,7 +3802,9 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
 -    (match thickness {
 +    let size = match thickness {
          GenericTextDecorationLength::LengthPercentage(lp) => {
-             lp.resolve(Length::new(css_font_size as f32)).px() as f64 * scale
+-            lp.resolve(Length::new(css_font_size as f32)).px() as f64 * scale
++            // (mnext: a thickness that is asked for is rounded, not cut, as in Blink)
++            (lp.resolve(Length::new(css_font_size as f32)).px() as f64 * scale).round()
          }
          GenericTextDecorationLength::FromFont => metric_size as f64,
 -        GenericTextDecorationLength::Auto => (css_font_size / 10.0).max(1.0) * scale,
@@ -3817,12 +3819,11 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
  }
  
  /// Draws a single decoration line of the given `text-decoration-style` spanning
-@@ -304,17 +387,21 @@
+@@ -304,17 +388,20 @@
  fn draw_decoration_line<S: PaintScene>(
      scene: &mut S,
      transform: Affine,
 -    scale: f64,
-+    _scale: f64,
      x0: f64,
      width: f64,
      baseline: f32,
@@ -3840,15 +3841,19 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
  ) {
      // Inset the line from the box's start/end edges (assumes LTR: start is the left edge).
      // Negative insets extend the line past the text.
-@@ -327,6 +414,25 @@
+@@ -325,7 +412,27 @@
+     }
+     let y_top = (baseline - offset) as f64;
      let size = size as f64;
-     let y = y_top + size / 2.0;
- 
+-    let y = y_top + size / 2.0;
++
 +    // mnext: skip-ink. The band is the line's own, or for a wavy line all the wave reaches; a stretch a glyph is in
 +    // is left out with the line's thickness (13px at most) to both sides, as Blink has it.
 +    let (wavelength, cp) = wave(size);
 +    // (a wavy line through the text is not moved: only an underline or overline, which are the ones that skip ink)
 +    let wavy_y = y_top + if skip_ink.is_some() { double_dir * (size + 1.0) } else { 0.0 };
++    // (Blink's wave is a picture of whole pixels with the wave in the middle of one)
++    let wavy_y = { let [_, b, c, d, _, f] = transform.as_coeffs(); if b == 0.0 && c == 0.0 && d != 0.0 { ((d * wavy_y + f).round() + 0.5 - f) / d } else { wavy_y } };
 +    let band = match deco_style {
 +        TextDecorationStyle::Wavy => { let reach = 0.2887 * cp + size / 2.0; (wavy_y - reach, wavy_y + reach) }
 +        TextDecorationStyle::Double => if double_dir < 0.0 { (y_top - size - 1.0, y_top + size) } else { (y_top, y_top + 2.0 * size + 1.0) },
@@ -3862,11 +3867,10 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
 +        for c in &cuts { keep.extend(Rect::new(c.0.floor(), band.0 - 1e3, c.1.ceil(), band.1 + 1e3).to_path(0.1).elements().iter().copied()); }
 +        scene.push_clip_layer(Fill::EvenOdd, transform, &keep);
 +    }
-+
+ 
      let [_, b, c, d, _, f] = transform.as_coeffs();
      let axis_aligned = b == 0.0 && c == 0.0 && d != 0.0;
-     let draw_solid_line = |scene: &mut S, line_y_top: f64| {
-@@ -370,13 +476,10 @@
+@@ -370,92 +477,60 @@
          // and sits further from the text (below for underline, above for
          // overline).
          TextDecorationStyle::Double => {
@@ -3882,9 +3886,75 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
 +            draw_solid_line(scene, y_top + double_dir * (full as f64 + gap));
          }
          // Round dots (diameter = line thickness) spaced one dot apart.
-         TextDecorationStyle::Dotted => {
-@@ -424,38 +527,24 @@
-                 dx += dash + gap;
+-        TextDecorationStyle::Dotted => {
+-            let radius = size / 2.0;
+-            let step = 2.0 * size;
+-            let mut cx = x + radius;
+-            while cx <= x + w - radius {
+-                let dot = Circle::new((cx, y), radius);
+-                scene.fill(
+-                    Fill::NonZero,
+-                    transform,
+-                    brush,
+-                    None,
+-                    &dot,
+-                    AntiAliasing::Enabled,
+-                );
+-                cx += step;
+-            }
+-        }
+-        // Dashes as filled rectangles. Dash/gap lengths are relative to the
+-        // thickness (matching Blink): thinner lines use proportionally longer
+-        // dashes and gaps so they don't read as dotted or solid.
+-        TextDecorationStyle::Dashed => {
+-            let (dash_ratio, gap_ratio) = if size >= 3.0 { (2.0, 1.0) } else { (3.0, 2.0) };
+-            let dash = size * dash_ratio;
+-            let nominal_gap = size * gap_ratio;
+-            // Nudge the gap so a whole number of dashes fits the run evenly.
+-            let gap = if w > 2.0 * dash {
+-                select_best_dash_gap(w, dash, nominal_gap)
++        // mnext: as Blink's dotted and dashed lines are (`GraphicsContext::DrawLine`): a stroke between whole pixels
++        // that keeps the fraction of its thickness, its pattern measured with the thickness rounded. Dots of 3px and
++        // less are squares a dot apart; the other gaps are made to fit, so that the line ends in a dot or a dash
++        TextDecorationStyle::Dotted | TextDecorationStyle::Dashed => {
++            let (thick, whole) = (full as f64, (full as f64).round().max(1.0));
++            let (x0, x1, y) = if axis_aligned {
++                let (a, e) = (transform.as_coeffs()[0], transform.as_coeffs()[4]);
++                let (from, to) = ((a * x + e).floor(), (a * (x + w) + e).floor());
++                let middle = (d * (y_top + thick / 2.0) + f).floor() + if whole % 2.0 == 1.0 { 0.5 } else { 0.0 };
++                ((from - e) / a, (to - e) / a, (middle - f) / d)
+             } else {
+-                nominal_gap
++                (x, x + w, y_top + thick / 2.0)
+             };
+-            let mut dx = x;
+-            while dx < x + w {
+-                let end = (dx + dash).min(x + w);
+-                let rect = Rect::new(dx, y - size / 2.0, end, y + size / 2.0);
+-                scene.fill(
+-                    Fill::NonZero,
+-                    transform,
+-                    brush,
+-                    None,
+-                    &rect,
+-                    AntiAliasing::Enabled,
+-                );
+-                dx += dash + gap;
++            let (dash, nominal_gap, fit, round) = match deco_style {
++                TextDecorationStyle::Dashed if whole >= 3.0 => (2.0 * whole, whole, true, false),
++                TextDecorationStyle::Dashed => (3.0 * whole, 2.0 * whole, true, false),
++                _ => (whole, whole, whole > 3.0, whole > 3.0),
++            };
++            let gap = if fit && x1 - x0 > 2.0 * dash { select_best_dash_gap(x1 - x0, dash, nominal_gap) } else { nominal_gap };
++            if round {
++                let mut dx = x0;
++                while dx < x1 {
++                    scene.fill(Fill::NonZero, transform, brush, None, &Circle::new((dx + whole / 2.0, y), whole / 2.0), AntiAliasing::Enabled);
++                    dx += dash + gap;
++                }
++            } else {
++                let stroke = Stroke::new(thick).with_caps(Cap::Butt).with_dashes(0.0, [dash, gap]);
++                scene.stroke(&stroke, transform, brush, None, &kurbo::Line::new((x0, y), (x1, y)), AntiAliasing::Enabled);
              }
          }
 -        // A squiggle built from alternating quadratic Béziers.
@@ -3933,7 +4003,7 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
  }
  
  /// Paint the decorations accumulated for one line, one line per decorating box.
-@@ -545,8 +634,11 @@
+@@ -545,8 +620,11 @@
                  geom.underline_size,
                  geom.css_font_size,
                  scale,
@@ -3945,7 +4015,7 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
              // `text-underline-offset` moves the underline away from the text. `auto` keeps
              // the font's suggested position; otherwise it resolves against the font size
              // (percentages relative to 1em).
-@@ -569,7 +661,13 @@
+@@ -569,23 +647,30 @@
              } else {
                  geom.underline_offset
              };
@@ -3960,7 +4030,11 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
  
              // A `double` underline extends downward, away from the text.
              draw_decoration_line(
-@@ -581,11 +679,13 @@
+                 scene,
+                 transform,
+-                scale,
+                 acc.min_x,
+                 width,
                  geom.baseline,
                  offset,
                  size,
@@ -3974,7 +4048,7 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
              );
          }
          if deco.line.contains(TextDecorationLine::OVERLINE) {
-@@ -602,6 +702,7 @@
+@@ -602,6 +687,7 @@
                  geom.underline_size,
                  geom.css_font_size,
                  scale,
@@ -3982,7 +4056,13 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
              );
              let ascent =
                  win_ascent(win_ascent_ratios, &geom.font, geom.font_size).unwrap_or(geom.ascent);
-@@ -617,11 +718,13 @@
+@@ -611,17 +697,18 @@
+             draw_decoration_line(
+                 scene,
+                 transform,
+-                scale,
+                 acc.min_x,
+                 width,
                  geom.baseline,
                  offset,
                  size,
@@ -3996,7 +4076,7 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
              );
          }
          if deco.line.contains(TextDecorationLine::LINE_THROUGH) {
-@@ -630,6 +733,7 @@
+@@ -630,6 +717,7 @@
                  geom.strikethrough_size,
                  geom.css_font_size,
                  scale,
@@ -4004,11 +4084,24 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
              );
  
              // Centre the line-through a third of the ascent above the baseline, matching
-@@ -649,11 +753,13 @@
+@@ -638,22 +726,24 @@
+             // draw the line too close to the baseline.
+             let ascent =
+                 win_ascent(win_ascent_ratios, &geom.font, geom.font_size).unwrap_or(geom.ascent);
+-            let offset = ascent / 3.0 + size / 2.0;
++            let full = decoration_size(&deco.thickness, geom.strikethrough_size, geom.css_font_size, scale, false);
++            let offset = ascent / 3.0 + full / 2.0;
+ 
+             draw_decoration_line(
+                 scene,
+                 transform,
+-                scale,
+                 acc.min_x,
+                 width,
                  geom.baseline,
                  offset,
                  size,
-+                size,
++                full,
                  &brush,
                  1.0,
                  deco.style,
@@ -4018,7 +4111,7 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
              );
          }
          if clip.is_some() {
-@@ -680,6 +786,7 @@
+@@ -680,6 +770,7 @@
      transform: Affine,
      options: TextPaintOptions,
      inline_root_id: NodeId,
@@ -4026,7 +4119,7 @@ diff -ruN a/vendor/blitz-paint/src/text_decorations.rs b/vendor/blitz-paint/src/
  ) {
      let line_metrics = line.metrics();
      let line_baseline = line_metrics.baseline;
-@@ -750,8 +857,8 @@
+@@ -750,8 +841,8 @@
              }
  
              let shadow_transform = transform * Affine::translate(shadow.offset);

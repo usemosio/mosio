@@ -2131,16 +2131,17 @@ diff -ruN a/vendor/blitz-dom/src/layout/round.rs b/vendor/blitz-dom/src/layout/r
 diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/table.rs
 --- a/vendor/blitz-dom/src/layout/table.rs
 +++ b/vendor/blitz-dom/src/layout/table.rs
-@@ -6,7 +6,7 @@
+@@ -6,8 +6,7 @@
  
  use atomic_refcell::AtomicRefCell;
  use markup5ever::local_name;
 -use style::properties::style_structs::Border;
+-use style::servo_arc::Arc as ServoArc;
 +use style::color::AbsoluteColor;
- use style::servo_arc::Arc as ServoArc;
  use style::typed_om::NumericBaseType;
  use style::values::computed::calc::CalcPercentageLeaf;
-@@ -35,6 +35,8 @@
+ use style::values::computed::length_percentage::{
+@@ -35,6 +34,8 @@
  pub struct TableTreeWrapper<'a, 'doc> {
      pub(crate) doc: &'a mut LayoutPassState<'doc>,
      pub(crate) ctx: Arc<TableContext>,
@@ -2149,7 +2150,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
  }
  
  // Deliberately not `Clone`: `style` may hold raw pointers into `calc_values`.
-@@ -48,7 +50,10 @@
+@@ -48,7 +49,10 @@
      pub rows: Vec<TableRow>,
      pub columns: Vec<TableColumn>,
      pub computed_grid_info: AtomicRefCell<Option<DetailedGridInfo<Atom>>>,
@@ -2161,7 +2162,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
      pub border_collapse: BorderCollapse,
      /// Backing storage for `calc()` track sizes synthesised by the table layout code.
      /// Taffy stores calc values as raw pointers, so these must outlive the `style`.
-@@ -56,6 +61,98 @@
+@@ -56,6 +60,98 @@
      calc_values: Vec<LengthPercentage>,
  }
  
@@ -2260,7 +2261,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
  // #[derive(Debug, Clone, Eq, PartialEq)]
  // pub enum TableItemKind {
  //     Row,
-@@ -70,6 +167,9 @@
+@@ -70,6 +166,9 @@
      pub row: u16,
      /// Index of the column the cell originates in
      pub column: u16,
@@ -2270,7 +2271,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
      style: taffy::Style<Atom>,
  }
  
-@@ -108,7 +208,8 @@
+@@ -108,7 +207,8 @@
              self.rowspans.resize(end as usize, 0);
          }
          for remaining in &mut self.rowspans[self.col as usize..end as usize] {
@@ -2280,7 +2281,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
          }
          self.col = end;
          self.num_columns = self.num_columns.max(end);
-@@ -249,15 +350,17 @@
+@@ -249,15 +349,17 @@
      for child_id in children.iter().copied() {
          collect_columns(doc, child_id, wm, &mut columns, &mut column_sizes);
      }
@@ -2303,7 +2304,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
      // Percentage widths set on first-row cells: (column index, percentage, padding + border)
      let mut percent_columns: Vec<(u16, f32, f32)> = Vec::new();
      let mut calc_values: Vec<LengthPercentage> = Vec::new();
-@@ -289,8 +392,9 @@
+@@ -289,8 +391,9 @@
                  &mut oof_children,
                  &mut rows,
                  &mut column_sizes,
@@ -2314,7 +2315,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
              );
          }
      }
-@@ -305,6 +409,7 @@
+@@ -305,6 +408,7 @@
          && column_sizes
              .last()
              .is_some_and(|c| c.min.into_raw().tag() == taffy::CompactLength::AUTO_TAG)
@@ -2322,7 +2323,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
      {
          column_sizes.pop();
          columns.pop();
-@@ -388,30 +493,77 @@
+@@ -388,30 +492,77 @@
                  height: style_helpers::length(spacing_y),
              }
          }
@@ -2421,7 +2422,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
      }
  
      let layout_children = cells
-@@ -430,8 +582,9 @@
+@@ -430,8 +581,9 @@
              rows,
              columns,
              computed_grid_info: AtomicRefCell::new(None),
@@ -2432,7 +2433,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
              calc_values,
          },
          layout_children,
-@@ -527,8 +680,9 @@
+@@ -527,8 +679,9 @@
      oof_children: &mut Vec<(NodeId, taffy::Position)>,
      rows: &mut Vec<TableRow>,
      columns: &mut Vec<TrackSizingFunction>,
@@ -2443,7 +2444,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
  ) {
      let node = &mut doc.nodes[node_id];
  
-@@ -577,8 +731,9 @@
+@@ -577,8 +730,9 @@
                      oof_children,
                      rows,
                      columns,
@@ -2454,7 +2455,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
                  );
              }
              doc.nodes[node_id].children = children;
-@@ -618,8 +773,9 @@
+@@ -618,8 +772,9 @@
                      oof_children,
                      rows,
                      columns,
@@ -2465,7 +2466,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
                  );
              }
              doc.nodes[node_id].children = children;
-@@ -639,16 +795,11 @@
+@@ -639,16 +794,11 @@
              let mut style = table_taffy_style(stylo_style, wm);
              let col = cursor.next_free();
  
@@ -2483,7 +2484,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
              // In the fixed table layout algorithm the widths of columns are not
              // affected by cell contents, so cells must not impose a min-content
              // floor on their tracks.
-@@ -659,12 +810,31 @@
+@@ -659,12 +809,31 @@
              // Column widths from `<col>` elements take precedence over cell widths
              let col_needs_width =
                  (col as usize) >= columns.len() || columns[col as usize].max.is_auto();
@@ -2516,7 +2517,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
                          match style.box_sizing {
                              taffy::BoxSizing::ContentBox => style_helpers::length(
                                  len + padding.left + padding.right + border.left + border.right,
-@@ -734,6 +904,8 @@
+@@ -734,6 +903,8 @@
                  node_id,
                  row: row.saturating_sub(1),
                  column: col,
@@ -2525,7 +2526,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
                  style,
              });
  
-@@ -772,6 +944,117 @@
+@@ -772,6 +943,117 @@
      }
  }
  
@@ -2643,7 +2644,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/table.rs b/vendor/blitz-dom/src/layout/t
  pub struct RangeIter(range::RangeIter<usize>);
  
  impl Iterator for RangeIter {
-@@ -814,7 +1097,7 @@
+@@ -814,7 +1096,7 @@
      type CustomIdent = Atom;
  
      fn get_core_container_style(&self, _node_id: taffy::NodeId) -> &taffy::Style<Atom> {
