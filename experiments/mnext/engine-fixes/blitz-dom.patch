@@ -1,10 +1,14 @@
 diff -ruN a/vendor/blitz-dom/Cargo.toml b/vendor/blitz-dom/Cargo.toml
 --- a/vendor/blitz-dom/Cargo.toml
 +++ b/vendor/blitz-dom/Cargo.toml
-@@ -167,6 +167,10 @@
+@@ -167,6 +167,14 @@
  [dependencies.slotmap]
  version = "1.0.7"
  
++# mnext: a WebP is read by the decoder Chromium has
++[dependencies.libwebp-sys]
++version = "0.9.6"
++
 +# mnext: a JPEG is read by the decoder Chromium has (libjpeg-turbo)
 +[dependencies.skia-safe]
 +version = "0.157.0"
@@ -5025,7 +5029,7 @@ diff -ruN a/vendor/blitz-dom/src/util.rs b/vendor/blitz-dom/src/util.rs
          }
          ImageData::Svg(svg) => Some(usvg::ImageKind::SVG((*svg.tree).clone())),
          ImageData::None => None,
-@@ -328,3 +341,469 @@
+@@ -328,3 +341,482 @@
          ::core::matches!(*$tag, $($crate::local_name!($name))|+)
      };
  }
@@ -5211,10 +5215,23 @@ diff -ruN a/vendor/blitz-dom/src/util.rs b/vendor/blitz-dom/src/util.rs
 +    use image::ImageDecoder;
 +    let mut dec = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?.into_decoder().ok()?;
 +    let turn = if bytes.starts_with(b"RIFF") { image::metadata::Orientation::NoTransforms } else { dec.orientation().unwrap_or(image::metadata::Orientation::NoTransforms) };
-+    let mut img = match decode_jpeg(bytes) { Some(img) => img, None => image::DynamicImage::from_decoder(dec).ok()? };
++    let mut img = match decode_jpeg(bytes).or_else(|| decode_webp(bytes)) { Some(img) => img, None => image::DynamicImage::from_decoder(dec).ok()? };
 +    img.apply_orientation(turn);
 +    let img = img.into_rgba8();
 +    Some((img.width(), img.height(), Arc::new(img.into_raw())))
++}
++
++/// A still WebP through libwebp, as Chromium reads it. The `image` crate gives the same pixels in twice the time; it reads
++/// what this does not.
++fn decode_webp(bytes: &[u8]) -> Option<image::DynamicImage> {
++    if !(bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP")) { return None; }
++    let (mut w, mut h) = (0, 0);
++    // SAFETY: the library reads no further than the length given
++    if unsafe { libwebp_sys::WebPGetInfo(bytes.as_ptr(), bytes.len(), &mut w, &mut h) } == 0 { return None; }
++    let mut px = vec![0u8; w as usize * h as usize * 4];
++    // SAFETY: as above, and it writes no more than the length of `px`, whose rows are `w` pixels
++    if unsafe { libwebp_sys::WebPDecodeRGBAInto(bytes.as_ptr(), bytes.len(), px.as_mut_ptr(), px.len(), w * 4) }.is_null() { return None; }
++    image::RgbaImage::from_raw(w as u32, h as u32, px).map(image::DynamicImage::ImageRgba8)
 +}
 +
 +/// A JPEG through libjpeg-turbo, as Chromium reads it: its colours, kept at half the size, are stretched and turned

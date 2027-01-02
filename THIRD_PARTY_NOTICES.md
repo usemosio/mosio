@@ -80,6 +80,11 @@ Independent JPEG Group), zlib (zlib licence), Expat (MIT), Wuffs (Apache-2.0) an
 Fontconfig are the system's shared libraries on Linux and are not bundled; on macOS and Windows Skia uses the system's
 own font libraries instead.
 
+### libwebp
+
+The decoder for WebP pictures, BSD-3-Clause, Copyright Google Inc., compiled from the source in the `libwebp-sys` crate
+0.9.6 (MIT).
+
 ### Blitz and the other modified engine crates
 
 Eight crates from crates.io are distributed in modified form: `blitz-dom`, `blitz-paint` and `stylo_taffy`

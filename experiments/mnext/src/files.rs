@@ -103,6 +103,19 @@ fn private_name(name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// A still WebP is read by another library than the `image` crate, with the same pixels.
+    #[test]
+    fn a_webp_has_the_same_pixels() {
+        let mut seen = 0;
+        for f in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/blobs")).unwrap().flatten().filter(|f| f.path().extension().is_some_and(|e| e == "webp")) {
+            let bytes = std::fs::read(f.path()).unwrap();
+            let own = image::load_from_memory(&bytes).unwrap().into_rgba8();
+            let (w, h, px) = blitz_dom::util::decode_picture(&bytes).unwrap();
+            assert!((w, h) == own.dimensions() && *px == own.into_raw(), "{}", f.path().display());
+            seen += 1;
+        }
+        assert!(seen > 3);
+    }
     /// The pictures a page names, and those of the folders it names where the script puts a name together. What was
     /// decoded early is what is decoded when asked for, and what nobody asked for is not kept.
     #[test]

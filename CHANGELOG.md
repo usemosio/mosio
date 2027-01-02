@@ -33,7 +33,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   canvas had much on it: 120 frames of the film above took it 2 to 2.5 s. A draft of that film took 13.0 to 15.4 s on eight
   cores and 14.7 to 18.3 s without this. The frames are the same.
 - **mnext opens a page with large pictures sooner.** The PNG, JPEG and WebP files a page names, or that are in the folders it
-  names, are decoded on other cores while the page opens. Before, each was decoded when the page came to it.
+  names, are decoded on other cores while the page opens. Before, each was decoded when the page came to it. WebP files are
+  decoded by libwebp, as in Chromium, in about half the time and with the same pixels.
 - **mnext compiles a page's scripts once and not twice.** V8 has two compilers for code that runs often, and mnext runs both
   on the thread the page is on. Without the first a page with much script opens sooner.
 - **`mosio render` lets mnext use every core.** Without `--workers` mnext may start one worker for each CPU, up to eight, and

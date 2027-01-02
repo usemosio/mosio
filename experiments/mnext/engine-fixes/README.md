@@ -29,7 +29,7 @@ Both scripts need GNU patch and GNU diff.
 - Text: `text-wrap: balance` and `pretty`, line breaks around punctuation, right-to-left text, `::first-letter`, vertical text.
 - Counters, list markers and their numbers, and Chromium's default styles for tables, buttons and the like.
 - Transforms: 4x4 matrices for 3D, `offset-path`, the order things are painted in.
-- Pictures and fonts: `srcset` and `<picture>`, JPEG and AVIF decoding, pictures decoded before the page
+- Pictures and fonts: `srcset` and `<picture>`, JPEG, WebP and AVIF decoding, pictures decoded before the page
   asks for them, which font a generic family stands for.
 - Inline SVG that uses other parts of the page, and reports of CSS that the parser did not take.
 
