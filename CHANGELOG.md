@@ -26,6 +26,7 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   - pictures and backgrounds that cover a box, or are contained in one, of an uneven size
   - an inline SVG whose size is not whole pixels, and a blur that reaches over the edge of its SVG filter's region
   - a `<canvas>` shown at less than half its size
+  - an inline-block with more than one line in it stands on the last one
 
 ## [0.2.4] - 2027-01-02
 
