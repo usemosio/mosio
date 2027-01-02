@@ -32,6 +32,7 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   - a block inside an inline element (`<a><div>`), which cuts the element in two
   - white space at the ends of inline elements, and inline elements with nothing in them
   - the text of a block over the background of the next one, and floats over the blocks beside them
+  - the spacing of a table at half the size
 - **mnext renders pages it left to Chromium**, with:
   - `z-index`, `filter` and `mix-blend-mode` on an inline element, and a box placed against one (a marker behind a word, a
     tooltip)
