@@ -414,7 +414,8 @@ pub fn plan(p: &Project, dir: &Path, env: &Env, cache: Option<&Cache>, opts: &Op
             }
         };
     }
-    let dsf = preset.scale;
+    // (a scale Chromium has no frames for stops the render, not the plan: `export_inner`)
+    let dsf = crate::render::device_scale(p.width, p.height, preset.scale).map_or(preset.scale, |d| d.0);
     let seek = slice_seek(opts);
     let ctxs = p
         .scenes

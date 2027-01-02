@@ -116,9 +116,39 @@ impl SceneCtx {
         }
     }
 
-    /// Pixel size of a captured frame (logical size × device scale factor).
+    /// Pixel size of a captured frame: what Chromium draws of the page at the device scale factor ([`device_px`]).
     pub fn out_size(&self) -> (u32, u32) {
-        ((self.width as f64 * self.dsf).round() as u32, (self.height as f64 * self.dsf).round() as u32)
+        (device_px(self.width, self.dsf as f32), device_px(self.height, self.dsf as f32))
+    }
+}
+
+/// The pixels Chromium draws for `n` CSS pixels at a device scale factor: it multiplies in single precision and rounds
+/// up. 1350 at 0.5 is 675 and at 0.75 it is 1013; at 0.6 it is 811, because the `f32` nearest 0.6 is a little more.
+fn device_px(n: u32, dsf: f32) -> u32 {
+    (n as f32 * dsf).ceil() as u32
+}
+
+/// The device scale factor that makes Chromium draw a `width` x `height` page at `scale` times its size, and the size
+/// of those frames: each side times `scale`, rounded up where that is not whole. The factor is `scale`, or the `f32`
+/// next to it where single precision would carry a whole side over by a pixel (0.6 of 1350). Where there is none, what
+/// is wrong, with the sizes: under half the size, which Chromium does not draw, or a side that no nearby factor gives.
+pub fn device_scale(width: u32, height: u32, scale: f64) -> std::result::Result<(f64, (u32, u32)), String> {
+    let exact = |n: u32| f64::from(n) * scale;
+    let side = |n: u32| if (exact(n) - exact(n).round()).abs() < 1e-6 { exact(n).round() } else { exact(n).ceil() } as u32;
+    let want = (side(width), side(height));
+    let what = format!("scale {scale} of {width}x{height} is {}x{}", exact(width), exact(height));
+    if scale.is_nan() || scale < 0.5 {
+        return Err(format!("{what}: Chromium draws a page no smaller than half its size (use a scale of 0.5 or more)"));
+    }
+    let drawn = |f: f32| (device_px(width, f), device_px(height, f));
+    let nearest = scale as f32;
+    match [nearest, nearest.next_down(), nearest.next_up()].into_iter().find(|f| drawn(*f) == want) {
+        Some(f) if f == nearest => Ok((scale, want)),
+        Some(f) => Ok((f64::from(f), want)),
+        None => {
+            let (w, h) = drawn(nearest);
+            Err(format!("{what}, and Chromium draws {w}x{h} at that scale (use a scale that gives whole pixels)"))
+        }
     }
 }
 
@@ -768,8 +798,42 @@ pub use sticker::Shot;
 
 #[cfg(test)]
 mod tests {
-    use super::{probe_holds, probe_next, scene_seed};
+    use super::{device_scale, probe_holds, probe_next, scene_seed};
     use serde_json::json;
+
+    /// The frames Chromium draws at a device scale factor, as measured with the pinned Chromium on a 1080x1350 page.
+    #[test]
+    fn the_frames_of_a_scaled_page_are_the_size_chromium_draws() {
+        let of = |scale: f64| device_scale(1080, 1350, scale);
+        for (scale, size) in [
+            (1.0, (1080, 1350)),
+            (0.5, (540, 675)),
+            (0.7, (756, 945)),
+            (0.9, (972, 1215)),
+            (1.1, (1188, 1485)),
+            (1.5, (1620, 2025)),
+            (2.0, (2160, 2700)),
+            // a side that is not whole is rounded up
+            (0.75, (810, 1013)),
+            (0.501, (542, 677)),
+            (0.667, (721, 901)),
+        ] {
+            assert_eq!(of(scale), Ok((scale, size)), "{scale}");
+        }
+        assert_eq!(device_scale(1920, 1080, 0.7), Ok((0.7, (1344, 756))));
+        assert_eq!(device_scale(1280, 720, 3.0), Ok((3.0, (3840, 2160))));
+        // 1350 * 0.6 is 810, and 811 in single precision: the factor is the f32 under 0.6
+        let (factor, size) = of(0.6).unwrap();
+        assert_eq!(size, (648, 810));
+        assert!(factor < 0.6 && 0.6 - factor < 1e-7, "{factor}");
+        assert_eq!(factor, f64::from(0.6f32.next_down()));
+        // under half the size Chromium draws the half
+        for scale in [0.25, 0.33, 0.49] {
+            let why = of(scale).unwrap_err();
+            assert!(why.starts_with(&format!("scale {scale} of 1080x1350 is ")) && why.contains("half its size"), "{why}");
+        }
+        assert!(of(0.25).unwrap_err().contains("is 270x337.5:"), "{}", of(0.25).unwrap_err());
+    }
 
     /// The damage probe: no damage keeps the held image, damage (or an unknown answer) recaptures; the next frame is
     /// probed only after an unchanged captured frame.

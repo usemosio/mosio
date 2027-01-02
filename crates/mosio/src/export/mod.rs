@@ -289,6 +289,10 @@ fn export_inner(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, par
     };
     crate::lifecycle::checkpoint(cancel, "prepare")?;
     let plan = plan(p, dir, env, Some(&cache), opts)?;
+    // before a browser starts: a size Chromium has no frames for
+    if let Err(why) = crate::render::device_scale(p.width, p.height, plan.preset.scale) {
+        bail!("E_PRESET: output preset '{}': {why}", plan.preset.name);
+    }
     let plan_ms = t0.elapsed().as_secs_f64() * 1000.0;
     // a split render owns only some units; its transitions may need the edge frames of a scene it does not own. A time
     // range renders the units that overlap it, covering timeline frames `span`

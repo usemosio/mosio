@@ -14,6 +14,12 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   one pixel longer on the odd side (540x676) and repeats the last column or row of the picture there, so the picture is
   not stretched and loses nothing. The same holds for every output whose `scale` gives an odd width or height. Chromium
   renders these (mnext makes sizes that come out whole and even, and its reason now names the size).
+- **An output with a `scale` renders with Chromium at the size Chromium draws.** Chromium multiplies in single precision
+  and rounds up, and Mosio expected the rounded product: `"scale": 0.6` of a 1080x1350 project stopped with
+  `E_CAPTURE: captured 648x811, expected 648x810`, and a size that is not whole (0.667) stopped the same way. Chromium is
+  now given the factor that draws the whole size, and a side that is not whole is rounded up. Under half the size
+  Chromium draws the half whatever it is asked; such a render now stops before a browser starts, with `E_PRESET` and the
+  size in the message (mnext renders those where the size comes out whole and even).
 - **A draft made with mnext looks like Chromium's.** mnext laid a page out at its whole size and drew that smaller, so
   lines of text stood between two pixels and thin borders faded. Now it lays the page out in the pixels of the video, as
   Chromium does, for `mosio render --draft` and for every output with a `scale`. What it measures in pixels when it draws
