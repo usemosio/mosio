@@ -47,6 +47,25 @@ jobs:
           gclient sync --no-history --shallow -j 32
           df -h . | tail -1
 
+      # Subzero never joins a multiplication and an addition into one operation; LLVM must not either, or shaders
+      # round differently than in Chromium, whose SwiftShader compiles with Subzero
+      - name: LLVM rounds as Subzero does
+        run: |
+          python3 - <<'EOF'
+          import re
+          d = "angle/third_party/SwiftShader/src/Reactor/"
+          s = open(d + "LLVMJIT.cpp").read()
+          a = "auto dataLayout = jitTargetMachineBuilder.getDefaultDataLayoutForTarget();"
+          assert s.count(a) == 1
+          s = s.replace(a, "jitTargetMachineBuilder.getOptions().AllowFPOpFusion = llvm::FPOpFusion::Strict;\n\t\t" + a)
+          open(d + "LLVMJIT.cpp", "w").write(s)
+          s = open(d + "LLVMReactor.cpp").read()
+          s, n = re.subn(r"bool Caps::fmaIsFast\(\)\n\{.*?\n\}", "bool Caps::fmaIsFast()\n{\n\treturn false;\n}", s, flags=re.S)
+          assert n == 1
+          open(d + "LLVMReactor.cpp", "w").write(s)
+          EOF
+          git -C angle/third_party/SwiftShader diff --stat
+
       - name: Build dependencies
         run: cd angle && sudo ./build/install-build-deps.sh --no-prompt --no-chromeos-fonts --no-arm --no-nacl || true
 
