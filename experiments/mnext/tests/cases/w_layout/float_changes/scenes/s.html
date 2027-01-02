@@ -1,0 +1,15 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:Inter;font-weight:400;src:url(/assets/fonts/Inter-Regular.otf)}@font-face{font-family:Inter;font-weight:600;src:url(/assets/fonts/Inter-SemiBold.otf)}@font-face{font-family:Inter;font-weight:900;src:url(/assets/fonts/Inter-Black.otf)}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:1280px;height:420px;overflow:hidden;background:#fff}
+#root{position:relative;width:1280px;height:420px;overflow:hidden;font-family:Inter;font-size:16px;color:#123}
+.c{position:absolute;top:30px;width:360px;font:600 24px/1.4 Inter}.c p{margin:10px 0;background:#dde3f4}.f{float:left;background:#f7c47a;padding:6px 10px;margin-right:12px}.r{float:right}</style></head><body><div id="root"><div class="c" id="a" style="left:30px"><p>Every line of this text runs beside the box and goes on below it, as far as the box is high.</p><p>Second part.</p></div>
+<div class="c" id="b" style="left:460px"><span class="f" id="g">grows</span><p>Every line of this text runs beside the box and goes on below it, as far as the box is high.</p><div><p>Second part.</p></div></div>
+<div class="c" id="d" style="left:890px"><span class="f r" id="k">goes</span><p>Every line of this text runs beside the box and goes on below it, as far as the box is high.</p><p>Second part.</p></div></div><script>
+const tl=gsap.timeline({paused:true});
+const $=i=>document.getElementById(i);
+tl.call(()=>{const e=document.createElement('span');e.className='f';e.textContent='comes';$('a').prepend(e)},null,.19);
+tl.to('#g',{width:213,height:121,duration:.8,ease:'none'},.1);
+tl.call(()=>$('k').remove(),null,.49);
+tl.to({},{duration:0.01},0.9900);
+__mosio.timeline(tl);
+</script></body></html>

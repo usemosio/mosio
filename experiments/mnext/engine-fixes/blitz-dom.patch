@@ -1896,7 +1896,33 @@ diff -ruN a/vendor/blitz-dom/src/layout/mod.rs b/vendor/blitz-dom/src/layout/mod
                      let mut output = compute_grid_layout(&mut table_wrapper, node_id, inputs);
  
                      // Absolutely positioned children take no part in the table grid. Their
-@@ -944,6 +957,17 @@
+@@ -836,11 +849,21 @@
+         &mut self,
+         node_id: NodeId,
+         inputs: taffy::LayoutInput,
+-        block_ctx: Option<&mut BlockContext<'_>>,
++        mut block_ctx: Option<&mut BlockContext<'_>>,
+     ) -> taffy::LayoutOutput {
+-        compute_cached_layout(self, node_id, inputs, |tree, node_id, inputs| {
+-            tree.compute_child_layout_internal(node_id, inputs, block_ctx)
+-        })
++        // mnext: lines run around the floats of the block formatting context, which the cache knows nothing about: a
++        // float that came, went or grew left the text where it was
++        let floats = |ctx: &Option<&mut BlockContext<'_>>| ctx.as_ref().is_some_and(|ctx| ctx.has_floats());
++        if floats(&block_ctx) || self.node_from_id(node_id).laid_out_by_floats.get() {
++            let output = self.compute_child_layout_internal(node_id, inputs, block_ctx.as_deref_mut());
++            self.node_from_id(node_id).laid_out_by_floats.set(floats(&block_ctx));
++            return output;
++        }
++        let output = compute_cached_layout(self, node_id, inputs, |tree, node_id, inputs| {
++            tree.compute_child_layout_internal(node_id, inputs, block_ctx.as_deref_mut())
++        });
++        self.node_from_id(node_id).laid_out_by_floats.set(floats(&block_ctx));
++        output
+     }
+ }
+ 
+@@ -944,6 +967,17 @@
          self.child_layout_style(self.node_from_id(child_node_id))
      }
  
@@ -3167,7 +3193,17 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
      /// Our Id
      pub id: NodeId,
      /// Our parent's ID
-@@ -126,6 +129,15 @@
+@@ -112,6 +115,9 @@
+     /// block). The box's `Layout.location` is relative to this node rather than
+     /// to its `layout_parent`. `None` for in-flow boxes.
+     pub oof_containing_block: Cell<Option<NodeId>>,
++    /// mnext: whether floats were about when this block was last laid out. What the layout cache keeps does not say
++    /// where they stood, so it is not used for such a block.
++    pub laid_out_by_floats: Cell<bool>,
+     /// Anonymous block boxes created for this node during layout construction.
+     ///
+     /// Anonymous blocks live only in the slab (they are not part of the DOM
+@@ -126,6 +132,15 @@
      /// when the subtree is skipped as clean. Empty for stacking-context roots.
      pub sc_contribution_cache: RefCell<ThinVec<HoistedPaintChild>>,
  
@@ -3183,7 +3219,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
      // Flags
      pub flags: NodeFlags,
      /// Whether the node's box is out of flow (absolutely positioned and not `display: none`).
-@@ -269,6 +281,12 @@
+@@ -269,6 +284,12 @@
          }
      }
  
@@ -3196,7 +3232,14 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
      /// Clear this node's taffy layout cache without allocating `LayoutData`
      /// for nodes that have never been laid out.
      #[inline]
-@@ -477,23 +495,29 @@
+@@ -471,29 +492,36 @@
+             children: ThinVec::new(),
+             layout_parent: Cell::new(None),
+             oof_containing_block: Cell::new(None),
++            laid_out_by_floats: Cell::new(false),
+             layout_children: RefCell::new(None),
+             hoisted_children: RefCell::new(ThinVec::new()),
+             anonymous_blocks: ThinVec::new(),
              paint_children: RefCell::new(None),
              stacking_context: None,
              sc_contribution_cache: RefCell::new(ThinVec::new()),
@@ -3229,7 +3272,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
                  let scale = scale as f64;
                  let [m11, m12, m21, m22, m41, m42] = t.as_coeffs();
                  Affine::new([m11, m12, m21, m22, m41 * scale, m42 * scale])
-@@ -1271,16 +1295,16 @@
+@@ -1271,16 +1299,16 @@
              }
          }
  
@@ -3252,7 +3295,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
      }
  
      /// The node's style for Taffy, expressed in the axes of the writing mode `layout_wm` (the writing
-@@ -1444,10 +1468,16 @@
+@@ -1444,10 +1472,16 @@
              || !matches!(box_style.rotate, Rotate::None)
              || !matches!(box_style.scale, Scale::None)
              || !matches!(box_style.translate, Translate::None)
