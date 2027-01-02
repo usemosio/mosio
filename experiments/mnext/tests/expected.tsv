@@ -391,6 +391,7 @@ w_scale/half_text	0.9933
 w_svg/charts	0.9993
 w_svg/clipmask	0.9996
 w_svg/dynsvg	0.9992
+w_svg/filter_region	0.9996
 w_svg/filters	0.9978
 w_svg/fobj	none
 w_svg/goo_chains	0.9957
