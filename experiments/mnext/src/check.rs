@@ -495,6 +495,25 @@ impl Checker {
                         }
                     }
                     if now.vertical && !(if cv.writing_mode.is_upright() { upright_text(doc, n, cv) } else { turned_text(doc, n, cv) }) { self.found.insert(format!("css: writing-mode with text of several sizes, upright or underlined letters, or a table, on {}", whose())); }
+                    // What is beside the rows and cells of a table gets a cell of its own there, which is not done; nor is the
+                    // table round cells that stand next to each other in a block
+                    let (inside, loose) = match display {
+                        "table" | "inline-table" => (&["table-row-group", "table-header-group", "table-footer-group", "table-row", "table-cell", "table-caption", "table-column", "table-column-group"][..], false),
+                        "table-row-group" | "table-header-group" | "table-footer-group" => (&["table-row", "table-cell"][..], true),
+                        "table-row" => (&["table-cell"][..], true),
+                        _ => (&[][..], false),
+                    };
+                    if !inside.is_empty() {
+                        let (mut parts, mut others) = (false, loose);
+                        for c in n.children.iter().filter_map(|c| doc.get_node(*c)) {
+                            if let NodeData::Text(t) = &c.data { if !t.content.trim().is_empty() { others |= !loose; parts |= loose; } continue; }
+                            let Some(cv) = c.primary_styles() else { continue };
+                            let d = cv.computed_value_to_string(PropertyDeclarationId::Longhand(LonghandId::Display));
+                            if d == "none" || d == "contents" || c.is_out_of_flow() { continue; }
+                            if inside.contains(&&*d) != loose { parts = true } else { others = true }
+                        }
+                        if parts && others { self.found.insert(format!("css: text or a block beside the cells of a table ({})", whose())); }
+                    }
                     // Chromium breaks words by itself where it has a dictionary for the language (none for Indonesian)
                     if now.hyphens { self.found.insert(format!("css: hyphens on {}", whose())); }
                     if !now.clean {
@@ -567,7 +586,7 @@ impl Checker {
                     now.clean = style_found.is_empty() && !laid_out;
                     self.found.extend(style_found);
                     // (the last ones ask other elements, the text or the layout)
-                    now.quiet = self.found.is_empty() && !(laid_out || now.offset.is_some() || now.non_scaling || now.clip_url.is_some() || now.url_filter || now.subgrid || now.line_clamp || now.vertical
+                    now.quiet = self.found.is_empty() && !(laid_out || now.offset.is_some() || now.non_scaling || now.clip_url.is_some() || now.url_filter || now.subgrid || now.line_clamp || now.vertical || !inside.is_empty()
                         || matches!(tag, "use" | "foreignObject" | "fePointLight" | "feSpotLight") || el.attr(blitz_dom::local_name!("filter")).is_some());
                     let own = std::mem::replace(&mut self.found, others);
                     self.found.extend(own);

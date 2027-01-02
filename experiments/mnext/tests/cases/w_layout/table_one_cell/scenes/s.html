@@ -1,0 +1,15 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:Inter;font-weight:400;src:url(/assets/fonts/Inter-Regular.otf)}@font-face{font-family:Inter;font-weight:600;src:url(/assets/fonts/Inter-SemiBold.otf)}@font-face{font-family:Inter;font-weight:900;src:url(/assets/fonts/Inter-Black.otf)}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#fff}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:Inter;font-size:16px;color:#123}
+#root{background:#fff;color:#123;font:20px/1.4 Inter}.b{position:absolute;left:0;top:0}.t{display:table;background:#eef;border:2px solid #27a;padding:4px 10px}</style></head><body><div id="root"><div style="padding:12px"><h1 class="t" style="margin:0 auto;font-size:30px">Centred title</h1>
+<div class="t" style="margin-top:8px">one<p style="background:#fd8;margin:6px 0">two words</p><b>three</b></div>
+<div class="t" style="margin-top:8px;width:300px;text-align:center">a width of its own</div>
+<div style="display:flex;gap:10px;margin-top:8px"><div class="t">in a flex box</div><span style="display:inline-table;background:#fd8;padding:4px">inline</span></div>
+<p style="margin-top:8px">a line with <span style="display:inline-table;background:#fd8;padding:4px">a table</span> in it</p></div>
+<div style="position:absolute;right:20px;top:60px;width:200px"><div class="t" style="margin:auto">a long text that has to go over more than one line here</div><div class="t" style="float:right;margin-top:10px"><img src="/assets/img/product-1.png" width="50" height="50"></div></div></div><script>
+const tl=gsap.timeline({paused:true});
+
+tl.to({},{duration:0.01},0.0900);
+__mosio.timeline(tl);
+</script></body></html>
