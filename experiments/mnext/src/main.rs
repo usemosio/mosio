@@ -134,7 +134,6 @@ fn main() {
       if html.contains("style=") { styles.push_str(&html); } note_timed(styles.as_bytes()); note_history(&html); }
 
     let t_open = Instant::now();
-    let early = blitz_dom::util::Early::start(files.pictures(&html));
     let mut font_ctx = FontContext::new();
     let font_files: Vec<Vec<u8>> = all("--font").iter().map(|f| std::fs::read(f).unwrap()).collect();
     for f in &font_files { font_ctx.collection.register_fonts(f.clone().into(), None); }
@@ -231,8 +230,6 @@ fn main() {
     let ops = run(scope, "__flush()", "flush");
     st().apply(&ops);
     st().show_canvases();
-    // (no thread of theirs is there when the process is copied)
-    early.end();
     let script_ms = t_js.elapsed().as_secs_f64() * 1e3;
     if let Some(js) = opt("--eval") { println!("{}", run(scope, &js, "eval")); st().inspect(); eprintln!("{:?}", st().blocking()); return; }
 
@@ -248,21 +245,24 @@ fn main() {
         unsafe { std::env::set_var("MNEXT_ENC", enc) };
     }
     // Before any frame is drawn or encoded: the page at a few moments, and whether it can be rendered at all.
-    // --check stops there and only reports. --check-too: a copy of this process does that, and this one, which has the page
-    // open and at its beginning, renders when it is told to. Without a copy it only reports, as with --check.
+    // --check stops there and only reports. --check-too: copies of this process do that, each at some of the moments, and
+    // this one, which has the page open and at its beginning, renders when it is told to. Without copies it only reports,
+    // as with --check.
     let mut looks = flag("--check");
-    let mut copied = None;
+    let (mut lookers, mut looker) = (None, None);
     if flag("--check-too") {
         let said = format!("{}.check", out.as_deref().unwrap());
-        match ahead::aside(&said) {
-            ahead::Aside::Said(v) => { let none = v["unsupported"].as_array().is_some_and(Vec::is_empty); println!("{v}"); if !none { return; } }
-            ahead::Aside::Here => { looks = true; copied = Some(said); }
+        let n = (std::thread::available_parallelism().map_or(1, |n| n.get()) / 2).clamp(1, 4);
+        match ahead::aside(&said, n) {
+            ahead::Aside::Look(all) => lookers = Some(all),
+            ahead::Aside::Here(k) => { looks = true; looker = Some((said, k, n)); }
             ahead::Aside::Alone => looks = true,
         }
     }
     // (macOS and Windows: a worker does it too, so that its page has been through the same frames as with one worker)
-    if opt("--range").is_none() || cfg!(any(target_os = "macos", windows)) {
-        let at: Vec<u32> = if looks { let mut v: Vec<u32> = (0..=8).map(|i| (frames - 1) * i / 8).collect(); v.dedup(); v } else { vec![0] };
+    while opt("--range").is_none() || cfg!(any(target_os = "macos", windows)) {
+        let mut at: Vec<u32> = if looks { let mut v: Vec<u32> = (0..=8).map(|i| (frames - 1) * i / 8).collect(); v.dedup(); v } else { vec![0] };
+        if let Some((_, k, n)) = looker { at = at.into_iter().skip(k).step_by(n).collect(); }
         for f in at {
             let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
             let st = st();
@@ -277,9 +277,20 @@ fn main() {
         // (the style engine takes the pixel ratio to be 1)
         if as_drawn && scale != 1.0 && RATIO.load(std::sync::atomic::Ordering::Relaxed) { st().unsup.push(format!("css: a media query about the resolution, at scale {scale}")); }
         let blocking = st().blocking();
-        if let Some(said) = copied { ahead::said(&said, &json!({ "renders": true, "unsupported": blocking })); }
+        if let Some((said, k, _)) = looker { ahead::said(&said, k, &blocking); }
+        if let Some(all) = lookers.take() {
+            // (without one of them this process looks itself)
+            let Some(mut found) = all.found() else { looks = true; continue };
+            found.extend(blocking);
+            found.sort();
+            found.dedup();
+            println!("{}", json!({ "renders": true, "unsupported": found }));
+            if !found.is_empty() { return; }
+            break;
+        }
         if !blocking.is_empty() { refuse(&blocking, out.as_deref()); }
         if looks { println!("{}", json!({ "rendered": false, "unsupported": st().blocking(), "checked_frames": 9.min(frames) })); return; }
+        break;
     }
     // --workers N, or auto: where a worker is a copy of this process, one per core with at least 15 frames each, or
     // --max-workers N of them; where it opens the page itself, and with WebGL, up to that many, when they are found to be worth it

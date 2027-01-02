@@ -134,24 +134,41 @@ pub(crate) fn begin(out: &str, at: u32, first: u32, n: u32) -> Begun {
     }
 }
 
-/// What a copy has found that looked at the page in place of this process; this is the copy; there is none.
-pub(crate) enum Aside { Said(Value), Here, Alone }
-pub(crate) fn aside(file: &str) -> Aside {
+/// Copies look at the page in place of this process, which goes on; this is one of them, with its number; there are none.
+pub(crate) enum Aside { Look(Lookers), Here(usize), Alone }
+pub(crate) struct Lookers { file: String, n: usize, copies: Copies }
+/// `n` copies, which write what they find to files named after `file`.
+pub(crate) fn aside(file: &str, n: usize) -> Aside {
     let st = st();
     if st.gpu.is_some() || st.gr.is_some() || st.driver.as_ref().is_some_and(|d| d.gpu) || !st.media.videos.is_empty() { return Aside::Alone; }
-    match copy(works) {
-        Copy::Made(pid) => {
-            let ok = Copies(vec![pid]).wait();
-            let said = std::fs::read(file).ok().filter(|_| ok).and_then(|b| serde_json::from_slice(&b).ok());
-            remove(file);
-            said.map_or(Aside::Alone, Aside::Said)
+    let mut copies = Copies::default();
+    for k in 0..n {
+        match copy(works) {
+            Copy::Made(pid) => copies.0.push(pid),
+            Copy::Here => return Aside::Here(k),
+            Copy::None => { copies.wait(); for k in 0..k { remove(&format!("{file}{k}")); } return Aside::Alone; }
         }
-        Copy::Here => Aside::Here,
-        Copy::None => Aside::Alone,
+    }
+    Aside::Look(Lookers { file: file.into(), n, copies })
+}
+impl Lookers {
+    /// What they found together. None when one of them failed.
+    pub(crate) fn found(mut self) -> Option<Vec<String>> {
+        let ok = self.copies.wait();
+        let mut all = vec![];
+        let mut whole = ok;
+        for k in 0..self.n {
+            let file = format!("{}{k}", self.file);
+            match std::fs::read(&file).ok().and_then(|b| serde_json::from_slice::<Vec<String>>(&b).ok()) { Some(mut v) => all.append(&mut v), None => whole = false }
+            remove(&file);
+        }
+        all.sort();
+        all.dedup();
+        whole.then_some(all)
     }
 }
-/// Ends that copy.
-pub(crate) fn said(file: &str, what: &Value) -> ! { end(std::fs::write(file, what.to_string()).is_err() as i32) }
+/// Ends one of them.
+pub(crate) fn said(file: &str, k: usize, what: &[String]) -> ! { end(std::fs::write(format!("{file}{k}"), serde_json::json!(what).to_string()).is_err() as i32) }
 
 #[derive(PartialEq)]
 enum Role { /* goes past frames, and leaves copies */ Ahead, /* draws */ Worker, /* draws one frame, to be compared */ Probe }

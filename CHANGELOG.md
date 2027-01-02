@@ -20,8 +20,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   worker, 64 on eight cores, and much of their time went into looking for work. Now each worker gets its share, one thread
   with a worker for each core. With one worker, and in shorter videos, all cores draw as before.
 - **mnext opens the page of the first scene once and not twice (Linux).** Every scene was opened to be checked and again to be
-  rendered, which took two to three seconds of a long video. Now a copy of the process checks the page, and the process
-  itself renders it when all scenes have passed. A long scene with WebGL that is refused was refused 0.5 to 1 s later in
+  rendered, which took two to three seconds of a long video. Now copies of the process, one for two cores and up to
+  four, check the page between them, and the process itself renders it when all scenes have passed. A long scene with WebGL that is refused was refused 0.5 to 1 s later in
   most of the runs measured (6 to 9 s in all, on a busy machine with four cores); on a quiet one this is not proven.
 
   Together these four, for a film of 60 s (1920x1080) on eight cores: 15.6 to 16.9 s, and 26.5 to 28.5 s with 0.2.4. That
