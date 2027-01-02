@@ -6,6 +6,9 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ### Fixed
 
+- **`mosio-agent` no longer panics when nobody reads its output.** When an MCP client closed, or the output went into a
+  pipe that ended, the last line it printed stopped the program with `failed printing to stdout: Broken pipe`. It now
+  ends without one.
 - **A draft made with mnext looks like Chromium's.** mnext laid a page out at its whole size and drew that smaller, so
   lines of text stood between two pixels and thin borders faded. Now it lays the page out in the pixels of the video, as
   Chromium does, for `mosio render --draft` and for every output with a `scale`. What it measures in pixels when it draws

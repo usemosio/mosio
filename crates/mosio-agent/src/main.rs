@@ -15,6 +15,15 @@ use serde_json::json;
 use std::path::PathBuf;
 use std::time::Duration;
 
+/// A line on standard output. Whoever read it may be gone (an MCP client that closed, a pipe into `head`): that is
+/// no reason to panic, which `println!` does.
+macro_rules! say {
+    ($($t:tt)*) => {{
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stdout(), $($t)*);
+    }};
+}
+
 #[derive(Parser)]
 #[command(name = "mosio-agent", version, about = "Mosio Agent Host: ACP client, Mosio MCP tools, sessions, permissions")]
 struct Cli {
@@ -136,7 +145,7 @@ async fn main() -> std::process::ExitCode {
         }
         Cmd::Providers => {
             let all = provider::load_all();
-            println!(
+            say!(
                 "{}",
                 serde_json::to_string_pretty(&json!({ "providers": all.iter().map(provider::discover).collect::<Vec<_>>() }))
                     .unwrap_or_default()
@@ -157,7 +166,7 @@ async fn main() -> std::process::ExitCode {
                 .next()
                 .filter(|c| c.starts_with("E_") && c.chars().all(|ch| ch.is_ascii_uppercase() || ch.is_ascii_digit() || ch == '_'))
                 .unwrap_or("E_INTERNAL");
-            println!("{}", json!({ "ok": false, "code": code, "error": msg }));
+            say!("{}", json!({ "ok": false, "code": code, "error": msg }));
             // only internal/unexpected codes (see mosio_telemetry::allow); the error text is never sent
             mosio_telemetry::report_failure(code);
             std::process::ExitCode::from(2)
@@ -199,7 +208,7 @@ async fn probe(id: &str, cwd: Option<PathBuf>) -> anyhow::Result<()> {
     drop(tmp_guard);
     match r.and_then(|v| acp::parse_initialize(&v).map(|c| (c, v))) {
         Ok((caps, raw)) => {
-            println!(
+            say!(
                 "{}",
                 serde_json::to_string_pretty(
                     &json!({ "ok": true, "provider": id, "initialize_ms": ms, "capabilities": caps, "raw": mosio_agent::redact::json(&raw) })
@@ -208,7 +217,7 @@ async fn probe(id: &str, cwd: Option<PathBuf>) -> anyhow::Result<()> {
             Ok(())
         }
         Err(e) => {
-            println!("{}", serde_json::to_string_pretty(&json!({ "ok": false, "provider": id, "error": e, "stderr_tail": tail }))?);
+            say!("{}", serde_json::to_string_pretty(&json!({ "ok": false, "provider": id, "error": e, "stderr_tail": tail }))?);
             Ok(())
         }
     }
@@ -287,7 +296,7 @@ async fn serve(
                 std::fs::set_permissions(f, std::fs::Permissions::from_mode(0o600))?;
             }
         }
-        None => println!("{}", json!({ "token": token })),
+        None => say!("{}", json!({ "token": token })),
     }
     let mut allowed = vec![base.clone(), format!("http://localhost:{}", addr.port())];
     for p in [5180, 5181] {
@@ -312,7 +321,7 @@ async fn serve(
         Err(_) => log::warn("host.recovery_slow", json!({ "note": "serving while interrupted applies are still being resolved" })),
     }
     log::info("host.listening", json!({ "url": base, "project": project, "recovered_interrupted_sessions": recovered }));
-    println!("{}", json!({ "ok": true, "url": base, "project": project }));
+    say!("{}", json!({ "ok": true, "url": base, "project": project }));
     #[cfg(unix)]
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     axum::serve(listener, api::router(st))
