@@ -1,4 +1,4 @@
-use super::{Reorder, RunWork, Sched, blend, capture_frames, run_slices, scene_worker_mb, scene_workers};
+use super::{Reorder, RunWork, Sched, blend, capture_frames, mnext_workers, run_slices, scene_worker_mb, scene_workers};
 use std::sync::Arc;
 
 #[test]
@@ -232,6 +232,21 @@ fn scene_workers_follow_cpus_and_memory() {
     // an explicit request wins over CPUs and memory, not over the units
     assert_eq!(scene_workers(Some(6), 12, 2, Some(1_000), per).0, 6);
     assert_eq!(scene_workers(Some(6), 2, 6, Some(14_000), per).0, 2);
+}
+
+#[test]
+fn mnext_gets_a_worker_for_each_cpu_that_has_the_memory() {
+    let full = (1920, 1080);
+    assert_eq!(mnext_workers(120, 4, Some(13_000), full), 4);
+    // a machine with 8 CPUs and 8 GB, where as many browsers would not fit
+    assert_eq!(mnext_workers(120, 8, Some(7_600), full), 8);
+    assert_eq!(scene_workers(None, 120, 8, Some(7_600), scene_worker_mb(1920, 1080)).0, 5);
+    assert_eq!(mnext_workers(120, 64, None, full), 8);
+    assert_eq!(mnext_workers(120, 8, Some(3_000), full), 2);
+    assert_eq!(mnext_workers(120, 8, Some(500), full), 1);
+    assert_eq!(mnext_workers(3, 8, Some(30_000), full), 3, "never more workers than units");
+    assert_eq!(mnext_workers(0, 8, None, full), 1);
+    assert!(mnext_workers(120, 8, Some(9_000), (3840, 2160)) < 8);
 }
 
 #[test]

@@ -210,6 +210,17 @@ pub(crate) fn scene_workers(
     (n, why)
 }
 
+/// The most workers mnext may start when nobody says how many: one per CPU, at most [`MAX_SCENE_WORKERS`], and as many as
+/// fit in the memory that is free after a reserve. An mnext is no browser: the workers of a 1920x1080 page with WebGL add
+/// 740 MB each where every one opens the page, and 270 MB where they are copies of one process (peak of a whole render with
+/// 1 / 4 / 8 workers: 1.0 / 3.3 / 6.2 GB and 1.0 / 1.9 / 2.9 GB). mnext starts fewer where more would not help. Never more
+/// than `units`. Pure, like `scene_workers`.
+pub(crate) fn mnext_workers(units: usize, cpus: usize, avail_mb: Option<u64>, (width, height): (u32, u32)) -> usize {
+    let per_worker_mb = 500 + u64::from(width) * u64::from(height) * 150 / 1_000_000;
+    let by_mem = avail_mb.map_or(usize::MAX, |a| (a.saturating_sub(RESERVE_MB) / per_worker_mb) as usize);
+    cpus.min(MAX_SCENE_WORKERS).min(by_mem).min(units).max(1)
+}
+
 /// Workers of a render: [`scene_workers`] for every scene plan (one scene or many), so there is one rule: one page per
 /// CPU but one, capped by free memory. Measured on 6 vCPU, 11 scenes with captions and crossfades (1665 frames):
 /// 2 workers 208-259 s, 5 workers 162 s.

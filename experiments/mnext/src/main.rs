@@ -1,9 +1,11 @@
 //! mnext: renders a Mosio/HyperFrames scene without a browser. V8 runs the page's scripts against a DOM that lives in a
 //! Blitz document (Stylo, Taffy, Parley), Skia draws it, raw frames go to FFmpeg.
 //!   mnext <scene.html> --project <dir> --lib <dir> --size WxH --fps N --frames N [--font f]... [--out f.mp4] [--crf N]
+mod ahead;
 mod auto;
 mod canvas2d;
 mod check;
+mod copy;
 mod files;
 mod fold;
 #[cfg(not(any(target_os = "macos", windows)))]
@@ -38,7 +40,7 @@ use blitz_dom::{DocumentConfig, FontContext};
 use blitz_html::HtmlDocument;
 use blitz_traits::shell::{ColorScheme, Viewport};
 use files::Files;
-use frames::frames_range;
+use frames::{Turn, frames_range};
 use machine_fonts::system_fonts;
 use ops::{c2d, glcall, gpucall, host, mediacall};
 use page::{ST, State, st};
@@ -180,6 +182,17 @@ fn main() {
     let f = v8::Function::new(scope, c2d).unwrap();
     let key = v8::String::new(scope, "__c2d").unwrap();
     context.global(scope).set(scope, key.into(), f.into());
+    // How many threads draw WebGL here (src/gl/threads.rs): this is a worker that is told, or there are to be several. With
+    // `auto` that is known before the first frame of a video with two pieces or more for each worker, unless every worker of
+    // such a page would have to open it itself.
+    let most = || opt("--max-workers").map(|v| v.parse().unwrap()).unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get() as u32).min(frames / 15));
+    let auto = opt("--workers").as_deref() == Some("auto") && opt("--range").is_none();
+    let many = most().min(frames.div_ceil(2 * fps) / 2);
+    if let Some(o) = out.as_deref().filter(|_| !flag("--check")) {
+        let n = if auto { many } else { opt("--workers").and_then(|v| v.parse().ok()).unwrap_or(1) };
+        let told = std::env::var(gl::threads::ENV).ok().and_then(|v| v.parse().ok());
+        if let Some(t) = told.or_else(|| gl::threads::each(n, frames, fps)) { gl::threads::want(t, format!("{o}.gl{}", std::process::id()).into(), auto); }
+    }
     // --seed N: the project's seed, for Math.random as Mosio seeds it. --no-webgpu: no navigator.gpu, which is what a
     // page gets from Mosio's Chromium unless the project asks for a renderer that has it.
     run(scope, &format!("globalThis.__seed={}", opt("--seed").and_then(|v| v.parse::<u32>().ok()).unwrap_or(1)), "seed");
@@ -229,10 +242,21 @@ fn main() {
         unsafe { std::env::set_var("MNEXT_ENC", enc) };
     }
     // Before any frame is drawn or encoded: the page at a few moments, and whether it can be rendered at all.
-    // --check stops there and only reports.
+    // --check stops there and only reports. --check-too: a copy of this process does that, and this one, which has the page
+    // open and at its beginning, renders when it is told to. Without a copy it only reports, as with --check.
+    let mut looks = flag("--check");
+    let mut copied = None;
+    if flag("--check-too") {
+        let said = format!("{}.check", out.as_deref().unwrap());
+        match ahead::aside(&said) {
+            ahead::Aside::Said(v) => { let none = v["unsupported"].as_array().is_some_and(Vec::is_empty); println!("{v}"); if !none { return; } }
+            ahead::Aside::Here => { looks = true; copied = Some(said); }
+            ahead::Aside::Alone => looks = true,
+        }
+    }
     // (macOS and Windows: a worker does it too, so that its page has been through the same frames as with one worker)
     if opt("--range").is_none() || cfg!(any(target_os = "macos", windows)) {
-        let at: Vec<u32> = if flag("--check") { let mut v: Vec<u32> = (0..=8).map(|i| (frames - 1) * i / 8).collect(); v.dedup(); v } else { vec![0] };
+        let at: Vec<u32> = if looks { let mut v: Vec<u32> = (0..=8).map(|i| (frames - 1) * i / 8).collect(); v.dedup(); v } else { vec![0] };
         for f in at {
             let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
             let st = st();
@@ -247,25 +271,25 @@ fn main() {
         // (the style engine takes the pixel ratio to be 1)
         if as_drawn && scale != 1.0 && RATIO.load(std::sync::atomic::Ordering::Relaxed) { st().unsup.push(format!("css: a media query about the resolution, at scale {scale}")); }
         let blocking = st().blocking();
+        if let Some(said) = copied { ahead::said(&said, &json!({ "renders": true, "unsupported": blocking })); }
         if !blocking.is_empty() { refuse(&blocking, out.as_deref()); }
-        if flag("--check") { println!("{}", json!({ "rendered": false, "unsupported": st().blocking(), "checked_frames": 9.min(frames) })); return; }
+        if looks { println!("{}", json!({ "rendered": false, "unsupported": st().blocking(), "checked_frames": 9.min(frames) })); return; }
     }
     // --workers N, or auto: where a worker is a copy of this process, one per core with at least 15 frames each, or
-    // --max-workers N of them; where it opens the page itself, up to that many, when they are found to be worth it
+    // --max-workers N of them; where it opens the page itself, and with WebGL, up to that many, when they are found to be worth it
     // (src/auto.rs); and one where the graphics card draws WebGL, since every process would open a device of its own.
-    // ANGLE has threads of its own, which a copy of the process would not have: with WebGL every worker opens the page
-    // itself. macOS: its frameworks do not work in a copy of a process (CoreText's list of fonts crashes there), and
+    // ANGLE has threads of its own, which fork() does not copy: with WebGL the process is copied in another way
+    // (src/copy.rs), or every worker opens the page itself. macOS: its frameworks do not work in a copy of a process (CoreText's list of fonts crashes there), and
     // Windows has no fork, so every worker opens the page itself there too.
     let fork = st().driver.is_none() && st().gpu.is_none() && !cfg!(any(target_os = "macos", windows));
     let (workers, max): (u32, u32) = match opt("--workers").as_deref() {
         Some("auto") if opt("--range").is_none() => {
-            let most = opt("--max-workers").map(|v| v.parse().unwrap()).unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get() as u32).min(frames / 15));
+            let most = most();
             if st().driver.as_ref().is_some_and(|d| d.gpu) { (1, 1) } else if fork { (most, 1) } else { (1, most) }
         }
         Some(v) => (v.parse().unwrap(), 1),
         None => (1, 1),
     };
-    let workers = workers.min(frames).max(1);
     // The frames a page really draws often sit together (a still page after its entrance draws none), so a worker with
     // an equal share of the frames had nearly all the drawing. Workers take pieces instead, the next one when done, each
     // no longer than the encoder's key frame interval. A page with CSS animations or transitions keeps one share per
@@ -281,9 +305,15 @@ fn main() {
         let canvas = !st.canvases.is_empty() || !st.canvas_nodes.is_empty();
         Kind { pieces: !timed && !straight() && if no_gl { !canvas } else { !gpu && st.gpu.is_none() }, look: !no_gl }
     };
+    // A long video of a page that can be left to copies is shared from the first frame on, with `auto` too: what its frames
+    // take does not matter then, since a copy costs less than a few of them.
+    let (workers, max) = if max > 1 && many > 1 && matches!(kind(), Kind { pieces: true, look: true }) && ahead::can(frames, 0, 2 * fps) { (many, 1) } else { (workers, max) };
+    let workers = workers.min(frames).max(1);
     // (MNEXT_PIECE: another length, to try a page with many pieces)
     let piece = |workers: u32| std::env::var("MNEXT_PIECE").ok().and_then(|v| v.parse().ok()).unwrap_or(2 * fps).min(frames.div_ceil(workers)).max(1);
     let open_ms = t_open.elapsed().as_secs_f64() * 1e3;
+    // (no frame before the end of the input: `mnext project` still checks the other scenes)
+    if flag("--check-too") { let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink()); }
     let t_all = Instant::now();
     let mut stats;
     if let Ok(p) = std::env::var("MNEXT_PIECES") {
@@ -292,34 +322,32 @@ fn main() {
         let (len, out) = (len.parse().unwrap(), out.clone().unwrap());
         let table = Table::open(frames, file.as_ref()).unwrap_or_else(|e| panic!("{file}: {e}"));
         let all = set_pieces(Some(Pieces::of(table))).unwrap();
-        stats = frames_range(scope, &mut |pace| all.next(&out, len, frames, pace), &mut |_| None, w, h, fps, &enc_args);
+        stats = frames_range(scope, &mut |pace| all.next(&out, len, frames, pace), &mut |_| None, 0, &mut |_| Turn::Draw, w, h, fps, &enc_args);
     } else if let (2.., false, Some(out)) = (max, straight(), out.as_deref()) {
-        let auto = std::cell::RefCell::new(Auto::new(out, frames, piece(max), max, open_ms, Box::new(kind)));
+        let auto = std::cell::RefCell::new(Auto::new(out, (frames, fps), piece(max), max, open_ms, Box::new(kind)));
         let mut own = Some((0, frames, Out::File(out.to_string())));
         let mut next = |pace| own.take().or_else(|| auto.borrow().next(pace));
-        let own = frames_range(scope, &mut next, &mut |s| auto.borrow_mut().cut(s), w, h, fps, &enc_args);
-        stats = auto.into_inner().end(own);
+        let own = frames_range(scope, &mut next, &mut |s| auto.borrow_mut().cut(s), 0, &mut |_| Turn::Draw, w, h, fps, &enc_args);
+        let mut auto = auto.into_inner();
+        if let Some(a) = auto.ahead() { a.go(scope, w, h, fps, &enc_args); }
+        stats = auto.end(own);
     } else if let (2.., false, Kind { pieces: true, look: true }, Some(out)) = (workers, fork, kind(), out.as_deref()) {
-        // each worker opens the page itself, and this process has it open: it is one of them
-        let mut all = Auto::new(out, frames, piece(workers), workers, open_ms, Box::new(kind));
-        all.hand_out(0, workers, true, share::Guess::blind(open_ms, piece(workers)));
+        // the workers are copies of this process, or each opens the page itself; this one, which has it open, is one of them
+        let mut all = Auto::new(out, (frames, fps), piece(workers), workers, open_ms, Box::new(kind));
+        if !all.copies(0, 0, workers) { all.hand_out(0, workers, true, share::Guess::blind(open_ms, piece(workers))); }
+        if let Some(a) = all.ahead() { a.go(scope, w, h, fps, &enc_args); }
         let all = std::cell::RefCell::new(all);
-        let own = frames_range(scope, &mut |pace| all.borrow().next(pace), &mut |s| all.borrow_mut().cut(s), w, h, fps, &enc_args);
-        stats = all.into_inner().end(own);
+        let own = frames_range(scope, &mut |pace| all.borrow().next(pace), &mut |s| all.borrow_mut().cut(s), 0, &mut |_| Turn::Draw, w, h, fps, &enc_args);
+        let mut all = all.into_inner();
+        if let Some(a) = all.ahead() { a.go(scope, w, h, fps, &enc_args); }
+        stats = all.end(own);
     } else if workers == 1 {
         let (lo, hi) = opt("--range").map(|r| { let (a, b) = r.split_once(':').unwrap(); (a.parse().unwrap(), b.parse().unwrap()) }).unwrap_or((0, frames));
         let mut one = Some((lo, hi, out.clone().map_or(Out::Nowhere, Out::File)));
-        stats = frames_range(scope, &mut |_| one.take(), &mut |_| None, w, h, fps, &enc_args);
+        stats = frames_range(scope, &mut |_| one.take(), &mut |_| None, 0, &mut |_| Turn::Draw, w, h, fps, &enc_args);
     } else {
-        // One opened page, one copy of the process per core. V8 marks its memory MADV_DONTFORK, so a child would not
-        // have the heap: turn that off for every mapping first.
-        // (MADV_DONTFORK is Linux's alone)
-        #[cfg(target_os = "linux")]
-        for l in std::fs::read_to_string("/proc/self/maps").unwrap().lines() {
-            let (x, y) = l.split(' ').next().unwrap().split_once('-').unwrap();
-            let (x, y) = (usize::from_str_radix(x, 16).unwrap(), usize::from_str_radix(y, 16).unwrap());
-            unsafe { libc::madvise(x as *mut libc::c_void, y - x, libc::MADV_DOFORK) };
-        }
+        // One opened page, one copy of the process per core.
+        copy::whole();
         let out = out.clone().expect("--workers needs --out");
         let seg = |k: u32| format!("{out}.seg{k}.mp4");
         #[cfg(unix)]
@@ -341,7 +369,7 @@ fn main() {
         for k in 0..workers {
             let (lo, hi) = (frames * k / workers, frames * (k + 1) / workers);
             if !fork {
-                children.push(join::worker((lo, hi), &if pieces { out.clone() } else { seg(k) }, pieces.then(|| format!("{len}:{table}"))));
+                children.push(join::worker((lo, hi), &if pieces { out.clone() } else { seg(k) }, pieces.then(|| format!("{len}:{table}")), gl::threads::each(workers, frames, fps)));
                 continue;
             }
             #[cfg(unix)]
@@ -352,7 +380,7 @@ fn main() {
                 if !stop::tie(this, libc::SIGKILL) { unsafe { libc::_exit(1) } }
                 let mut own = Some((lo, hi, Out::File(seg(k))));
                 let mut next = |pace| if pieces { all.as_ref().unwrap().next(&out, len, frames, pace) } else { own.take() };
-                let mut r = frames_range(scope, &mut next, &mut |_| None, w, h, fps, &enc_args);
+                let mut r = frames_range(scope, &mut next, &mut |_| None, 0, &mut |_| Turn::Draw, w, h, fps, &enc_args);
                 gl::report(&mut r, crate::st().driver.as_ref().map(gl::Driver::drew));
                 std::fs::write(format!("{}.json", seg(k)), r.to_string()).unwrap();
                 unsafe { libc::_exit(0) };

@@ -3,6 +3,7 @@
 #![allow(non_snake_case)]
 pub mod adapter;
 pub mod info;
+pub(crate) mod threads;
 use libloading::Library;
 use std::ffi::{c_char, c_void, CStr, CString};
 
@@ -136,9 +137,13 @@ egl_fns! {
 }
 
 /// ANGLE on SwiftShader (Linux), Metal (macOS) or Direct3D 11 (Windows), loaded once.
-pub struct Driver { egl: Egl, f: Fns, dpy: H, current: u32, /* on the graphics card, not on the processor */ pub gpu: bool, /* what ANGLE says it draws with, once there is a WebGL context */ pub renderer: String, /* the card asked for */ card: Option<adapter::Adapter>, /* the frame is gone through and not shown: see `Gl::left_out` */ pub skim: bool, /* what was left out was needed */ pub missed: bool, /* the script draws into framebuffers of its own */ pub passes: bool, _libs: (Library, Library) }
+pub struct Driver { egl: Egl, f: Fns, dpy: H, current: u32, /* on the graphics card, not on the processor */ pub gpu: bool, /* what ANGLE says it draws with, once there is a WebGL context */ pub renderer: String, /* the card asked for */ card: Option<adapter::Adapter>, /* the frame is gone through and not shown: see `Gl::left_out` */ pub skim: bool, /* what was left out was needed */ pub missed: bool, /* the script draws into framebuffers of its own */ pub passes: bool, _libs: (Library, Library), /* until there is a context */ #[cfg(target_os = "linux")] links: Option<threads::Folder> }
 impl Driver {
     pub fn load(dir: &std::path::Path) -> Result<Self, String> {
+        #[cfg(target_os = "linux")]
+        let links = if std::env::var_os("MNEXT_ICD").is_none() && !std::env::var("MNEXT_GL_DEVICE").is_ok_and(|v| v == "gpu") { threads::folder(dir) } else { None };
+        #[cfg(target_os = "linux")]
+        let dir = links.as_ref().map_or(dir, |l| &l.0);
         // SAFETY: setting the environment before any other thread exists; the Vulkan loader reads it to find SwiftShader
         // MNEXT_GL_DEVICE=gpu (Linux): the machine's own Vulkan driver in place of SwiftShader, which is what is used when there is none
         #[cfg(not(any(target_os = "macos", windows)))]
@@ -177,15 +182,40 @@ impl Driver {
             eprintln!("mnext: no graphics card to draw with; drawing on the processor");
             gpu = false;
         };
-        Ok(Driver { egl, f, dpy, current: 0, gpu, renderer: String::new(), card, skim: false, missed: false, passes: false, _libs: (le, lg) })
+        Ok(Driver { egl, f, dpy, current: 0, gpu, renderer: String::new(), card, skim: false, missed: false, passes: false, _libs: (le, lg), #[cfg(target_os = "linux")] links })
     }
 }
 
 impl Driver {
+    /// There is a context now.
+    pub fn settled(&mut self) { #[cfg(target_os = "linux")] { self.links = None; } }
     /// For a report: what draws in one word, and the name ANGLE gives it (empty before there is a WebGL context).
     pub fn drew(&self) -> (&str, &str) {
         let r = self.renderer.as_str();
         (if self.gpu { "gpu" } else if r.contains("llvmpipe") { "lavapipe" } else if r.is_empty() || r.contains("SwiftShader") { "swiftshader" } else { r }, r)
+    }
+}
+impl Driver {
+    /// Whether what is asked of the driver is still done: waits for the end of everything it was given, without touching the
+    /// state of a context. For a copy of the process (src/copy.rs).
+    #[cfg(target_os = "linux")]
+    pub fn works(&self) -> bool {
+        if self.current == 0 { return true; }
+        // SAFETY: the names are EGL extensions that ANGLE has, with these C signatures; a display and a context are there
+        unsafe {
+            let get = |name: &CStr| (self.egl.GetProcAddress)(name.as_ptr());
+            let (new, wait, gone) = (get(c"eglCreateSyncKHR"), get(c"eglClientWaitSyncKHR"), get(c"eglDestroySyncKHR"));
+            if new.is_null() || wait.is_null() || gone.is_null() { return false; }
+            let new: unsafe extern "C" fn(H, u32, *const i32) -> H = std::mem::transmute(new);
+            let wait: unsafe extern "C" fn(H, H, i32, u64) -> i32 = std::mem::transmute(wait);
+            let gone: unsafe extern "C" fn(H, H) -> u32 = std::mem::transmute(gone);
+            // EGL_SYNC_FENCE_KHR; EGL_SYNC_FLUSH_COMMANDS_BIT_KHR, five seconds; EGL_CONDITION_SATISFIED_KHR
+            let sync = new(self.dpy, 0x30F9, std::ptr::null());
+            if sync.is_null() { return false; }
+            let done = wait(self.dpy, sync, 1, 5_000_000_000) == 0x30F6;
+            gone(self.dpy, sync);
+            done
+        }
     }
 }
 /// Where ANGLE's libraries are: `--gl`, `MNEXT_GL`, or `gl` beside this program.

@@ -11,13 +11,13 @@ use std::process::{Child, Stdio};
 pub(crate) type Part = (u32, u32, String);
 
 /// Starts a worker that opens the page itself: for the frames lo..hi, or with `table` (`MNEXT_PIECES`) for the pieces it
-/// takes from there.
-pub(crate) fn worker((lo, hi): (u32, u32), out: &str, table: Option<String>) -> Child {
+/// takes from there. `threads`: how many draw its WebGL, where not as many as there are cores.
+pub(crate) fn worker((lo, hi): (u32, u32), out: &str, table: Option<String>, threads: Option<usize>) -> Child {
     let args: Vec<String> = std::env::args().collect();
     let mut own = vec![];
     let mut i = 1;
-    while i < args.len() { if matches!(args[i].as_str(), "--workers" | "--max-workers" | "--out") { i += 2; } else { own.push(args[i].clone()); i += 1; } }
-    command(std::env::current_exe().unwrap()).args(own).args(["--range", &format!("{lo}:{hi}"), "--out", out]).envs(table.map(|t| ("MNEXT_PIECES", t))).stdout(Stdio::piped()).spawn().unwrap()
+    while i < args.len() { if matches!(args[i].as_str(), "--workers" | "--max-workers" | "--out") { i += 2; } else if args[i] == "--check-too" { i += 1; } else { own.push(args[i].clone()); i += 1; } }
+    command(std::env::current_exe().unwrap()).args(own).args(["--range", &format!("{lo}:{hi}"), "--out", out]).envs(table.map(|t| ("MNEXT_PIECES", t))).envs(threads.map(|t| (crate::gl::threads::ENV, t.to_string()))).stdout(Stdio::piped()).spawn().unwrap()
 }
 
 /// The reports of workers when all have ended, and whether one failed: then the others are stopped, since there is no

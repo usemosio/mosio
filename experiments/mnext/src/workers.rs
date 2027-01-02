@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 /// so a worker that begins in the middle of the video first goes through the frames before its own.
 pub(crate) static TIMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// A page with `will-change`: how a frame looks depends on the frames before it (the raster scale of a layer).
+pub(crate) fn timed() -> bool { TIMED.load(SeqCst) || HISTORY.load(SeqCst) }
 pub(crate) static HISTORY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 pub(crate) fn note_history(text: &str) { if text.contains("will-change") || text.contains("willChange") { HISTORY.store(true, std::sync::atomic::Ordering::Relaxed); } }
 /// A page with a media query about the resolution.
@@ -54,6 +55,10 @@ impl Pieces {
         self.take(len, frames).map(|(i, lo, hi)| (lo, hi, Out::File(format!("{out}.seg{i}.mp4"))))
     }
     pub(crate) fn runs(&self) -> Runs<'_> { runs(self.words()) }
+    /// Whether a worker draws frame `f` only to compare it with who comes there from the frame before.
+    pub(crate) fn probed(&self, f: u32) -> bool { f != 0 && self.words()[PROBE].load(SeqCst) == f as u64 }
+    /// Counts the reports of workers that are copies.
+    pub(crate) fn reports(&self) -> &AtomicU64 { &self.words()[REPORTS] }
     /// Frame `f`, the first of a run, as drawn after a jump or after the frame before it: the hash of its picture and
     /// of each WebGL canvas, and a bit for each canvas that drawings are missing from, which it can only be since `from`,
     /// the frame this worker jumped to last.
@@ -88,11 +93,17 @@ const LOOK: usize = 2;
 /// and the frames of a piece and of the video.
 const LEN: usize = 3;
 const FRAMES: usize = 4;
-const HEAD: usize = 5;
+/// Where the workers are copies of one process (src/ahead.rs): the frame that one of them draws only to be compared.
+const PROBE: usize = 5;
+/// Of such workers too: a bit for each that has nothing left to do (`Runs::idle`);
+const IDLE: usize = 6;
+/// and how many have left a report.
+const REPORTS: usize = 7;
+const HEAD: usize = 8;
 /// After those come the words of `Seam` for every frame, and then those of `Runs`.
 fn runs(words: &[AtomicU64]) -> Runs<'_> {
     let frames = (words.len() - HEAD) / (Seam::WORDS + share::WORDS);
-    Runs { words: &words[HEAD + frames * Seam::WORDS..], frames: words[FRAMES].load(SeqCst) as u32, len: words[LEN].load(SeqCst) as u32 }
+    Runs { words: &words[HEAD + frames * Seam::WORDS..], frames: words[FRAMES].load(SeqCst) as u32, len: words[LEN].load(SeqCst) as u32, probe: &words[PROBE], idle: &words[IDLE] }
 }
 
 /// How many WebGL canvases are told apart where two workers meet.

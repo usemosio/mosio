@@ -139,7 +139,7 @@ pub(crate) fn glcall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArgu
             // the page draws on the card: Skia joins it there, the device being open already
             if *skia_with_webgl && gr.is_none() && driver.as_ref().unwrap().gpu { *gr = driver.as_mut().unwrap().skia().ok(); }
             match gl::Gl::new(driver.as_mut().unwrap(), cid, num(0) as u32, num(2) as i32, num(3) as i32, num(4) != 0.0, num(5) != 0.0, num(6) != 0.0, num(7) != 0.0, num(8) != 0.0) {
-                Ok(g) => { gls.insert(cid, g); if num(1) >= 0.0 { gl_nodes.insert(cid, num(1) as u64); } gl::Ret::Str(String::new()) }
+                Ok(g) => { driver.as_mut().unwrap().settled(); gls.insert(cid, g); if num(1) >= 0.0 { gl_nodes.insert(cid, num(1) as u64); } gl::Ret::Str(String::new()) }
                 Err(e) => gl::Ret::Str(e),
             }
         }

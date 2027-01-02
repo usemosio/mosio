@@ -6,33 +6,14 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ### Fixed
 
-- **A draft made with mnext looks like Chromium's.** mnext laid a page out at its whole size and drew that smaller, so
-  lines of text stood between two pixels and thin borders faded. Now it lays the page out in the pixels of the video, as
-  Chromium does, for `mosio render --draft` and for every output with a `scale`. What it measures in pixels when it draws
-  (underlines, list markers, dashes, gradients, filters, scroll offsets) is measured in those as well. At half the
-  size 548 of 563 test pages then matched Chromium (0.99 or more on the worst frame), and 453 did before; with what is
-  below it is 616 of 626.
-- **mnext no longer stops on a page that hides an element with a `::before`** (`invalid SlotMap key used`), and moves the
-  text beside a float when the float is added, removed or animated.
-- **A script reads the sizes in mnext that it reads in Chromium.** `getComputedStyle().width` and `offsetWidth` come from
-  the box before it is rounded to pixels, and `clientWidth` leaves out the borders.
 - **`getClientRects`, `offsetLeft`, `offsetParent`, `scrollWidth` and `scrollHeight` answer as in Chromium**, for an element
   that goes over several lines too.
 - **mnext no longer stops on a page that changes what is in a hidden element** (`layout_style() called on a node without
   computed styles`, `invalid SlotMap key used`).
 - **mnext no longer stops on a page that makes an inline element of a block with text in it** and then changes that text.
 - **mnext draws these as Chromium does, at any size:**
-  - a table: the widths of its columns, and its collapsed lines over the fill of its cells
-  - a grid row with a picture of `height: 100%` in it, which was far too high
-  - the unit `lh`, and the height of lines with `<sub>` and `<sup>` in them
-  - lists with `start`, `reversed` and `value`, and the distance of a marker inside its item
-  - `text-decoration` that is dotted, dashed or wavy, and a thickness with a fraction
-  - corners whose radii are larger than half the box (`border-radius: 80% 20%`)
-  - dashed and dotted borders of odd widths round a corner, and with sides of different colours there
+  - dashed and dotted borders round a corner where the sides have different colours
   - dotted borders of 1, 2 and 3 pixels, which were blurred on one side or another
-  - pictures and backgrounds that cover a box, or are contained in one, of an uneven size
-  - an inline SVG whose size is not whole pixels, and a blur that reaches over the edge of its SVG filter's region
-  - a `<canvas>` shown at less than half its size
   - an inline-block with more than one line in it stands on the last one
   - a block inside an inline element (`<a><div>`), which cuts the element in two
   - white space at the ends of inline elements, and inline elements with nothing in them
@@ -47,6 +28,9 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
     such a page is left to Chromium now
   - a box with `display: table-cell` that is in no table
   - `clip-path` on a box that is not at a whole pixel, at half the size above all
+
+  Of the test pages 628 of 636 now match Chromium at full size (0.99 or more on the worst frame), and 616 of 626 at half
+  the size.
 - **mnext renders pages it left to Chromium**, with:
   - `z-index`, `filter` and `mix-blend-mode` on an inline element, and a box placed against one (a marker behind a word, a
     tooltip)
@@ -58,6 +42,59 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   - vertical text (`writing-mode: vertical-rl`) in one size, a label along the side of a card
   - a table with a `<caption>`
   - `-webkit-box-reflect`, with a gradient over the reflection or without one
+
+## [0.2.5] - 2027-01-02
+
+### Changed
+
+- **mnext opens a WebGL page once for all its workers (Linux).** Every worker opened the page itself and ran the scripts of
+  the frames before its own, because the threads of the WebGL driver are not there after a `fork()`. Now the process is
+  copied with its threads: one copy runs the scripts ahead of the others and leaves a copy of itself wherever a worker is
+  to begin. The frames are those one worker draws, as before, and so are the WebGL libraries. Pages with CSS animations,
+  transitions, `will-change` or `<video>`, WebGL on a graphics card, macOS and Windows are rendered as before. A film of
+  60 s (1920x1080) took 34 to 37 s on four cores with four workers, and 38 to 40 s before.
+- **mnext keeps all workers busy in a long video with WebGL (Linux).** Those that begin later in the video had to wait
+  until the process that runs the scripts ahead came there. Now that one leaves a copy wherever it is as soon as a worker
+  is free, and no longer one for each worker. `--workers auto` does not draw the first frames alone in such a video. This
+  is for videos with four seconds or more for each worker.
+- **The workers of a long video share the cores for WebGL (Linux).** SwiftShader started a thread for each core in every
+  worker, 64 on eight cores, and much of their time went into looking for work. Now each worker gets its share, one thread
+  with a worker for each core. With one worker, and in shorter videos, all cores draw as before.
+- **mnext opens the page of the first scene once and not twice (Linux).** Every scene was opened to be checked and again to be
+  rendered, which took two to three seconds of a long video. Now a copy of the process checks the page, and the process
+  itself renders it when all scenes have passed. A long scene with WebGL that is refused was refused 0.5 to 1 s later in
+  most of the runs measured (6 to 9 s in all, on a busy machine with four cores); on a quiet one this is not proven.
+
+  Together these four, for a film of 60 s (1920x1080) on eight cores: 15.6 to 16.9 s, and 26.5 to 28.5 s with 0.2.4. That
+  was with an earlier form of the last one, which was 0.1 to 2.2 s quicker than this one but kept a refused scene waiting
+  2 to 4 s longer. The processor works 110 s for the film and not 170 to 185 s.
+
+- **`mosio render` lets mnext use every core.** Without `--workers` mnext may start one worker for each CPU, up to eight, and
+  counts with less memory for each than a browser needs. Before, it was one fewer than the CPUs, and on a machine with 8
+  GB of memory five at most. It still starts fewer where more do not help. The count for Chromium is as before.
+
+### Fixed
+
+- **A draft made with mnext looks like Chromium's.** mnext laid a page out at its whole size and drew that smaller, so
+  lines of text stood between two pixels and thin borders faded. Now it lays the page out in the pixels of the video, as
+  Chromium does, for `mosio render --draft` and for every output with a `scale`. What it measures in pixels when it draws
+  (underlines, list markers, dashes, gradients, filters, scroll offsets) is measured in those as well. At half the
+  size 548 of 563 test pages now match Chromium (0.99 or more on the worst frame), and 453 did before.
+- **mnext no longer stops on a page that hides an element with a `::before`** (`invalid SlotMap key used`), and moves the
+  text beside a float when the float is added, removed or animated.
+- **A script reads the sizes in mnext that it reads in Chromium.** `getComputedStyle().width` and `offsetWidth` come from
+  the box before it is rounded to pixels, and `clientWidth` leaves out the borders.
+- **mnext draws these as Chromium does, at any size:**
+  - a table: the widths of its columns, and its collapsed lines over the fill of its cells
+  - a grid row with a picture of `height: 100%` in it, which was far too high
+  - the unit `lh`, and the height of lines with `<sub>` and `<sup>` in them
+  - lists with `start`, `reversed` and `value`, and the distance of a marker inside its item
+  - `text-decoration` that is dotted, dashed or wavy, and a thickness with a fraction
+  - corners whose radii are larger than half the box (`border-radius: 80% 20%`)
+  - dashed and dotted borders of odd widths round a corner
+  - pictures and backgrounds that cover a box, or are contained in one, of an uneven size
+  - an inline SVG whose size is not whole pixels, and a blur that reaches over the edge of its SVG filter's region
+  - a `<canvas>` shown at less than half its size
 
 ## [0.2.4] - 2027-01-02
 

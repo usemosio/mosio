@@ -64,28 +64,49 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
 - **ES modules** (`<script type=module>`, relative imports, import maps) are loaded by V8.
 - **ICU's data** is in the binary (10 MB), so `Intl` formats and segments text as Chromium does.
 - **One opened page, one copy of the process per core** (`--workers N`): the page is opened and its scripts run once,
-  then the process forks and each copy seeks to its own range of frames. A page with WebGL or WebGPU cannot be forked
-  (the driver has threads of its own): there every worker opens the page itself. On macOS and Windows every worker does,
-  for any page: it is a process of its own, and the table of which piece of the video is next is in a file they all map.
-- **A worker goes through the frames before its own**: their scripts run in order, so what a page keeps from one frame to
-  the next is as with one worker. Of a WebGL page only the drawing into the canvas itself is left out there, which is
+  then the process forks and each copy seeks to its own range of frames. On macOS and Windows every worker opens the page
+  itself, for any page: it is a process of its own, and the table of which piece of the video is next is in a file they
+  all map. So it is for WebGPU and for WebGL on a graphics card.
+- **A page with WebGL is opened once too** (Linux on x86-64). The driver has threads of its own, which a `fork()` leaves
+  behind, so the process is copied with all its threads (`src/copy.rs`): a signal stops each while it waits for work,
+  its registers go on its stack, and in the copy a new thread goes on from there. That takes about 20 ms. One copy goes
+  ahead of the process that draws: it runs the scripts of the frames, draws nothing into the canvas, and leaves a copy
+  of itself where the next worker is to begin, so that no worker goes through the frames before its own
+  (`src/ahead.rs`). In a video of two pieces or more for each worker it does so whenever a worker is free, from two
+  pieces on, and goes on until about as much is left as the last of them has before it: that it draws itself. In a
+  shorter one each worker gets one run, and where that begins follows from what drawing a frame and going past one have
+  taken so far. Later, a worker that is done does not go through the frames between to help with another's: the one with
+  the most left makes a copy of itself for that, which goes on in the place of the first. This is done for pages whose
+  video can be drawn in pieces: no CSS animation or transition, no `will-change` and no `<video>`. For others every
+  worker opens the page itself, and so it does where a thread does not come to rest or the driver does not answer in the
+  copy.
+- **Threads for WebGL**: SwiftShader starts a thread for each core, and each looks for work for a while before it
+  sleeps. In a video of two pieces or more for each worker, a worker gets its share of the cores instead (Linux,
+  `src/gl/threads.rs`): one thread with a worker for each core. SwiftShader takes that number only from a file
+  `SwiftShader.ini` in the folder ANGLE's libraries are loaded from, so a worker loads them from a folder of links with
+  such a file, which is there until the first context is. A file of that name in the libraries' own folder is left alone.
+  One worker keeps all the threads.
+- **A worker goes through the frames before its own**: their scripts run in order, so what a page keeps from one frame
+  to the next is as with one worker. Of a WebGL page only the drawing into the canvas itself is left out there, which is
   most of the time such a page takes; what is drawn into framebuffers and buffers of its own is drawn. So that little is
   gone through twice, each worker of a WebGL page draws a long run of frames and not every third or fourth piece
   (`src/share.rs`): who begins later in the video gets fewer, and who is done takes the second part of another's run, as
-  long as it lies ahead, for a page cannot go back. The video is encoded in the same pieces as ever: frames that are drawn
-  by another worker than the one that began their piece go to that one in files. A video
-  of up to three pieces for each worker is drawn piece by piece in turn: a scene that keeps every core busy with one worker
-  is done later when all draw to the end. The process
-  that starts the workers is one of them, since it has the page open. Where two runs
-  meet, the frame has to be the same from both workers, and so has every canvas that is shown later without having been
-  cleared. Where they are not, or a script reads a canvas that lacks drawings, the video is made again with all of them.
+  long as it lies ahead, for a page cannot go back. The video is encoded in the same pieces as ever: frames that are
+  drawn by another worker than the one that began their piece go to that one in files. A video of up to three pieces for
+  each worker is drawn piece by piece in turn where each opens the page itself: a scene that keeps every core busy with
+  one worker is done later when all draw to the end. The process that starts the workers is one of them, since it has
+  the page open. Where two runs meet, the frame has to be the same from both workers, and so has every canvas that is
+  shown later without having been cleared. Where they are not, or a script reads a canvas that lacks drawings, the video
+  is made again with all of them.
 - **`--workers auto`** (with `--max-workers N`, no more than N): where the process forks, one worker per core. Where a
   worker opens the page itself (`src/auto.rs`) the video begins with one process, which measures what opening the page
   took, what a frame takes, what a frame takes that is only gone through, and how many cores it keeps busy. Others start
   when they would end the rest sooner by more than opening the page once took, where the rest is taken to need no more
   than half the time drawn so far (an entrance is often a page's only heavy part), or twice that time for a page with
-  WebGL. They take the pieces that are left, or runs of a WebGL page, or, on a page with CSS animations or a canvas, one share each, shorter the more frames there
-  are to go through before it. WebGL on a graphics card stays with one.
+  WebGL. Copies have the page open, so they start as soon as they save a quarter of a second, and in a video of two
+  pieces or more for each worker from the first frame on. They take the pieces that are left, or runs of a WebGL page,
+  or, on a page with CSS animations or a canvas, one share each, shorter the more frames there are to go through before
+  it. WebGL on a graphics card stays with one.
 - **A render that is stopped leaves nothing behind** (`src/stop.rs`), whichever of its processes is stopped and however,
   `kill -9` too: scenes, workers and FFmpeg end with the process that started them (Linux: `PR_SET_PDEATHSIG`; macOS: an
   mnext looks every 0.2 s whether its parent is there; Windows: a job, `src/job.rs`). All files are made in
@@ -99,7 +120,8 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   draws first and draws the same way again (a background, cards that do not move) is kept as pixels, and only the rest
   is drawn. Nothing has to be marked in the page; `--no-layers` turns it off.
 - **A whole project** (`mnext project <dir> --out f.mp4 [--workers N] [--output name] [--fallback cmd args...]`):
-  reads `mosio.json`, checks every scene first, and only when all of them pass renders them, joins them with the
+  reads `mosio.json`, checks every scene first, and only when all of them pass renders them (on Linux the first is
+  checked by a copy of the process that then renders it, so that its page is opened once), joins them with the
   project's transitions (`crossfade`, `wipe-left`, `push-left`: Mosio's own blends, on the same frames) and adds the
   project's sound. A scene encodes its own frames; only the frames a transition blends are kept as drawn, blended
   and encoded apart (as soon as both scenes are drawn, beside the next one; the sound is made beside them all), and the
@@ -383,8 +405,7 @@ Measured on a 4-core machine without a GPU, 1280x720, against a lossless Chromiu
 
 The three.js and PixiJS scenes are not in `scenes/` (they need the libraries). In the PixiJS scene the remaining
 difference is the text: Chromium drew it before the page's font had loaded and used a fallback, mnext has the font from
-the start. WebGL scenes gain little from more processes: SwiftShader already uses every core, and every worker opens
-the page again.
+the start. WebGL scenes gain little from more processes: SwiftShader already uses every core.
 
 Images and video, same machine (worst-frame SSIM against a Chromium render made by one browser; wall time with
 `--workers auto` and Mosio's default settings):
