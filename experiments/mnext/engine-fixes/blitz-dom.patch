@@ -4019,21 +4019,23 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
      // Flags
      pub flags: NodeFlags,
      /// Whether the node's box is out of flow (absolutely positioned and not `display: none`).
-@@ -163,7 +178,12 @@
- /// (element / anonymous block nodes) and [`DocumentData`] (the document node).
- macro_rules! universal_accessors {
-     ($($(#[$meta:meta])* $field:ident / $field_mut:ident : $ty:ty),* $(,)?) => {
--        impl Node {
-+        fn inline_group(style: &style::properties::ComputedValues) -> bool {
-+    let effects = style.get_effects();
-+    !effects.filter.0.is_empty() || effects.mix_blend_mode != style::computed_values::mix_blend_mode::T::Normal
+@@ -159,6 +174,15 @@
+     }
+ }
+ 
++/// mnext: whether a filter, a blend mode, a clip path or a mask makes one picture of an inline element
++fn inline_group(style: &style::properties::ComputedValues) -> bool {
++    let (effects, svg) = (style.get_effects(), style.get_svg());
++    !effects.filter.0.is_empty()
++        || effects.mix_blend_mode != style::computed_values::mix_blend_mode::T::Normal
++        || !matches!(svg.clip_path, style::values::computed::basic_shape::ClipPath::None)
++        || svg.mask_image.0.iter().any(|i| !matches!(i, style::values::computed::Image::None))
 +}
 +
-+impl Node {
-             $(
-                 $(#[$meta])*
-                 #[inline]
-@@ -269,6 +289,12 @@
+ /// Generates forwarding accessors for fields that live on both [`ElementData`]
+ /// (element / anonymous block nodes) and [`DocumentData`] (the document node).
+ macro_rules! universal_accessors {
+@@ -269,6 +293,12 @@
          }
      }
  
@@ -4046,7 +4048,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
      /// Clear this node's taffy layout cache without allocating `LayoutData`
      /// for nodes that have never been laid out.
      #[inline]
-@@ -471,29 +497,36 @@
+@@ -471,29 +501,36 @@
              children: ThinVec::new(),
              layout_parent: Cell::new(None),
              oof_containing_block: Cell::new(None),
@@ -4086,7 +4088,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
                  let scale = scale as f64;
                  let [m11, m12, m21, m22, m41, m42] = t.as_coeffs();
                  Affine::new([m11, m12, m21, m22, m41 * scale, m42 * scale])
-@@ -574,7 +607,7 @@
+@@ -574,7 +611,7 @@
          match display.outside() {
              DisplayOutside::None => false,
              DisplayOutside::Block => true,
@@ -4095,7 +4097,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
          }
      }
  
-@@ -1271,16 +1304,16 @@
+@@ -1271,16 +1308,16 @@
              }
          }
  
@@ -4118,7 +4120,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
      }
  
      /// The node's style for Taffy, expressed in the axes of the writing mode `layout_wm` (the writing
-@@ -1444,10 +1477,16 @@
+@@ -1444,10 +1481,16 @@
              || !matches!(box_style.rotate, Rotate::None)
              || !matches!(box_style.scale, Scale::None)
              || !matches!(box_style.translate, Translate::None)
@@ -4135,7 +4137,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
          if self.applies_atomic_paint_effect() {
              return true;
          }
-@@ -1665,6 +1704,7 @@
+@@ -1665,6 +1708,7 @@
              let Some(child) = self.tree().get(*child_id) else {
                  continue;
              };
@@ -4143,7 +4145,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
              let child_position = child.position();
              let mut child_x = x;
              let mut child_y = y;
-@@ -1768,8 +1808,8 @@
+@@ -1768,8 +1812,8 @@
              if node.flags.is_inline_root() {
                  return Some(node);
              }
@@ -4154,7 +4156,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
          }
      }
  
-@@ -1887,108 +1927,129 @@
+@@ -1887,108 +1931,129 @@
          }
      }
  
@@ -4368,7 +4370,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
      }
  
      /// CSSOM View's `offsetLeft`/`offsetTop`: the offset of this node's border box from the
-@@ -2001,8 +2062,8 @@
+@@ -2001,8 +2066,8 @@
          // Non-atomic inlines have no layout box of their own: start from the first
          // fragment box (relative to the inline root's border box) and continue the
          // walk from the inline root.

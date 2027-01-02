@@ -481,11 +481,12 @@ impl Checker {
                         if display == "inline" && el.name.ns == blitz_dom::ns!(html) && !n.children.is_empty()
                             && !matches!(tag, "img" | "video" | "canvas" | "iframe" | "object" | "input" | "button" | "select" | "textarea" | "progress" | "meter") {
                             let nothing = ["blur(0px)", "opacity(1)", "brightness(1)", "contrast(1)", "saturate(1)", "grayscale(0)", "sepia(0)", "invert(0)", "hue-rotate(0deg)"];
+                            let broken = n.inline_fragment_boxes().is_some_and(|f| f.len() > 1);
                             for p in ["mix-blend-mode", "filter", "clip-path", "mask-image"] {
                                 let set = longhand(p).map(get).is_some_and(|v| !matches!(v.as_str(), "none" | "normal") && !v.contains("url(#")
                                     && !(p == "filter" && v.split(' ').all(|f| nothing.contains(&f))));
                                 laid_out |= set;
-                                if set && (matches!(p, "clip-path" | "mask-image") || cut()) { style_found.push(format!("css: {p} on an inline element ({})", whose())); }
+                                if set && (p == "mask-image" && broken || cut()) { style_found.push(format!("css: {p} on an inline element ({})", whose())); }
                             }
                         }
                         // `box-decoration-break: clone` is laid out for lines that run one way and are broken once

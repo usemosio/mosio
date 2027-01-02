@@ -240,8 +240,7 @@ from their reports:
   tile, so a grid of gradient lines was missing; `to top right` and its like point at the corner of the tile
 - an element with an `id` is a global of that name, and `DOMContentLoaded`, `load` and `window.onload` fire
 - `textContent = ""` clears the line that was drawn; a text node has `remove`, `before`, `after`, `replaceWith`
-- `opacity` and `visibility` of an inline element (a word in a `<span>`) are drawn, on the boxes in it too; its
-  `filter`, `mix-blend-mode`, `clip-path` and mask are refused
+- `opacity` and `visibility` of an inline element (a word in a `<span>`) are drawn, on the boxes in it too
 - `matchMedia` answers for the size of the video (`gsap.matchMedia` ran nothing)
 - a WebGL texture or drawing buffer that nothing was written to is transparent black, not what was in memory
 - `--allow` is heeded by `mnext project`
