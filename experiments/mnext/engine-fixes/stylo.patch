@@ -30,7 +30,15 @@ diff -ruN a/vendor/stylo/device/servo.rs b/vendor/stylo/device/servo.rs
 diff -ruN a/vendor/stylo/properties/counted_unknown_properties.py b/vendor/stylo/properties/counted_unknown_properties.py
 --- a/vendor/stylo/properties/counted_unknown_properties.py
 +++ b/vendor/stylo/properties/counted_unknown_properties.py
-@@ -86,7 +86,6 @@
+@@ -16,7 +16,6 @@
+     "-webkit-column-break-inside",
+     "-webkit-padding-start",
+     "-webkit-margin-end",
+-    "-webkit-box-reflect",
+     "-webkit-print-color-adjust",
+     "-webkit-mask-box-image",
+     "-webkit-line-break",
+@@ -86,7 +85,6 @@
      "-webkit-mask-repeat-y",
      "user-zoom",
      "min-zoom",
@@ -64,7 +72,24 @@ diff -ruN a/vendor/stylo/properties/longhands.toml b/vendor/stylo/properties/lon
  spec = "https://drafts.csswg.org/css-ui-4/#widget-accent"
  ignored_when_colors_disabled = true
  affects = "paint"
-@@ -1430,7 +1429,6 @@
+@@ -532,6 +531,16 @@
+ spec = "https://drafts.fxtf.org/css-masking/#clip-property"
+ affects = "overflow"
+ 
++[-webkit-box-reflect]
++type = "BoxReflect"
++initial = "computed::BoxReflect::none()"
++struct = "svg"
++boxed = true
++spec = "https://developer.mozilla.org/en-US/docs/Web/CSS/-webkit-box-reflect"
++animation_type = "discrete"
++affects = "paint"
++servo_restyle_damage = "rebuild_stacking_context"
++
+ [clip-path]
+ type = "basic_shape::ClipPath"
+ initial = "generics::basic_shape::ClipPath::None"
+@@ -1430,7 +1439,6 @@
  type = "PositionOrAuto"
  initial = "computed::PositionOrAuto::auto()"
  struct = "box"
@@ -72,7 +97,7 @@ diff -ruN a/vendor/stylo/properties/longhands.toml b/vendor/stylo/properties/lon
  flags = "CAN_ANIMATE_ON_COMPOSITOR SCROLL_LINKED_EFFECTIVE"
  spec = "https://drafts.fxtf.org/motion-1/#offset-anchor-property"
  servo_restyle_damage = "rebuild_box"
-@@ -1441,7 +1439,6 @@
+@@ -1441,7 +1449,6 @@
  type = "LengthPercentage"
  initial = "computed::LengthPercentage::zero()"
  struct = "box"
@@ -80,7 +105,7 @@ diff -ruN a/vendor/stylo/properties/longhands.toml b/vendor/stylo/properties/lon
  flags = "CAN_ANIMATE_ON_COMPOSITOR SCROLL_LINKED_EFFECTIVE"
  spec = "https://drafts.fxtf.org/motion-1/#offset-distance-property"
  servo_restyle_damage = "rebuild_box"
-@@ -1461,7 +1458,6 @@
+@@ -1461,7 +1468,6 @@
  type = "OffsetPosition"
  initial = "computed::OffsetPosition::normal()"
  struct = "box"
@@ -88,7 +113,7 @@ diff -ruN a/vendor/stylo/properties/longhands.toml b/vendor/stylo/properties/lon
  flags = "CAN_ANIMATE_ON_COMPOSITOR SCROLL_LINKED_EFFECTIVE"
  spec = "https://drafts.fxtf.org/motion-1/#offset-position-property"
  servo_restyle_damage = "rebuild_box"
-@@ -1472,7 +1468,6 @@
+@@ -1472,7 +1478,6 @@
  type = "OffsetRotate"
  initial = "computed::OffsetRotate::auto()"
  struct = "box"
@@ -96,7 +121,7 @@ diff -ruN a/vendor/stylo/properties/longhands.toml b/vendor/stylo/properties/lon
  flags = "CAN_ANIMATE_ON_COMPOSITOR SCROLL_LINKED_EFFECTIVE"
  spec = "https://drafts.fxtf.org/motion-1/#offset-rotate-property"
  servo_restyle_damage = "rebuild_box"
-@@ -2520,7 +2515,6 @@
+@@ -2520,7 +2525,6 @@
  type = "Color"
  initial = "computed_value::T::currentcolor()"
  struct = "inherited_text"
@@ -104,7 +129,7 @@ diff -ruN a/vendor/stylo/properties/longhands.toml b/vendor/stylo/properties/lon
  ignored_when_colors_disabled = true
  spec = "https://compat.spec.whatwg.org/#the-webkit-text-stroke-color"
  affects = "paint"
-@@ -2529,7 +2523,6 @@
+@@ -2529,7 +2533,6 @@
  type = "LineWidth"
  initial = "app_units::Au(0)"
  struct = "inherited_text"
@@ -112,7 +137,7 @@ diff -ruN a/vendor/stylo/properties/longhands.toml b/vendor/stylo/properties/lon
  spec = "https://compat.spec.whatwg.org/#the-webkit-text-stroke-width"
  animation_type = "discrete"
  affects = "overflow"
-@@ -2634,7 +2627,6 @@
+@@ -2634,7 +2637,6 @@
  type = "TextDecorationSkipInk"
  initial = "computed::TextDecorationSkipInk::Auto"
  struct = "inherited_text"
@@ -120,7 +145,7 @@ diff -ruN a/vendor/stylo/properties/longhands.toml b/vendor/stylo/properties/lon
  animation_type = "discrete"
  spec = "https://drafts.csswg.org/css-text-decor-4/#text-decoration-skip-ink-property"
  affects = "overflow"
-@@ -3704,6 +3696,7 @@
+@@ -3704,6 +3706,7 @@
  
  [box-decoration-break]
  struct = "border"
@@ -553,10 +578,121 @@ diff -ruN a/vendor/stylo/stylesheets/rule_parser.rs b/vendor/stylo/stylesheets/r
              "supports" => Self::Supports,
              "keyframes" => Self::Keyframes(None),
              "-webkit-keyframes" => Self::Keyframes(Some(VendorPrefix::WebKit)),
+diff -ruN a/vendor/stylo/values/computed/box.rs b/vendor/stylo/values/computed/box.rs
+--- a/vendor/stylo/values/computed/box.rs
++++ b/vendor/stylo/values/computed/box.rs
+@@ -53,6 +53,16 @@
+ /// A computed value for the `line-clamp` property.
+ pub type LineClamp = GenericLineClamp<GreaterThanOrEqualToOne<Integer>>;
+ 
++/// mnext: a computed value for `-webkit-box-reflect`.
++pub type BoxReflect = crate::values::generics::box_::GenericBoxReflect<crate::values::computed::LengthPercentage, crate::values::computed::Image>;
++
++impl BoxReflect {
++    /// `none`
++    pub fn none() -> Self {
++        Self { side: crate::values::generics::box_::BoxReflectSide::None, offset: crate::values::computed::LengthPercentage::zero_percent(), image: crate::values::computed::Image::None }
++    }
++}
++
+ /// A computed value for the `perspective` property.
+ pub type Perspective = GenericPerspective<NonNegativeLength>;
+ 
+diff -ruN a/vendor/stylo/values/computed/mod.rs b/vendor/stylo/values/computed/mod.rs
+--- a/vendor/stylo/values/computed/mod.rs
++++ b/vendor/stylo/values/computed/mod.rs
+@@ -68,7 +68,7 @@
+     AlignmentBaseline, Appearance, BackfaceVisibility, BaselineShift, BaselineSource, BoxAlign,
+     BoxCollapse, BoxDirection, BoxOrient, BoxPack, BreakBetween, BreakWithin, Clear, Contain,
+     ContainIntrinsicSize, ContainerName, ContainerType, ContentVisibility, DirectionProperty,
+-    Display, DominantBaseline, Float, ImageOrientation, Isolation, LineClamp, MarginTrim, Orient,
++    Display, DominantBaseline, Float, ImageOrientation, Isolation, BoxReflect, LineClamp, MarginTrim, Orient,
+     Overflow, OverflowAnchor, OverflowClipMargin, OverscrollBehavior, Perspective,
+     PositionProperty, Resize, ScrollBehavior, ScrollSnapAlign, ScrollSnapAxis, ScrollSnapStop,
+     ScrollSnapStrictness, ScrollSnapType, ScrollbarGutter, ScrollbarInset, TextOrientation,
+diff -ruN a/vendor/stylo/values/generics/box.rs b/vendor/stylo/values/generics/box.rs
+--- a/vendor/stylo/values/generics/box.rs
++++ b/vendor/stylo/values/generics/box.rs
+@@ -310,6 +310,45 @@
+ 
+ pub use self::GenericLineClamp as LineClamp;
+ 
++/// mnext: the side of a box its reflection is on.
++#[allow(missing_docs)]
++#[derive(Clone, Copy, Debug, Eq, MallocSizeOf, PartialEq, SpecifiedValueInfo, ToComputedValue, ToCss, ToResolvedValue, ToShmem)]
++#[repr(u8)]
++pub enum BoxReflectSide {
++    None,
++    Above,
++    Below,
++    Left,
++    Right,
++}
++
++/// mnext: the value of `-webkit-box-reflect`: `none`, or a side, how far from the box, and the picture that masks it.
++#[allow(missing_docs)]
++#[derive(Clone, Debug, MallocSizeOf, PartialEq, SpecifiedValueInfo, ToComputedValue, ToResolvedValue, ToShmem, ToTyped)]
++#[repr(C)]
++#[typed(todo_derive_fields)]
++pub struct GenericBoxReflect<L, I> {
++    pub side: BoxReflectSide,
++    pub offset: L,
++    pub image: I,
++}
++
++impl<L: ToCss, I: ToCss> ToCss for GenericBoxReflect<L, I> {
++    fn to_css<W>(&self, dest: &mut CssWriter<W>) -> fmt::Result
++    where
++        W: Write,
++    {
++        self.side.to_css(dest)?;
++        if self.side != BoxReflectSide::None {
++            dest.write_char(' ')?;
++            self.offset.to_css(dest)?;
++            dest.write_char(' ')?;
++            self.image.to_css(dest)?;
++        }
++        Ok(())
++    }
++}
++
+ impl<I> LineClamp<I> {
+     /// Returns the `none` value.
+     pub fn none() -> Self {
 diff -ruN a/vendor/stylo/values/specified/box.rs b/vendor/stylo/values/specified/box.rs
 --- a/vendor/stylo/values/specified/box.rs
 +++ b/vendor/stylo/values/specified/box.rs
-@@ -771,29 +771,25 @@
+@@ -724,6 +724,29 @@
+ /// A specified value for the `line-clamp` property.
+ pub type LineClamp = GenericLineClamp<PositiveInteger>;
+ 
++/// mnext: a specified value for `-webkit-box-reflect`.
++pub type BoxReflect = crate::values::generics::box_::GenericBoxReflect<LengthPercentage, crate::values::specified::Image>;
++
++impl Parse for BoxReflect {
++    fn parse(context: &ParserContext, input: &mut Parser) -> Result<Self, ParseError> {
++        use crate::values::generics::box_::BoxReflectSide as Side;
++        use crate::values::specified::Image;
++        let side = try_match_ident_ignore_ascii_case! { input,
++            "none" => Side::None,
++            "above" => Side::Above,
++            "below" => Side::Below,
++            "left" => Side::Left,
++            "right" => Side::Right,
++        };
++        let mut value = Self { side, offset: LengthPercentage::zero_percent(), image: Image::None };
++        if side != Side::None {
++            if let Ok(offset) = input.try_parse(|i| LengthPercentage::parse(context, i)) { value.offset = offset; }
++            if let Ok(image) = input.try_parse(|i| Image::parse(context, i)) { value.image = image; }
++        }
++        Ok(value)
++    }
++}
++
+ /// A specified value for the `baseline-shift` property.
+ pub type BaselineShift = GenericBaselineShift<LengthPercentage>;
+ 
+@@ -771,29 +794,25 @@
      /// writing modes when 'text-orientation' is 'mixed' or 'upright'.
      Auto,
      /// Use the text-under baseline.
@@ -653,6 +789,18 @@ diff -ruN a/vendor/stylo/values/specified/length.rs b/vendor/stylo/values/specif
              _ => return Err(()),
          })
      }
+diff -ruN a/vendor/stylo/values/specified/mod.rs b/vendor/stylo/values/specified/mod.rs
+--- a/vendor/stylo/values/specified/mod.rs
++++ b/vendor/stylo/values/specified/mod.rs
+@@ -46,7 +46,7 @@
+     AlignmentBaseline, Appearance, BackfaceVisibility, BaselineShift, BaselineSource, BoxAlign,
+     BoxCollapse, BoxDirection, BoxOrient, BoxPack, BreakBetween, BreakWithin, Clear, Contain,
+     ContainIntrinsicSize, ContainerName, ContainerType, ContentVisibility, DirectionProperty,
+-    Display, DominantBaseline, Float, ImageOrientation, Isolation, LineClamp, MarginTrim, Orient,
++    Display, DominantBaseline, Float, ImageOrientation, Isolation, BoxReflect, LineClamp, MarginTrim, Orient,
+     Overflow, OverflowAnchor, OverflowClipMargin, OverscrollBehavior, Perspective,
+     PositionProperty, Resize, ScrollBehavior, ScrollSnapAlign, ScrollSnapAxis, ScrollSnapStop,
+     ScrollSnapStrictness, ScrollSnapType, ScrollbarGutter, ScrollbarInset, TextOrientation,
 diff -ruN a/vendor/stylo/values/specified/svg.rs b/vendor/stylo/values/specified/svg.rs
 --- a/vendor/stylo/values/specified/svg.rs
 +++ b/vendor/stylo/values/specified/svg.rs

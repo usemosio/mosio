@@ -25,6 +25,7 @@ const CSS = [
   ['border-image-repeat', BOX, 'border-image-repeat:round', null],
   ['border-image-outset', BOX, 'border-image-outset:5px', null],
   ['border-image-width', BOX, 'border-image-width:3', null],
+  ['-webkit-box-reflect', BOX, '-webkit-box-reflect:below 4px linear-gradient(transparent,#000)', null],
   ['offset-path', BOX, 'offset-path:path("M0 0 L50 50") content-box', 'css: offset-path'],
   ['offset-path-round-parent', '<div id="t"><p style="offset-path:border-box">p</p></div>', 'border-radius:9px', 'css: offset-path'],
   ['svg-3d', svg(rect), 'transform:rotateX(30deg)', 'css: transform set by CSS on an element inside <svg>'],

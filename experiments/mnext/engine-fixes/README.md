@@ -37,7 +37,7 @@ Both scripts need GNU patch and GNU diff.
 - What is placed in a group (opacity, a blend mode, a mask) is drawn in it, outside the `overflow` clips it is not in.
 - 3D layers: flat pictures at the scale Chromium takes, perspective, `preserve-3d` with planes that cut each other, layers that Chromium composites on their own.
 - Backgrounds: blend modes, gradient colour spaces, small tiles recorded once and repeated.
-- Borders: `inset` and `outset` colours, dashes and dots round corners, border images, collapsed tables. What is
+- Borders: `inset` and `outset` colours, dashes and dots round corners, border images, collapsed tables. The reflection of a box. What is
   measured in pixels is measured in those of the video, also when it is smaller than the page.
 - Pictures: fitted into the box as it is laid out, then rounded to pixels.
 - Filters and clips that name an SVG `<filter>` or `<clipPath>` of the page.

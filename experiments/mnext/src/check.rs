@@ -538,6 +538,12 @@ impl Checker {
                                 if set && (p == "mask-image" && broken || cut()) { style_found.push(format!("css: {p} on an inline element ({})", whose())); }
                             }
                         }
+                        // the reflection of a box is drawn, masked by a gradient; a picture is not loaded for it
+                        let reflect = &cv.get_svg()._webkit_box_reflect;
+                        if reflect.side != style::values::generics::box_::BoxReflectSide::None && (display == "inline" || display.starts_with("table") || el.name.ns == blitz_dom::ns!(svg) && tag != "svg"
+                            || !matches!(reflect.image, style::values::generics::image::GenericImage::None | style::values::generics::image::GenericImage::Gradient(_))) {
+                            style_found.push(format!("css: -webkit-box-reflect on an inline element or part of a table, or with a picture ({})", whose()));
+                        }
                         // `box-decoration-break: clone` is laid out for lines that run one way and are broken once
                         if longhand("box-decoration-break").map(get).is_some_and(|v| v == "clone") && display == "inline" {
                             let is = |p: &str, vs: &[&str]| longhand(p).map(get).is_some_and(|v| vs.contains(&v.as_str()));

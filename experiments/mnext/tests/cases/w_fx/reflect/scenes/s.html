@@ -1,0 +1,14 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:Inter;font-weight:400;src:url(/assets/fonts/Inter-Regular.otf)}@font-face{font-family:Inter;font-weight:600;src:url(/assets/fonts/Inter-SemiBold.otf)}@font-face{font-family:Inter;font-weight:900;src:url(/assets/fonts/Inter-Black.otf)}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#fff}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:Inter;font-size:16px;color:#123}
+#root{background:#101522;color:#fff;font:20px/1.4 Inter}.b{position:absolute}</style></head><body><div id="root"><div class="b" style="left:20px;top:20px;font:900 50px/1 Inter;-webkit-box-reflect:below 0 linear-gradient(transparent 20%,#000a)">Mirror</div>
+<div class="b" style="left:260px;top:20px;width:120px;height:70px;border-radius:12px;background:linear-gradient(135deg,#f46,#fa0);box-shadow:0 4px 12px #f468;-webkit-box-reflect:below 8px">Card</div>
+<div class="b" style="left:520px;top:20px;width:70px;height:70px;background:url(/assets/img/product-1.png) center/cover;-webkit-box-reflect:left 10px linear-gradient(90deg,transparent,#000)"></div>
+<div class="b" id="a" style="left:40px;top:220px;width:150px;height:60px;background:#27a;padding:8px;-webkit-box-reflect:below 10% linear-gradient(transparent,#fff8)"><b>moves</b><i style="position:absolute;right:-10px;top:-10px;width:20px;height:20px;border-radius:50%;background:#fa0"></i></div>
+<div class="b" style="left:290px;top:260px;width:90px;height:60px;background:#2a6;opacity:.7;-webkit-box-reflect:above 4px">above</div><img class="b" src="/assets/img/product-1.png" style="left:450px;top:200px;width:70px;height:70px;border-radius:50%;-webkit-box-reflect:right 5px"></div><script>
+const tl=gsap.timeline({paused:true});
+tl.to('#a',{x:40,rotation:12,scale:1.2,duration:.3,ease:'none'},0);
+tl.to({},{duration:0.01},0.3233);
+__mosio.timeline(tl);
+</script></body></html>

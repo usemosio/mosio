@@ -217,7 +217,7 @@ w_fx/r_re_text	0.9997
 w_fx/r_re_transform	0.9997
 w_fx/r_re_transform_nospace	0.9997
 w_fx/r_re_transform_top	0.9997
-w_fx/r_reflect	none
+w_fx/r_reflect	1.0000
 w_fx/r_scale_block	0.9999
 w_fx/r_scale_inline	0.9975
 w_fx/r_scale_one	0.9994
@@ -236,6 +236,7 @@ w_fx/r_turb_b	0.9997
 w_fx/r_turb_c	0.9993
 w_fx/r_turb_hi	0.9993
 w_fx/r_turb_srgb	0.9998
+w_fx/reflect	0.9975
 w_fx/repeat_space	0.9999
 w_fx/round_dashes	0.9935
 w_fx/s01_mesh	0.9932

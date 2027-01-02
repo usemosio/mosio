@@ -54,6 +54,7 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   - a table with collapsed borders that are dashed, dotted or double
   - vertical text (`writing-mode: vertical-rl`) in one size, a label along the side of a card
   - a table with a `<caption>`
+  - `-webkit-box-reflect`, with a gradient over the reflection or without one
 
 ## [0.2.4] - 2027-01-02
 
