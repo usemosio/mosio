@@ -1,0 +1,13 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:Inter;font-weight:400;src:url(/assets/fonts/Inter-Regular.otf)}@font-face{font-family:Inter;font-weight:600;src:url(/assets/fonts/Inter-SemiBold.otf)}@font-face{font-family:Inter;font-weight:900;src:url(/assets/fonts/Inter-Black.otf)}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#fff}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:Inter;font-size:16px;color:#123}
+.t{position:absolute;font:900 64px/1 Inter;color:#1b3a8a}</style></head><body><div id="root"><svg width="0" height="0" style="position:absolute"><filter id="w" x="-10%" y="-20%" width="120%" height="140%"><feTurbulence type="turbulence" baseFrequency=".03" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="18" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="s"><feGaussianBlur in="SourceAlpha" stdDeviation="4"/><feOffset dx="10" dy="12"/><feComposite in="SourceGraphic"/></filter><filter id="g"><feGaussianBlur stdDeviation="7"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 20 -9"/></filter></svg>
+<div class="t" style="left:30px;top:30px;filter:url(#w)">Liquid</div><div class="t" style="left:330px;top:30px;filter:url(#s)">Shadow</div>
+<div style="position:absolute;left:30px;top:150px;width:560px;height:180px;filter:url(#g) drop-shadow(0 6px 5px #0008)"><i style="position:absolute;left:40px;top:40px;width:100px;height:100px;border-radius:50%;background:#e2483d"></i><i id="d" style="position:absolute;left:110px;top:50px;width:80px;height:80px;border-radius:50%;background:#e2483d"></i></div></div><script>
+const tl=gsap.timeline({paused:true});
+tl.to('#d',{x:120,duration:.3,ease:'none'},0);
+tl.to({},{duration:0.01},0.3233);
+__mosio.timeline(tl);
+</script></body></html>

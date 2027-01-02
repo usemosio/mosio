@@ -2260,20 +2260,33 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
          // clip-path clip ayer
          self.layer_manager.maybe_with_layer(
-@@ -670,9 +1159,10 @@
+@@ -670,9 +1159,13 @@
                  let unscrolled_transform = cx.transform;
  
                  let border_box = cx.frame.border_box_path().bounding_box();
 -                let filter = convert_filters(&effects.filter.0, border_box).map(Arc::new);
 +                // mnext: a CSS filter works on all that the element draws, its shadow and what reaches out of its box too
-+                let filter = crate::filters::convert_element_filters(cx.context.dom, &effects.filter.0, border_box, &styles.clone_color(), self.scale).ok().flatten().map(Arc::new);
++                // (a `<filter>` of the page counts in CSS pixels, and so does the layer it is given to)
++                let px = if effects.filter.0.iter().any(|f| matches!(f, style::values::computed::Filter::Url(_))) { self.scale } else { 1.0 };
++                let filter_box = border_box.scale_from_origin(1.0 / px);
++                let filter = crate::filters::convert_element_filters(cx.context.dom, &effects.filter.0, filter_box, &styles.clone_color(), self.scale / px).ok().flatten().map(Arc::new);
                  let backdrop_filter =
 -                    convert_filters(&effects.backdrop_filter.0, border_box).map(Arc::new);
-+                    convert_filters(&effects.backdrop_filter.0, border_box, &styles.clone_color(), self.scale as f32).map(Arc::new);
++                    convert_filters(&effects.backdrop_filter.0, filter_box, &styles.clone_color(), (self.scale / px) as f32).map(Arc::new);
  
                  // Adjust effect layer clip by filter expansion area
                  //
-@@ -693,6 +1183,36 @@
+@@ -685,7 +1178,8 @@
+                 let filter_expansion_area = filter
+                     .as_ref()
+                     .map(|f| f.expansion_rect())
+-                    .unwrap_or(Rect::ZERO);
++                    .unwrap_or(Rect::ZERO)
++                    .scale_from_origin(px);
+ 
+                 let mut effect_layer_clip = border_box;
+                 effect_layer_clip.x0 += filter_expansion_area.x0;
+@@ -693,6 +1187,36 @@
                  effect_layer_clip.x1 += filter_expansion_area.x1;
                  effect_layer_clip.y1 += filter_expansion_area.y1;
  
@@ -2310,12 +2323,14 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  // Opacity/Filter layer if box has opacity or a filter.
                  // Clipped to border-box as it needs to include the background and borders.
                  self.layer_manager.maybe_with_layer(
-@@ -701,59 +1221,80 @@
+@@ -700,60 +1224,81 @@
+                     has_opacity || filter.is_some() || backdrop_filter.is_some(),
                      BlendMode::default(),
                      opacity,
-                     cx.transform,
+-                    cx.transform,
 -                    &effect_layer_clip,
-+                    &layer_clip,
++                    cx.transform.pre_scale(px),
++                    &(Affine::scale(1.0 / px) * layer_clip),
                      filter,
                      backdrop_filter,
                      |scene| {
@@ -2428,7 +2443,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
                          // Overlay scrollbars, drawn unscrolled above the
                          // clipped content.
-@@ -762,6 +1303,7 @@
+@@ -762,6 +1307,7 @@
                              cx.transform = unscrolled_transform;
                              cx.draw_scrollbars(scene);
                          }
@@ -2436,7 +2451,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                      },
                  );
  
-@@ -771,10 +1313,15 @@
+@@ -771,10 +1317,15 @@
              },
          );
  
@@ -2452,7 +2467,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
      }
  
      fn render_node(
-@@ -785,6 +1332,8 @@
+@@ -785,6 +1336,8 @@
          clip_rect: Rect,
      ) {
          let node = &self.dom.as_ref().tree()[node_id];
@@ -2461,7 +2476,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
          match &node.data {
              NodeData::Element(_) | NodeData::AnonymousBlock(_) => {
-@@ -801,6 +1350,72 @@
+@@ -801,6 +1354,72 @@
          }
      }
  
@@ -2534,7 +2549,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
      fn element_cx(
          &'dom self,
          node: &'dom Node,
-@@ -870,7 +1485,7 @@
+@@ -870,7 +1489,7 @@
              format: peniko::ImageFormat::Rgba8,
              width: image.width,
              height: image.height,
@@ -2543,7 +2558,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
          },
          sampler: ImageSampler {
              x_extend: peniko::Extend::Repeat,
-@@ -1051,15 +1666,49 @@
+@@ -1051,15 +1670,49 @@
              let transform =
                  self.transform * Affine::translate((pos.x * self.scale, pos.y * self.scale));
  
@@ -2602,7 +2617,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
              // Render text selection highlight (if any) using cached selection ranges
              if let Some(&(sel_start, sel_end)) = self.context.selection_ranges.get(&self.node.id) {
-@@ -1165,11 +1814,99 @@
+@@ -1165,11 +1818,99 @@
          }
      }
  
@@ -2702,7 +2717,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
          }) = self.list_item
          {
              let x_padding = match marker {
-@@ -1186,22 +1923,11 @@
+@@ -1186,22 +1927,11 @@
              };
  
              // Align the marker with the baseline of the first line of text in the list item
@@ -2728,7 +2743,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  y: pos.y + (content_box_subpixel_offset.y + y_offset) as f64,
              };
  
-@@ -1216,7 +1942,7 @@
+@@ -1216,7 +1946,7 @@
                  transform,
                  TextPaintOptions {
                      scale: self.scale,
@@ -2737,7 +2752,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                      hint: self.visual_zoom == 1.0,
                  },
                  self.node.id,
-@@ -1231,6 +1957,23 @@
+@@ -1231,6 +1961,23 @@
          parent_style_transform: Affine,
          clip_rect: Rect,
      ) {
@@ -2761,7 +2776,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
          // Negative z_index hoisted nodes
  
          if let Some(hoisted) = &self.node.stacking_context {
-@@ -1240,12 +1983,7 @@
+@@ -1240,12 +1987,7 @@
                      x: position.x as f64 * self.scale,
                      y: position.y as f64 * self.scale,
                  };
@@ -2775,7 +2790,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              }
          }
  
-@@ -1273,7 +2011,7 @@
+@@ -1273,7 +2015,7 @@
                  } else {
                      parent_style_transform
                  };
@@ -2784,7 +2799,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              }
          }
  
-@@ -1285,14 +2023,41 @@
+@@ -1285,14 +2027,41 @@
                      x: position.x as f64 * self.scale,
                      y: position.y as f64 * self.scale,
                  };
@@ -2832,7 +2847,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
      }
  
      #[cfg(feature = "svg")]
-@@ -1304,9 +2069,16 @@
+@@ -1304,9 +2073,16 @@
          };
  
          let content_box = self.frame.content_box();
@@ -2852,7 +2867,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
          let x = content_box.origin().x;
          let y = content_box.origin().y;
-@@ -1328,8 +2100,8 @@
+@@ -1328,8 +2104,8 @@
          // Apply object-fit algorithm
          let container_size = taffy::Size { width, height };
          let object_size = taffy::Size {
@@ -2863,7 +2878,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
          };
          let paint_size = compute_object_fit(container_size, Some(object_size), object_fit);
  
-@@ -1356,7 +2128,19 @@
+@@ -1356,7 +2132,19 @@
                  x_offset.px(),
                  y_offset.px(),
                  |scene| {
@@ -2884,7 +2899,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  },
              );
              return;
-@@ -1382,7 +2166,7 @@
+@@ -1382,7 +2170,7 @@
              None,
              None,
              |scene| {
@@ -2893,7 +2908,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              },
          );
      }
-@@ -1421,22 +2205,30 @@
+@@ -1421,22 +2209,30 @@
              if content_box.width() <= 0.0 || content_box.height() <= 0.0 {
                  return;
              }
@@ -2927,7 +2942,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              };
              let paint_size = compute_object_fit(container_size, Some(object_size), object_fit);
  
-@@ -1450,8 +2242,24 @@
+@@ -1450,8 +2246,24 @@
              let x = x + x_offset.px() as f64;
              let y = y + y_offset.px() as f64;
  
@@ -2954,7 +2969,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              let transform = self
                  .transform
                  .pre_translate(Vec2 { x, y })
-@@ -1464,7 +2272,10 @@
+@@ -1464,7 +2276,10 @@
                  x_offset.px(),
                  y_offset.px(),
                  |scene| {
@@ -2966,7 +2981,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  },
              );
          }
-@@ -1618,3 +2429,38 @@
+@@ -1618,3 +2433,38 @@
          _ => frame.padding_box_shape(),
      }
  }

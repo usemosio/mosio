@@ -401,6 +401,7 @@ w_scale/half_pictures	0.9937
 w_scale/half_scanlines	0.8993
 w_scale/half_scroll	0.9974
 w_scale/half_text	0.9982
+w_scale/half_url_filter	0.99580
 w_svg/charts	0.9993
 w_svg/clipmask	0.9996
 w_svg/dynsvg	0.9992
