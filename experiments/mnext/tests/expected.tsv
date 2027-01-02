@@ -395,6 +395,7 @@ w_scale/half_boxes	0.9845
 w_scale/half_fit	0.9986
 w_scale/half_lines	0.9766
 w_scale/half_marks	0.9949
+w_scale/half_measured	0.99280
 w_scale/half_patterns	0.9997
 w_scale/half_pictures	0.9937
 w_scale/half_scanlines	0.8993

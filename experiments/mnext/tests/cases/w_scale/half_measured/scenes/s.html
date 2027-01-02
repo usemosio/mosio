@@ -1,0 +1,14 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:Inter;font-weight:400;src:url(/assets/fonts/Inter-Regular.otf)}@font-face{font-family:Inter;font-weight:600;src:url(/assets/fonts/Inter-SemiBold.otf)}@font-face{font-family:Inter;font-weight:900;src:url(/assets/fonts/Inter-Black.otf)}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#fff}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:Inter;font-size:16px;color:#123}
+#w{position:absolute;left:10px;top:10px;width:600px;height:110px;font:600 21px/1.37 Inter;color:#123}#a{display:inline-block;padding:1.3px 7.7px;border:2px solid #888}#b{position:absolute;left:33.3px;top:60.6px;width:33.33%;height:40.4px;background:#cde}
+#c{position:absolute;left:300.5px;top:60px;padding:3px;transform:translate(30.25px,12px) rotate(8deg) scale(1.2);background:#fd8}#o{position:absolute;left:10px;top:150px;width:620px;font:600 22px/1.5 Inter;white-space:pre}</style></head><body><div id="root"><div id="w"><span id="a">Measure this</span><div id="b"></div><div id="c">turned</div></div><div id="o"></div></div><script>
+const tl=gsap.timeline({paused:true});
+const $=i=>document.getElementById(i),n=Math.round;
+$('o').textContent=['w','a','b','c'].map(i=>{const e=$(i),r=e.getBoundingClientRect(),c=getComputedStyle(e);
+return [i,'offset',e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight,'client',e.clientWidth,e.clientHeight,'rect',n(r.x),n(r.y),n(r.width),n(r.height)].join(' ')}).join('\n');
+tl.to('#c',{x:n($('c').getBoundingClientRect().left),duration:.1,ease:'none'},0);
+tl.to({},{duration:0.01},0.1233);
+__mosio.timeline(tl);
+</script></body></html>

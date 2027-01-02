@@ -340,11 +340,16 @@ impl State {
             }
         }
         if matches!(prop, "width" | "height") {
-            let l = n.final_layout();
+            // (as layout made it, not as it is rounded to the pixels it is drawn in)
+            let l = n.unrounded_layout();
             let (w, h) = (l.size.width - l.padding.left - l.padding.right - l.border.left - l.border.right, l.size.height - l.padding.top - l.padding.bottom - l.border.top - l.border.bottom);
             let border_box = cv.computed_value_to_string(PropertyDeclarationId::Longhand(style::properties::LonghandId::BoxSizing)) == "border-box";
             let v = match (prop, border_box) { ("width", true) => l.size.width, ("width", false) => w, (_, true) => l.size.height, _ => h };
-            return format!("{}px", v);
+            // six digits, as CSS writes a length
+            let v = (v as f64 * 64.0).floor() / 64.0;
+            let digits = 6 - (v.abs().max(1.0).log10().floor() as i32 + 1);
+            let k = 10f64.powi(digits.max(0));
+            return format!("{}px", (v * k).round() / k);
         }
         // a percentage in a transform is of the element's own box: getComputedStyle gives it in px (GSAP reads the
         // matrix, and `translate(-50%, -50%)` came out as a shift of 50px)
@@ -444,11 +449,13 @@ impl State {
         if let Some(q) = self.corners_3d(id, p) {
             return Some(round_box(q));
         }
+        // (a node's transform moves it in pixels of the picture)
+        let px = self.doc.viewport().scale_f64();
         let mut at = Some(id);
         while let Some(n) = at.and_then(|i| self.doc.get_node(i)) {
             if let (Some(t), Some(o)) = (n.transform().as_deref().copied(), self.doc.get_client_bounding_rect(n.id)) {
                 let c = t.as_coeffs();
-                p = p.map(|(x, y)| { let (x, y) = (x - o.x, y - o.y); (o.x + c[0] * x + c[2] * y + c[4], o.y + c[1] * x + c[3] * y + c[5]) });
+                p = p.map(|(x, y)| { let (x, y) = (x - o.x, y - o.y); (o.x + c[0] * x + c[2] * y + c[4] / px, o.y + c[1] * x + c[3] * y + c[5] / px) });
             }
             at = n.parent;
         }
@@ -494,7 +501,7 @@ impl State {
             }
             "cs" => self.computed(id(), b),
             "rect" => { self.fresh(); self.screen_rect(id()).map(|r| format!("{},{},{},{}", r.0, r.1, r.2, r.3)).unwrap_or("0,0,0,0".into()) }
-            "box" => { self.fresh(); let l = self.doc.get_node(id()).unwrap().final_layout(); format!("{},{},{},{}", l.location.x, l.location.y, l.size.width, l.size.height) }
+            "box" => { self.fresh(); let l = self.doc.get_node(id()).unwrap().unrounded_layout(); format!("{},{},{},{},{},{}", l.location.x, l.location.y, l.size.width, l.size.height, l.border.left + l.border.right, l.border.top + l.border.bottom) }
             "text" => self.doc.get_node(id()).map(|n| n.text_content()).unwrap_or_default(),
             // a copy of a node of a <template>, with nodes of its own, so that it can be searched before it is put in
             "clone" => { self.queries.moved(); let mut m = self.doc.mutate(); m.deep_clone_node(id()).as_u64().to_string() }

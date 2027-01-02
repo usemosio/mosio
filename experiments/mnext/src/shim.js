@@ -285,9 +285,9 @@
     get getCTM() { return this.__svg ? this.__getCTM : undefined; }
     __getCTM() { if (!this.__svg) return null; let m = this.__viewMatrix(); const chain = []; for (let p = this; p && p.__svg && p.__tag !== 'svg'; p = p.parentNode) chain.unshift(p);
       for (const p of chain) { const q = p.__svgMatrix(); m = { a: m.a * q.a + m.c * q.b, b: m.b * q.a + m.d * q.b, c: m.a * q.c + m.c * q.d, d: m.b * q.c + m.d * q.d, e: m.a * q.e + m.c * q.f + m.e, f: m.b * q.e + m.d * q.f + m.f }; } return m; }
-    get offsetWidth() { return Math.round(this.__box()[2]); } get offsetHeight() { return Math.round(this.__box()[3]); } get clientWidth() { return this.offsetWidth; } get clientHeight() { return this.offsetHeight; }
-    get offsetLeft() { return Math.round(this.__box()[0]); } get offsetTop() { return Math.round(this.__box()[1]); } get offsetParent() { return this.parentElement; } get scrollWidth() { return this.offsetWidth; } get scrollHeight() { return this.offsetHeight; }
-    __box() { return (this.__id >= 0 ? H('box', this.__id) : '0,0,0,0').split(',').map(Number); }
+    get offsetWidth() { return Math.round(this.__box()[2]); } get offsetHeight() { return Math.round(this.__box()[3]); } get clientWidth() { const b = this.__box(); return Math.round(b[2] - b[4]); } get clientHeight() { const b = this.__box(); return Math.round(b[3] - b[5]); }
+    get offsetLeft() { return Math.round(this.__box()[0]); } get offsetTop() { return Math.round(this.__box()[1]); } get offsetParent() { return this.parentElement; } get scrollWidth() { return this.clientWidth; } get scrollHeight() { return this.clientHeight; }
+    __box() { return (this.__id >= 0 ? H('box', this.__id) : '0,0,0,0,0,0').split(',').map(Number); }
     appendChild(c) { return this.insertBefore(c, null); }
     insertBefore(c, ref) {
       // a fragment gives its children and stays behind, empty
