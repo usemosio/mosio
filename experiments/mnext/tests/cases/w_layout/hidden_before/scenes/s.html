@@ -1,0 +1,10 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:Inter;font-weight:400;src:url(/assets/fonts/Inter-Regular.otf)}@font-face{font-family:Inter;font-weight:600;src:url(/assets/fonts/Inter-SemiBold.otf)}@font-face{font-family:Inter;font-weight:900;src:url(/assets/fonts/Inter-Black.otf)}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#fff}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:Inter;font-size:16px;color:#123}
+#root{background:#fff;color:#123;font:24px/1.4 Inter}#w{position:absolute;inset:10px}.pb::before{content:"x ";position:relative}.pb::after{content:"y"}</style></head><body><div id="root"><div id="w"><p id="u" class="pb" style="display:flex">some text</p></div></div><script>
+const tl=gsap.timeline({paused:true});
+const at=(t,f)=>tl.call(f,null,t/30-.01),$=i=>document.getElementById(i),w=$("w"),mk=(t,c,x,p)=>{const e=document.createElement(t);e.style.cssText=c;if(x)e.textContent=x;if(p)e.className="pb";return e};const u=$('u');at(5,()=>{u.style.cssText='display:none';w.insertBefore(mk('b','','teks 86',1),u)});at(7,()=>u.classList.toggle('pb'));at(8,()=>w.appendChild(mk('div','opacity:.5','half')));
+tl.to({},{duration:0.01},0.3233);
+__mosio.timeline(tl);
+</script></body></html>

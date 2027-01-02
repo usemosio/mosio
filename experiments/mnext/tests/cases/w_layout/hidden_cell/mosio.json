@@ -1,0 +1,36 @@
+{
+ "mosio": 0,
+ "name": "hidden_cell",
+ "width": 640,
+ "height": 360,
+ "fps": 30,
+ "seed": 1,
+ "background": "#ffffff",
+ "libraries": [
+  "gsap@3.15.1"
+ ],
+ "shared": [],
+ "assets": [
+  "assets/fonts/Inter-Regular.otf",
+  "assets/fonts/Inter-SemiBold.otf",
+  "assets/fonts/Inter-Black.otf"
+ ],
+ "scenes": [
+  {
+   "id": "s",
+   "src": "scenes/s.html",
+   "frames": 10
+  }
+ ],
+ "transitions": [],
+ "audio": [],
+ "output": {
+  "ref": {
+   "codec": "h264",
+   "pix_fmt": "yuv420p",
+   "gop_frames": 60,
+   "preset": "ultrafast",
+   "crf": 0
+  }
+ }
+}

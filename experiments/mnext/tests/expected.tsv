@@ -271,6 +271,8 @@ w_layout/dashboard	0.9989
 w_layout/dashboard_b	0.9989
 w_layout/float_changes	0.99400
 w_layout/grid_img_rows	0.9969
+w_layout/hidden_before	1.0000
+w_layout/hidden_cell	0.9999
 w_layout/inline_block_last	0.9535
 w_layout/inline_z	0.9998
 w_layout/layoutanim	0.9990

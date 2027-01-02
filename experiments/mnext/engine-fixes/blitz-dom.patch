@@ -2289,7 +2289,17 @@ diff -ruN a/vendor/blitz-dom/src/layout/mod.rs b/vendor/blitz-dom/src/layout/mod
          let mut output = self.dispatch_child_layout(node_id, inputs, block_ctx);
          if inputs.run_mode == RunMode::PerformLayout {
              compute_oof_layout(self, node_id, &mut output);
-@@ -434,20 +436,26 @@
+@@ -275,6 +277,9 @@
+     ) -> taffy::tree::LayoutOutput {
+         let orthogonal_percent_basis = self.orthogonal_percent_basis_of(dom_node_id(node_id));
+         let node = &mut self.nodes[dom_node_id(node_id)];
++        // mnext: a grid or a flex box lays out its hidden children too, and one that was shown before still has the
++        // marks of what it was, while nothing in it has a style any more
++        if node.primary_styles().is_some_and(|s| s.get_box().display.is_none()) { return taffy::LayoutOutput::HIDDEN; }
+ 
+         let font_styles = node.primary_styles().map(|style| {
+             use style::values::computed::font::LineHeight;
+@@ -434,20 +439,26 @@
                      // are already part of the style. They are only read here for the
                      // elements whose attributes determine their *intrinsic* size
                      // (canvas, and custom widgets on canvas tags).
@@ -2323,7 +2333,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/mod.rs b/vendor/blitz-dom/src/layout/mod
                                  (
                                      IntrinsicSizes {
                                          width: Some(width),
-@@ -468,15 +476,18 @@
+@@ -468,15 +479,18 @@
                                      && height.is_none()
                                      && svg.viewbox_aspect_ratio().is_none()
                                  {
@@ -2345,7 +2355,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/mod.rs b/vendor/blitz-dom/src/layout/mod
                                      },
                                      DEFAULT_OBJECT_SIZE,
                                  )
-@@ -587,7 +598,9 @@
+@@ -587,7 +601,9 @@
                      let mut table_wrapper = TableTreeWrapper {
                          doc: self,
                          ctx: context,
@@ -2355,7 +2365,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/mod.rs b/vendor/blitz-dom/src/layout/mod
                      let mut output = compute_grid_layout(&mut table_wrapper, node_id, inputs);
  
                      // Absolutely positioned children take no part in the table grid. Their
-@@ -760,6 +773,30 @@
+@@ -760,6 +776,30 @@
          self.doc.clear_hoisted_children(self.node_from_id(node_id));
      }
  
@@ -2386,7 +2396,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/mod.rs b/vendor/blitz-dom/src/layout/mod
      fn add_hoisted_children(&mut self, node_id: NodeId, hoisted: &[NodeId]) {
          let containing_block = dom_node_id(node_id);
          let node = self.node_from_id(node_id);
-@@ -836,11 +873,21 @@
+@@ -836,11 +876,21 @@
          &mut self,
          node_id: NodeId,
          inputs: taffy::LayoutInput,
@@ -2412,7 +2422,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/mod.rs b/vendor/blitz-dom/src/layout/mod
      }
  }
  
-@@ -944,6 +991,17 @@
+@@ -944,6 +994,17 @@
          self.child_layout_style(self.node_from_id(child_node_id))
      }
  
@@ -2460,7 +2470,17 @@ diff -ruN a/vendor/blitz-dom/src/layout/paint_tree.rs b/vendor/blitz-dom/src/lay
      position
  }
  
-@@ -340,9 +353,13 @@
+@@ -246,7 +259,8 @@
+                 && !node.is_anonymous();
+             if clean {
+                 if let Some(stacking_context) = stacking_context {
+-                    stacking_context.extend(node.sc_contribution_cache.borrow().iter().cloned());
++                    // mnext: without the boxes that are gone since
++                    stacking_context.extend(node.sc_contribution_cache.borrow().iter().filter(|c| self.nodes.contains_key(c.node_id)).cloned());
+                 }
+                 return;
+             }
+@@ -340,9 +354,13 @@
                      let child = &self.nodes[child_id];
                      let z_index = child.z_index();
                      let paint_order = node_to_paint_order(child, is_flex_or_grid);
@@ -2475,7 +2495,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/paint_tree.rs b/vendor/blitz-dom/src/lay
                          // Positioned boxes paint above all in-flow content of
                          // the nearest positioned (or clipping) ancestor, not just
                          // of their parent: lift them out of this static box.
-@@ -371,12 +388,16 @@
+@@ -371,12 +389,16 @@
                  while let Some(&(anchor, hoisted_id)) = hoisted_past_parent.get(next_hoisted)
                      && anchor == index
                  {
@@ -2494,7 +2514,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/paint_tree.rs b/vendor/blitz-dom/src/lay
              }
  
              self.scratch.keyed_children[keyed_base..].sort_by_key(|&(paint_order, _)| paint_order);
-@@ -410,6 +431,75 @@
+@@ -410,6 +432,75 @@
          }
      }
  
@@ -2570,7 +2590,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/paint_tree.rs b/vendor/blitz-dom/src/lay
      /// The layout child of `node_id` whose subtree contains `id`, following
      /// `layout_parent`.
      fn layout_child_containing(&self, node_id: NodeId, id: NodeId) -> Option<NodeId> {
-@@ -430,6 +520,7 @@
+@@ -430,6 +521,7 @@
      /// positioned boxes (the caller's stable sort keeps tree order).
      fn attach_hoisted_past_parent(
          &mut self,
@@ -2578,7 +2598,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/paint_tree.rs b/vendor/blitz-dom/src/lay
          child_id: NodeId,
          is_flex_or_grid: bool,
          entries: &mut ThinVec<HoistedPaintChild>,
-@@ -443,7 +534,37 @@
+@@ -443,7 +535,37 @@
          );
  
          let z_index = self.nodes[child_id].z_index();
@@ -2617,7 +2637,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/paint_tree.rs b/vendor/blitz-dom/src/lay
              entries.push(HoistedPaintChild::new(child_id, z_index));
          } else {
              let paint_order = node_to_paint_order(&self.nodes[child_id], is_flex_or_grid);
-@@ -452,6 +573,50 @@
+@@ -452,6 +574,50 @@
      }
  }
  
