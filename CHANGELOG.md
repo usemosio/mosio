@@ -25,6 +25,10 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   Together these four, for a film of 60 s (1920x1080) on eight cores: 15.6 to 16.9 s, and 26.5 to 28.5 s with 0.2.4. The
   processor works 100 s for it and not 180 s.
 
+- **`mosio render` lets mnext use every core.** Without `--workers` mnext may start one worker for each CPU, up to eight, and
+  counts with less memory for each than a browser needs. Before, it was one fewer than the CPUs, and on a machine with 8
+  GB of memory five at most. It still starts fewer where more do not help. The count for Chromium is as before.
+
 ### Fixed
 
 - **A draft made with mnext looks like Chromium's.** mnext laid a page out at its whole size and drew that smaller, so

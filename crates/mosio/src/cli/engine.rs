@@ -305,13 +305,12 @@ pub(super) fn render(j: &Job) -> Result<std::result::Result<Value, Miss>> {
     let cpus = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
     // mnext gives a worker 15 frames or more
     let (width, height) = video_size(j.p, j.preset).unwrap_or((j.p.width, j.p.height));
-    let per_worker = export::scene_worker_mb(width, height);
     let units = usize::try_from(total / 15).unwrap_or(usize::MAX);
     // asked for, that many; else mnext finds out how many are worth starting, up to what the machine has room for
     let count = match j.workers {
         Some(n) => vec!["--workers".to_string(), n.max(1).to_string()],
         None => {
-            let (most, _) = export::scene_workers(None, units, cpus, export::available_mb().map(|m| m as u64), per_worker);
+            let most = export::mnext_workers(units, cpus, export::available_mb().map(|m| m as u64), (width, height));
             vec!["--workers".into(), "auto".into(), "--max-workers".into(), most.to_string()]
         }
     };
