@@ -333,7 +333,7 @@ pub(super) fn render_slice<'b>(
             let tmp = sh.work.join(format!("{}.{p}.{}", seg.key, sh.plan.preset.container()));
             let first = start + p as u32 * len;
             let spill = sh.work.join(format!("{}.{p}.early", seg.key));
-            let enc = SliceEnc::start(sh, tmp, capture, jpeg_direct(&sh.plan.ctxs[scene].capture, &sh.plan.preset))?;
+            let enc = SliceEnc::start(sh, tmp, capture, jpeg_direct(&sh.plan.ctxs[scene].capture, &sh.plan.preset, capture))?;
             *slot = Piece::Open(PieceEnc::new(enc, first, (first + len).min(end), spill));
         }
         // a piece taken from the cache (or already encoded) needs no frame: this slice renders transition edge frames

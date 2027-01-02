@@ -9,6 +9,11 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 - **`mosio-agent` no longer panics when nobody reads its output.** When an MCP client closed, or the output went into a
   pipe that ended, the last line it printed stopped the program with `failed printing to stdout: Broken pipe`. It now
   ends without one.
+- **`mosio render --draft` renders a project whose half size is odd.** A 1080x1350 project is 540x675 at half size, and
+  H.264 at 4:2:0 has no odd sides: the render stopped with `E_ENCODE` and FFmpeg's `Invalid odd size`. The video is now
+  one pixel longer on the odd side (540x676) and repeats the last column or row of the picture there, so the picture is
+  not stretched and loses nothing. The same holds for every output whose `scale` gives an odd width or height. Chromium
+  renders these (mnext makes sizes that come out whole and even, and its reason now names the size).
 - **A draft made with mnext looks like Chromium's.** mnext laid a page out at its whole size and drew that smaller, so
   lines of text stood between two pixels and thin borders faded. Now it lays the page out in the pixels of the video, as
   Chromium does, for `mosio render --draft` and for every output with a `scale`. What it measures in pixels when it draws

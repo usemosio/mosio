@@ -390,6 +390,13 @@ impl OutputPreset {
         )
     }
 
+    /// The size of the video made from frames of `width` x `height`: theirs, with an odd side one pixel longer for every
+    /// pixel format but the 4:4:4 ones (the others halve their chroma planes, so no encoder takes an odd side). The
+    /// half-size draft of a 1080x1350 project has frames of 540x675 and is a video of 540x676.
+    pub fn video_size(&self, width: u32, height: u32) -> (u32, u32) {
+        if self.pix_fmt.contains("444") { (width, height) } else { (width.next_multiple_of(2), height.next_multiple_of(2)) }
+    }
+
     /// Whether frames can be converted once and repeated: libx264 on 8-bit 4:2:0, the default and the cached case.
     /// `MOSIO_ENCODE=single` forces the single FFmpeg path (A/B measurement, bisecting).
     pub fn splits(&self) -> bool {
@@ -501,6 +508,21 @@ struct Convert {
     relay: Option<std::thread::JoinHandle<std::io::Result<()>>>,
 }
 
+/// An RGBA frame of `from` with its last column and its last row repeated up to `to`: every pixel of the frame stays
+/// where it is and as it is, which a frame scaled to the size would not.
+fn pad_rgba(rgba: &[u8], from: (u32, u32), to: (u32, u32)) -> Vec<u8> {
+    let (w, h, pw, ph) = (from.0 as usize, from.1 as usize, to.0 as usize, to.1 as usize);
+    let mut out = Vec::with_capacity(pw * ph * 4);
+    for y in 0..ph {
+        let row = &rgba[y.min(h - 1) * w * 4..][..w * 4];
+        out.extend_from_slice(row);
+        for _ in w..pw {
+            out.extend_from_slice(&row[(w - 1) * 4..]);
+        }
+    }
+    out
+}
+
 /// Size of one yuv420p frame (chroma planes round up).
 fn yuv420_bytes(w: u32, h: u32) -> usize {
     let (w, h) = (u64::from(w), u64::from(h));
@@ -517,6 +539,8 @@ pub struct SegmentEncoder {
     conv: Option<Convert>,
     pub out: PathBuf,
     frame_bytes: usize,
+    /// the size of the frames written and that of the video, where they differ ([`OutputPreset::video_size`])
+    pad: Option<((u32, u32), (u32, u32))>,
     pub frames: u64,
 }
 
@@ -528,6 +552,9 @@ impl SegmentEncoder {
     /// each distinct frame to YUV, the second encodes. A frame that is the same as the previous one ([`repeat`]) is
     /// not converted or sent again, only handed to the encoder again. The encoder receives exactly the frames the
     /// single-process chain would have produced (same conversion, same colour tags), so the bytes are identical.
+    ///
+    /// The frames written are `width` x `height`; the video is [`OutputPreset::video_size`] of that, and a frame with
+    /// an odd side reaches FFmpeg with its last column or row repeated.
     pub fn start(out: &Path, width: u32, height: u32, fps: u32, preset: &OutputPreset, token: CancelToken) -> Result<SegmentEncoder> {
         Self::start_input(out, width, height, fps, preset, token, false)
     }
@@ -549,8 +576,15 @@ impl SegmentEncoder {
         token: CancelToken,
         jpeg: bool,
     ) -> Result<SegmentEncoder> {
+        ensure!(width > 0 && height > 0, "E_ENCODE: a video of {width}x{height}");
+        let video = preset.video_size(width, height);
+        let pad = (video != (width, height)).then_some(((width, height), video));
+        // (an image goes to FFmpeg as it is: `export::jpeg_direct` sends none of an odd size)
+        ensure!(!jpeg || pad.is_none(), "E_INTERNAL: jpeg input of the odd size {width}x{height}");
+        let (width, height) = video;
         let size = format!("{width}x{height}");
-        let frame_bytes = (u64::from(width) * u64::from(height) * 4) as usize;
+        let frame_bytes = pad.map_or(video, |(from, _)| from);
+        let frame_bytes = (u64::from(frame_bytes.0) * u64::from(frame_bytes.1) * 4) as usize;
         let tail = |cmd: &mut Command| {
             cmd.args(["-an", "-fflags", "+bitexact", "-flags:v", "+bitexact", "-map_metadata", "-1", "-f", preset.container()]).arg(out);
         };
@@ -564,7 +598,17 @@ impl SegmentEncoder {
             crate::lifecycle::harden(&mut cmd);
             let mut child = cmd.spawn().context("spawning ffmpeg")?;
             let stdin = child.stdin.take();
-            return Ok(SegmentEncoder { child, finished: false, token, stdin, conv: None, out: out.to_path_buf(), frame_bytes, frames: 0 });
+            return Ok(SegmentEncoder {
+                child,
+                finished: false,
+                token,
+                stdin,
+                conv: None,
+                out: out.to_path_buf(),
+                frame_bytes,
+                pad,
+                frames: 0,
+            });
         }
         // `-filter_threads 2`: swscale converts in two slices; with `bitexact` the bytes do not depend on the slicing
         // (same framemd5), only the conversion time does (~10 → ~7 ms per 1080×1920 frame).
@@ -634,6 +678,7 @@ impl SegmentEncoder {
             conv: Some(Convert { child: conv, tx: Some(tx), relay: Some(relay) }),
             out: out.to_path_buf(),
             frame_bytes,
+            pad,
             frames: 0,
         })
     }
@@ -661,6 +706,7 @@ impl SegmentEncoder {
             conv: None,
             out: out.to_path_buf(),
             frame_bytes: yuv420_bytes(width, height),
+            pad: None,
             frames: 0,
         })
     }
@@ -674,7 +720,10 @@ impl SegmentEncoder {
 
     pub fn write(&mut self, rgba: &[u8]) -> Result<()> {
         ensure!(rgba.len() == self.frame_bytes, "frame size {} != {}", rgba.len(), self.frame_bytes);
-        self.write_bytes(rgba)
+        match self.pad {
+            Some((from, to)) => self.write_bytes(&pad_rgba(rgba, from, to)),
+            None => self.write_bytes(rgba),
+        }
     }
 
     /// One JPEG image for an encoder made by [`start_jpeg`](Self::start_jpeg).
@@ -1305,6 +1354,75 @@ mod tests {
         let written = run("written.mp4", false);
         let repeated = run("repeated.mp4", true);
         assert_eq!(written, repeated, "repeat() must not change the encoded bytes");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_video_has_even_sides_unless_its_pixel_format_keeps_every_chroma_sample() {
+        let of = |fmt: &str, w, h| {
+            let out = std::collections::BTreeMap::from([("p".to_string(), serde_json::json!({ "pix_fmt": fmt }))]);
+            OutputPreset::from_project(&out, "p", 30).unwrap().video_size(w, h)
+        };
+        // the half of 1080x1350: the odd side is one longer, never one shorter
+        assert_eq!(of("yuv420p", 540, 675), (540, 676));
+        assert_eq!(of("yuv420p", 675, 540), (676, 540));
+        assert_eq!(of("yuv420p", 161, 91), (162, 92));
+        assert_eq!(of("yuv420p", 1, 1), (2, 2));
+        assert_eq!(of("yuv420p", 540, 960), (540, 960), "an even size stays as it is");
+        for fmt in PIX_FMTS {
+            let odd = of(fmt, 541, 675);
+            assert_eq!(odd, if fmt.contains("444") { (541, 675) } else { (542, 676) }, "{fmt}");
+        }
+    }
+
+    #[test]
+    fn a_frame_with_an_odd_side_repeats_its_last_column_and_row() {
+        // 3x2, every pixel its own value
+        let px = |n: u8| [n, n + 100, n + 200, 255];
+        let frame: Vec<u8> = (0..6).flat_map(px).collect();
+        let rows = |v: &[u8], w: usize| v.chunks(w * 4).map(|r| r.chunks(4).map(|p| p[0]).collect::<Vec<_>>()).collect::<Vec<_>>();
+        let wide = pad_rgba(&frame, (3, 2), (4, 2));
+        assert_eq!(rows(&wide, 4), [[0, 1, 2, 2], [3, 4, 5, 5]]);
+        let high = pad_rgba(&frame, (3, 2), (3, 3));
+        assert_eq!(high[..frame.len()], frame[..], "the frame itself is untouched");
+        assert_eq!(rows(&high, 3), [[0, 1, 2], [3, 4, 5], [3, 4, 5]]);
+        let both = pad_rgba(&frame, (3, 2), (4, 4));
+        assert_eq!(rows(&both, 4), [[0, 1, 2, 2], [3, 4, 5, 5], [3, 4, 5, 5], [3, 4, 5, 5]]);
+        assert_eq!(both[12..16], px(2), "all four channels of the repeated pixel");
+    }
+
+    /// Frames of an odd size (the half of 1080x1350 in small) encode to a video with even sides, by both encoders: the
+    /// split one the default preset uses and the single FFmpeg of the others. Needs ffmpeg; skipped where it is not
+    /// installed.
+    #[test]
+    fn frames_of_an_odd_size_encode_to_a_video_with_even_sides() {
+        if crate::childenv::command("ffmpeg").arg("-version").output().is_err() {
+            eprintln!("skipped: no ffmpeg");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("mosio-odd-size-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (w, h) = (53u32, 67u32);
+        let frame: Vec<u8> = (0..w * h).flat_map(|i| [(i % 251) as u8, (i % 199) as u8, 90, 255]).collect();
+        for (name, o, size) in [
+            ("split.mp4", serde_json::json!({}), (54, 68)),
+            ("single.mp4", serde_json::json!({ "pix_fmt": "yuv422p" }), (54, 68)),
+            ("full.mp4", serde_json::json!({ "pix_fmt": "yuv444p" }), (53, 67)),
+        ] {
+            let preset = OutputPreset::from_project(&std::collections::BTreeMap::from([("p".to_string(), o)]), "p", 30).unwrap();
+            assert_eq!(preset.splits(), name == "split.mp4");
+            let mut e = SegmentEncoder::start(&dir.join(name), w, h, 30, &preset, CancelToken::default()).unwrap();
+            e.write(&frame).unwrap();
+            if e.can_repeat() {
+                e.repeat().unwrap();
+            }
+            e.write(&frame).unwrap();
+            assert!(e.write(&frame[4..]).is_err(), "a frame of another size is not taken");
+            let (info, _) = crate::media::probe(&e.finish().unwrap()).unwrap();
+            let v = info.video.as_ref().unwrap();
+            assert_eq!((v.width, v.height), size, "{name}");
+            assert!(SegmentEncoder::start_jpeg(&dir.join("j.mp4"), w, h, 30, &preset, CancelToken::default()).is_err(), "{name}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

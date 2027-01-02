@@ -65,6 +65,8 @@ by the asset origin nor tracked by revisions, and `mosio check` reports them as 
   the project defines none: `scale` 0.5 (half width and height), x264 `ultrafast`, `crf` 23, for a fast preview
   (measured on a 10 s 1080x1920 scene: 25.0 s to 9.2 s with one worker). A `draft` of the project's own is
   encoded with `ultrafast` too, whatever `preset` it names; every other field of it is used. A hybrid project keeps 1x for it.
+  A `scale` that gives an odd width or height makes the video one pixel longer on that side, with the last column or row
+  of the picture repeated (1080x1350 at 0.5 is drawn at 540x675 and is a video of 540x676); see `--preset` in docs/CLI.md.
 
 ## Scene order and duration
 

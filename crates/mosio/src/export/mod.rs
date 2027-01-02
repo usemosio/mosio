@@ -502,6 +502,7 @@ fn export_inner(p: &Project, dir: &Path, env: &Env, out: &Path, opts: &Opts, par
     // the finished frames, transitions included)
     // the built-in draft keeps the captions of the full size (line breaks, sizes), drawn on its smaller frames
     let raster = sh.out_size();
+    let raster = plan.preset.video_size(raster.0, raster.1);
     let layout = if plan.preset.builtin_draft { (p.width, p.height) } else { raster };
     match opts
         .timeline_audio

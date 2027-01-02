@@ -256,7 +256,14 @@ fn unsupported_preset(p: &project::Project, o: &encode::OutputPreset) -> Vec<Str
         (o.codec != "h264" || o.pix_fmt != "yuv420p", format!("{} {}", o.codec, o.pix_fmt)),
         (
             video_size(p, o).is_none(),
-            format!("scale {} of {}x{} (mnext makes sizes that come out whole and even)", o.scale, p.width, p.height),
+            format!(
+                "scale {} of {}x{} is {}x{} (mnext makes sizes that come out whole and even)",
+                o.scale,
+                p.width,
+                p.height,
+                f64::from(p.width) * o.scale,
+                f64::from(p.height) * o.scale
+            ),
         ),
         (o.gop_frames != 2 * p.fps_int(), format!("gop_frames {}", o.gop_frames)),
         (o.threads != 2, format!("threads {}", o.threads)),

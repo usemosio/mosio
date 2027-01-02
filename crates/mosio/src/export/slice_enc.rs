@@ -4,9 +4,11 @@
 
 use super::*;
 
-/// Whether a scene's JPEG captures go to the encoder undecoded: a lossy capture and an encoder that converts in FFmpeg.
-pub(super) fn jpeg_direct(capture: &str, preset: &crate::encode::OutputPreset) -> bool {
-    capture.starts_with("jpeg:") && preset.splits()
+/// Whether a scene's JPEG captures of `size` go to the encoder undecoded: a lossy capture, an encoder that converts in
+/// FFmpeg, and frames the video takes as they are (one with an odd side is decoded here, where it gets the column or
+/// row the video has more: [`crate::encode::OutputPreset::video_size`]).
+pub(super) fn jpeg_direct(capture: &str, preset: &crate::encode::OutputPreset, size: (u32, u32)) -> bool {
+    capture.starts_with("jpeg:") && preset.splits() && preset.video_size(size.0, size.1) == size
 }
 
 /// What a piece's encode thread did.
