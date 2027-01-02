@@ -540,7 +540,7 @@ diff -ruN a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src
 diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/render/border.rs
 --- a/vendor/blitz-paint/src/render/border.rs
 +++ b/vendor/blitz-paint/src/render/border.rs
-@@ -4,13 +4,14 @@
+@@ -4,14 +4,15 @@
  use kurbo::{BezPath, Cap, Circle, Insets, Join, PathEl, Point, Rect, Shape as _, Stroke, Vec2};
  use peniko::{Color, Fill};
  use smallvec::SmallVec;
@@ -552,10 +552,12 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
  
  use crate::{
 -    color::{ToColorColor as _, contrast_ratio},
+-    kurbo_css::{CssBox, Edge},
 +    color::ToColorColor as _,
-     kurbo_css::{CssBox, Edge},
++    kurbo_css::{CssBox, Edge, NonUniformRoundedRectRadii},
      render::{ElementCx, PhysicalTracks},
  };
+ 
 @@ -42,40 +43,21 @@
      Color::new([r * multiplier, g * multiplier, b * multiplier, a])
  }
@@ -705,7 +707,27 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
                          && is_exact(radii.top_right)
                          && is_exact(radii.bottom_right)
                          && is_exact(radii.bottom_left);
-@@ -228,14 +269,11 @@
+@@ -221,6 +262,19 @@
+                         // Center-line rect, and corner radii shrunk to match.
+                         let centerline_box = bb - Insets::uniform(half_width);
+                         let centerline_radius = |r: Vec2| (r.x - half_width).max(0.0);
++                        // mnext: a corner may be as round as the box is wide where its neighbours are less
++                        // (`border-radius: 999px 0`, a leaf); kurbo's rounded rectangle stops at half of it
++                        let half = centerline_box.width().min(centerline_box.height()) / 2.0;
++                        if [radii.top_left, radii.top_right, radii.bottom_right, radii.bottom_left].into_iter().any(|r| centerline_radius(r) > half + 0.01) {
++                            let middle = CssBox::new(centerline_box, Insets::ZERO, Insets::ZERO, NonUniformRoundedRectRadii {
++                                top_left: Vec2::splat(centerline_radius(radii.top_left)),
++                                top_right: Vec2::splat(centerline_radius(radii.top_right)),
++                                bottom_right: Vec2::splat(centerline_radius(radii.bottom_right)),
++                                bottom_left: Vec2::splat(centerline_radius(radii.bottom_left)),
++                            });
++                            scene.stroke(&stroke, self.transform, color, None, &middle.border_box_shape(), AntiAliasing::Enabled);
++                            return;
++                        }
+                         let radii = kurbo::RoundedRectRadii::new(
+                             centerline_radius(radii.top_left),
+                             centerline_radius(radii.top_right),
+@@ -228,14 +282,11 @@
                              centerline_radius(radii.bottom_left),
                          );
                          let rr = kurbo::RoundedRect::from_rect(centerline_box, radii);
@@ -725,7 +747,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
                          return;
                      }
                  } else if frame.is_elliptical_border() {
-@@ -256,6 +294,63 @@
+@@ -256,6 +307,63 @@
              }
          }
  
@@ -789,7 +811,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          // (colour, path) pairs to be filled. Several entries may share a colour;
          // they are grouped before filling so that adjacent same-coloured regions
          // are drawn together, avoiding anti-aliasing seams between them.
-@@ -265,6 +360,11 @@
+@@ -265,6 +373,11 @@
          let mut borders: SmallVec<[(Color, BezPath); 8]> = SmallVec::new();
  
          let edges = [Edge::Top, Edge::Right, Edge::Bottom, Edge::Left];
@@ -801,7 +823,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          for (edge, side) in edges.into_iter().zip(sides) {
              let color = side.color;
              if color.components[3] <= 0.0 {
-@@ -278,8 +378,10 @@
+@@ -278,8 +391,10 @@
  
                  // Dashed and dotted edges are drawn immediately as their own
                  // (clipped) shapes rather than being batched with the solid edges.
@@ -814,7 +836,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
  
                  // A double border is two solid lines separated by a gap, splitting
                  // the border width into three equal parts (outer line / gap / inner
-@@ -370,14 +472,16 @@
+@@ -370,14 +485,16 @@
          frame: &CssBox,
          edge: Edge,
          color: Color,
@@ -833,7 +855,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          // Work out the centre line to stroke and the dash/gap lengths along it.
          let (centerline, dash, gap) = if frame.has_border_radius() {
              // Rounded corners: stroke the rounded centre line running through the
-@@ -429,22 +533,29 @@
+@@ -429,22 +546,29 @@
              }
              let dash0 = dash_ratio * thickness;
              let gap0 = gap_ratio * thickness;
@@ -869,7 +891,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          scene.stroke(
              &stroke,
              self.transform,
-@@ -453,7 +564,7 @@
+@@ -453,7 +577,7 @@
              &centerline,
              AntiAliasing::Enabled,
          );
@@ -878,7 +900,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
      }
  
      /// Draw a single `dotted` border edge.
-@@ -469,6 +580,7 @@
+@@ -469,6 +593,7 @@
          frame: &CssBox,
          edge: Edge,
          color: Color,
@@ -886,7 +908,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
      ) {
          let thickness = frame.edge_width(edge);
          if thickness <= 0.0 {
-@@ -530,7 +642,7 @@
+@@ -530,7 +655,7 @@
          }
  
          let clip = frame.border_edge_shape(edge);
@@ -895,7 +917,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
          scene.fill(
              Fill::NonZero,
              self.transform,
-@@ -539,7 +651,7 @@
+@@ -539,7 +664,7 @@
              &path,
              AntiAliasing::Enabled,
          );
@@ -904,7 +926,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
      }
  
      pub(crate) fn draw_table_borders(&self, scene: &mut impl PaintScene) {
-@@ -547,84 +659,59 @@
+@@ -547,84 +672,59 @@
              return;
          };
          // Borders are only handled at the table level when BorderCollapse::Collapse
@@ -1119,12 +1141,22 @@ diff -ruN a/vendor/blitz-paint/src/render/clip_path.rs b/vendor/blitz-paint/src/
                  Some(Circle::new(Point::new(cx, cy), r).into_path(0.1))
              }
              GenericBasicShape::Ellipse(ellipse) => {
-@@ -165,8 +216,12 @@
+@@ -165,8 +216,22 @@
                  let x1 = (ox + w - right).max(x0);
                  let y1 = (oy + h - bottom).max(y0);
  
 -                // TODO: Support border-radius on inset()
 -                Some(kurbo::Rect::new(x0, y0, x1, y1).into_path(0.1))
++                // `round` with corners that are not circles, or rounder than half the rectangle
++                let pair = |c: &style::values::generics::border::GenericBorderCornerRadius<style::values::generics::NonNegative<LengthPercentage>>| kurbo::Vec2::new(resolve_lp(&c.0.width.0, x1 - x0).max(0.0), resolve_lp(&c.0.height.0, y1 - y0).max(0.0));
++                let round = &inset_rect.round;
++                let all = [pair(&round.top_left), pair(&round.top_right), pair(&round.bottom_right), pair(&round.bottom_left)];
++                let half = (x1 - x0).min(y1 - y0) / 2.0;
++                if all.iter().any(|r| r.x != r.y || r.x > half) && all.iter().any(|r| r.x != all[0].x || r.y != r.x) {
++                    let radii = crate::kurbo_css::NonUniformRoundedRectRadii { top_left: all[0], top_right: all[1], bottom_right: all[2], bottom_left: all[3] };
++                    let shape = crate::kurbo_css::CssBox::new(kurbo::Rect::new(x0, y0, x1, y1), kurbo::Insets::ZERO, kurbo::Insets::ZERO, radii).border_box_shape();
++                    return Some(shape.into_path(0.1));
++                }
 +                // `round`: one radius a corner (its horizontal one), no larger than the rectangle allows
 +                let (rw, rh) = (x1 - x0, y1 - y0);
 +                let corner = |c: &style::values::generics::border::GenericBorderCornerRadius<style::values::generics::NonNegative<LengthPercentage>>| resolve_lp(&c.0.width.0, rw).min(rw / 2.0).min(rh / 2.0).max(0.0);
