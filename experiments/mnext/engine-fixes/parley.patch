@@ -541,7 +541,20 @@ diff -ruN a/vendor/parley/src/layout/spacing.rs b/vendor/parley/src/layout/spaci
 diff -ruN a/vendor/parley/src/layout/style_metrics.rs b/vendor/parley/src/layout/style_metrics.rs
 --- a/vendor/parley/src/layout/style_metrics.rs
 +++ b/vendor/parley/src/layout/style_metrics.rs
-@@ -269,9 +269,9 @@
+@@ -158,10 +158,9 @@
+             } else {
+                 let shift = shift_from_parent(align, metrics.over, metrics.under, parent);
+                 metrics.exact_baseline_offset = parent.exact_baseline_offset + shift;
+-                // Rounded once from the accumulated offset (not per level) so the total error
+-                // stays within half a pixel.
++                // mnext: Chromium keeps the fraction, in 64ths, and its lines are that much higher
+                 metrics.baseline_offset = if quantize {
+-                    metrics.exact_baseline_offset.round()
++                    (metrics.exact_baseline_offset * 64.).trunc() / 64.
+                 } else {
+                     metrics.exact_baseline_offset
+                 };
+@@ -269,9 +268,9 @@
      };
      let shift = match align.shift {
          BaselineShift::Length(length) => length,
@@ -554,6 +567,15 @@ diff -ruN a/vendor/parley/src/layout/style_metrics.rs b/vendor/parley/src/layout
          BaselineShift::Top | BaselineShift::Bottom => 0.,
      };
      alignment + shift
+@@ -315,7 +314,7 @@
+     InlineBoxPlacement {
+         aligned_subtree_root: parent.aligned_subtree_root,
+         baseline_offset: if quantize {
+-            baseline_offset.round()
++            (baseline_offset * 64.).trunc() / 64.
+         } else {
+             baseline_offset
+         },
 diff -ruN a/vendor/parley/src/shape/mod.rs b/vendor/parley/src/shape/mod.rs
 --- a/vendor/parley/src/shape/mod.rs
 +++ b/vendor/parley/src/shape/mod.rs

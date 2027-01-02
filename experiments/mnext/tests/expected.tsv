@@ -496,6 +496,7 @@ w_type/s14_intl	none
 w_type/s14b	0.9951
 w_type/s15_kinetic	0.9995
 w_type/s16_reveal	0.9979
+w_type/sub_sup_heights	0.9994
 w_widened/animate_composite	0.9989
 w_widened/background_size	0.9994
 w_widened/break_clone	0.9985
