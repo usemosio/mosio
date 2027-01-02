@@ -307,21 +307,61 @@ diff -ruN a/vendor/blitz-paint/src/gradient.rs b/vendor/blitz-paint/src/gradient
      }
  }
  
-@@ -94,7 +155,10 @@
+@@ -94,43 +155,43 @@
  ) -> (peniko::Gradient, Option<Affine>) {
      let (direction, items, flags) = gradient;
  
 -    let center = bounding_box.center();
 +    // mnext: the gradient line goes through the middle of the image it fills (one tile of `background-size`),
-+    // not through the middle of the element
++    // not through the middle of the element. Its ends are reckoned in the steps and the precision of Blink's
++    // `EndPointsFromAngle`: where the edge between two colours lies just on the middle of a pixel, the last bit of
++    // them says which of the two the pixel gets, and a fine repeating pattern is made of such edges.
 +    let _ = bounding_box;
-+    let center = rect.center();
++    let (w, h) = (rect.width() as f32, rect.height() as f32);
++    let by_angle = |degrees: f32| -> ((f32, f32), (f32, f32)) {
++        let degrees = { let d = degrees % 360.0; if d < 0.0 { d + 360.0 } else { d } };
++        if degrees == 0.0 { return ((0.0, h), (0.0, 0.0)); }
++        if degrees == 90.0 { return ((0.0, 0.0), (w, 0.0)); }
++        if degrees == 180.0 { return ((0.0, 0.0), (0.0, h)); }
++        if degrees == 270.0 { return ((w, 0.0), (0.0, 0.0)); }
++        let slope = (((90.0 - degrees) as f64).to_radians() as f32 as f64).tan() as f32;
++        let across = -1.0 / slope;
++        let (half_w, half_h) = (w / 2.0, h / 2.0);
++        let corner = if degrees < 90.0 { (half_w, half_h) } else if degrees < 180.0 { (half_w, -half_h) } else if degrees < 270.0 { (-half_w, -half_h) } else { (-half_w, half_h) };
++        let c = corner.1 - across * corner.0;
++        let x = c / (slope - across);
++        let y = across * x + c;
++        ((half_w - x, half_h + y), (half_w + x, half_h - y))
++    };
      let (start, end) = match direction {
-         LineDirection::Angle(angle) => {
-             let angle = -angle.radians64() + std::f64::consts::PI;
-@@ -120,15 +184,17 @@
-             }
-         }
+-        LineDirection::Angle(angle) => {
+-            let angle = -angle.radians64() + std::f64::consts::PI;
+-            let offset_length =
+-                rect.width() / 2.0 * angle.sin().abs() + rect.height() / 2.0 * angle.cos().abs();
+-            let offset_vec = Vec2::new(angle.sin(), angle.cos()) * offset_length;
+-            (center - offset_vec, center + offset_vec)
+-        }
+-        LineDirection::Horizontal(horizontal) => {
+-            let start = Point::new(rect.x0, rect.y0 + rect.height() / 2.0);
+-            let end = Point::new(rect.x1, rect.y0 + rect.height() / 2.0);
+-            match horizontal {
+-                HorizontalPositionKeyword::Right => (start, end),
+-                HorizontalPositionKeyword::Left => (end, start),
+-            }
+-        }
+-        LineDirection::Vertical(vertical) => {
+-            let start = Point::new(rect.x0 + rect.width() / 2.0, rect.y0);
+-            let end = Point::new(rect.x0 + rect.width() / 2.0, rect.y1);
+-            match vertical {
+-                VerticalPositionKeyword::Top => (end, start),
+-                VerticalPositionKeyword::Bottom => (start, end),
+-            }
+-        }
++        LineDirection::Angle(angle) => by_angle(angle.degrees()),
++        LineDirection::Horizontal(HorizontalPositionKeyword::Right) => by_angle(90.0),
++        LineDirection::Horizontal(HorizontalPositionKeyword::Left) => by_angle(270.0),
++        LineDirection::Vertical(VerticalPositionKeyword::Top) => by_angle(0.0),
++        LineDirection::Vertical(VerticalPositionKeyword::Bottom) => by_angle(180.0),
          LineDirection::Corner(horizontal, vertical) => {
 -            let (start_x, end_x) = match horizontal {
 -                HorizontalPositionKeyword::Right => (rect.x0, rect.x1),
@@ -334,29 +374,30 @@ diff -ruN a/vendor/blitz-paint/src/gradient.rs b/vendor/blitz-paint/src/gradient
 -            (Point::new(start_x, start_y), Point::new(end_x, end_y))
 +            // mnext: towards a corner the line is at a right angle to the diagonal between the two other
 +            // corners, so that those two have the colour of the middle (CSS Images 3)
-+            let sx = match horizontal { HorizontalPositionKeyword::Right => 1.0, HorizontalPositionKeyword::Left => -1.0 };
-+            let sy = match vertical { VerticalPositionKeyword::Bottom => 1.0, VerticalPositionKeyword::Top => -1.0 };
-+            let d = Vec2::new(sx * rect.height(), sy * rect.width());
-+            let len = d.hypot();
-+            if len == 0.0 { (center, center) } else {
-+                let d = d / len;
-+                let offset_vec = d * (rect.width() / 2.0 * d.x.abs() + rect.height() / 2.0 * d.y.abs());
-+                (center - offset_vec, center + offset_vec)
-+            }
++            let run = match horizontal { HorizontalPositionKeyword::Right => h, HorizontalPositionKeyword::Left => -h };
++            let rise = match vertical { VerticalPositionKeyword::Bottom => -w, VerticalPositionKeyword::Top => w };
++            by_angle(90.0 - rise.atan2(run).to_degrees())
          }
      };
++    let point = |p: (f32, f32)| Point::new(p.0 as f64 + rect.x0, p.1 as f64 + rect.y0);
++    let (start, end) = (point(start), point(end));
  
-@@ -151,9 +217,18 @@
+     let gradient_length = CSSPixelLength::new((start.distance(end) / scale) as f32);
+     let repeating = flags.contains(GradientFlags::REPEATING);
+@@ -149,11 +210,20 @@
+         repeating,
+     );
      if repeating && gradient.stops.len() > 1 {
++        let along = |at: f32| { let d = end - start; Vec2::new((d.x as f32 * at) as f64, (d.y as f32 * at) as f64) };
          gradient.kind = peniko::GradientKind::Linear(LinearGradientPosition {
-             start: start + (end - start) * first_offset as f64,
+-            start: start + (end - start) * first_offset as f64,
 -            end: end + (start - end) * (1.0 - last_offset) as f64,
-+            end: start + (end - start) * last_offset as f64,
++            start: start + along(first_offset),
++            end: end + along(last_offset - 1.0),
          });
      }
-+    // mnext: where the middle of a pixel lies just on the edge between two colours it has the second of them, in
-+    // Chromium every time; here the rounding of the numbers decided
-+    if (repeating || gradient.stops.windows(2).any(|s| s[0].offset == s[1].offset)) && start != end {
++    // where nothing repeats, a pixel whose middle lies just on the edge between two colours has the second of them
++    if !repeating && gradient.stops.windows(2).any(|s| s[0].offset == s[1].offset) && start != end {
 +        if let peniko::GradientKind::Linear(line) = &mut gradient.kind {
 +            let back = (end - start).normalize() * 1e-5;
 +            line.start -= back;
@@ -366,7 +407,7 @@ diff -ruN a/vendor/blitz-paint/src/gradient.rs b/vendor/blitz-paint/src/gradient
  
      (gradient, None)
  }
-@@ -161,6 +236,7 @@
+@@ -161,6 +231,7 @@
  fn radial_gradient(
      gradient: RadialGradient,
      rect: Rect,
@@ -374,7 +415,7 @@ diff -ruN a/vendor/blitz-paint/src/gradient.rs b/vendor/blitz-paint/src/gradient
      current_color: &AbsoluteColor,
  ) -> (peniko::Gradient, Option<Affine>) {
      let (shape, position, items, flags) = gradient;
-@@ -173,8 +249,8 @@
+@@ -173,8 +244,8 @@
      });
  
      let (width_px, height_px) = (
@@ -385,7 +426,7 @@ diff -ruN a/vendor/blitz-paint/src/gradient.rs b/vendor/blitz-paint/src/gradient
      );
  
      let gradient_scale: Option<Vec2> = match shape {
-@@ -197,7 +273,7 @@
+@@ -197,7 +268,7 @@
                          .hypot(height_px.abs().min((rect.height() - height_px).abs())),
                      _ => 0.0,
                  },
@@ -394,7 +435,7 @@ diff -ruN a/vendor/blitz-paint/src/gradient.rs b/vendor/blitz-paint/src/gradient
              };
              Some(Vec2::new(scale, scale))
          }
-@@ -226,8 +302,8 @@
+@@ -226,8 +297,8 @@
                  _ => None,
              },
              GenericEllipse::Radii(x, y) => Some(Vec2::new(
@@ -405,7 +446,7 @@ diff -ruN a/vendor/blitz-paint/src/gradient.rs b/vendor/blitz-paint/src/gradient
              )),
          },
      };
-@@ -238,7 +314,7 @@
+@@ -238,7 +309,7 @@
              let (first_offset, last_offset) = resolve_length_color_stops(
                  current_color,
                  items,
@@ -414,7 +455,7 @@ diff -ruN a/vendor/blitz-paint/src/gradient.rs b/vendor/blitz-paint/src/gradient
                  &mut gradient,
                  repeating,
              );
-@@ -249,7 +325,7 @@
+@@ -249,7 +320,7 @@
              };
              Some(
                  Affine::scale_non_uniform(gradient_scale.x * scale, gradient_scale.y * scale)
@@ -423,7 +464,7 @@ diff -ruN a/vendor/blitz-paint/src/gradient.rs b/vendor/blitz-paint/src/gradient
              )
          } else {
              None
-@@ -262,6 +338,7 @@
+@@ -262,6 +333,7 @@
  fn conic_gradient(
      gradient: ConicGradient,
      rect: Rect,
@@ -431,7 +472,7 @@ diff -ruN a/vendor/blitz-paint/src/gradient.rs b/vendor/blitz-paint/src/gradient
      current_color: &AbsoluteColor,
  ) -> (peniko::Gradient, Option<Affine>) {
      let (angle, position, items, flags) = gradient;
-@@ -291,7 +368,7 @@
+@@ -291,7 +363,7 @@
  
      let gradient_transform = Some(
          Affine::rotate(angle.radians() as f64 - std::f64::consts::PI / 2.0)
@@ -440,7 +481,19 @@ diff -ruN a/vendor/blitz-paint/src/gradient.rs b/vendor/blitz-paint/src/gradient
      );
  
      (gradient, gradient_transform)
-@@ -493,22 +570,25 @@
+@@ -443,9 +515,9 @@
+         let first_offset = gradient.stops.first().unwrap().offset;
+         let last_offset = gradient.stops.last().unwrap().offset;
+         if first_offset != 0.0 || last_offset != 1.0 {
+-            let scale_inv = 1e-7_f32.max(1.0 / (last_offset - first_offset));
++            let span = (last_offset - first_offset).min(1e7);
+             for stop in &mut *gradient.stops {
+-                stop.offset = (stop.offset - first_offset) * scale_inv;
++                stop.offset = (stop.offset - first_offset) / span;
+             }
+         }
+         (first_offset, last_offset)
+@@ -493,22 +565,25 @@
  }
  
  #[inline]
@@ -693,7 +746,20 @@ diff -ruN a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src
  
          let x_ratio = bg_size.width / image_width;
          let y_ratio = bg_size.height / image_height;
-@@ -653,12 +721,16 @@
+@@ -602,6 +670,12 @@
+         }
+     }
+ 
++    /// Whether the element or one it is in has a layer of its own in Chromium
++    fn in_own_layer(&self) -> bool {
++        std::iter::successors(Some(self.node), |n| n.parent.and_then(|p| self.context.dom.get_node(p)))
++            .any(|n| self.context.dom.raster_layers.contains_key(&n.id) || crate::composited::composited(n, &self.context.unfit_inside))
++    }
++
+     fn draw_gradient_layer(
+         &self,
+         scene: &mut impl PaintScene,
+@@ -653,22 +727,40 @@
              bg_size.height,
          );
  
@@ -714,7 +780,32 @@ diff -ruN a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src
          let bounding_box = self.frame.border_box.bounding_box();
          let current_color = self.style.clone_color();
  
-@@ -676,6 +748,15 @@
+-        let (gradient, gradient_transform) = to_peniko_gradient(
++        let repeats = matches!(gradient, style::values::generics::image::GenericGradient::Linear { flags, .. } if flags.contains(style::values::generics::image::GradientFlags::REPEATING));
++        let (mut gradient, mut gradient_transform) = to_peniko_gradient(
+             gradient,
+             tile_rect,
+             bounding_box,
+             self.scale,
+             &current_color,
+         );
++        // mnext: the painter reckons which pixels the stripes of a repeating gradient get by where they are on the page
++        // (`stripes.rs`). In a layer of its own they are counted from the layer's corner: there an edge on the middle of
++        // a pixel gives it the second colour, and the transform says that it is settled.
++        if repeats && self.in_own_layer() {
++            if let peniko::GradientKind::Linear(line) = &mut gradient.kind {
++                if line.start != line.end {
++                    let back = (line.end - line.start).normalize() * 1e-5;
++                    line.start -= back;
++                    line.end -= back;
++                }
++            }
++            gradient_transform = Some(kurbo::Affine::IDENTITY);
++        }
+         let brush = anyrender::Paint::Gradient(&gradient);
+ 
+         let transform = base_transform.pre_translate(Vec2 {
+@@ -676,6 +768,15 @@
              y: y.translate,
          });
  
@@ -730,7 +821,7 @@ diff -ruN a/vendor/blitz-paint/src/render/background.rs b/vendor/blitz-paint/src
          for hc in 0..y.count {
              for wc in 0..x.count {
                  let transform = transform.pre_translate(Vec2 {
-@@ -1016,7 +1097,7 @@
+@@ -1016,7 +1117,7 @@
  fn layer_paints_nothing(layer: &ImageLayerStyles) -> bool {
      match layer.stylo_image {
          GenericImage::None => true,

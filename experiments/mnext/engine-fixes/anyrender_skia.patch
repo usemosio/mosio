@@ -1756,7 +1756,7 @@ diff -ruN a/vendor/anyrender_skia/src/kept.rs b/vendor/anyrender_skia/src/kept.r
 diff -ruN a/vendor/anyrender_skia/src/lib.rs b/vendor/anyrender_skia/src/lib.rs
 --- a/vendor/anyrender_skia/src/lib.rs
 +++ b/vendor/anyrender_skia/src/lib.rs
-@@ -1,5 +1,12 @@
+@@ -1,5 +1,13 @@
 +mod bounded;
 +mod covered;
 +mod filter_once;
@@ -1764,6 +1764,7 @@ diff -ruN a/vendor/anyrender_skia/src/lib.rs b/vendor/anyrender_skia/src/lib.rs
 +mod blur;
 +mod kept;
 +mod sampler;
++mod stripes;
  mod scene;
 +mod soft_shadow;
  mod window_renderer;
@@ -2349,7 +2350,20 @@ diff -ruN a/vendor/anyrender_skia/src/scene.rs b/vendor/anyrender_skia/src/scene
          self.inner.restore();
          self.inner.restore();
      }
-@@ -689,8 +886,22 @@
+@@ -684,13 +881,27 @@
+         anti_aliasing: AntiAliasing,
+     ) {
+         let brush: anyrender::PaintRef<'a> = brush.into();
++        if let anyrender::Paint::Gradient(g) = &brush {
++            if brush_transform.is_none() && !projected() && is_rect(shape) {
++                if let Some(stripes) = crate::stripes::stripes(g, transform, shape.bounding_box()) {
++                    for (color, path) in &stripes { self.fill(style, transform, color.to_alpha_color::<peniko::color::Srgb>(), None, path, anti_aliasing); }
++                    return;
++                }
++            }
++        }
+         self.record_pattern(&brush);
+         self.set_matrix(transform);
  
          self.reset_paint();
          self.cache.paint.set_anti_alias(anti_aliasing.is_enabled());
@@ -2358,15 +2372,7 @@ diff -ruN a/vendor/anyrender_skia/src/scene.rs b/vendor/anyrender_skia/src/scene
          self.set_paint_style(style);
 +        if let Some(b) = self.cache.brush.take() {
 +            let r = shape.bounding_box();
-+            let is_rect = shape.as_rect().is_some() || {
-+                let on = |v: f64, a: f64, b: f64| v == a || v == b;
-+                let mut n = 0;
-+                shape.path_elements(0.1).all(|e| { n += 1; match e {
-+                    kurbo::PathEl::MoveTo(p) | kurbo::PathEl::LineTo(p) => on(p.x, r.x0, r.x1) && on(p.y, r.y0, r.y1),
-+                    kurbo::PathEl::ClosePath => true,
-+                    _ => false,
-+                } }) && n <= 6 && n >= 4 && (shape.area().abs() - r.area()).abs() < 1e-6 * r.area()
-+            };
++            let is_rect = is_rect(shape);
 +            if crate::sampler::draw(self.inner, &b, sk_kurbo::rect_from(r), is_rect, |_| self.clip(style, shape)) { return; }
 +        }
          self.draw_shape_with_fill(shape, style);
@@ -2562,7 +2568,7 @@ diff -ruN a/vendor/anyrender_skia/src/scene.rs b/vendor/anyrender_skia/src/scene
          let m = affine.as_coeffs();
          let scale_x = m[0] as f32;
          let shear_y = m[1] as f32;
-@@ -1918,3 +2164,79 @@
+@@ -1918,3 +2164,92 @@
          assert!(weak.upgrade().is_none(), "blob outlived the cache");
      }
  }
@@ -2641,6 +2647,19 @@ diff -ruN a/vendor/anyrender_skia/src/scene.rs b/vendor/anyrender_skia/src/scene
 +        out = Some(out.map_or(one, |o| o.union(one)));
 +    }
 +    out
++}
++
++/// mnext: whether a shape is a rectangle on whole axes, as a path too.
++fn is_rect(shape: &impl kurbo::Shape) -> bool {
++    if shape.as_rect().is_some() { return true; }
++    let r = shape.bounding_box();
++    let on = |v: f64, a: f64, b: f64| v == a || v == b;
++    let mut n = 0;
++    shape.path_elements(0.1).all(|e| { n += 1; match e {
++        kurbo::PathEl::MoveTo(p) | kurbo::PathEl::LineTo(p) => on(p.x, r.x0, r.x1) && on(p.y, r.y0, r.y1),
++        kurbo::PathEl::ClosePath => true,
++        _ => false,
++    } }) && (4..=6).contains(&n) && (shape.area().abs() - r.area()).abs() < 1e-6 * r.area()
 +}
 diff -ruN a/vendor/anyrender_skia/src/soft_shadow.rs b/vendor/anyrender_skia/src/soft_shadow.rs
 --- a/vendor/anyrender_skia/src/soft_shadow.rs
@@ -2856,6 +2875,57 @@ diff -ruN a/vendor/anyrender_skia/src/soft_shadow.rs b/vendor/anyrender_skia/src
 +fn spread(m: &Matrix, std_dev: f32) -> Option<f32> {
 +    let [o, x, _, y] = on_canvas(m, Rect::from_wh(std_dev, std_dev))?;
 +    Some(((x - o).length() * (y - o).length()).sqrt().min(128.0)).filter(|s| s.is_finite())
++}
+diff -ruN a/vendor/anyrender_skia/src/stripes.rs b/vendor/anyrender_skia/src/stripes.rs
+--- a/vendor/anyrender_skia/src/stripes.rs
++++ b/vendor/anyrender_skia/src/stripes.rs
+@@ -0,0 +1,47 @@
++//! mnext: a repeating linear gradient of plain stripes along the pixels, drawn as its stripes, where the edge between two of them lies
++//! on the middle of a pixel (2px lines at half the size). Which of the two that pixel gets is decided by the last bit of
++//! the place reckoned for it. Chromium's Skia reckons it in one step (a fused multiply-add), the one here in two: so it is
++//! reckoned here.
++
++use kurbo::{Affine, Rect, Shape};
++use peniko::{color::DynamicColor, Gradient};
++
++/// The stripes of each colour, to be filled with `transform`. None: the gradient is drawn as it is.
++pub(crate) fn stripes(gradient: &Gradient, transform: Affine, area: Rect) -> Option<Vec<(DynamicColor, kurbo::BezPath)>> {
++    let peniko::GradientKind::Linear(line) = &gradient.kind else { return None };
++    let [sx, b, c, sy, tx, ty] = transform.as_coeffs();
++    let stops = &gradient.stops;
++    if b != 0.0 || c != 0.0 || sx <= 0.0 || sy <= 0.0 || stops.len() < 3 || gradient.extend != peniko::Extend::Repeat { return None; }
++    if !stops.windows(2).all(|s| s[0].offset == s[1].offset || s[0].color == s[1].color) { return None; }
++    let down = line.start.x == line.end.x;
++    if !down && line.start.y != line.end.y { return None; }
++    let (from, to, scale, shift, x0, x1) = if down { (line.start.y, line.end.y, sy, ty, area.y0, area.y1) } else { (line.start.x, line.end.x, sx, tx, area.x0, area.x1) };
++    let (from, to) = (from as f32, to as f32);
++    if from == to { return None; }
++    let inverse = 1.0 / (to - from).abs();
++    let direction = (to - from) * inverse;
++    // (the steps of Skia's `pts_to_unit_matrix` and of its product with the way back from the screen)
++    let (step, start) = (direction * inverse, -(direction * from) * inverse);
++    let back = 1.0 / scale as f32;
++    let (step, start) = (step * back, step * (-(shift as f32) * back) + start);
++    let (first, last) = ((x0 * scale + shift).floor() as i64, (x1 * scale + shift).ceil() as i64);
++    if last - first > 16384 { return None; }
++    let (mut close, mut runs) = (false, Vec::<(usize, i64, i64)>::new());
++    for at in first..last {
++        let t = (at as f32 + 0.5).mul_add(step, start);
++        let t = (t - t.floor()).clamp(0.0, 1.0);
++        close |= stops.iter().any(|s| (s.offset - t).abs() < 2e-5) || t > 1.0 - 2e-5;
++        let stop = stops.iter().rposition(|s| s.offset <= t).unwrap_or(0);
++        match runs.last_mut() { Some(run) if run.0 == stop => run.2 = at + 1, _ => runs.push((stop, at, at + 1)) }
++    }
++    if !close { return None; }
++    let mut out: Vec<(DynamicColor, kurbo::BezPath)> = Vec::new();
++    for (stop, from, to) in runs {
++        let color = stops[stop].color;
++        let (from, to) = (((from as f64 - shift) / scale).max(x0), ((to as f64 - shift) / scale).min(x1));
++        let stripe = if down { Rect::new(area.x0, from, area.x1, to) } else { Rect::new(from, area.y0, to, area.y1) };
++        let at = out.iter().position(|o| o.0 == color).unwrap_or_else(|| { out.push((color, kurbo::BezPath::new())); out.len() - 1 });
++        out[at].1.extend(stripe.path_elements(0.1));
++    }
++    Some(out)
 +}
 diff -ruN a/vendor/anyrender_skia/src/window_renderer.rs b/vendor/anyrender_skia/src/window_renderer.rs
 --- a/vendor/anyrender_skia/src/window_renderer.rs

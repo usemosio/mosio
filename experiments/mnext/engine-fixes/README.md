@@ -49,6 +49,7 @@ Both scripts need GNU patch and GNU diff.
 - Layers: only as large as what is in them, and filtered ones kept between frames while they stay the same.
 - Filters: a blur made steep by a colour matrix (drops that run together) uses the faster blur, and a graph that uses one
   blur several times works it out once. Every other chain is Skia's.
+- Repeating gradients of hard stripes: which colour a pixel exactly on an edge takes.
 - Pictures sampled as Chromium's older sampler does it; projections for 3D layers.
 
 **anyrender_svg** (drawing SVG)
