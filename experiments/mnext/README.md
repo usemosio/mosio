@@ -129,9 +129,9 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   `devicePixelRatio`, and its canvases have the size it gives them, as in Chromium. The page is laid out in the pixels of
   that size, as in Chromium: a line of text begins on a whole one, a border is at least one wide, and
   what is measured in pixels when it is drawn (dashes, underlines, list markers, scroll offsets) is measured in those. At
-  half the size 570 of the 591 cases that are drawn have 0.99 or more against Chromium at half the size on their worst
-  frame (of the 563 there were before the page was laid out so, 453 had, and 548 have now). The lowest are fine repeating
-  gradients (0.90), where Chromium's picture changes at the edges of the tiles it draws in.
+  half the size 616 of the 626 cases that are drawn have 0.99 or more against Chromium at half the size on their worst
+  frame (of the 563 there were before the page was laid out so, 453 had, and 548 when that was new). The lowest is one
+  frame of a page with container queries (0.966).
 - **Draft** (`--draft`): the frame is drawn at half size and scaled up by the encoder, with a quicker encode
   (`ultrafast`, crf 23; `mnext project` takes the crf of the output). `--scale S` sets the size alone. A 2D canvas is drawn at the smaller size too; a WebGL one is not.
 
@@ -300,7 +300,7 @@ It takes an mnext built for it, with the feature `check-both`; nothing of it is 
 The worst frame of the five videos went from 0.974-0.996 to 0.978-0.997; the pages above from 0.91-0.97 to
 0.994-0.9995. Render time did not change (old and new binary in turn, same machine).
 
-Still refused: text in columns, vertical text, `::first-letter` and `::first-line`, `hyphens: auto`, form controls,
+Still refused: text in columns, vertical text of several sizes, `::first-line`, `hyphens: auto`, form controls,
 `box-decoration-break: clone`, `iframe`, and the two things above that Chromium itself does by the order its fonts
 arrive in (canvas text and a scroll position set before the fonts are there).
 
@@ -490,8 +490,8 @@ Not there yet:
 - Only these scenes, thirteen short ones and one of two minutes, have been run.
 
 After four rounds of fixes across painting, inline SVG, layout, type, animation timing, Canvas 2D, media and
-speed, the suite in `tests/` stands at 590 of the 604 cases that can run here matching Chromium (0.99 or more on the
-worst frame), 11 refused and 3 drawn below 0.99; 15 more need files that are not in the repository. Both sides are
+speed, the suite in `tests/` stands at 628 of the 636 cases that can run here matching Chromium (0.99 or more on the
+worst frame), 8 refused and none drawn below 0.99; 15 more need files that are not in the repository. Both sides are
 measured without loss: the reference is Chromium's PNG screenshots, mnext's output is lossless x264. With the JPEG
 references and crf 18 output used before, the same build scored 450, because noisy pictures (`feTurbulence`) lost
 up to 0.04 to the encoders alone. Cases with a video keep a JPEG reference: Chromium does not show the same video
@@ -501,7 +501,7 @@ Drawn since the first round, where they were refused: subgrid across several tra
 in 3D or from a CSS string, AVIF, animated GIF, WebP and APNG, `srcset`, `<picture>`, `image-set()`, a video poster,
 collapsed table borders that differ, right-to-left text (`direction`, `unicode-bidi`), `text-wrap: pretty` and a
 string `list-style-type`. Text is drawn without hinting, as Chromium draws it. Still refused by name: HTML inside
-`<foreignObject>`, multi-column layout, vertical `writing-mode`, hyphenation, form controls, `box-decoration-break`,
+`<foreignObject>`, multi-column layout, vertical text of several sizes, hyphenation, form controls, `box-decoration-break`,
 `filter: url()` on HTML, `<legend>`, ruby text, `@container style()`, an SVG filter inside a drawing turned in 3D,
 `will-change: transform` on an element scaled up after its first frame, and canvas text drawn once before a web
 font has loaded. `Date` follows the frame clock like `performance.now()`: with the real clock a library's first tick,

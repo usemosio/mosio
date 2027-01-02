@@ -10,7 +10,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   lines of text stood between two pixels and thin borders faded. Now it lays the page out in the pixels of the video, as
   Chromium does, for `mosio render --draft` and for every output with a `scale`. What it measures in pixels when it draws
   (underlines, list markers, dashes, gradients, filters, scroll offsets) is measured in those as well. At half the
-  size 548 of 563 test pages now match Chromium (0.99 or more on the worst frame), and 453 did before.
+  size 548 of 563 test pages then matched Chromium (0.99 or more on the worst frame), and 453 did before; with what is
+  below it is 616 of 626.
 - **mnext no longer stops on a page that hides an element with a `::before`** (`invalid SlotMap key used`), and moves the
   text beside a float when the float is added, removed or animated.
 - **A script reads the sizes in mnext that it reads in Chromium.** `getComputedStyle().width` and `offsetWidth` come from
