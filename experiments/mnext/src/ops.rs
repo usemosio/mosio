@@ -70,7 +70,7 @@ pub(crate) fn c2d(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArgumen
             let mut data = vec![0u8; (w * h * 4) as usize];
             if cmd == "put" { arr.copy_contents(&mut data); }
             st.use_skia();
-            if let Some(c) = st.canvases.get_mut(&cid) { c.rect_pixels(x, y, w, h, &mut data, cmd == "put"); }
+            if let Some(c) = st.canvases.get_mut(&cid) { c.catch_up(&st.fonts); c.rect_pixels(x, y, w, h, &mut data, cmd == "put"); }
             if cmd == "get" {
                 let store = arr.buffer(scope).unwrap().get_backing_store();
                 // SAFETY: the view is w*h*4 bytes of this store, made by the caller for this read
@@ -86,7 +86,7 @@ pub(crate) fn c2d(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArgumen
             let kind = args.get(2).to_rust_string_lossy(scope);
             let (x, y, evenodd, stroke) = (num(2, scope) as f32, num(3, scope) as f32, args.get(4).boolean_value(scope), args.get(5).boolean_value(scope));
             let quality = num(3, scope);
-            st.canvases.get_mut(&cid).map(|c| match cmd.as_str() {
+            st.canvases.get_mut(&cid).map(|c| { c.catch_up(&st.fonts); c }).map(|c| match cmd.as_str() {
                 "matrix" => c.transform(),
                 "url" => c.file(&kind, quality),
                 _ => (c.hit(x, y, evenodd, stroke) as u8).to_string(),
@@ -131,7 +131,7 @@ pub(crate) fn glcall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArgu
         eprintln!("gl {op} {}", a.iter().map(|x| match x { gl::Arg::Num(n) => n.to_string(), gl::Arg::Str(s) => format!("{:?}", &s[..s.len().min(40)]), gl::Arg::Bytes(_, l) => format!("<{l} bytes>"), gl::Arg::Null => "null".into() }).collect::<Vec<_>>().join(" "));
     }
     let num = |i: usize| match a.get(i) { Some(gl::Arg::Num(n)) => *n, _ => 0.0 };
-    let State { gl_dir, driver, gls, gl_nodes, canvases, unsup, canvas_ms, gr, skia_with_webgl, media, .. } = st();
+    let State { gl_dir, driver, gls, gl_nodes, canvases, fonts, unsup, canvas_ms, gr, skia_with_webgl, media, .. } = st();
     let ret = match op.as_str() {
         "unsup" => { if let Some(gl::Arg::Str(s)) = a.first() { unsup.push(s.clone()); } gl::Ret::None }
         "new" => {
@@ -150,7 +150,7 @@ pub(crate) fn glcall(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArgu
                 // a 2D canvas as a texture: with Skia on the card its pixels are read under Skia's context, before this one takes over
                 let mut pre = None;
                 if let (Some(gr), Some(gl::Arg::Str(_)), Some(gl::Arg::Num(c))) = (gr.as_ref(), a.get(8), a.get(9).filter(|c| matches!(c, gl::Arg::Num(c) if *c < 1e6))) { d.use_skia(gr); pre = canvases.get_mut(&(*c as u32)).map(|c| (c.w, c.h, c.page_pixels())); }
-                g.call(d, &op, &a, &mut |c| if pre.is_some() { pre.take() } else if c >= 1_000_000 { media.source(c).map(|p| (p.w as i32, p.h as i32, p.rgba.to_vec())) } else { canvases.get_mut(&c).map(|c| (c.w, c.h, c.page_pixels())) })
+                g.call(d, &op, &a, &mut |c| if pre.is_some() { pre.take() } else if c >= 1_000_000 { media.source(c).map(|p| (p.w as i32, p.h as i32, p.rgba.to_vec())) } else { canvases.get_mut(&c).map(|c| { c.catch_up(fonts); (c.w, c.h, c.page_pixels()) }) })
             } {
                 gl::Ret::Str(s) if s.starts_with('\u{1}') => { unsup.push(format!("webgl.{op}")); gl::Ret::None }
                 r => r,

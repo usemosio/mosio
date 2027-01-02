@@ -28,6 +28,8 @@ impl Fonts {
         };
         Fonts { faces: files.iter().filter_map(|f| face(None, f)).chain(system.iter().filter(|s| s.0 != blitz_dom::util::MONOSPACE_ITSELF).filter_map(|(n, f)| face(Some(n), f))).collect(), seen: 0 }
     }
+    /// Whether `take_page_fonts` would take any.
+    pub fn more(&self) -> bool { blitz_dom::util::PAGE_FONTS.lock().unwrap().len() > self.seen }
     /// Takes the font files the page's @font-face rules have brought since the last call. A canvas finds them by the
     /// family, weight and style of the rule, as Chromium does, whatever the file calls itself.
     pub fn take_page_fonts(&mut self) {

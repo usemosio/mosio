@@ -88,7 +88,10 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   One worker keeps all the threads.
 - **A worker goes through the frames before its own**: their scripts run in order, so what a page keeps from one frame
   to the next is as with one worker. Of a WebGL page only the drawing into the canvas itself is left out there, which is
-  most of the time such a page takes; what is drawn into framebuffers and buffers of its own is drawn. So that little is
+  most of the time such a page takes; what is drawn into framebuffers and buffers of its own is drawn. The calls of a 2D
+  canvas are kept there until somebody looks at it (the page draws it or reads it, or a frame is shown), and what was
+  drawn before a call that covers all of the canvas (`clearRect`, `fillRect` with an opaque colour, `reset`) is then not
+  drawn at all (`src/canvas2d/held.rs`). Calls that take a picture are played at once. So that little is
   gone through twice, each worker of a WebGL page draws a long run of frames and not every third or fourth piece
   (`src/share.rs`): who begins later in the video gets fewer, and who is done takes the second part of another's run, as
   long as it lies ahead, for a page cannot go back. The video is encoded in the same pieces as ever: frames that are

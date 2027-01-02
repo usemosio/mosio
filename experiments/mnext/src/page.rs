@@ -17,7 +17,7 @@ use style::properties::{PropertyDeclarationId, PropertyId};
 #[path = "markup.rs"]
 mod markup;
 
-pub(crate) struct State { pub(crate) queries: Queries, pub(crate) css_waiting: Vec<(String, String)>, pub(crate) gpu: Option<gpu::Gpu>, pub(crate) real_gpu: bool, pub(crate) baselined: bool, pub(crate) check: check::Checker, pub(crate) page_fonts: check::PageFonts, pub(crate) allow: Vec<String>, pub(crate) media: media::Media, pub(crate) files: Files, pub(crate) media_ms: f64, pub(crate) skia_with_webgl: bool, pub(crate) gr: Option<gl::SkiaGl>, pub(crate) canvas_scale: f32, pub(crate) scale: f64, pub(crate) layers: bool, pub(crate) gl_dir: PathBuf, pub(crate) driver: Option<gl::Driver>, pub(crate) gls: HashMap<u32, gl::Gl>, pub(crate) gl_nodes: HashMap<u32, u64>, pub(crate) canvases: HashMap<u32, canvas2d::Canvas2D>, pub(crate) canvas_nodes: HashMap<u32, u64>, pub(crate) fonts: canvas2d::Fonts, pub(crate) canvas_ms: f64, pub(crate) doc: BaseDocument, pub(crate) containers: Vec<(u64, u32, u32)>, pub(crate) w: u32, pub(crate) h: u32, pub(crate) dirty: bool, pub(crate) redraw: bool, pub(crate) resolves: u32, pub(crate) resolve_ms: f64, pub(crate) unsup: Vec<String>, pub(crate) calls: u64 }
+pub(crate) struct State { pub(crate) queries: Queries, pub(crate) css_waiting: Vec<(String, String)>, pub(crate) gpu: Option<gpu::Gpu>, pub(crate) real_gpu: bool, pub(crate) baselined: bool, pub(crate) check: check::Checker, pub(crate) page_fonts: check::PageFonts, pub(crate) allow: Vec<String>, pub(crate) media: media::Media, pub(crate) files: Files, pub(crate) media_ms: f64, pub(crate) skia_with_webgl: bool, pub(crate) gr: Option<gl::SkiaGl>, pub(crate) canvas_scale: f32, pub(crate) scale: f64, pub(crate) layers: bool, pub(crate) gl_dir: PathBuf, pub(crate) driver: Option<gl::Driver>, pub(crate) gls: HashMap<u32, gl::Gl>, pub(crate) gl_nodes: HashMap<u32, u64>, pub(crate) canvases: HashMap<u32, canvas2d::Canvas2D>, pub(crate) canvas_nodes: HashMap<u32, u64>, pub(crate) fonts: canvas2d::Fonts, pub(crate) canvas_ms: f64, /* the frame is gone past and not shown */ pub(crate) passing: bool, pub(crate) doc: BaseDocument, pub(crate) containers: Vec<(u64, u32, u32)>, pub(crate) w: u32, pub(crate) h: u32, pub(crate) dirty: bool, pub(crate) redraw: bool, pub(crate) resolves: u32, pub(crate) resolve_ms: f64, pub(crate) unsup: Vec<String>, pub(crate) calls: u64 }
 pub(crate) static mut ST: *mut State = std::ptr::null_mut();
 /// The page's state. `main` sets it once, before the first script runs; a call before that is a bug and stops loudly.
 pub(crate) fn st() -> &'static mut State { unsafe { ST.as_mut() }.expect("the page state is set before it is used") }
@@ -77,6 +77,7 @@ impl State {
         self.use_skia();
         for (cid, c) in self.canvases.iter_mut() {
             let Some(&node) = self.canvas_nodes.get(cid) else { continue };
+            c.catch_up(&self.fonts);
             if !c.dirty { continue; }
             c.dirty = false;
             self.unsup.append(&mut c.unsup);
@@ -131,21 +132,29 @@ impl State {
     }
     /// With Skia on the graphics card, its context has to be the current one before Skia draws or reads.
     pub(crate) fn use_skia(&mut self) { if let (Some(d), Some(g)) = (self.driver.as_mut(), self.gr.as_ref()) { d.use_skia(g); } }
+    /// Plays what waits on the 2D canvases (canvas2d/held.rs).
+    fn catch_up(&mut self) { for c in self.canvases.values_mut() { c.catch_up(&self.fonts); } }
     pub(crate) fn c2d(&mut self, cmd: &str, cid: u32, node: f64, w: i32, h: i32, buf: &[f64], strs: &str) -> String {
         let t = Instant::now();
         self.use_skia();
-        self.fonts.take_page_fonts();
+        // (calls that wait are played with the fonts there were)
+        if self.fonts.more() { self.catch_up(); self.fonts.take_page_fonts(); }
         let out = match cmd {
             "run" => {
                 let moved = node >= 0.0 && self.canvas_nodes.insert(cid, node as u64) != Some(node as u64);
-                let mut c = match self.canvases.remove(&cid) { Some(c) if c.w == w.max(1) && c.h == h.max(1) => c, _ => canvas2d::Canvas2D::new(w, h, self.canvas_scale, &self.fonts, self.gr.as_mut().map(|g| &mut g.ctx)) };
+                let reads = canvas2d::reads(buf);
+                if reads { for (_, c) in self.canvases.iter_mut().filter(|c| *c.0 != cid) { c.catch_up(&self.fonts); } }
+                let mut c = match self.canvases.remove(&cid) { Some(c) if c.w == w.max(1) && c.h == h.max(1) => c, old => { if let Some(mut c) = old { c.drop_held(&self.fonts); } canvas2d::Canvas2D::new(w, h, self.canvas_scale, &self.fonts, self.gr.as_mut().map(|g| &mut g.ctx)) } };
                 let strs: Vec<String> = serde_json::from_str(strs).unwrap();
-                c.run(buf, &strs, &self.fonts, &mut self.canvases, &mut self.media);
+                if self.passing && self.gr.is_none() { c.hold(buf, strs, &self.fonts, &mut self.canvases, &mut self.media); } else {
+                    c.catch_up(&self.fonts);
+                    c.run(buf, &strs, &self.fonts, &mut self.canvases, &mut self.media);
+                }
                 c.dirty |= moved;
                 self.canvases.insert(cid, c);
                 String::new()
             }
-            "measure" => self.canvases.get(&cid).map(|c| c.measure(strs, &self.fonts)).unwrap_or("0,0,0,0,0,0,0,0,0,0".into()),
+            "measure" => self.canvases.get_mut(&cid).map(|c| { c.catch_up(&self.fonts); c.measure(strs, &self.fonts) }).unwrap_or("0,0,0,0,0,0,0,0,0,0".into()),
             _ => panic!("c2d: {cmd}"),
         };
         self.canvas_ms += t.elapsed().as_secs_f64() * 1e3;

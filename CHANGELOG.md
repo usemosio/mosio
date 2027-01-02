@@ -28,6 +28,10 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   was with an earlier form of the last one, which was 0.1 to 2.2 s quicker than this one but kept a refused scene waiting
   2 to 4 s longer. The processor works 110 s for the film and not 170 to 185 s.
 
+- **mnext does not draw a 2D canvas in frames it only goes past.** Most pages clear the canvas and draw it anew in each
+  frame. The process that runs a page's scripts ahead of the workers drew all of it, and workers waited for it where a
+  canvas had much on it: 120 frames of the film above took it 2 to 2.5 s. A draft of that film took 13.0 to 15.4 s on eight
+  cores and 14.7 to 18.3 s without this. The frames are the same.
 - **`mosio render` lets mnext use every core.** Without `--workers` mnext may start one worker for each CPU, up to eight, and
   counts with less memory for each than a browser needs. Before, it was one fewer than the CPUs, and on a machine with 8
   GB of memory five at most. It still starts fewer where more do not help. The count for Chromium is as before.

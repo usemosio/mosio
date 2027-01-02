@@ -168,6 +168,7 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut(P
     // draw into the canvas itself is left out: `skim` in src/gl.rs.
     let settle = straight() || history || TIMED.load(std::sync::atomic::Ordering::Relaxed) || blitz_dom::util::has_animations();
     if lo > done {
+        st().passing = true;
         for f in done..lo {
             if let (Some(p), Some(d)) = (seams(), st().driver.as_mut()) {
                 if d.missed { p.spoil(); }
@@ -185,6 +186,7 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut(P
             st.fresh();
             if history { st.check.layers(&mut st.doc); }
         }
+        st().passing = false;
         if let Some(d) = st().driver.as_mut() { d.skim = false; }
     }
     t_skip += t.elapsed().as_secs_f64() * 1e3;

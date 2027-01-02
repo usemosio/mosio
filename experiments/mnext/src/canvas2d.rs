@@ -1,9 +1,11 @@
 //! Canvas 2D on Skia. The page's context (canvas2d.js) writes its calls into a buffer of numbers; `Canvas2D::run`
 //! plays that buffer on a raster surface.
 mod filter;
+mod held;
 mod text;
 use filter::filter;
 use text::{Lines, lines};
+pub use held::reads;
 pub use text::{Fonts, MISSING_FONTS};
 use skia_safe::{
     self as sk, gradient_shader, surfaces, BlendMode, Color4f, Data, Font, ImageInfo, Matrix, Paint, PaintStyle, PathBuilder,
@@ -39,6 +41,7 @@ pub struct Canvas2D {
     surface: Surface, pub w: i32, pub h: i32, /* the size drawn at: w and h times `scale` */ pub sw: i32, pub sh: i32, scale: f32, path: PathBuilder, st: State, stack: Vec<State>, gradients: HashMap<u32, Gradient>,
     pub dirty: bool, pub unsup: Vec<String>,
     patterns: HashMap<u32, Pattern>, /* the context's path while a Path2D is drawn */ paths: Vec<PathBuilder>, /* made with alpha: false */ opaque: bool,
+    /* calls that wait */ held: held::Held, /* calls are played for what they set, and nothing is drawn */ blind: bool,
 }
 
 /// A CSS colour, read by the engine that reads the page's styles (color-mix(), lab() and the rest), in sRGB.
@@ -154,7 +157,7 @@ impl Canvas2D {
         };
         let mut st = st;
         if let Some((font, face, missing)) = fonts.font("10px sans-serif") { st.font = font; st.face = face; st.nofont = missing; }
-        Canvas2D { surface, w, h, sw, sh, scale, path: PathBuilder::new(), st: st.clone(), stack: vec![], gradients: HashMap::new(), dirty: true, unsup: vec![], patterns: HashMap::new(), paths: vec![], opaque: false }
+        Canvas2D { surface, w, h, sw, sh, scale, path: PathBuilder::new(), st: st.clone(), stack: vec![], gradients: HashMap::new(), dirty: true, unsup: vec![], patterns: HashMap::new(), paths: vec![], opaque: false, held: Default::default(), blind: false }
     }
     /// The canvas as when it was made: `reset()`, or its width or height set.
     fn reset(&mut self, fonts: &Fonts) {
@@ -445,6 +448,7 @@ impl Canvas2D {
                 }
             }
             let n = match op {
+                30 | 31 | 33 | 34 | 35 | 80 | 81 if self.blind => { self.dirty = true; held::size(op, &buf[a..]) }
                 1 => { self.surface.canvas().save(); self.stack.push(self.st.clone()); 0 }
                 2 => { if let Some(s) = self.stack.pop() { self.st = s; self.surface.canvas().restore(); self.retransform(old); } 0 }
                 3 => { self.surface.canvas().translate((f(a), f(a + 1))); self.retransform(old); 2 }
@@ -532,13 +536,14 @@ impl Canvas2D {
                 63 => { let c = color(&strs[buf[a + 2] as usize]).unwrap_or(Color4f::new(0.0, 0.0, 0.0, 1.0)); if let Some(g) = self.gradients.get_mut(&(buf[a] as u32)) { g.stops.push((f(a + 1), c)); } 3 }
                 70 | 71 => {
                     let text = &strs[buf[a] as usize];
+                    if let Some(fam) = &self.st.nofont { let mut m = MISSING_FONTS.lock().unwrap(); let what = format!("font: no font file for the canvas font {fam}"); if !m.contains(&what) { m.push(what); } }
+                    if self.blind { self.dirty = true; i = a + 4; continue; }
                     let t = fonts.shape(&self.st, text);
                     let by = self.baseline(&lines(&self.st.font));
                     // a text wider than its `maxWidth` is squeezed to it
                     let squeeze = if f(a + 3) > 0.0 && t.width > f(a + 3) { f(a + 3) / t.width } else { 1.0 };
                     let x = f(a + 1) - squeeze * self.anchor(t.width);
                     let y = f(a + 2) + by;
-                    if let Some(fam) = &self.st.nofont { let mut m = MISSING_FONTS.lock().unwrap(); let what = format!("font: no font file for the canvas font {fam}"); if !m.contains(&what) { m.push(what); } }
                     // (some room for a bold that is made, and for what a slant adds)
                     let more = 2.0 + 0.3 * self.st.font.size();
                     let ink = t.ink.with_outset((more, more));
@@ -600,6 +605,7 @@ impl Canvas2D {
                 }
                 _ => panic!("canvas2d: unknown op {op}"),
             };
+            debug_assert_eq!(n, held::size(op, &buf[a..]), "canvas2d: op {op}");
             i = a + n;
         }
     }
