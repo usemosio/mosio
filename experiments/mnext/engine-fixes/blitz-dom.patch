@@ -1155,7 +1155,14 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
  
          // Set layout_parent for node.
          node.layout_parent.set(Some(parent_id));
-@@ -1069,6 +1435,7 @@
+@@ -1063,12 +1429,14 @@
+                     }
+                     (DisplayOutside::None, DisplayInside::Contents) => {
+                         node.remove_damage(CONSTRUCT_DESCENDENT | CONSTRUCT_FC | CONSTRUCT_BOX);
++                        node.forget_lines();
+                         iter_children_and_pseudos!(nodes[node_id], |child_id| {
+                             find_inline_layout_embedded_boxes_recursive(
+                                 nodes,
                                  parent_id,
                                  child_id,
                                  layout_children,
@@ -1163,7 +1170,14 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
                              );
                          });
                      }
-@@ -1087,6 +1454,7 @@
+@@ -1081,12 +1449,14 @@
+                             node.remove_damage(CONSTRUCT_DESCENDENT | CONSTRUCT_FC | CONSTRUCT_BOX);
+                         } else {
+                             node.remove_damage(CONSTRUCT_DESCENDENT | CONSTRUCT_FC | CONSTRUCT_BOX);
++                            node.forget_lines();
+                             iter_children_and_pseudos!(nodes[node_id], |child_id| {
+                                 find_inline_layout_embedded_boxes_recursive(
+                                     nodes,
                                      node_id,
                                      child_id,
                                      layout_children,
@@ -4461,12 +4475,18 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
          }
      }
  
-@@ -1887,108 +1949,129 @@
+@@ -1887,108 +1949,135 @@
          }
      }
  
 -    /// The per-line-box fragment boxes of a non-atomic inline element, in CSS pixels relative
 -    /// to the border box of its inline root.
++    /// mnext: an element that was a block with lines of its own and is in the lines of another one now
++    pub(crate) fn forget_lines(&mut self) {
++        self.flags.reset_construction_flags();
++        if let Some(element) = self.element_data_mut() { element.take_inline_layout(); }
++    }
++
 +    /// mnext: the boxes of a non-atomic inline element, one for each line it is on, each with the inline root it is in
 +    /// and in CSS pixels from the border box of that, as Blink has them: from the start of its padding and border in the
 +    /// line to their end, as high as its own font with the padding and the border above and below. Where blocks in the
@@ -4675,7 +4695,7 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
      }
  
      /// CSSOM View's `offsetLeft`/`offsetTop`: the offset of this node's border box from the
-@@ -2001,8 +2084,8 @@
+@@ -2001,8 +2090,8 @@
          // Non-atomic inlines have no layout box of their own: start from the first
          // fragment box (relative to the inline root's border box) and continue the
          // walk from the inline root.

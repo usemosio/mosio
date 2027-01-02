@@ -264,6 +264,7 @@ w_layout/article_b	0.9937
 w_layout/bento	0.9990
 w_layout/block_in_inline	0.9953
 w_layout/block_in_inline_js	0.9836
+w_layout/block_to_inline	0.9993
 w_layout/calendar	0.9994
 w_layout/chat	0.9994
 w_layout/checkout	none

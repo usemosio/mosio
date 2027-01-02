@@ -1,0 +1,14 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:Inter;font-weight:400;src:url(/assets/fonts/Inter-Regular.otf)}@font-face{font-family:Inter;font-weight:600;src:url(/assets/fonts/Inter-SemiBold.otf)}@font-face{font-family:Inter;font-weight:900;src:url(/assets/fonts/Inter-Black.otf)}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#fff}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:Inter;font-size:16px;color:#123}
+#root{background:#101522;color:#fff;font:20px/1.5 Inter}.b{position:absolute}#m,#n{position:absolute;background:#fa05;border-radius:6px}.w::before{content:"» ";color:#fa0}</style></head><body><div id="root"><div class="b" style="left:20px;top:30px;width:560px">Before it <p id="p"><span id="s" class="w">the word</span></p> and the rest of the sentence that follows it here</div>
+<div class="b" style="left:20px;top:200px;width:560px">Then <div id="q"><b id="t">one block</b></div> becomes contents of the line it is in</div><div id="m"></div><div id="n"></div></div><script>
+const tl=gsap.timeline({paused:true});
+const put=(a,b)=>{const r=document.getElementById(a).getBoundingClientRect(),s=document.getElementById(b).style;s.left=r.left-4+'px';s.top=r.top-2+'px';s.width=r.width+8+'px';s.height=r.height+4+'px'};
+let was=-1;const step=()=>{const f=Math.round(tl.time()*30);if(f===was)return;was=f;const p=document.getElementById('p'),s=document.getElementById('s'),q=document.getElementById('q'),t=document.getElementById('t');
+p.style.display=f>=3?'inline':'';q.style.display=f>=3?'contents':'';if(f>=5){s.className='';s.textContent='another longer word '+f;t.textContent='lines '+f}put('s','m');put('t','n')};
+tl.to({},{duration:.3,onUpdate:step},0);step();
+tl.to({},{duration:0.01},0.3233);
+__mosio.timeline(tl);
+</script></body></html>
