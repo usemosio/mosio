@@ -4,6 +4,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.2.5] - 2027-01-02
+
 ### Changed
 
 - **mnext opens a WebGL page once for all its workers (Linux).** Every worker opened the page itself and ran the scripts of
