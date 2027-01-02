@@ -16,7 +16,7 @@ pub(crate) fn worker((lo, hi): (u32, u32), out: &str, table: Option<String>, thr
     let args: Vec<String> = std::env::args().collect();
     let mut own = vec![];
     let mut i = 1;
-    while i < args.len() { if matches!(args[i].as_str(), "--workers" | "--max-workers" | "--out") { i += 2; } else { own.push(args[i].clone()); i += 1; } }
+    while i < args.len() { if matches!(args[i].as_str(), "--workers" | "--max-workers" | "--out") { i += 2; } else if args[i] == "--check-too" { i += 1; } else { own.push(args[i].clone()); i += 1; } }
     command(std::env::current_exe().unwrap()).args(own).args(["--range", &format!("{lo}:{hi}"), "--out", out]).envs(table.map(|t| ("MNEXT_PIECES", t))).envs(threads.map(|t| (crate::gl::threads::ENV, t.to_string()))).stdout(Stdio::piped()).spawn().unwrap()
 }
 

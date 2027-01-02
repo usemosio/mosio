@@ -242,10 +242,21 @@ fn main() {
         unsafe { std::env::set_var("MNEXT_ENC", enc) };
     }
     // Before any frame is drawn or encoded: the page at a few moments, and whether it can be rendered at all.
-    // --check stops there and only reports.
+    // --check stops there and only reports. --check-too: a copy of this process does that, and this one, which has the page
+    // open and at its beginning, renders when it is told to. Without a copy it only reports, as with --check.
+    let mut looks = flag("--check");
+    let mut copied = None;
+    if flag("--check-too") {
+        let said = format!("{}.check", out.as_deref().unwrap());
+        match ahead::aside(&said) {
+            ahead::Aside::Said(v) => { let none = v["unsupported"].as_array().is_some_and(Vec::is_empty); println!("{v}"); if !none { return; } }
+            ahead::Aside::Here => { looks = true; copied = Some(said); }
+            ahead::Aside::Alone => looks = true,
+        }
+    }
     // (macOS and Windows: a worker does it too, so that its page has been through the same frames as with one worker)
     if opt("--range").is_none() || cfg!(any(target_os = "macos", windows)) {
-        let at: Vec<u32> = if flag("--check") { let mut v: Vec<u32> = (0..=8).map(|i| (frames - 1) * i / 8).collect(); v.dedup(); v } else { vec![0] };
+        let at: Vec<u32> = if looks { let mut v: Vec<u32> = (0..=8).map(|i| (frames - 1) * i / 8).collect(); v.dedup(); v } else { vec![0] };
         for f in at {
             let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
             let st = st();
@@ -260,8 +271,9 @@ fn main() {
         // (the style engine takes the pixel ratio to be 1)
         if as_drawn && scale != 1.0 && RATIO.load(std::sync::atomic::Ordering::Relaxed) { st().unsup.push(format!("css: a media query about the resolution, at scale {scale}")); }
         let blocking = st().blocking();
+        if let Some(said) = copied { ahead::said(&said, &json!({ "renders": true, "unsupported": blocking })); }
         if !blocking.is_empty() { refuse(&blocking, out.as_deref()); }
-        if flag("--check") { println!("{}", json!({ "rendered": false, "unsupported": st().blocking(), "checked_frames": 9.min(frames) })); return; }
+        if looks { println!("{}", json!({ "rendered": false, "unsupported": st().blocking(), "checked_frames": 9.min(frames) })); return; }
     }
     // --workers N, or auto: where a worker is a copy of this process, one per core with at least 15 frames each, or
     // --max-workers N of them; where it opens the page itself, and with WebGL, up to that many, when they are found to be worth it
@@ -300,6 +312,8 @@ fn main() {
     // (MNEXT_PIECE: another length, to try a page with many pieces)
     let piece = |workers: u32| std::env::var("MNEXT_PIECE").ok().and_then(|v| v.parse().ok()).unwrap_or(2 * fps).min(frames.div_ceil(workers)).max(1);
     let open_ms = t_open.elapsed().as_secs_f64() * 1e3;
+    // (no frame before the end of the input: `mnext project` still checks the other scenes)
+    if flag("--check-too") { let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink()); }
     let t_all = Instant::now();
     let mut stats;
     if let Ok(p) = std::env::var("MNEXT_PIECES") {

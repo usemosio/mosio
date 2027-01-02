@@ -134,6 +134,25 @@ pub(crate) fn begin(out: &str, at: u32, first: u32, n: u32) -> Begun {
     }
 }
 
+/// What a copy has found that looked at the page in place of this process; this is the copy; there is none.
+pub(crate) enum Aside { Said(Value), Here, Alone }
+pub(crate) fn aside(file: &str) -> Aside {
+    let st = st();
+    if st.gpu.is_some() || st.gr.is_some() || st.driver.as_ref().is_some_and(|d| d.gpu) || !st.media.videos.is_empty() { return Aside::Alone; }
+    match copy(works) {
+        Copy::Made(pid) => {
+            let ok = Copies(vec![pid]).wait();
+            let said = std::fs::read(file).ok().filter(|_| ok).and_then(|b| serde_json::from_slice(&b).ok());
+            remove(file);
+            said.map_or(Aside::Alone, Aside::Said)
+        }
+        Copy::Here => Aside::Here,
+        Copy::None => Aside::Alone,
+    }
+}
+/// Ends that copy.
+pub(crate) fn said(file: &str, what: &Value) -> ! { end(std::fs::write(file, what.to_string()).is_err() as i32) }
+
 #[derive(PartialEq)]
 enum Role { /* goes past frames, and leaves copies */ Ahead, /* draws */ Worker, /* draws one frame, to be compared */ Probe }
 /// The process that goes ahead, and the copies it and others leave.

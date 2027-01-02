@@ -18,10 +18,11 @@
 //! What the project itself holds is looked at every time; who names a piece vouches that nothing it was made of changed.
 
 use serde_json::{Value, json};
-use std::io::Write;
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 use crate::stop::{self, command};
-use std::process::Stdio;
+use std::process::{Child, ChildStdout, Command, Output, Stdio};
+use std::thread::JoinHandle;
 use std::time::Instant;
 
 /// Mosio's blend of frame `k` of `n` between the end of one scene and the start of the next (export/stitch.rs).
@@ -56,6 +57,38 @@ struct Scene { id: String, src: String, frames: u64, head: (u64, String), tail: 
 fn scaled(size: (u64, u64), scale: f64) -> Option<(u64, u64)> {
     let of = |n: u64| { let v = n as f64 * scale; (v.round() >= 2.0 && (v - v.round()).abs() < 1e-6 && v.round() as u64 % 2 == 0).then_some(v.round() as u64) };
     Some((of(size.0)?, of(size.1)?))
+}
+
+/// A process that has opened the page of a scene, checks it, and renders it when it is told to.
+struct Open { child: Child, said: BufReader<ChildStdout>, errors: JoinHandle<Vec<u8>>, renders: bool }
+impl Open {
+    fn of(c: &mut Command) -> Open {
+        let mut child = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        let (said, mut e) = (BufReader::new(child.stdout.take().unwrap()), child.stderr.take().unwrap());
+        // (read while it runs, and shown only when it renders, as with the other checks)
+        let errors = std::thread::spawn(move || { let mut all = vec![]; let _ = e.read_to_end(&mut all); all });
+        Open { child, said, errors, renders: false }
+    }
+    /// What the check found.
+    fn checked(&mut self) -> Option<Value> {
+        let v = self.said.by_ref().lines().map_while(Result::ok).find_map(|l| serde_json::from_str::<Value>(&l).ok())?;
+        self.renders = v["renders"] == true;
+        Some(v)
+    }
+    fn stop(mut self) { let _ = self.child.kill(); let _ = self.child.wait(); }
+    fn go(mut self) -> Option<Open> {
+        if !self.renders { self.stop(); return None; }
+        drop(self.child.stdin.take());
+        Some(self)
+    }
+    fn end(mut self) -> Output {
+        let mut stdout = vec![];
+        let _ = self.said.read_to_end(&mut stdout);
+        let status = self.child.wait().unwrap();
+        let stderr = self.errors.join().unwrap();
+        let _ = std::io::stderr().write_all(&stderr);
+        Output { status, stdout, stderr }
+    }
 }
 
 fn last_json(stdout: &[u8]) -> Option<Value> {
@@ -187,22 +220,18 @@ pub fn run(args: &[String]) -> ! {
     // every scene that is to be rendered is checked before any is
     let t_check = Instant::now();
     let to_draw: Vec<&Scene> = scenes.iter().filter(|s| given("scenes", s).is_none()).collect();
-    // but the first begins meanwhile, in the folder everything is made in (src/stop.rs): that takes one core for some
-    // seconds of a long video. What it has done is thrown away when a scene does not pass. (Linux, and
-    // where the checks leave a core)
+    // The process that is to render the first has a copy of itself check it, and goes on from the page it has open when all
+    // have passed: a page of a long video takes seconds to open. (Linux: src/copy.rs)
     let begin = || stop::begin(out.as_deref().unwrap()).unwrap_or_else(|e| give_up(&[format!("output: {e}")]));
-    let soon = cfg!(target_os = "linux") && !check_only && !to_draw.is_empty() && to_draw.len() < crate::machine::cores();
-    let made = soon.then(begin);
-    let mut early = made.as_ref().map(|(parts, _)| {
+    let made = (cfg!(target_os = "linux") && !check_only && !to_draw.is_empty()).then(begin);
+    let mut open = made.as_ref().map(|(parts, _)| {
         let i = scenes.iter().position(|s| std::ptr::eq(s, to_draw[0])).unwrap();
-        let c = render_in(parts, i, to_draw[0]).stderr(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
-        // (what it says is read while it runs; it ends with the thread that started it, and that is this one)
-        (c.id(), std::thread::spawn(move || c.wait_with_output().unwrap()))
+        Open::of(render_in(parts, i, to_draw[0]).arg("--check-too"))
     });
-    let checks: Vec<_> = to_draw.iter().map(|s| scene_cmd(s).arg("--check").stderr(Stdio::null()).stdout(Stdio::piped()).spawn()).collect();
-    for (s, c) in to_draw.iter().zip(checks) {
-        let o = c.and_then(|c| c.wait_with_output());
-        let j = o.as_ref().ok().and_then(|o| last_json(&o.stdout));
+    let checks: Vec<_> = to_draw.iter().skip(open.is_some() as usize).map(|s| scene_cmd(s).arg("--check").stderr(Stdio::null()).stdout(Stdio::piped()).spawn()).collect();
+    let first = open.as_mut().map(Open::checked);
+    let others = checks.into_iter().map(|c| c.and_then(|c| c.wait_with_output()).ok().and_then(|o| last_json(&o.stdout)));
+    for (s, j) in to_draw.iter().zip(first.into_iter().chain(others)) {
         match j {
             Some(j) => for u in j["unsupported"].as_array().into_iter().flatten() { why.push(format!("scene {}: {}", s.id, u.as_str().unwrap_or("?"))); },
             None => why.push(format!("scene {}: the check did not finish", s.id)),
@@ -210,14 +239,11 @@ pub fn run(args: &[String]) -> ! {
     }
     let check_ms = t_check.elapsed().as_secs_f64() * 1e3;
     if !why.is_empty() {
-        #[cfg(unix)]
-        if let Some((pid, o)) = early {
-            // SAFETY: a child of this process that the thread has not waited for yet, or has: then there is no such process
-            if !o.is_finished() { unsafe { libc::kill(pid as i32, libc::SIGKILL) }; }
-            let _ = o.join();
-        }
+        if let Some(o) = open { o.stop(); }
         give_up(&why);
     }
+    // (one that could not be copied has only checked)
+    let mut open = open.and_then(Open::go);
     if check_only {
         println!("{}", json!({ "engine": "mnext", "rendered": false, "unsupported": [], "scenes": scenes.len(), "check_ms": check_ms }));
         std::process::exit(0)
@@ -292,9 +318,8 @@ pub fn run(args: &[String]) -> ! {
             if given("scenes", s).is_some() {
                 scene_stats.push(json!({ "reused": true }));
             } else {
-                // (the first began during the checks)
-                let o = match early.take_if(|_| std::ptr::eq(s, to_draw[0])) {
-                    Some((_, o)) => { let o = o.join().unwrap(); let _ = std::io::stderr().write_all(&o.stderr); o }
+                let o = match open.take_if(|_| std::ptr::eq(s, to_draw[0])) {
+                    Some(o) => o.end(),
                     None => render(i, s).stderr(Stdio::inherit()).output().unwrap(),
                 };
                 if !o.status.success() { scene_failed(s, &o); }

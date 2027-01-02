@@ -120,8 +120,8 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   draws first and draws the same way again (a background, cards that do not move) is kept as pixels, and only the rest
   is drawn. Nothing has to be marked in the page; `--no-layers` turns it off.
 - **A whole project** (`mnext project <dir> --out f.mp4 [--workers N] [--output name] [--fallback cmd args...]`):
-  reads `mosio.json`, checks every scene first, and only when all of them pass renders them (on Linux, where the checks
-  leave a core, the first begins meanwhile and is thrown away when one does not pass), joins them with the
+  reads `mosio.json`, checks every scene first, and only when all of them pass renders them (on Linux the first is
+  checked by a copy of the process that then renders it, so that its page is opened once), joins them with the
   project's transitions (`crossfade`, `wipe-left`, `push-left`: Mosio's own blends, on the same frames) and adds the
   project's sound. A scene encodes its own frames; only the frames a transition blends are kept as drawn, blended
   and encoded apart (as soon as both scenes are drawn, beside the next one; the sound is made beside them all), and the
