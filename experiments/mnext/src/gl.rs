@@ -568,7 +568,11 @@ impl Gl {
                             _ => return Ret::Str(format!("a canvas, an image or a video as format 0x{fmt:x}, type 0x{ty:x}")),
                         };
                         if !keep.is_empty() {
-                            *px = px.chunks_exact(4).flat_map(|q| keep.iter().map(move |&c| q[c])).collect();
+                            // (in place: a pixel never moves past the one it is read from)
+                            let (n, k) = (px.len() / 4, keep.len());
+                            if k == 3 { for i in 1..n { px.copy_within(i * 4..i * 4 + 3, i * 3); } }
+                            else { for i in 0..n { for (j, &c) in keep.iter().enumerate() { px[i * k + j] = px[i * 4 + c]; } } }
+                            px.truncate(n * k);
                             (f.GetIntegerv)(0x0CF5, &mut align);
                             (f.PixelStorei)(0x0CF5, 1);
                         }
