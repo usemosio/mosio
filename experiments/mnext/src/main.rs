@@ -182,6 +182,9 @@ fn main() {
     let f = v8::Function::new(scope, c2d).unwrap();
     let key = v8::String::new(scope, "__c2d").unwrap();
     context.global(scope).set(scope, key.into(), f.into());
+    let most = || opt("--max-workers").map(|v| v.parse().unwrap()).unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get() as u32).min(frames / 15));
+    // (two pieces or more for each worker: see `Runs::many`)
+    let many = most().min(frames.div_ceil(2 * fps) / 2);
     // --seed N: the project's seed, for Math.random as Mosio seeds it. --no-webgpu: no navigator.gpu, which is what a
     // page gets from Mosio's Chromium unless the project asks for a renderer that has it.
     run(scope, &format!("globalThis.__seed={}", opt("--seed").and_then(|v| v.parse::<u32>().ok()).unwrap_or(1)), "seed");
@@ -261,13 +264,12 @@ fn main() {
     let fork = st().driver.is_none() && st().gpu.is_none() && !cfg!(any(target_os = "macos", windows));
     let (workers, max): (u32, u32) = match opt("--workers").as_deref() {
         Some("auto") if opt("--range").is_none() => {
-            let most = opt("--max-workers").map(|v| v.parse().unwrap()).unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get() as u32).min(frames / 15));
+            let most = most();
             if st().driver.as_ref().is_some_and(|d| d.gpu) { (1, 1) } else if fork { (most, 1) } else { (1, most) }
         }
         Some(v) => (v.parse().unwrap(), 1),
         None => (1, 1),
     };
-    let workers = workers.min(frames).max(1);
     // The frames a page really draws often sit together (a still page after its entrance draws none), so a worker with
     // an equal share of the frames had nearly all the drawing. Workers take pieces instead, the next one when done, each
     // no longer than the encoder's key frame interval. A page with CSS animations or transitions keeps one share per
@@ -283,6 +285,10 @@ fn main() {
         let canvas = !st.canvases.is_empty() || !st.canvas_nodes.is_empty();
         Kind { pieces: !timed && !straight() && if no_gl { !canvas } else { !gpu && st.gpu.is_none() }, look: !no_gl }
     };
+    // A long video of a page that can be left to copies is shared from the first frame on, with `auto` too: what its frames
+    // take does not matter then, since a copy costs less than a few of them.
+    let (workers, max) = if max > 1 && many > 1 && matches!(kind(), Kind { pieces: true, look: true }) && ahead::can(frames, 0, 2 * fps) { (many, 1) } else { (workers, max) };
+    let workers = workers.min(frames).max(1);
     // (MNEXT_PIECE: another length, to try a page with many pieces)
     let piece = |workers: u32| std::env::var("MNEXT_PIECE").ok().and_then(|v| v.parse().ok()).unwrap_or(2 * fps).min(frames.div_ceil(workers)).max(1);
     let open_ms = t_open.elapsed().as_secs_f64() * 1e3;

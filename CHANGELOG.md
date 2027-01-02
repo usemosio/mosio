@@ -12,6 +12,10 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   to begin. The frames are those one worker draws, as before, and so are the WebGL libraries. Pages with CSS animations,
   transitions, `will-change` or `<video>`, WebGL on a graphics card, macOS and Windows are rendered as before. A film of
   60 s (1920x1080) took 34 to 37 s on four cores with four workers, and 38 to 40 s before.
+- **mnext keeps all workers busy in a long video with WebGL (Linux).** Those that begin later in the video had to wait
+  until the process that runs the scripts ahead came there. Now that one leaves a copy wherever it is as soon as a worker
+  is free, and no longer one for each worker. `--workers auto` does not draw the first frames alone in such a video. This
+  is for videos with four seconds or more for each worker.
 
 ### Fixed
 

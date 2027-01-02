@@ -14,7 +14,7 @@ use crate::copy::{Copy, copy};
 use crate::frames::{Step, Turn, frames_range};
 use crate::gl;
 use crate::page::st;
-use crate::share::{Leave, Out, Pace};
+use crate::share::{Due, Leave, Out, Pace, Runs};
 use crate::workers::{pieces, remove};
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
@@ -81,7 +81,7 @@ impl Other {
     /// copy is to do, in that one.
     pub(crate) fn help(&mut self, pace: Pace) -> Option<Ahead> {
         let k = help(&mut self.copies, pace)?;
-        Some(Ahead { out: self.out.clone(), at: pace.at, frames: self.frames, len: self.len, compare: false, to_leave: 0, skip_ms: 0.0, role: Role::Worker, from: Some(pace), worker: k, workers: 0, copies: Copies::default() })
+        Some(Ahead { out: self.out.clone(), at: pace.at, frames: self.frames, len: self.len, many: false, compare: false, to_leave: 0, skip_ms: 0.0, role: Role::Worker, from: Some(pace), worker: k, workers: 0, copies: Copies::default() })
     }
     /// The reports of all copies, and whether one failed.
     pub(crate) fn reports(mut self) -> (Vec<Value>, u32) {
@@ -121,12 +121,14 @@ pub(crate) fn begin(out: &str, at: u32, first: u32, n: u32) -> Begun {
     let runs = all.runs();
     runs.clear();
     runs.lay_one(first);
+    runs.led(Runs::many(runs.frames, first, runs.len, n));
     match copy(works) {
         Copy::Made(pid) => Begun::Draws(Other { out: out.into(), frames: runs.frames, len: runs.len, failed: false, copies: Copies(vec![pid]) }),
         Copy::Here => {
             COPIED.store(true, SeqCst);
             NEW.store(true, SeqCst);
-            Begun::Ahead(Ahead { out: out.into(), at, frames: runs.frames, len: runs.len, compare: all.probed(first + runs.len), to_leave: n - 1, skip_ms: 0.0, role: Role::Ahead, from: None, worker: 1, workers: 1, copies: Copies::default() })
+            let many = Runs::many(runs.frames, first, runs.len, n);
+            Begun::Ahead(Ahead { out: out.into(), at, frames: runs.frames, len: runs.len, many, compare: all.probed(first + runs.len), to_leave: n - 1, skip_ms: 0.0, role: Role::Ahead, from: None, worker: 1, workers: 1, copies: Copies::default() })
         }
         Copy::None => Begun::Alone,
     }
@@ -142,6 +144,8 @@ pub(crate) struct Ahead {
     frames: u32, len: u32,
     /// Whether the next copy is the one that draws a frame to be compared.
     compare: bool,
+    /// Whether it leaves a copy whenever a worker is free (`Runs::due`).
+    many: bool,
     /// Workers that have still to begin, this one too.
     to_leave: u32,
     skip_ms: f64, role: Role,
@@ -167,9 +171,17 @@ impl Ahead {
         if self.role != Role::Ahead { return Turn::Draw; }
         let all = pieces().unwrap();
         let probe = self.compare && all.probed(f);
-        let mut late = false;
+        let (mut late, mut who) = (false, self.workers + 1);
         if probe {
             self.compare = false;
+        } else if self.many {
+            let runs = all.runs();
+            match runs.due(f, self.to_leave > 1 || runs.free(false).is_some()) {
+                Due::Not => return Turn::Pass,
+                // (for a worker that has not begun, or that is done)
+                Due::Free => if self.to_leave > 1 { self.to_leave -= 1 } else if let Some(k) = runs.free(true) { who = k },
+                own => { runs.led(false); self.role = Role::Worker; return if own == Due::Late { Turn::Pass } else { Turn::Draw }; }
+            }
         } else {
             match all.runs().leave(self.at, f, self.to_leave, self.skip_ms) { Leave::Not => return Turn::Pass, Leave::Here => {} Leave::Late => late = true }
             self.to_leave -= 1;
@@ -178,13 +190,13 @@ impl Ahead {
         // a decoder that runs is this process's alone: who needs the video starts one
         st().media.videos.values_mut().for_each(|v| v.close());
         match copy(works) {
-            Copy::Made(pid) => { self.copies.0.push(pid); self.workers += !probe as u32; Turn::Pass }
+            Copy::Made(pid) => { self.copies.0.push(pid); self.workers += (!probe && who > self.workers) as u32; Turn::Pass }
             Copy::Here => {
-                (self.role, self.worker, self.copies) = (if probe { Role::Probe } else { Role::Worker }, self.workers + 1, Copies::default());
+                (self.role, self.worker, self.copies) = (if probe { Role::Probe } else { Role::Worker }, who, Copies::default());
                 if probe { Turn::Compare } else if late { Turn::Late } else { Turn::Copied }
             }
             // then this process draws it
-            Copy::None => if probe || late { Turn::Pass } else { self.role = Role::Worker; Turn::Draw },
+            Copy::None => if probe || late { Turn::Pass } else { all.runs().alone(); self.role = Role::Worker; Turn::Draw },
         }
     }
     /// After a frame. Ends this process when a copy has failed: the others, and the one that waits for this, see that.

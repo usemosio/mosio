@@ -52,10 +52,15 @@ const FEW: u32 = 3;
 /// Whether the next worker begins where the one that goes ahead is now (`Runs::leave`).
 #[derive(PartialEq)]
 pub(crate) enum Leave { Not, Here, /* somebody has drawn that already: it is to look for a part further on */ Late }
+/// Who draws from where the one that goes ahead is now (`Runs::due`).
+#[derive(PartialEq, Debug)]
+pub(crate) enum Due { Not, /* a worker that is free */ Free, /* this process */ Own, /* this process, but somebody has drawn that already */ Late }
 /// In the place of the frame that is compared early, where there is none.
 const NONE: u64 = u64::MAX;
 /// In `Runs::idle`: a process could not be copied, so nobody is to wait for that.
 const ALONE: u64 = 1 << 63;
+/// There too: see `Runs::led`.
+const AHEAD: u64 = 1 << 62;
 /// What a run has to have left for a copy to be made for a part of it, and what it saves at least to have the page near:
 /// milliseconds.
 const WORTH: f64 = 500.0;
@@ -123,6 +128,31 @@ impl Runs<'_> {
             match last { None => return if self.begin(f) { Leave::Here } else { Leave::Not }, Some((lo, word, r)) => if self.give(lo, word, r, f) { return Leave::Here; } }
         }
     }
+    /// Whether a video is long enough for the one that goes ahead to leave a copy whenever a worker is free (`due`), with
+    /// two pieces to draw or more, and not only once for each worker.
+    pub(crate) fn many(frames: u32, first: u32, len: u32, n: u32) -> bool { frames.saturating_sub(first).div_ceil(len) >= 2 * n }
+    /// For the one that goes ahead and is at frame `f`, where a piece begins: whether somebody is to draw from here on. That
+    /// is a worker that is `free`; where none is, it is this process itself once about as much is left as the one that draws
+    /// last has before it, since a page cannot come back to help there. Then the run from here on is begun.
+    pub(crate) fn due(&self, f: u32, free: bool) -> Due {
+        let last = f + self.len >= self.frames;
+        loop {
+            let Some((lo, word, r)) = (0..f).rev().find_map(|lo| { let w = self.run(lo).load(SeqCst); Run::of(w).map(|r| (lo, w, r)) }) else { return Due::Not };
+            let own = last || !free && self.frames - f <= 2 * f.saturating_sub(r.next);
+            if !own && !(free && f - lo >= 2 * self.len) { return Due::Not; }
+            if r.next + 1 >= f || f >= r.end { return if last { Due::Late } else { Due::Not }; }
+            if self.give(lo, word, r, f) { return if own { Due::Own } else { Due::Free }; }
+        }
+    }
+    /// Whether a worker has nothing left to do; `take`: that one is found something now.
+    pub(crate) fn free(&self, take: bool) -> Option<u32> {
+        let idle = self.idle.load(SeqCst) & !(ALONE | AHEAD);
+        let k = (idle != 0).then(|| idle.trailing_zeros())?;
+        if take { self.idle.fetch_and(!(1 << k), SeqCst); }
+        Some(k)
+    }
+    /// Says whether one process goes ahead that finds the others something to do: until then they do not do it themselves.
+    pub(crate) fn led(&self, led: bool) { if led { self.idle.fetch_or(AHEAD, SeqCst); } else { self.idle.fetch_and(!AHEAD, SeqCst); } }
     /// Takes all runs back.
     pub(crate) fn clear(&self) {
         for f in 0..self.frames { self.run(f).store(0, SeqCst); }
@@ -131,11 +161,11 @@ impl Runs<'_> {
     }
     /// Worker `k`, one of copies, has nothing left to do. Its page is far from where there is, so it does not go there: the
     /// worker with the most left sees this after its next frame (`help`) and leaves a copy of itself, which takes a part.
-    pub(crate) fn idle(&self, k: u32) { if k < 63 { self.idle.fetch_or(1 << k, SeqCst); } }
+    pub(crate) fn idle(&self, k: u32) { if k < 62 { self.idle.fetch_or(1 << k, SeqCst); } }
     /// For a worker that has drawn all before frame `at`: whether it is to leave a copy, and for which worker that goes on.
     pub(crate) fn help(&self, at: u32) -> Option<u32> {
         let idle = self.idle.load(SeqCst);
-        if idle == 0 || idle & ALONE != 0 { return None; }
+        if idle == 0 || idle & (ALONE | AHEAD) != 0 { return None; }
         let (mut own, mut most) = (0.0, 0.0);
         for f in 0..self.frames {
             let Some(r) = Run::of(self.run(f).load(SeqCst)) else { continue };
@@ -191,10 +221,11 @@ impl Runs<'_> {
             for lo in 0..self.frames {
                 let word = self.run(lo).load(SeqCst);
                 let Some(r) = Run::of(word) else { continue };
-                let lately = self.lately(lo).load(SeqCst) as f64 / 1e3;
+                // (nothing is drawn yet of a run that has just begun)
+                let lately = match self.lately(lo).load(SeqCst) { 0 => pace.frame_ms.max(1.0), us => us as f64 / 1e3 };
                 if copies && r.next.saturating_sub(pace.at) as f64 * pace.skip_ms > NEAR && r.end.saturating_sub(r.next) as f64 * lately > WORTH { continue; }
-                let Some(at) = self.cut(r, pace, if lately > 0.0 { lately } else { pace.frame_ms.max(1.0) }) else { continue };
-                let saves = (r.end - at) as f64 * lately.max(1.0);
+                let Some(at) = self.cut(r, pace, lately) else { continue };
+                let saves = (r.end - at) as f64 * lately.max(0.001);
                 if saves > most { (best, most) = (Some((lo, word, r, at)), saves); }
             }
             let (lo, word, r, at) = best?;
@@ -351,8 +382,25 @@ mod tests {
         let mut at: Vec<(f64, Option<(u32, u32)>)> = vec![(0.0, Some((0, 0)))];
         let (mut ahead, mut left) = (Some((0.0, 0)), n - 1);
         let (mut by, mut done) = (vec![u32::MAX; frames as usize], vec![]);
+        // (who is found something to do by the one that goes ahead, and what it goes past itself)
+        let many = Runs::many(frames, 0, len, n);
+        runs.led(many);
         loop {
             let first = (0..at.len()).filter(|k| at[*k].1.is_some()).min_by(|a, b| at[*a].0.total_cmp(&at[*b].0));
+            if let Some((t, f)) = ahead.filter(|a| many && first.is_none_or(|k| a.0 <= at[k].0)) {
+                let who = if left > 1 { Some(at.len()) } else { runs.free(false).map(|k| k as usize) };
+                let due = if f == 0 || probe.load(SeqCst) == f as u64 { Due::Not } else { runs.due(f, who.is_some()) };
+                ahead = Some((t + len as f64 * skip, f + len));
+                let run = Some((f, f));
+                match due {
+                    Due::Not => {}
+                    Due::Free if left > 1 => { left -= 1; at.push((t, run)); }
+                    Due::Free => { let k = runs.free(true).unwrap() as usize; at[k] = (t, run); done.pop(); }
+                    Due::Own => { runs.led(false); ahead = None; at.push((t, run)); }
+                    Due::Late => { runs.led(false); ahead = None; at.push((t, runs.next(Pace { at: f, frame_ms: 0.0, skip_ms: skip, leave: 20 }).map(|lo| (lo, lo)))); }
+                }
+                continue;
+            }
             if let Some((t, f)) = ahead.filter(|a| first.is_none_or(|k| a.0 <= at[k].0)) {
                 let how = if f == 0 || probe.load(SeqCst) == f as u64 { Leave::Not } else { runs.leave(0, f, left, skip) };
                 let pace = Pace { at: f, frame_ms: 0.0, skip_ms: skip, leave: 20 };
@@ -405,6 +453,13 @@ mod tests {
         let last = done.iter().copied().fold(0.0, f64::max);
         assert!(done.iter().all(|t| last - t < 0.05 * last), "{done:?}");
         assert!(by.iter().all(|k| *k < 4));
+        // eight end soon after the one that goes ahead has been through the video (9 s), and nobody waits long before that
+        for slow in [1.0, 4.0] {
+            let all = |f: u32| if (1500..1680).contains(&f) { 40.0 * slow } else { 40.0 };
+            let (_, done) = play_copies(1800, 60, 8, &all, 5.0);
+            let last = done.iter().copied().fold(0.0, f64::max);
+            assert!(last < 1.35 * ((0..1800).map(all).sum::<f64>() + 9000.0) / 8.0, "{last} {done:?}");
+        }
         // with no more pieces than workers each draws some
         let (by, _) = play_copies(240, 80, 3, &|_| 40.0, 1.0);
         assert!((0..3).all(|k| by.contains(&k)), "{by:?}");

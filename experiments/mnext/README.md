@@ -72,11 +72,14 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   its registers go on its stack, and in the copy a new thread goes on from there. That takes about 20 ms. One copy goes
   ahead of the process that draws: it runs the scripts of the frames, draws nothing into the canvas, and leaves a copy
   of itself where the next worker is to begin, so that no worker goes through the frames before its own
-  (`src/ahead.rs`). Where that is follows from what drawing a frame and going past one have taken so far. A worker that
-  is done does not go through the frames between to help with another's: the one with the most left makes a copy of
-  itself for that, which goes on in the place of the first. This is done for pages whose video can be drawn in pieces:
-  no CSS animation or transition, no `will-change` and no `<video>`. For others every worker opens the page itself, and
-  so it does where a thread does not come to rest or the driver does not answer in the copy.
+  (`src/ahead.rs`). In a video of two pieces or more for each worker it does so whenever a worker is free, from two
+  pieces on, and goes on until about as much is left as the last of them has before it: that it draws itself. In a
+  shorter one each worker gets one run, and where that begins follows from what drawing a frame and going past one have
+  taken so far. Later, a worker that is done does not go through the frames between to help with another's: the one with
+  the most left makes a copy of itself for that, which goes on in the place of the first. This is done for pages whose
+  video can be drawn in pieces: no CSS animation or transition, no `will-change` and no `<video>`. For others every
+  worker opens the page itself, and so it does where a thread does not come to rest or the driver does not answer in the
+  copy.
 - **A worker goes through the frames before its own**: their scripts run in order, so what a page keeps from one frame
   to the next is as with one worker. Of a WebGL page only the drawing into the canvas itself is left out there, which is
   most of the time such a page takes; what is drawn into framebuffers and buffers of its own is drawn. So that little is
@@ -94,9 +97,10 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   took, what a frame takes, what a frame takes that is only gone through, and how many cores it keeps busy. Others start
   when they would end the rest sooner by more than opening the page once took, where the rest is taken to need no more
   than half the time drawn so far (an entrance is often a page's only heavy part), or twice that time for a page with
-  WebGL. Copies have the page open, so they start as soon as they save a quarter of a second. They take the pieces that
-  are left, or runs of a WebGL page, or, on a page with CSS animations or a canvas, one share each, shorter the more
-  frames there are to go through before it. WebGL on a graphics card stays with one.
+  WebGL. Copies have the page open, so they start as soon as they save a quarter of a second, and in a video of two
+  pieces or more for each worker from the first frame on. They take the pieces that are left, or runs of a WebGL page,
+  or, on a page with CSS animations or a canvas, one share each, shorter the more frames there are to go through before
+  it. WebGL on a graphics card stays with one.
 - **A render that is stopped leaves nothing behind** (`src/stop.rs`), whichever of its processes is stopped and however,
   `kill -9` too: scenes, workers and FFmpeg end with the process that started them (Linux: `PR_SET_PDEATHSIG`; macOS: an
   mnext looks every 0.2 s whether its parent is there; Windows: a job, `src/job.rs`). All files are made in
