@@ -32,6 +32,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   frame. The process that runs a page's scripts ahead of the workers drew all of it, and workers waited for it where a
   canvas had much on it: 120 frames of the film above took it 2 to 2.5 s. A draft of that film took 13.0 to 15.4 s on eight
   cores and 14.7 to 18.3 s without this. The frames are the same.
+- **mnext opens a page with large pictures sooner.** The PNG, JPEG and WebP files a page names, or that are in the folders it
+  names, are decoded on other cores while the page opens. Before, each was decoded when the page came to it.
 - **`mosio render` lets mnext use every core.** Without `--workers` mnext may start one worker for each CPU, up to eight, and
   counts with less memory for each than a browser needs. Before, it was one fewer than the CPUs, and on a machine with 8
   GB of memory five at most. It still starts fewer where more do not help. The count for Chromium is as before.

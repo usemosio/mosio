@@ -1,4 +1,5 @@
 //! The files a page may ask for: its project's and the libraries'.
+use crate::scripts::module_path;
 use crate::workers::note_timed;
 use blitz_traits::net::{Bytes, NetHandler, NetProvider, Request};
 use std::path::PathBuf;
@@ -29,6 +30,33 @@ impl Files {
             (Ok(real), Ok(_)) => real,
             _ => file,
         }
+    }
+    /// The pictures the page will probably ask for, by what its text looks like: names with the ending of one. Where some
+    /// of them are put together by the script, the pictures in the folders the page names come after those, and with a
+    /// list of reads the ones on it. Nothing is noted of a file that is not there: the page may never ask for it.
+    pub(crate) fn pictures(&self, html: &str) -> Vec<PathBuf> {
+        const ENDS: [&str; 4] = [".webp", ".png", ".jpg", ".jpeg"];
+        let quiet = Files { missing: Default::default(), ..self.clone() };
+        let mut all = vec![];
+        let mut add = |p: PathBuf| { let there = p.is_file(); if there && !all.contains(&p) && all.len() < 256 { all.push(p); } there };
+        let (mut folders, mut made) = (std::collections::BTreeSet::new(), false);
+        for word in html.split(|c: char| c.is_whitespace() || "\"'`(){}$,;=<>".contains(c)).filter(|w| (1..512).contains(&w.len())) {
+            let word = word.strip_prefix("http://mosio.local").unwrap_or(word);
+            if ENDS.iter().any(|e| word.ends_with(e)) { made |= !add(quiet.path(&module_path("/scenes/s.html", word))); }
+            else if let Some(i) = word.rfind('/').filter(|_| !word.contains("//") && !word.contains("_lib/")) { if folders.len() < 256 { folders.insert(module_path("/scenes/s.html", &word[..i])); } }
+        }
+        if !made { return all; }
+        if let Some(reads) = &self.reads {
+            for p in reads.iter().filter(|p| ENDS.iter().any(|e| p.ends_with(e))) { add(quiet.path(p)); }
+            return all;
+        }
+        for f in folders.iter().filter(|f| f.len() > 1) {
+            let Ok(files) = std::fs::read_dir(quiet.path(f)) else { continue };
+            let mut files: Vec<String> = files.flatten().filter_map(|e| e.file_name().into_string().ok()).filter(|n| ENDS.iter().any(|e| n.ends_with(e))).collect();
+            files.sort();
+            for n in files { add(quiet.path(&format!("{f}/{n}"))); }
+        }
+        all
     }
     /// The engine's own scene primitives are built into Mosio, not installed: a scene loads them without listing
     /// them in "libraries". `mosio.min.js` here is the pinned engine's file.
@@ -70,4 +98,35 @@ fn private_name(name: &str) -> bool {
         .filter(|c| !matches!(*c, '\u{200c}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{206a}'..='\u{206f}' | '\u{feff}')).collect();
     let n = base.trim_end_matches(['.', ' ']).to_ascii_lowercase();
     matches!(n.as_str(), ".mosio" | ".git" | ".hg" | ".svn" | "git~1") || n.starts_with(".env")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// The pictures a page names, and those of the folders it names where the script puts a name together. What was
+    /// decoded early is what is decoded when asked for, and what nobody asked for is not kept.
+    #[test]
+    fn pictures_are_found_and_decoded_early() {
+        let dir = std::env::temp_dir().join(format!("mnext-pictures-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("assets/more")).unwrap();
+        std::fs::create_dir_all(dir.join("other")).unwrap();
+        for (i, p) in ["assets/a.png", "assets/more/b1.png", "assets/more/b2.png", "other/c.png"].iter().enumerate() {
+            image::RgbaImage::from_pixel(3, 2, image::Rgba([i as u8, 2, 3, 200])).save(dir.join(p)).unwrap();
+        }
+        let files = |reads: Option<Vec<String>>| Files { reads, project: dir.clone(), lib: dir.clone(), missing: Default::default(), asked: Default::default() };
+        let names = |f: &Files, html: &str| f.pictures(html).iter().map(|p| p.strip_prefix(dir.canonicalize().unwrap()).unwrap().to_str().unwrap().replace('\\', "/")).collect::<Vec<_>>();
+        let all = files(None);
+        assert_eq!(names(&all, r#"<img src="../assets/a.png"><img src="../assets/gone.png?">"#), ["assets/a.png"]);
+        let made = "load(`../assets/more/${name}.png`); a = '/assets/a.png'";
+        assert_eq!(names(&all, made), ["assets/a.png", "assets/more/b1.png", "assets/more/b2.png"]);
+        assert_eq!(names(&files(Some(vec!["/assets/more/b2.png".into()])), made), ["assets/more/b2.png"]);
+        assert!(all.missing.lock().unwrap().is_empty());
+        let early = blitz_dom::util::Early::start(all.pictures(made));
+        for (p, first) in [("assets/a.png", 0), ("assets/more/b2.png", 2), ("other/c.png", 3)] {
+            let (w, h, px) = blitz_dom::util::decode_picture(&std::fs::read(dir.join(p)).unwrap()).unwrap();
+            assert_eq!((w, h, &px[..4]), (3, 2, &[first, 2, 3, 200][..]));
+        }
+        early.end();
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

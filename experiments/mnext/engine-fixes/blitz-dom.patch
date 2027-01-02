@@ -5025,7 +5025,7 @@ diff -ruN a/vendor/blitz-dom/src/util.rs b/vendor/blitz-dom/src/util.rs
          }
          ImageData::Svg(svg) => Some(usvg::ImageKind::SVG((*svg.tree).clone())),
          ImageData::None => None,
-@@ -328,3 +341,403 @@
+@@ -328,3 +341,469 @@
          ::core::matches!(*$tag, $($crate::local_name!($name))|+)
      };
  }
@@ -5119,22 +5119,88 @@ diff -ruN a/vendor/blitz-dom/src/util.rs b/vendor/blitz-dom/src/util.rs
 +
 +type Picture = (u32, u32, Arc<Vec<u8>>);
 +/// Pictures by the hash of their file: the same file is one picture, so that its animation is one too.
-+static PICTURES: Mutex<Option<std::collections::HashMap<u64, Option<Picture>>>> = Mutex::new(None);
++static PICTURES: Mutex<Option<std::collections::HashMap<u64, Decoded>>> = Mutex::new(None);
++enum Decoded { /* by a thread of `Early` */ Now, /* by one, and not asked for yet */ Early(Option<Picture>), Done(Option<Picture>) }
++static DECODED: std::sync::Condvar = std::sync::Condvar::new();
++
++/// mnext: threads that decode picture files before the page asks for them. Only still ones: an animated one is noted
++/// in `ANIMATIONS`, in the order the page asks.
++pub struct Early { stop: Arc<std::sync::atomic::AtomicBool>, threads: Vec<std::thread::JoinHandle<()>> }
++impl Early {
++    pub fn start(files: Vec<std::path::PathBuf>) -> Self {
++        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
++        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
++        let (stop, next, files) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicUsize::new(0)), Arc::new(files));
++        // (on one core they would only be in the way)
++        let n = if cores == 1 { 0 } else { files.len().min(cores).min(8) };
++        let threads = (0..n).filter_map(|_| {
++            let (stop, next, files) = (stop.clone(), next.clone(), files.clone());
++            std::thread::Builder::new().spawn(move || while !stop.load(Relaxed) {
++                let Some(file) = files.get(next.fetch_add(1, Relaxed)) else { break };
++                let Ok(bytes) = std::fs::read(file) else { continue };
++                if !(bytes.starts_with(&[0xff, 0xd8]) || still(&bytes)) { continue; }
++                let key = picture_key(&bytes);
++                {
++                    let mut all = PICTURES.lock().unwrap();
++                    let all = all.get_or_insert_with(Default::default);
++                    if all.contains_key(&key) { continue; }
++                    all.insert(key, Decoded::Now);
++                }
++                let got = std::panic::catch_unwind(|| decode_still(&bytes));
++                let mut all = PICTURES.lock().unwrap();
++                let all = all.get_or_insert_with(Default::default);
++                // (what ends in a panic does so again where the page asks for it)
++                match got { Ok(p) => all.insert(key, Decoded::Early(p)), Err(_) => all.remove(&key) };
++                DECODED.notify_all();
++            }).ok()
++        }).collect();
++        Early { stop, threads }
++    }
++    /// Ends the threads, and forgets what the page did not ask for.
++    pub fn end(self) {
++        self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
++        for t in self.threads { let _ = t.join(); }
++        if let Some(all) = PICTURES.lock().unwrap().as_mut() { all.retain(|_, p| !matches!(p, Decoded::Early(_))); }
++    }
++}
++/// A WebP or PNG file with one picture, as `decode_animated` tells.
++fn still(bytes: &[u8]) -> bool {
++    let has = |mark: &[u8]| bytes.windows(mark.len()).any(|w| w == mark);
++    (bytes.starts_with(b"RIFF") && !has(b"ANIM")) || (bytes.starts_with(b"\x89PNG") && !has(b"acTL"))
++}
++fn picture_key(bytes: &[u8]) -> u64 {
++    use std::hash::{Hash, Hasher};
++    let mut h = std::collections::hash_map::DefaultHasher::new();
++    bytes.hash(&mut h);
++    h.finish()
++}
 +
 +/// mnext: a picture file as unpremultiplied RGBA8 (the first picture of an animated one, the others are kept in
 +/// `ANIMATIONS`). None for what is not a raster picture (an SVG) and for what cannot be read.
 +pub fn decode_picture(bytes: &[u8]) -> Option<(u32, u32, Arc<Vec<u8>>)> {
-+    use std::hash::{Hash, Hasher};
-+    let mut h = std::collections::hash_map::DefaultHasher::new();
-+    bytes.hash(&mut h);
-+    let key = h.finish();
-+    if let Some(p) = PICTURES.lock().unwrap().get_or_insert_with(Default::default).get(&key) { return p.clone(); }
++    let key = picture_key(bytes);
++    {
++        let mut all = PICTURES.lock().unwrap();
++        loop {
++            match all.get_or_insert_with(Default::default).get_mut(&key) {
++                None => break,
++                Some(Decoded::Now) => {}
++                Some(Decoded::Done(p)) => return p.clone(),
++                Some(had @ Decoded::Early(_)) => {
++                    let Decoded::Early(p) = std::mem::replace(had, Decoded::Now) else { unreachable!() };
++                    *had = Decoded::Done(p.clone());
++                    return p;
++                }
++            }
++            all = DECODED.wait(all).unwrap();
++        }
++    }
 +    let p = if bytes.len() > 16 && &bytes[4..8] == b"ftyp" && matches!(&bytes[8..12], b"avif" | b"avis") {
 +        decode_avif(bytes, key).map_err(image_error_of).ok()
 +    } else {
 +        decode_animated(bytes).map(Some).unwrap_or_else(|e| { image_error_of(e); None }).flatten().or_else(|| decode_still(bytes))
 +    };
-+    PICTURES.lock().unwrap().get_or_insert_with(Default::default).insert(key, p.clone());
++    PICTURES.lock().unwrap().get_or_insert_with(Default::default).insert(key, Decoded::Done(p.clone()));
 +    p
 +}
 +fn image_error_of(e: &'static str) { image_error(e) }

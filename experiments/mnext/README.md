@@ -61,6 +61,9 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   does not bring (`Helvetica`) is still a finding. `MNEXT_SYSTEM_FONTS=0` turns it off.
 - **`fetch`** reads files of the project (`Response`, `Blob`), `createImageBitmap` makes an image of one, and an
   element scrolls (`scrollTo`, `scrollLeft`, `scrollTop`; a smooth scroll is a finding).
+- **Pictures** that stay still are decoded on other threads while the page opens (`Files::pictures` in `src/files.rs`): those
+  its text names, and where a script puts names together, those in the folders it names. What the page has not asked for
+  once it is open is thrown away.
 - **ES modules** (`<script type=module>`, relative imports, import maps) are loaded by V8.
 - **ICU's data** is in the binary (10 MB), so `Intl` formats and segments text as Chromium does.
 - **One opened page, one copy of the process per core** (`--workers N`): the page is opened and its scripts run once,
