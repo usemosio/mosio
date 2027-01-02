@@ -33,6 +33,7 @@ Both scripts need GNU patch and GNU diff.
 - Inline SVG that uses other parts of the page, and reports of CSS that the parser did not take.
 
 **blitz-paint** (what is drawn, from the laid out page)
+- The order of CSS: the backgrounds of all blocks, then floats, then what is in lines.
 - What is placed in a group (opacity, a blend mode, a mask) is drawn in it, outside the `overflow` clips it is not in.
 - 3D layers: perspective, `preserve-3d` with planes that cut each other, layers that Chromium composites on their own.
 - Backgrounds: blend modes, gradient colour spaces, small tiles recorded once and repeated.

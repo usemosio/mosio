@@ -31,6 +31,7 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   - an inline-block with more than one line in it stands on the last one
   - a block inside an inline element (`<a><div>`), which cuts the element in two
   - white space at the ends of inline elements, and inline elements with nothing in them
+  - the text of a block over the background of the next one, and floats over the blocks beside them
 
 ## [0.2.4] - 2027-01-02
 
