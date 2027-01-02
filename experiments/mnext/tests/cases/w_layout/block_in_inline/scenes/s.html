@@ -1,0 +1,13 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:Inter;font-weight:400;src:url(/assets/fonts/Inter-Regular.otf)}@font-face{font-family:Inter;font-weight:600;src:url(/assets/fonts/Inter-SemiBold.otf)}@font-face{font-family:Inter;font-weight:900;src:url(/assets/fonts/Inter-Black.otf)}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#fff}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:Inter;font-size:16px;color:#123}
+#root{padding:10px}.s{background:#fd8;color:#a22}.e{background:#bfe;border:3px solid #27a;padding:4px 9px;border-radius:8px}.c{display:inline-block;width:290px;vertical-align:top;margin-right:10px}.b{background:#cdf}p{margin-bottom:8px}</style></head><body><div id="root"><div class="c"><div>before <span class="s">one <div class="b">block</div> two</span> after</div></div><div class="c">
+<div>text <span class="e">lead words<div class="b">the block</div>tail words</span> more</div><br>
+<div><span class="e"><div class="b">only a block</div></span></div><br><div>a <b class="s">bold <i>it <div class="b">deep block</div> it2</i> bold2</b> z</div></div>
+<div class="c" style="margin-top:8px"><div>aa <span class="s" style="font-size:24px">big<div style="font-size:14px">small</div></span> bb</div><div style="text-align:center">center <em>x<div>block x</div>y</em> q</div></div><div class="c" style="margin-top:8px"><a class="s" style="position:relative">link<div>inner</div></a>tail<span style="color:#27a">col<section>sec</section><section>tion</section>our</span></div></div><script>
+const tl=gsap.timeline({paused:true});
+
+tl.to({},{duration:0.01},0.0900);
+__mosio.timeline(tl);
+</script></body></html>

@@ -1,0 +1,10 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:Inter;font-weight:400;src:url(/assets/fonts/Inter-Regular.otf)}@font-face{font-family:Inter;font-weight:600;src:url(/assets/fonts/Inter-SemiBold.otf)}@font-face{font-family:Inter;font-weight:900;src:url(/assets/fonts/Inter-Black.otf)}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#fff}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:Inter;font-size:16px;color:#123}
+#root{padding:10px;font-size:18px;line-height:1.7}.e{background:#bfe;border:2px solid #27a;padding:2px 12px;border-radius:8px}.m{margin:0 8px;background:#fd8}.r{position:absolute;right:10px;top:10px;width:280px;text-align:right}.h{font-size:34px}.l{line-height:60px}</style></head><body><div id="root"><div>a<span class="h"></span>b</div><div>c</div><div>a<span class="h"><small style="font-size:12px">b</small></span>b</div><div>c</div><div>a<span class="l"></span>b</div><div>c</div><div style="line-height:1.2"><b class="h"> </b>x</div><div>c</div><div class="r"><span class="h"><span style="font-size:12px">small in big</span></span><br>c<br><span class="l" style="font-size:12px"><b>k</b></span></div></div><script>
+const tl=gsap.timeline({paused:true});
+
+tl.to({},{duration:0.01},0.0900);
+__mosio.timeline(tl);
+</script></body></html>

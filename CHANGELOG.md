@@ -27,6 +27,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   - an inline SVG whose size is not whole pixels, and a blur that reaches over the edge of its SVG filter's region
   - a `<canvas>` shown at less than half its size
   - an inline-block with more than one line in it stands on the last one
+  - a block inside an inline element (`<a><div>`), which cuts the element in two
+  - white space at the ends of inline elements, and inline elements with nothing in them
 
 ## [0.2.4] - 2027-01-02
 

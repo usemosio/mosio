@@ -24,7 +24,7 @@ Both scripts need GNU patch and GNU diff.
 ## What each patch is for
 
 **blitz-dom** (document, styles to layout, text layout)
-- Layout: the widths of table columns, collapsed borders, floats inside lines, natural sizes of pictures and inline SVG,
+- Layout: blocks inside inline elements, the widths of table columns, collapsed borders, floats inside lines, natural sizes of pictures and inline SVG,
   rounding to pixels.
 - Text: `text-wrap: balance` and `pretty`, line breaks around punctuation, right-to-left text, `::first-letter`, vertical text.
 - Counters, list markers and their numbers, and Chromium's default styles for tables, buttons and the like.

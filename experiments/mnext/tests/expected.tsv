@@ -257,6 +257,8 @@ w_fx/s16_stats	0.9994
 w_layout/article	0.9937
 w_layout/article_b	0.9937
 w_layout/bento	0.9990
+w_layout/block_in_inline	0.9953
+w_layout/block_in_inline_js	0.9836
 w_layout/calendar	0.9994
 w_layout/chat	0.9994
 w_layout/checkout	none
@@ -456,6 +458,8 @@ w_svg/svgimg	0.9979
 w_svg/svgtext	0.9978
 w_svg/usesym	0.9999
 w_svg/viewbox	0.9976
+w_type/inline_empty	0.9999
+w_type/inline_space	0.9993
 w_type/lh_unit	0.9998
 w_type/list_numbers	0.9949
 w_type/r_balance	0.9996

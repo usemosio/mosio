@@ -378,6 +378,38 @@ diff -ruN a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
      fn restyle_for_device_change(&mut self, viewport_units_changed: bool) {
          let origins = {
              let guard = &self.guard;
+@@ -3291,19 +3392,19 @@
+         // Only non-atomic inline elements lack their own layout box: they are
+         // flattened into the containing inline root's text layout as style spans.
+         let fragments = node.inline_fragment_boxes()?;
+-        let inline_root = node.inline_root_ancestor()?;
+-
+-        // Fragment boxes are relative to the inline root's border box.
+-        let (root_pos, _) = self.physical_unrounded_geometry(inline_root.id);
+-        let scroll = self.client_scroll_offset(inline_root);
+-        let origin_x = root_pos.x as f64 - scroll.x;
+-        let origin_y = root_pos.y as f64 - scroll.y;
+ 
+-        Some(fragments.map(move |rect| BoundingRect {
+-            x: snap_to_layout_unit(origin_x + rect.left as f64),
+-            y: snap_to_layout_unit(origin_y + rect.top as f64),
+-            width: snap_to_layout_unit((rect.right - rect.left) as f64),
+-            height: snap_to_layout_unit((rect.bottom - rect.top) as f64),
++        Some(fragments.into_iter().map(move |(root, rect)| {
++            // Fragment boxes are relative to the inline root's border box.
++            let (root_pos, _) = self.physical_unrounded_geometry(root);
++            let scroll = self.client_scroll_offset(&self.nodes[root]);
++            let origin_x = root_pos.x as f64 - scroll.x;
++            let origin_y = root_pos.y as f64 - scroll.y;
++            BoundingRect {
++                x: snap_to_layout_unit(origin_x + rect.left as f64),
++                y: snap_to_layout_unit(origin_y + rect.top as f64),
++                width: snap_to_layout_unit((rect.right - rect.left) as f64),
++                height: snap_to_layout_unit((rect.bottom - rect.top) as f64),
++            }
+         }))
+     }
+ 
 @@ -4595,3 +4696,44 @@
          assert!(doc.has_changes());
      }
@@ -426,7 +458,140 @@ diff -ruN a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
 diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layout/construct.rs
 --- a/vendor/blitz-dom/src/layout/construct.rs
 +++ b/vendor/blitz-dom/src/layout/construct.rs
-@@ -206,8 +206,11 @@
+@@ -23,7 +23,7 @@
+     layout::damage::{
+         CONSTRUCT_BOX, CONSTRUCT_DESCENDENT, CONSTRUCT_FC, sort_layout_children_by_order,
+     },
+-    node::{NodeFlags, NodeKind, SpecialElementData, TextInputData, TextLayout},
++    node::{NodeFlags, NodeKind, PartWalk, SpecialElementData, TextInputData, TextLayout},
+     qual_name,
+     text::parley::stylo_to_parley,
+     traversal::iter_children_and_pseudos,
+@@ -87,6 +87,10 @@
+ 
+     fn maybe_push_anon_block(&mut self, doc: &mut BaseDocument) {
+         fn block_is_only_whitespace(doc: &BaseDocument, node_id: NodeId) -> bool {
++            // mnext: a part of an inline element has nothing in it when it has no text, no boxes and none of the two ends
++            if doc.nodes[node_id].element_data().is_some_and(|e| e.inline_part != Default::default()) {
++                return part_is_empty(doc, node_id, &mut PartWalk::new(&doc.nodes, node_id));
++            }
+             for child_id in doc.nodes[node_id].children.iter().copied() {
+                 let child = &doc.nodes[child_id];
+                 if !child.is_collapsible_whitespace_node() {
+@@ -179,6 +183,107 @@
+     }
+ }
+ 
++/// mnext: whether nothing of an inline element's part makes a line: see `LayoutChildren::maybe_push_anon_block`
++fn part_is_empty(doc: &BaseDocument, node_id: NodeId, walk: &mut PartWalk) -> bool {
++    let node = &doc.nodes[node_id];
++    for child_id in node.before().into_iter().chain(node.children.iter().copied()).chain(node.after()) {
++        let Some(part) = walk.enter(&doc.nodes, child_id) else { continue };
++        let child = &doc.nodes[child_id];
++        if child.data.kind() == NodeKind::Comment || child.is_collapsible_whitespace_node() { continue; }
++        let display = child.display_style().unwrap_or(Display::inline());
++        if display.is_none() { continue; }
++        if child.is_text_node() || !(display.is_inline_flow() || display.is_contents()) || !child.is_non_atomic_inline() && !display.is_contents()
++            || child.data.is_element_with_tag_name(&local_name!("br")) { return false; }
++        if display.is_inline_flow() {
++            let Some(style) = child.primary_styles() else { return false };
++            let ((pad, border), margin) = (crate::util::inline_box_edges(&style), crate::util::inline_box_margins(&style));
++            if !part.from_before && pad[0] + border[0] + margin[0].abs() > 0.0 || !part.goes_on && pad[2] + border[2] + margin[1].abs() > 0.0 { return false; }
++        }
++        if !part_is_empty(doc, child_id, walk) { return false; }
++    }
++    true
++}
++
++/// mnext: whether an inline element is cut in parts by the blocks in it. One that holds nothing but blocks, and has no
++/// padding, border or margin of its own, is laid out as a block instead: it comes to the same. So is one with something
++/// that applies to all of it at once (a filter, a mask), or that holds boxes placed by it.
++fn inline_is_cut(doc: &BaseDocument, node_id: NodeId) -> bool {
++    let node = &doc.nodes[node_id];
++    if !node.is_non_atomic_inline() && !node.flags.is_inline_root() { return false; }
++    if !node.display_style().is_some_and(|d| d.is_inline_flow()) || !node.is_or_contains_block() { return false; }
++    let Some(style) = node.primary_styles() else { return false };
++    let claims = stylo_taffy::convert::inline_containing_block_claims(&style);
++    if !style.get_effects().filter.0.is_empty() || !style.get_effects().backdrop_filter.0.is_empty()
++        || style.get_effects().mix_blend_mode != style::computed_values::mix_blend_mode::T::Normal
++        || !matches!(style.get_svg().clip_path, style::values::computed::basic_shape::ClipPath::None)
++        || style.get_svg().mask_image.0.iter().any(|i| !matches!(i, style::values::computed::image::Image::None))
++        || (claims.absolute || claims.fixed) && places_boxes(doc, node_id) { return false; }
++    let ((pad, border), margin) = (crate::util::inline_box_edges(&style), crate::util::inline_box_margins(&style));
++    return [pad[0], pad[2], border[0], border[2], margin[0], margin[1]].iter().any(|w| *w != 0.0) || holds_lines(doc, node_id);
++
++    /// Whether there is inline content beside the blocks
++    fn holds_lines(doc: &BaseDocument, node_id: NodeId) -> bool {
++        let node = &doc.nodes[node_id];
++        let pseudo = (0..2).any(|i| !pseudo_is_block(node, i) && node.try_stylo_element_data().and_then(|d| d.get()).is_some_and(|d| d.styles.pseudos.as_array()[i].as_ref().is_some_and(|s| {
++            s.get_box().display.outside() == DisplayOutside::Inline && !s.clone_position().is_absolutely_positioned() && s.clone_float() == Float::None
++        })));
++        pseudo || node.children.iter().any(|&child_id| {
++            let child = &doc.nodes[child_id];
++            if child.data.kind() == NodeKind::Comment || child.is_collapsible_whitespace_node() { return false; }
++            let display = child.display_style().unwrap_or(Display::inline());
++            if display.is_none() { return false; }
++            if display.is_contents() { return holds_lines(doc, child_id); }
++            if child.is_or_contains_block() { return inline_is_cut(doc, child_id); }
++            child.primary_styles().is_none_or(|s| !s.clone_position().is_absolutely_positioned() && s.clone_float() == Float::None)
++        })
++    }
++    fn places_boxes(doc: &BaseDocument, node_id: NodeId) -> bool {
++        doc.nodes[node_id].children.iter().any(|&child_id| {
++            doc.nodes[child_id].primary_styles().is_some_and(|s| !s.clone_display().is_none() && s.clone_position().is_absolutely_positioned()) || places_boxes(doc, child_id)
++        })
++    }
++}
++
++/// mnext: whether an inline element's `::after` (0) or `::before` (1) is a block
++pub(crate) fn pseudo_is_block(node: &Node, which: usize) -> bool {
++    node.try_stylo_element_data().and_then(|d| d.get()).is_some_and(|d| d.styles.pseudos.as_array()[which].as_ref().is_some_and(|s| {
++        s.get_box().display.outside() == DisplayOutside::Block && !s.clone_position().is_absolutely_positioned() && s.clone_float() == Float::None
++    }))
++}
++
++impl LayoutChildren {
++    /// mnext: an inline element that blocks inside it cut in parts: each run of inline content in it goes into an
++    /// anonymous block of the container, with what stands beside the element, and the blocks go between those
++    fn push_cut_inline(&mut self, container_node_id: NodeId, child_id: NodeId, doc: &mut BaseDocument) {
++        self.push_wrapped(container_node_id, child_id, doc);
++        let mut parts = ThinVec::from_iter(self.anonymous_block_id);
++        self.cut_inline(container_node_id, child_id, child_id, &mut parts, doc);
++    }
++
++    fn cut_inline(&mut self, container_node_id: NodeId, top: NodeId, node_id: NodeId, parts: &mut ThinVec<NodeId>, doc: &mut BaseDocument) {
++        flush_pseudo_elements(doc, node_id);
++        let first = parts.len() - 1;
++        let node = &doc.nodes[node_id];
++        let children: Vec<NodeId> = node.before().into_iter().chain(node.children.iter().copied()).chain(node.after()).collect();
++        for child_id in children {
++            let child = &doc.nodes[child_id];
++            if child.data.kind() == NodeKind::Comment || !child.is_or_contains_block() { continue; }
++            if child.display_style().is_some_and(|d| d.is_contents()) || inline_is_cut(doc, child_id) {
++                self.cut_inline(container_node_id, top, child_id, parts, doc);
++                continue;
++            }
++            if let Some(open) = self.anonymous_block_id.and_then(|id| doc.nodes[id].element_data_mut()) { open.inline_part.before = Some(child_id); }
++            self.push(child_id, doc);
++            self.push_wrapped(container_node_id, top, doc);
++            let open = self.anonymous_block_id.unwrap();
++            doc.nodes[open].element_data_mut().unwrap().inline_part.after = Some(child_id);
++            parts.extend([child_id, open]);
++        }
++        let own: ThinVec<NodeId> = parts[first..].iter().copied().collect();
++        if let Some(element) = doc.nodes[node_id].element_data_mut() { element.inline_parts = own; }
++    }
++}
++
+ fn push_children_and_pseudos(layout_children: &mut ThinVec<NodeId>, node: &Node) {
+     if let Some(before) = node.before() {
+         layout_children.push(before);
+@@ -202,12 +307,17 @@
+     /// The container whose style anonymous blocks inherit from.
+     container_node_id: NodeId,
+     needs_wrap: fn(&Node, DisplayOutside, bool) -> bool,
++    flow: ChildFlow,
+ }
  
  /// The wrap rules take the child, its outer display, and whether an anonymous
  /// block is open (the previous child was wrapped).
@@ -436,11 +601,28 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
 +    // mnext: a float after inline content belongs to its line, as in Chromium: it goes into the same anonymous block
 +    child.data.kind() == NodeKind::Text
 +        || display_outside == DisplayOutside::Inline
-+        || (open && child.primary_styles().is_some_and(|s| s.clone_float() != Float::None))
++        // (and so does a box that is out of the flow: it does not end the line)
++        || (open && child.primary_styles().is_some_and(|s| s.clone_float() != Float::None || s.get_box().position.is_absolutely_positioned()))
  }
  
  /// Used for flex/grid containers, and for flow containers whose in-flow
-@@ -436,6 +439,19 @@
+@@ -238,6 +348,10 @@
+         return;
+     }
+     if let Some(wrap_ctx) = wrap {
++        if wrap_ctx.flow == ChildFlow::Block && inline_is_cut(doc, child_id) {
++            out.push_cut_inline(wrap_ctx.container_node_id, child_id, doc);
++            return;
++        }
+         let display_outside = if child.is_or_contains_block() {
+             DisplayOutside::Block
+         } else {
+@@ -432,10 +546,24 @@
+         .reset_construction_flags();
+     if let Some(element_data) = doc.nodes[container_node_id].element_data_mut() {
+         element_data.take_inline_layout();
++        element_data.inline_parts.clear();
+     }
  
      flush_pseudo_elements(doc, container_node_id);
  
@@ -460,7 +642,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
      if let Some(el) = doc.nodes[container_node_id].data.downcast_element() {
          // Handle text inputs
          let tag_name = el.name.local.as_ref();
-@@ -462,7 +478,17 @@
+@@ -462,7 +590,17 @@
  
          #[cfg(feature = "svg")]
          if matches!(tag_name, "svg") {
@@ -479,7 +661,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
  
              // Remove contruction damage from subtree
              doc.iter_subtree_mut(container_node_id, |id: NodeId, doc: &mut BaseDocument| {
-@@ -491,7 +517,8 @@
+@@ -491,7 +629,8 @@
                          "SVG parse failed",
                      );
                      #[cfg(not(feature = "tracing"))]
@@ -489,7 +671,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
                  }
              };
              return;
-@@ -499,14 +526,11 @@
+@@ -499,14 +638,11 @@
  
          //Only ol tags have start and reversed attributes
          let (mut index, reversed) = if tag_name == "ol" {
@@ -508,7 +690,21 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
          };
          collect_list_item_children(doc, &mut index, reversed, container_node_id);
      }
-@@ -617,7 +641,18 @@
+@@ -602,7 +738,12 @@
+         // as block/flex/grid items).
+         _ => {
+             let mut classification = FlowClassification::default();
+-            classify_flow_children(doc, container_node_id, &mut classification);
++            // (the part of an inline element before, between or after the blocks in it: see `push_cut_inline`)
++            if doc.nodes[container_node_id].element_data().is_some_and(|e| e.inline_part != Default::default()) {
++                (classification.all_block, classification.all_out_of_flow, classification.has_inline_level) = (false, false, true);
++            } else {
++                classify_flow_children(doc, container_node_id, &mut classification);
++            }
+ 
+             // Inline box whose in-flow content is block-level only: it is laid out as block
+             // boxes, so paint must not draw its own box over them.
+@@ -617,13 +758,25 @@
                      .insert(NodeFlags::IS_INLINE_WITH_ONLY_BLOCK_CHILDREN);
              }
  
@@ -528,7 +724,14 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
                  // Contents-transparent: a display:contents child may be
                  // holding the out-of-flow elements (otherwise the contents
                  // node itself would be pushed as a layout box).
-@@ -671,20 +706,123 @@
+                 let wrap = Some(WrapContext {
+                     container_node_id,
+                     needs_wrap: text_item_needs_wrap,
++                    flow: ChildFlow::FlexOrGrid,
+                 });
+                 return push_hoisted_children_and_pseudos(doc, container_node_id, out, wrap);
+             }
+@@ -671,20 +824,123 @@
      }
  }
  
@@ -660,7 +863,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
                  }
              }
              has_string.then_some(text)
-@@ -693,6 +831,38 @@
+@@ -693,6 +949,38 @@
      }
  }
  
@@ -699,7 +902,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
  fn flush_pseudo_elements(doc: &mut BaseDocument, node_id: NodeId) {
      let (before_style, after_style, before_node_id, after_node_id) = {
          let node = &doc.nodes[node_id];
-@@ -711,6 +881,16 @@
+@@ -711,6 +999,16 @@
  
          (before_style, after_style, before_node_id, after_node_id)
      };
@@ -716,7 +919,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
  
      // Sync pseudo element
      // TODO: Make incremental
-@@ -739,7 +919,7 @@
+@@ -739,7 +1037,7 @@
                      .insert(NodeFlags::IS_IN_DOCUMENT);
              }
  
@@ -725,7 +928,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
                  let text_node_id = doc.create_text_node(&text);
                  doc.nodes[text_node_id].parent = Some(new_node_id);
                  doc.nodes[new_node_id].children.push(text_node_id);
-@@ -770,7 +950,7 @@
+@@ -770,7 +1068,7 @@
              // the style-pointer comparison below, as the pseudo-element's style may
              // already have been updated by `sync_pseudo_element_styles` during the
              // style traversal without the text having been updated.
@@ -734,7 +937,35 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
              let existing_text_node_id = doc.nodes[pe_node_id]
                  .children
                  .first()
-@@ -1019,9 +1199,12 @@
+@@ -881,10 +1179,15 @@
+                 let wrap = Some(WrapContext {
+                     container_node_id,
+                     needs_wrap,
++                    flow: child_flow,
+                 });
+                 collect_layout_children_with_wrap(doc, child_id, out, wrap)
+             }
+         }
++        // mnext
++        else if child_flow == ChildFlow::Block && contains_block && inline_is_cut(doc, child_id) {
++            out.push_cut_inline(container_node_id, child_id, doc);
++        }
+         // Push nodes that need wrapping into the current "anonymous block container".
+         // If there is not an open one then we create one.
+         else if needs_wrap(
+@@ -1009,19 +1312,24 @@
+ ) {
+     flush_inline_pseudos_recursive(doc, inline_context_root_node_id);
+ 
++    let mut walk = PartWalk::new(&doc.nodes, inline_context_root_node_id);
+     iter_children_and_pseudos!(doc.nodes[inline_context_root_node_id], |child_id| {
+         find_inline_layout_embedded_boxes_recursive(
+             &mut doc.nodes,
+             inline_context_root_node_id,
+             child_id,
+             layout_children,
++            &mut walk,
+         );
      });
  
      fn flush_inline_pseudos_recursive(doc: &mut BaseDocument, node_id: NodeId) {
@@ -749,7 +980,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
                  .display_style()
                  .unwrap_or(Display::inline());
              let do_recurse = match (display.outside(), display.inside()) {
-@@ -1032,7 +1215,7 @@
+@@ -1032,7 +1340,7 @@
              if do_recurse {
                  flush_inline_pseudos_recursive(doc, child_id);
              }
@@ -758,6 +989,34 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
      }
  
      fn find_inline_layout_embedded_boxes_recursive(
+@@ -1040,8 +1348,11 @@
+         parent_id: NodeId,
+         node_id: NodeId,
+         layout_children: &mut ThinVec<NodeId>,
++        walk: &mut PartWalk,
+     ) {
++        let Some(part) = walk.enter(nodes, node_id) else { return };
+         let node = &mut nodes[node_id];
++        if !part.from_before && !part.goes_on && let Some(element) = node.element_data_mut() { element.inline_parts.clear(); }
+ 
+         // Set layout_parent for node.
+         node.layout_parent.set(Some(parent_id));
+@@ -1069,6 +1380,7 @@
+                                 parent_id,
+                                 child_id,
+                                 layout_children,
++                                walk,
+                             );
+                         });
+                     }
+@@ -1087,6 +1399,7 @@
+                                     node_id,
+                                     child_id,
+                                     layout_children,
++                                    walk,
+                                 );
+                             });
+                         }
 diff -ruN a/vendor/blitz-dom/src/layout/damage.rs b/vendor/blitz-dom/src/layout/damage.rs
 --- a/vendor/blitz-dom/src/layout/damage.rs
 +++ b/vendor/blitz-dom/src/layout/damage.rs
@@ -875,7 +1134,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
 +    let block_override = root_node_style.as_deref().and_then(|s| bidi_controls(s, false)).filter(|c| matches!(c.0.chars().next_back(), Some('\u{202d}' | '\u{202e}')));
 +    if let Some((open, _)) = block_override { builder.push_generated_text(inline_context_root_node_id.as_u64(), open); }
 +
-+    build_inline_children(&mut builder, boxes, nodes, root_node, Bidi { on: bidi, rtl: rtl_root, letter: root_node.text_content().chars().find(|c| strong_rtl(*c) == Some(true)).unwrap_or('\u{5d0}') });
++    build_inline_children(&mut builder, boxes, nodes, root_node, inline_context_root_node_id, &mut crate::node::PartWalk::new(nodes, inline_context_root_node_id), Bidi { on: bidi, rtl: rtl_root, letter: root_node.text_content().chars().find(|c| strong_rtl(*c) == Some(true)).unwrap_or('\u{5d0}') });
 +
 +    if let Some((_, close)) = block_override { builder.push_generated_text(inline_context_root_node_id.as_u64(), close); }
  
@@ -903,44 +1162,62 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
      return;
  
      fn build_inline_children(
-@@ -112,15 +159,16 @@
+@@ -112,15 +159,18 @@
          boxes: &mut Vec<InlineLayoutBox>,
          nodes: &crate::NodeTree,
          node: &crate::Node,
++        root: NodeId,
++        walk: &mut crate::node::PartWalk,
 +        bidi: Bidi,
      ) {
          if let Some(before_id) = node.before() {
 -            build_inline_layout_recursive(builder, boxes, nodes, before_id);
-+            build_inline_layout_recursive(builder, boxes, nodes, before_id, bidi);
++            build_inline_layout_recursive(builder, boxes, nodes, before_id, root, walk, bidi);
          }
          for &child_id in node.children.iter() {
 -            build_inline_layout_recursive(builder, boxes, nodes, child_id);
-+            build_inline_layout_recursive(builder, boxes, nodes, child_id, bidi);
++            build_inline_layout_recursive(builder, boxes, nodes, child_id, root, walk, bidi);
          }
          if let Some(after_id) = node.after() {
 -            build_inline_layout_recursive(builder, boxes, nodes, after_id);
-+            build_inline_layout_recursive(builder, boxes, nodes, after_id, bidi);
++            build_inline_layout_recursive(builder, boxes, nodes, after_id, root, walk, bidi);
          }
      }
  
-@@ -129,6 +177,7 @@
+@@ -129,7 +179,11 @@
          boxes: &mut Vec<InlineLayoutBox>,
          nodes: &crate::NodeTree,
          node_id: NodeId,
++        root: NodeId,
++        walk: &mut crate::node::PartWalk,
 +        bidi: Bidi,
      ) {
++        let Some(part) = walk.enter(nodes, node_id) else { return };
          let node = &nodes[node_id];
  
-@@ -170,7 +219,7 @@
+         let style = node.primary_styles();
+@@ -170,7 +224,7 @@
                          });
                          builder
                              .push_modified_span(properties.into_iter().flatten(), text_transform);
 -                        build_inline_children(builder, boxes, nodes, node);
-+                        build_inline_children(builder, boxes, nodes, node, bidi);
++                        build_inline_children(builder, boxes, nodes, node, root, walk, bidi);
                          builder.pop_span();
                      }
                      (DisplayOutside::Inline, DisplayInside::Flow)
-@@ -189,9 +238,61 @@
+@@ -179,9 +233,11 @@
+                         if *tag_name == local_name!("br") {
+                             // TODO: update span id for br spans
+                             builder.push_line_break(node_id.as_u64());
++                            (walk.fresh, walk.eat) = (true, false);
+                         } else if node.before().is_some()
+                             || !node.children.is_empty()
+                             || node.after().is_some()
++                            || empty_box_shows(nodes, node, root)
+                         {
+                             let style = style
+                                 .map(|s| stylo_to_parley::style(node.id, s))
+@@ -189,9 +245,68 @@
                                      white_space_collapse: WhiteSpaceCollapse::Collapse,
                                      ..Default::default()
                                  });
@@ -949,8 +1226,13 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
 -                            builder.pop_span();
 +                            // mnext: the padding and border at the two ends of an inline box take room in the line.
 +                            // A no-break space of no size, spaced that wide, keeps the room; the painter draws the box.
-+                            let (pad, bor) = node.primary_styles().map(|s| crate::util::inline_box_edges(&s)).unwrap_or_default();
-+                            let room = |builder: &mut Builder, w: f32| if w > 0.0 {
++                            let (mut pad, mut bor) = node.primary_styles().map(|s| crate::util::inline_box_edges(&s)).unwrap_or_default();
++                            let mut margin = node.primary_styles().map(|s| crate::util::inline_box_margins(&s)).unwrap_or_default();
++                            // (a box cut by a block inside it has its left end before the block and its right end after it)
++                            if part.from_before { (pad[0], bor[0], margin[0]) = (0.0, 0.0, 0.0); }
++                            if part.goes_on { (pad[2], bor[2], margin[1]) = (0.0, 0.0, 0.0); }
++                            let room = |builder: &mut Builder, walk: &mut crate::node::PartWalk, w: f32| if w != 0.0 {
++                                if walk.fresh || builder.has_pending_whitespace() { walk.eat = true; }
 +                                builder.push_modified_span(
 +                                    // (with no line height of its own: an absolute `line-height` would make the line taller)
 +                                    [parley::StyleProperty::FontSize(0.001), parley::StyleProperty::LetterSpacing(w), parley::StyleProperty::LineHeight(parley::LineHeight::Absolute(0.0))],
@@ -959,11 +1241,10 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
 +                                builder.push_generated_text(node_id.as_u64(), "\u{a0}");
 +                                builder.pop_span();
 +                            };
-+                            // the margins are room outside the box
-+                            let margin = node.primary_styles().map(|s| crate::util::inline_box_margins(&s)).unwrap_or_default();
++                            // (the margins are room outside the box)
 +                            let controls = node.primary_styles().and_then(|s| bidi_controls(&s, bidi.on));
 +                            if let Some((open, _)) = controls { builder.push_generated_text(node_id.as_u64(), open); }
-+                            if bidi.on && [margin[0], margin[1], pad[0], pad[2], bor[0], bor[2]].iter().any(|w| *w > 0.0) {
++                            if bidi.on && [margin[0], margin[1], pad[0], pad[2], bor[0], bor[2]].iter().any(|w| *w != 0.0) {
 +                                // mnext: in a line that runs both ways the room at an end has to travel with the text at
 +                                // that end: a letter of that text's direction with no size holds it, and it takes the
 +                                // left side of the box for a left-to-right letter and the right side for the others
@@ -977,7 +1258,8 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
 +                                let first = own.or_else(|| text.chars().find_map(strong)).unwrap_or(neutral);
 +                                let last = own.or_else(|| text.chars().rev().find_map(strong)).unwrap_or(neutral);
 +                                let side = |rtl: bool| if rtl { (margin[1], pad[2] + bor[2]) } else { (margin[0], pad[0] + bor[0]) };
-+                                let held = |builder: &mut Builder, w: f32, letter: &str| if w > 0.0 {
++                                let held = |builder: &mut Builder, walk: &mut crate::node::PartWalk, w: f32, letter: &str| if w != 0.0 {
++                                    if walk.fresh || builder.has_pending_whitespace() { walk.eat = true; }
 +                                    builder.push_modified_span(
 +                                        [parley::StyleProperty::FontSize(0.001), parley::StyleProperty::LetterSpacing(w), parley::StyleProperty::LineHeight(parley::LineHeight::Absolute(0.0))],
 +                                        CaseTransform::NONE,
@@ -985,27 +1267,29 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
 +                                    builder.push_generated_text(node_id.as_u64(), letter);
 +                                    builder.pop_span();
 +                                };
-+                                held(builder, side(first.0).0, first.1);
++                                held(builder, walk, side(first.0).0, first.1);
 +                                builder.push_span(style, text_transform);
-+                                held(builder, side(first.0).1, first.1);
-+                                build_inline_children(builder, boxes, nodes, node, bidi);
-+                                held(builder, side(!last.0).1, last.1);
++                                held(builder, walk, side(first.0).1, first.1);
++                                build_inline_children(builder, boxes, nodes, node, root, walk, bidi);
++                                held(builder, walk, side(!last.0).1, last.1);
 +                                builder.pop_span();
-+                                held(builder, side(!last.0).0, last.1);
++                                held(builder, walk, side(!last.0).0, last.1);
 +                            } else {
-+                                room(builder, margin[0]);
++                                room(builder, walk, margin[0]);
 +                                builder.push_span(style, text_transform);
-+                                room(builder, pad[0] + bor[0]);
-+                                build_inline_children(builder, boxes, nodes, node, bidi);
-+                                room(builder, pad[2] + bor[2]);
++                                room(builder, walk, pad[0] + bor[0]);
++                                // (a part of a box with no text of its own still makes the line as high as its font asks for)
++                                if if part.from_before || part.goes_on { !has_own_text(nodes, node, walk) } else { empty_box_shows(nodes, node, root) } { if walk.fresh || builder.has_pending_whitespace() { walk.eat = true; } builder.push_generated_text(node_id.as_u64(), "\u{2060}"); }
++                                build_inline_children(builder, boxes, nodes, node, root, walk, bidi);
++                                room(builder, walk, pad[2] + bor[2]);
 +                                builder.pop_span();
-+                                room(builder, margin[1]);
++                                room(builder, walk, margin[1]);
 +                            }
 +                            if let Some((_, close)) = controls { builder.push_generated_text(node_id.as_u64(), close); }
                          }
                      }
                      (_, _) => {
-@@ -224,7 +325,13 @@
+@@ -224,7 +339,14 @@
                              };
                              (
                                  InlineLayoutBoxKind::Inline,
@@ -1013,6 +1297,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
 +                                {
 +                                    // mnext: the place of the box in the text takes no letter spacing
 +                                    builder.push_modified_span([parley::StyleProperty::LetterSpacing(0.0)], CaseTransform::NONE);
++                                    (walk.fresh, walk.eat) = (false, false);
 +                                    let index = builder.push_inline_box(id, inline_box);
 +                                    builder.pop_span();
 +                                    index
@@ -1020,7 +1305,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
                              )
                          };
                          boxes.push(InlineLayoutBox {
-@@ -235,7 +342,15 @@
+@@ -235,7 +357,22 @@
                      }
                  };
              }
@@ -1030,17 +1315,99 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/build.rs b/vendor/blitz-dom/src/l
 +                None => {
 +                    // mnext: the letter `::first-letter` draws is not drawn again
 +                    let taken = node.parent.and_then(|p| nodes[p].element_data()?.first_letter).filter(|f| f.0 == node_id);
-+                    let content = taken.and_then(|f| data.content.get(f.1..)).unwrap_or(&data.content);
++                    let mut content = taken.and_then(|f| data.content.get(f.1..)).unwrap_or(&*data.content);
++                    // mnext: white space collapses past the ends of inline boxes, which have room of their own here
++                    if collapses(node, nodes) {
++                        let space = |c: char| c.is_ascii_whitespace();
++                        if walk.eat { content = content.trim_start_matches(space); }
++                        if content.ends_with(space) && in_box_with_end(nodes, node, root) && ends_line(nodes, node_id, root, walk) { content = content.trim_end_matches(space); }
++                        if content.contains(|c| !space(c)) { (walk.fresh, walk.eat) = (false, false); }
++                    } else if !content.is_empty() { (walk.fresh, walk.eat) = (false, false); }
 +                    builder.push_text(node_id.as_u64(), content)
 +                }
 +            },
              NodeData::Comment { .. } => {
                  // node.remove_damage(CONSTRUCT_DESCENDENT | CONSTRUCT_FC | CONSTRUCT_BOX);
              }
-@@ -243,3 +358,69 @@
+@@ -243,3 +380,144 @@
          }
      }
  }
++
++/// mnext: whether an element cut in parts has text, of its own and not of an element in it, in the part the walk is in
++fn has_own_text(nodes: &crate::NodeTree, node: &crate::Node, walk: &crate::node::PartWalk) -> bool {
++    let mut walk = walk.clone();
++    node.children.iter().any(|&id| walk.enter(nodes, id).is_some() && nodes[id].is_text_node() && !nodes[id].is_collapsible_whitespace_node())
++}
++
++/// mnext: whether an inline element with nothing in it is seen: it has room at its ends, or a line with something else on
++/// it is higher for its font
++fn empty_box_shows(nodes: &crate::NodeTree, node: &crate::Node, root: NodeId) -> bool {
++    let Some(style) = node.primary_styles() else { return false };
++    let Some(around) = node.parent.and_then(|p| nodes[p].primary_styles()) else { return false };
++    let ((pad, border), margin) = (crate::util::inline_box_edges(&style), crate::util::inline_box_margins(&style));
++    let ends = [pad[0], pad[2], border[0], border[2], margin[0], margin[1]].iter().any(|w| *w != 0.0);
++    if !ends && (style.get_font() == around.get_font() || style.get_font().font_size == around.get_font().font_size && style.get_font().line_height == around.get_font().line_height && style.get_font().font_family == around.get_font().font_family) { return false; }
++    fn blank(nodes: &crate::NodeTree, node: &crate::Node) -> bool {
++        node.before().into_iter().chain(node.children.iter().copied()).chain(node.after()).all(|id| {
++            let node = &nodes[id];
++            match &node.data {
++                NodeData::Comment { .. } => true,
++                NodeData::Text(_) => node.is_collapsible_whitespace_node(),
++                _ => !node.data.is_element_with_tag_name(&local_name!("br")) && node.is_non_atomic_inline() && blank(nodes, node),
++            }
++        })
++    }
++    blank(nodes, node) && (ends || !blank(nodes, &nodes[root]))
++}
++
++fn collapses(text: &crate::Node, nodes: &crate::NodeTree) -> bool {
++    text.parent.and_then(|p| nodes[p].primary_styles()).is_none_or(|s| s.clone_white_space_collapse() == style::computed_values::white_space_collapse::T::Collapse)
++}
++
++/// mnext: whether an inline element around a text has room at its right end
++fn in_box_with_end(nodes: &crate::NodeTree, text: &crate::Node, root: NodeId) -> bool {
++    std::iter::successors(text.parent, |id| nodes[*id].parent).take_while(|id| *id != root).map(|id| nodes[id].primary_styles())
++        .take_while(|s| s.as_ref().is_some_and(|s| matches!((s.clone_display().outside(), s.clone_display().inside()), (DisplayOutside::Inline, DisplayInside::Flow) | (_, DisplayInside::Contents))))
++        .flatten().any(|s| { let (pad, border) = crate::util::inline_box_edges(&s); pad[2] + border[2] + crate::util::inline_box_margins(&s)[1].abs() > 0.0 })
++}
++
++/// mnext: whether nothing but white space comes after a text on its line, as far as that can be told before the lines are
++/// broken: up to the end of the block or a `<br>`
++fn ends_line(nodes: &crate::NodeTree, text: NodeId, root: NodeId, walk: &crate::node::PartWalk) -> bool {
++    /// `None`: nothing is there, `Some(false)`: something is, `Some(true)`: the line ends
++    fn look(nodes: &crate::NodeTree, id: NodeId, before: Option<NodeId>) -> Option<bool> {
++        if Some(id) == before { return Some(true); }
++        let node = &nodes[id];
++        match &node.data {
++            NodeData::Comment { .. } => None,
++            NodeData::Text(_) => (!node.is_collapsible_whitespace_node()).then_some(false),
++            _ => {
++                if node.data.is_element_with_tag_name(&local_name!("br")) { return Some(true); }
++                let Some(style) = node.primary_styles() else { return Some(false) };
++                let display = style.clone_display();
++                if display.is_none() || style.clone_position().is_absolutely_positioned() { return None; }
++                if !display.is_contents() && !node.is_non_atomic_inline() { return Some(false); }
++                node.before().into_iter().chain(node.children.iter().copied()).chain(node.after()).find_map(|id| look(nodes, id, before))
++            }
++        }
++    }
++    let mut at = text;
++    for _ in 0..64 {
++        let top = nodes[root].children.contains(&at);
++        let Some(parent) = (if top { Some(root) } else { nodes[at].parent }) else { return false };
++        let after = nodes[parent].after();
++        if after != Some(at) {
++            let children = nodes[parent].children.iter().copied();
++            let found = if nodes[parent].before() == Some(at) { children.chain(after).find_map(|id| look(nodes, id, walk.part.before)) }
++                else { children.skip_while(|id| *id != at).skip(1).chain(after).find_map(|id| look(nodes, id, walk.part.before)) };
++            if let Some(ends) = found { return ends; }
++        }
++        if parent == root { return true; }
++        at = parent;
++    }
++    false
++}
 +
 +#[derive(Clone, Copy)]
 +struct Bidi { on: bool, rtl: bool, /// the block's first right-to-left letter
@@ -1559,6 +1926,15 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/
          if perform_layout {
              inline_layout.block_offset = block_offset;
          }
+@@ -1368,6 +1655,8 @@
+ 
+         if perform_layout {
+             inline_layout.span_cb_flags = span_cb_flags;
++            inline_layout.content_inset = taffy::Point { x: container_pb.left, y: container_pb.top };
++            inline_layout.content_size = final_size - content_box_inset.sum_axes();
+         }
+ 
+         // Restore the pre-measure inline layout state and put the layout back
 diff -ruN a/vendor/blitz-dom/src/layout/list.rs b/vendor/blitz-dom/src/layout/list.rs
 --- a/vendor/blitz-dom/src/layout/list.rs
 +++ b/vendor/blitz-dom/src/layout/list.rs
@@ -3075,7 +3451,56 @@ diff -ruN a/vendor/blitz-dom/src/net.rs b/vendor/blitz-dom/src/net.rs
 diff -ruN a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/element.rs
 --- a/vendor/blitz-dom/src/node/element.rs
 +++ b/vendor/blitz-dom/src/node/element.rs
-@@ -86,6 +86,11 @@
+@@ -48,6 +48,48 @@
+     value.split_ascii_whitespace().map(Atom::from).collect()
+ }
+ 
++/// mnext: where the anonymous block of a run of inline content starts and ends, when an inline element is cut in parts by
++/// a block inside it: the block before the run and the block after it. The element is then a child of the anonymous
++/// blocks on both sides, and a walk through one of them takes what is between the two.
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub struct InlinePart {
++    pub after: Option<NodeId>,
++    pub before: Option<NodeId>,
++}
++
++/// mnext: a walk in tree order through the children of an inline root that is given only a part of them
++#[derive(Clone)]
++pub(crate) struct PartWalk {
++    pub(crate) part: InlinePart,
++    started: bool,
++    done: bool,
++    /// Nothing is on the line yet
++    pub(crate) fresh: bool,
++    /// The white space the next text starts with goes: what is between it and the white space or the start of the line
++    /// before it is only the end of an inline box
++    pub(crate) eat: bool,
++}
++
++/// mnext: how much of a node is in the part: nothing, or the node, and whether it goes on from the part before and into the next
++pub(crate) struct InPart { pub(crate) from_before: bool, pub(crate) goes_on: bool }
++
++impl PartWalk {
++    pub(crate) fn new(nodes: &crate::NodeTree, root: NodeId) -> Self {
++        let part = nodes[root].element_data().map(|e| e.inline_part).unwrap_or_default();
++        PartWalk { part, started: part.after.is_none(), done: false, fresh: true, eat: false }
++    }
++    /// To be asked of every node in tree order, and of the children only where it is `Some`
++    pub(crate) fn enter(&mut self, nodes: &crate::NodeTree, id: NodeId) -> Option<InPart> {
++        if self.done { return None; }
++        if self.part.before == Some(id) { self.done = true; return None; }
++        if self.part.after == Some(id) { self.started = true; return None; }
++        let holds = |edge: Option<NodeId>| edge.is_some_and(|edge| std::iter::successors(nodes.get(edge).and_then(|n| n.parent), |at| nodes.get(*at).and_then(|n| n.parent)).any(|at| at == id));
++        let from_before = !self.started;
++        if from_before && !holds(self.part.after) { return None; }
++        Some(InPart { from_before, goes_on: holds(self.part.before) })
++    }
++}
++
+ pub struct ElementData {
+     /// The elements tag name, namespace and prefix
+     pub name: QualName,
+@@ -86,6 +128,11 @@
      pub mask_images: ThinVec<Option<ImageResourceData>>,
  
      /// Parley text layout (elements with inline inner display mode only)
@@ -3087,16 +3512,20 @@ diff -ruN a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/ele
      pub inline_layout_data: Option<Box<TextLayout>>,
  
      /// Data associated with display: list-item. Note that this display mode
-@@ -124,6 +129,8 @@
+@@ -124,6 +171,12 @@
      // Pseudo element nodes
      pub before: Option<NodeId>,
      pub after: Option<NodeId>,
 +    /// mnext: the text node whose first `usize` bytes are drawn by `::first-letter`, in the place of `::before`
 +    pub first_letter: Option<(NodeId, usize)>,
++    /// mnext: of an anonymous block: the part of its children it has (see `InlinePart`)
++    pub inline_part: InlinePart,
++    /// mnext: of an inline element with blocks in it: the anonymous blocks its lines are in and the blocks between them
++    pub inline_parts: ThinVec<NodeId>,
  
      /// Detailed layout information from the most recent layout (currently
      /// grid track sizing information for grid containers only). Used by
-@@ -323,6 +330,8 @@
+@@ -323,6 +376,8 @@
              classes: self.classes.clone(),
              attrs: self.attrs.clone(),
              is_focussable: self.is_focussable,
@@ -3105,15 +3534,17 @@ diff -ruN a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/ele
              style_attribute: self.style_attribute.clone(),
              special_data: self.special_data.clone(),
              background_images: self.background_images.clone(),
-@@ -344,6 +353,7 @@
+@@ -344,6 +399,9 @@
              may_have_animations: AtomicBool::new(false),
              before: None,
              after: None,
 +            first_letter: None,
++            inline_part: InlinePart::default(),
++            inline_parts: ThinVec::new(),
              detailed_layout_info: taffy::DetailedLayoutInfo::None,
              display_constructed_as: StyloDisplay::Block,
              layout_data: None,
-@@ -443,6 +453,8 @@
+@@ -443,6 +501,8 @@
              presentational_hints: OnceLock::new(),
              inline_layout_data: None,
              list_item_data: None,
@@ -3122,15 +3553,17 @@ diff -ruN a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/ele
              special_data: SpecialElementData::None,
              template_contents: None,
              background_images: ThinVec::new(),
-@@ -459,6 +471,7 @@
+@@ -459,6 +519,9 @@
              may_have_animations: AtomicBool::new(false),
              before: None,
              after: None,
 +            first_letter: None,
++            inline_part: InlinePart::default(),
++            inline_parts: ThinVec::new(),
              detailed_layout_info: taffy::DetailedLayoutInfo::None,
              display_constructed_as: StyloDisplay::Block,
              layout_data: None,
-@@ -766,7 +779,7 @@
+@@ -766,7 +829,7 @@
              ServoArc::new(guard.wrap(parse_style_attribute(
                  &attr.value,
                  url_extra_data,
@@ -3139,7 +3572,7 @@ diff -ruN a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/ele
                  QuirksMode::NoQuirks,
                  CssRuleType::Style,
              )))
-@@ -935,6 +948,9 @@
+@@ -935,6 +998,9 @@
      pub height: u32,
      /// The raw image data in RGBA8 format
      pub data: Blob<u8>,
@@ -3149,7 +3582,7 @@ diff -ruN a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/ele
  }
  impl RasterImageData {
      pub fn new(width: u32, height: u32, data: Arc<Vec<u8>>) -> Self {
-@@ -942,6 +958,7 @@
+@@ -942,6 +1008,7 @@
              width,
              height,
              data: Blob::new(data),
@@ -3157,7 +3590,7 @@ diff -ruN a/vendor/blitz-dom/src/node/element.rs b/vendor/blitz-dom/src/node/ele
          }
      }
  }
-@@ -1013,6 +1030,8 @@
+@@ -1013,6 +1080,8 @@
  #[derive(Clone)]
  pub struct ListItemLayout {
      pub marker: Marker,
@@ -3180,6 +3613,15 @@ diff -ruN a/vendor/blitz-dom/src/node/mod.rs b/vendor/blitz-dom/src/node/mod.rs
  mod stylo_data;
  #[cfg(feature = "svg")]
  mod svg;
+@@ -19,7 +23,7 @@
+ pub use custom_widget::{
+     ComputedStyles, CustomWidgetData, CustomWidgetStatus, ProxyRenderContext, Widget,
+ };
+-pub(crate) use element::parse_classes;
++pub(crate) use element::{PartWalk, parse_classes};
+ pub use element::{
+     CanvasData, DocumentData, ElementData, ImageData, ImageResourceData, LayoutData,
+     ListItemLayout, ListItemLayoutPosition, Marker, RasterImageData, SpecialElementData,
 diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.rs
 --- a/vendor/blitz-dom/src/node/node.rs
 +++ b/vendor/blitz-dom/src/node/node.rs
@@ -3272,6 +3714,15 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
                  let scale = scale as f64;
                  let [m11, m12, m21, m22, m41, m42] = t.as_coeffs();
                  Affine::new([m11, m12, m21, m22, m41 * scale, m42 * scale])
+@@ -574,7 +602,7 @@
+         match display.outside() {
+             DisplayOutside::None => false,
+             DisplayOutside::Block => true,
+-            _ => display.inside() == DisplayInside::Flow && self.any_child_is_or_contains_block(),
++            _ => display.inside() == DisplayInside::Flow && (self.any_child_is_or_contains_block() || (0..2).any(|i| crate::layout::construct::pseudo_is_block(self, i))),
+         }
+     }
+ 
 @@ -1271,16 +1299,16 @@
              }
          }
@@ -3312,6 +3763,228 @@ diff -ruN a/vendor/blitz-dom/src/node/node.rs b/vendor/blitz-dom/src/node/node.r
          if self.applies_atomic_paint_effect() {
              return true;
          }
+@@ -1665,6 +1699,7 @@
+             let Some(child) = self.tree().get(*child_id) else {
+                 continue;
+             };
++            if child.is_non_atomic_inline() && child.layout_children.borrow().is_none() { continue; }
+             let child_position = child.position();
+             let mut child_x = x;
+             let mut child_y = y;
+@@ -1887,108 +1922,117 @@
+         }
+     }
+ 
+-    /// The per-line-box fragment boxes of a non-atomic inline element, in CSS pixels relative
+-    /// to the border box of its inline root.
++    /// mnext: the boxes of a non-atomic inline element, one for each line it is on, each with the inline root it is in
++    /// and in CSS pixels from the border box of that, as Blink has them: from the start of its padding and border in the
++    /// line to their end, as high as its own font with the padding and the border above and below. Where blocks in the
++    /// element cut it in parts, those of every part, and the blocks between them.
+     ///
+     /// Returns `None` for nodes that have their own layout box.
+-    pub fn inline_fragment_boxes(&self) -> Option<impl Iterator<Item = taffy::Rect<f32>> + '_> {
+-        use parley::PositionedLayoutItem;
+-
++    pub fn inline_fragment_boxes(&self) -> Option<Vec<(NodeId, taffy::Rect<f32>)>> {
+         if !self.is_non_atomic_inline() {
+             return None;
+         }
++        let parts = self.element_data().map(|e| &e.inline_parts).filter(|p| !p.is_empty());
++        let mut out = Vec::new();
++        if let Some(parts) = parts {
++            for part in parts.iter().filter_map(|id| self.tree().get(*id)) {
++                if part.flags.is_inline_root() && part.is_anonymous() {
++                    out.extend(self.inline_fragments(part).into_iter().map(|r| (part.id, r)));
++                } else {
++                    let size = part.unrounded_layout().size;
++                    out.push((part.id, taffy::Rect { left: 0.0, top: 0.0, right: size.width, bottom: size.height }));
++                }
++            }
++        } else {
++            let root = self.inline_root_ancestor()?;
++            out.extend(self.inline_fragments(root).into_iter().map(|r| (root.id, r)));
++        }
++        Some(out)
++    }
+ 
+-        let inline_root = self.inline_root_ancestor()?;
+-        let inline_layout = inline_root.element_data()?.inline_layout_data.as_ref()?;
++    /// mnext: those of `inline_root`, from its border box
++    pub(crate) fn inline_fragments(&self, inline_root: &Node) -> Vec<taffy::Rect<f32>> {
++        use parley::PositionedLayoutItem;
++        let Some(inline_layout) = inline_root.element_data().and_then(|e| e.inline_layout_data.as_ref()) else { return Vec::new() };
++        let shift = self.inline_shift(inline_root);
+         let layout = &inline_layout.layout;
+         let scale = layout.scale();
+ 
+         // Walk up the DOM parent chain from `id` to check whether it is (or is
+         // inside) the target node, stopping at the inline root.
+-        let inline_root_id = inline_root.id;
+-        let is_in_target = move |mut id: NodeId| -> bool {
+-            loop {
+-                if id == self.id {
+-                    return true;
+-                }
+-                if id == inline_root_id {
+-                    return false;
+-                }
+-                match self.with(id).parent {
+-                    Some(parent) => id = parent,
+-                    None => return false,
+-                }
+-            }
+-        };
+-
+-        let root_layout = inline_root.unrounded_layout();
+-        let content_box_inset = root_layout.padding + root_layout.border;
+-        let origin_x = content_box_inset.left;
+-        let origin_y = content_box_inset.top + inline_layout.block_offset;
+-
+-        fn union(acc: &mut Option<taffy::Rect<f32>>, left: f32, top: f32, right: f32, bottom: f32) {
+-            *acc = Some(match *acc {
+-                Some(rect) => taffy::Rect {
+-                    left: rect.left.min(left),
+-                    top: rect.top.min(top),
+-                    right: rect.right.max(right),
+-                    bottom: rect.bottom.max(bottom),
+-                },
+-                None => taffy::Rect {
+-                    left,
+-                    top,
+-                    right,
+-                    bottom,
+-                },
+-            });
+-        }
+-
+-        // One rect per line box: the union of all of the target's fragments on that line
+-        Some(layout.lines().filter_map(move |line| {
+-            let line_metrics = line.metrics();
+-            let mut line_rect: Option<taffy::Rect<f32>> = None;
++        let is_in_target = |id: NodeId| std::iter::successors(Some(id), |id| self.with(*id).parent).take_while(|id| *id != inline_root.id).any(|id| id == self.id);
+ 
++        let origin_x = inline_layout.content_inset.x + shift.x;
++        let origin_y = inline_layout.content_inset.y + inline_layout.block_offset + shift.y;
++        let (pad, border) = self.primary_styles().map(|s| crate::util::inline_box_edges(&s)).unwrap_or_default();
++
++        // a line: left, right, baseline, and the ascent and descent of the element's own text and of any text in it
++        let mut lines: Vec<(f32, f32, f32, Option<(f32, f32)>, (f32, f32))> = Vec::new();
++        for line in layout.lines() {
++            let mut found: Option<(f32, f32, f32, Option<(f32, f32)>, (f32, f32))> = None;
++            let end = line.items().filter_map(|i| match i { PositionedLayoutItem::GlyphRun(r) => Some(r.offset() + r.advance()), _ => None }).fold(f32::MIN, f32::max) - line.metrics().hanging_advance;
+             for item in line.items() {
+-                match item {
+-                    PositionedLayoutItem::GlyphRun(glyph_run) => {
+-                        if !is_in_target(glyph_run.style().brush.id) {
+-                            continue;
+-                        }
+-                        let x0 = glyph_run.offset();
+-                        let x1 = x0 + glyph_run.advance();
+-                        // Use the line box's block extent rather than the
+-                        // run's font ascent/descent: fonts with small
+-                        // typographic metrics would otherwise produce rects
+-                        // that clip the rendered glyphs. This matches the
+-                        // geometry used for text selection highlights.
+-                        let y0 = line_metrics.block_min_coord;
+-                        let y1 = line_metrics.block_max_coord;
+-                        union(&mut line_rect, x0, y0, x1, y1);
++                let (own, x0, x1, baseline, metrics) = match item {
++                    PositionedLayoutItem::GlyphRun(run) => {
++                        let id = run.style().brush.id;
++                        if !is_in_target(id) { continue; }
++                        let m = run.run().font_metrics();
++                        let real = run.run().font_size() > 0.01;
++                        (id == self.id, run.offset(), (run.offset() + run.advance()).min(end).max(run.offset()), run.baseline(), real.then_some((m.ascent.round(), m.descent.round())))
+                     }
+-                    PositionedLayoutItem::InlineBox(inline_box) => {
+-                        if !is_in_target(NodeId::from_u64(inline_box.id)) {
+-                            continue;
+-                        }
+-                        let x0 = inline_box.x;
+-                        let y0 = inline_box.y;
+-                        union(
+-                            &mut line_rect,
+-                            x0,
+-                            y0,
+-                            x0 + inline_box.width,
+-                            y0 + inline_box.height,
+-                        );
++                    PositionedLayoutItem::InlineBox(b) => {
++                        let id = NodeId::from_u64(b.id);
++                        if !is_in_target(id) { continue; }
++                        (false, b.x, b.x + b.width, b.y + b.baseline.unwrap_or(b.height), None)
+                     }
++                };
++                let f = found.get_or_insert((x0, x1, baseline, None, (0.0, 0.0)));
++                (f.0, f.1) = (f.0.min(x0), f.1.max(x1));
++                if let Some(m) = metrics {
++                    if own && f.3.is_none() { (f.2, f.3) = (baseline, Some(m)); }
++                    f.4 = (f.4.0.max(m.0), f.4.1.max(m.1));
+                 }
+             }
+-
+-            line_rect.map(|rect| taffy::Rect {
+-                left: origin_x + rect.left / scale,
+-                top: origin_y + rect.top / scale,
+-                right: origin_x + rect.right / scale,
+-                bottom: origin_y + rect.bottom / scale,
+-            })
+-        }))
++            lines.extend(found);
++        }
++        let own = lines.iter().find_map(|l| l.3);
++        lines.iter().map(|&(x0, x1, baseline, metrics, any)| {
++            let (ascent, descent) = metrics.or(own).unwrap_or(any);
++            taffy::Rect {
++                left: origin_x + x0 / scale,
++                top: origin_y + (baseline - ascent) / scale - pad[1] - border[1],
++                right: origin_x + x1 / scale,
++                bottom: origin_y + (baseline + descent) / scale + pad[3] + border[3],
++            }
++        }).collect()
++    }
++
++    /// mnext: how far `position: relative` moves this inline element with the ones it is in, in the lines of `inline_root`
++    pub fn inline_shift(&self, inline_root: &Node) -> taffy::Point<f32> {
++        let size = inline_root.element_data().and_then(|e| e.inline_layout_data.as_ref()).map_or(taffy::Size::ZERO, |t| t.content_size);
++        self.shift_of_inlines(inline_root, size)
++    }
++
++    pub(crate) fn shift_of_inlines(&self, inline_root: &Node, size: taffy::Size<f32>) -> taffy::Point<f32> {
++        use style::values::generics::position::GenericInset;
++        let mut shift = taffy::Point::ZERO;
++        let block = if inline_root.is_anonymous() { inline_root.parent } else { None };
++        let mut at = Some(self);
++        while let Some(node) = at.filter(|n| n.id != inline_root.id && Some(n.id) != block) {
++            at = node.parent.and_then(|id| self.tree().get(id));
++            let Some(style) = node.primary_styles() else { continue };
++            if style.get_box().position != Position::Relative || !node.is_non_atomic_inline() { continue; }
++            let inset = |v: &style::values::computed::Inset, of: f32| match v {
++                GenericInset::LengthPercentage(v) => Some(v.resolve(style::values::computed::CSSPixelLength::new(of)).px()),
++                _ => None,
++            };
++            let p = style.get_position();
++            let (left, right) = (inset(&p.left, size.width), inset(&p.right, size.width).map(|v| -v));
++            let rtl = inline_root.primary_styles().is_some_and(|s| s.writing_mode.direction().is_rtl());
++            shift.x += if rtl { right.or(left) } else { left.or(right) }.unwrap_or(0.0);
++            shift.y += inset(&p.top, size.height).or(inset(&p.bottom, size.height).map(|v| -v)).unwrap_or(0.0);
++        }
++        shift
+     }
+ 
+     /// CSSOM View's `offsetLeft`/`offsetTop`: the offset of this node's border box from the
+@@ -2001,8 +2045,8 @@
+         // Non-atomic inlines have no layout box of their own: start from the first
+         // fragment box (relative to the inline root's border box) and continue the
+         // walk from the inline root.
+-        if let Some(mut fragments) = self.inline_fragment_boxes() {
+-            if let Some(first) = fragments.next() {
++        if let Some(fragments) = self.inline_fragment_boxes() {
++            if let Some((_, first)) = fragments.first() {
+                 x += first.left;
+                 y += first.top;
+             }
 diff -ruN a/vendor/blitz-dom/src/node/serialize.rs b/vendor/blitz-dom/src/node/serialize.rs
 --- a/vendor/blitz-dom/src/node/serialize.rs
 +++ b/vendor/blitz-dom/src/node/serialize.rs
@@ -4845,7 +5518,17 @@ diff -ruN a/vendor/blitz-dom/src/text/parley/document.rs b/vendor/blitz-dom/src/
 diff -ruN a/vendor/blitz-dom/src/text/parley/inline.rs b/vendor/blitz-dom/src/text/parley/inline.rs
 --- a/vendor/blitz-dom/src/text/parley/inline.rs
 +++ b/vendor/blitz-dom/src/text/parley/inline.rs
-@@ -36,6 +36,9 @@
+@@ -26,6 +26,9 @@
+     /// Block-axis offset (in CSS px) of the line boxes from the top of the container's content
+     /// box, as applied by `align-content`.
+     pub block_offset: f32,
++    /// mnext: where the content box starts in the container's border box, and how large it is, in CSS px
++    pub content_inset: taffy::Point<f32>,
++    pub content_size: taffy::Size<f32>,
+     /// The out-of-flow positions for which some inline span with an inline box below it is a
+     /// containing block (as `SPAN_*_CB` flags). The inline root claims those boxes in its place.
+     /// Set by each `RunMode::PerformLayout` run of inline layout.
+@@ -36,6 +39,9 @@
      pub content_box_subpixel_offset: taffy::Point<f32>,
      /// Maps DOM offsets in the formatting context to byte offsets in `text`.
      pub offset_map: TextOffsetMap,
@@ -5225,11 +5908,11 @@ diff -ruN a/vendor/blitz-dom/src/util.rs b/vendor/blitz-dom/src/util.rs
 +    )
 +}
 +
-+/// mnext: the left and right margin of an inline box in CSS px (a margin that is not a positive length is 0)
++/// mnext: the left and right margin of an inline box in CSS px (`auto` and a percentage are 0)
 +pub fn inline_box_margins(s: &style::properties::ComputedValues) -> [f32; 2] {
 +    use style::values::generics::length::GenericMargin;
 +    let m = s.get_margin();
-+    let len = |v: &style::values::computed::Margin| match v { GenericMargin::LengthPercentage(lp) => lp.to_length().map(|l| l.px()).unwrap_or(0.0).max(0.0), _ => 0.0 };
++    let len = |v: &style::values::computed::Margin| match v { GenericMargin::LengthPercentage(lp) => lp.to_length().map(|l| l.px()).unwrap_or(0.0), _ => 0.0 };
 +    [len(&m.margin_left), len(&m.margin_right)]
 +}
 +

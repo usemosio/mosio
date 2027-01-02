@@ -1,0 +1,11 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:Inter;font-weight:400;src:url(/assets/fonts/Inter-Regular.otf)}@font-face{font-family:Inter;font-weight:600;src:url(/assets/fonts/Inter-SemiBold.otf)}@font-face{font-family:Inter;font-weight:900;src:url(/assets/fonts/Inter-Black.otf)}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#fff}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:Inter;font-size:16px;color:#123}
+#root{padding:10px}.s{background:#fd8;color:#a22}.e{background:#bfe;border:3px solid #27a;padding:4px 9px;border-radius:8px}.c{display:inline-block;width:290px;vertical-align:top;margin-right:10px}.b{background:#cdf}p{margin-bottom:8px}</style></head><body><div id="root"><div class="c" id="m"><div>count <span id="a" class="s">one <div class="b" id="b">block</div> two</span> after</div><div><span id="d" class="e">x</span> y</div><div><span id="o">fade<div>fade block</div>fade</span></div></div><pre id="t" style="display:inline-block;font:12px/1.4 Inter"></pre></div><script>
+const tl=gsap.timeline({paused:true});
+const $=i=>document.getElementById(i);const r=i=>{const q=$(i).getBoundingClientRect();return [i,...[q.x,q.y,q.width,q.height].map(Math.round),$(i).offsetLeft,$(i).offsetTop,$(i).offsetWidth,$(i).offsetHeight,$(i).getClientRects().length].join(' ')};
+tl.to('#a',{color:'#00f',duration:.2},0);tl.to('#o',{opacity:.2,duration:.2},0);tl.call(()=>{const x=document.createElement('div');x.textContent='new block';x.className='b';$('d').append(x,'tail')},null,.1);tl.eventCallback('onUpdate',()=>{$('t').textContent=[r('a'),r('d'),r('o'),r('b')].join('\n')});
+tl.to({},{duration:0.01},0.2567);
+__mosio.timeline(tl);
+</script></body></html>
