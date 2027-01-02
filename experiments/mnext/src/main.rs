@@ -134,6 +134,7 @@ fn main() {
       if html.contains("style=") { styles.push_str(&html); } note_timed(styles.as_bytes()); note_history(&html); }
 
     let t_open = Instant::now();
+    let early = blitz_dom::util::Early::start(files.pictures(&html));
     let mut font_ctx = FontContext::new();
     let font_files: Vec<Vec<u8>> = all("--font").iter().map(|f| std::fs::read(f).unwrap()).collect();
     for f in &font_files { font_ctx.collection.register_fonts(f.clone().into(), None); }
@@ -230,6 +231,8 @@ fn main() {
     let ops = run(scope, "__flush()", "flush");
     st().apply(&ops);
     st().show_canvases();
+    // (no thread of theirs is there when the process is copied)
+    early.end();
     let script_ms = t_js.elapsed().as_secs_f64() * 1e3;
     if let Some(js) = opt("--eval") { println!("{}", run(scope, &js, "eval")); st().inspect(); eprintln!("{:?}", st().blocking()); return; }
 
