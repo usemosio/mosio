@@ -444,10 +444,13 @@ impl State {
     /// `getBoundingClientRect()`: the box round what the element's own 2D transform and those above it make of its
     /// border box, as [x, y, width, height]
     fn screen_rect(&self, id: NodeId) -> Option<(f64, f64, f64, f64)> {
-        let r = self.doc.get_client_bounding_rect(id)?;
+        self.doc.get_client_bounding_rect(id).map(|r| self.on_screen(id, r))
+    }
+    /// The same of one piece of its box
+    fn on_screen(&self, id: NodeId, r: blitz_dom::BoundingRect) -> (f64, f64, f64, f64) {
         let mut p = [(r.x, r.y), (r.x + r.width, r.y), (r.x, r.y + r.height), (r.x + r.width, r.y + r.height)];
         if let Some(q) = self.corners_3d(id, p) {
-            return Some(round_box(q));
+            return round_box(q);
         }
         // (a node's transform moves it in pixels of the picture)
         let px = self.doc.viewport().scale_f64();
@@ -459,7 +462,7 @@ impl State {
             }
             at = n.parent;
         }
-        Some(round_box(p))
+        round_box(p)
     }
     pub(crate) fn host(&mut self, cmd: &str, a: &str, b: &str) -> String {
         let id = || nid(a);
@@ -501,7 +504,9 @@ impl State {
             }
             "cs" => self.computed(id(), b),
             "rect" => { self.fresh(); self.screen_rect(id()).map(|r| format!("{},{},{},{}", r.0, r.1, r.2, r.3)).unwrap_or("0,0,0,0".into()) }
-            "box" => { self.fresh(); let l = self.doc.get_node(id()).unwrap().unrounded_layout(); format!("{},{},{},{},{},{}", l.location.x, l.location.y, l.size.width, l.size.height, l.border.left + l.border.right, l.border.top + l.border.bottom) }
+            "rects" => { self.fresh(); self.doc.node_client_rects(id()).into_iter().map(|r| { let r = self.on_screen(id(), r); format!("{},{},{},{}", r.0, r.1, r.2, r.3) }).collect::<Vec<_>>().join(";") }
+            // offsetLeft, offsetTop, offsetWidth, offsetHeight, clientLeft, clientTop, clientWidth, clientHeight, scrollWidth, scrollHeight, offsetParent
+            "box" => { self.fresh(); self.doc.view_boxes(id()).map(|(parent, v)| v.iter().map(|v| v.to_string()).chain(parent.map(|p| p.as_u64().to_string())).collect::<Vec<_>>().join(",")).unwrap_or_default() }
             "text" => self.doc.get_node(id()).map(|n| n.text_content()).unwrap_or_default(),
             // a copy of a node of a <template>, with nodes of its own, so that it can be searched before it is put in
             "clone" => { self.queries.moved(); let mut m = self.doc.mutate(); m.deep_clone_node(id()).as_u64().to_string() }

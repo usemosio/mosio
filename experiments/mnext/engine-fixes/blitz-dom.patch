@@ -378,7 +378,68 @@ diff -ruN a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
      fn restyle_for_device_change(&mut self, viewport_units_changed: bool) {
          let origins = {
              let guard = &self.guard;
-@@ -3291,19 +3392,19 @@
+@@ -3279,6 +3380,60 @@
+         }
+     }
+ 
++    /// mnext: what CSSOM View gives for an element in whole pixels, as Blink finds it: its `offsetParent` and, from the
++    /// padding edge of that, `offsetLeft`, `offsetTop`, `offsetWidth`, `offsetHeight`, then `clientLeft`, `clientTop`,
++    /// `clientWidth`, `clientHeight`, `scrollWidth` and `scrollHeight`. `None` for what has no box.
++    pub fn view_boxes(&self, node_id: NodeId) -> Option<(Option<NodeId>, [f64; 10])> {
++        use style::computed_values::position::T as Position;
++        let node = self.get_node(node_id)?;
++        let mut up = Some(node);
++        while let Some(at) = up {
++            if at.primary_styles().is_none_or(|s| s.clone_display().is_none()) { return None; }
++            up = at.parent.and_then(|id| self.get_node(id)).filter(|n| n.element_data().is_some());
++        }
++        let style = node.primary_styles()?;
++        if style.clone_display().is_contents() { return None; }
++        // (a transform makes an `offsetParent` too, and a table, its cells and the `<body>` are always one)
++        let tag = |n: &Node, names: &[&str]| n.element_data().is_some_and(|e| names.contains(&&*e.name.local));
++        let parent = if tag(node, &["body", "html"]) { None } else {
++            std::iter::successors(node.parent, |id| self.nodes[*id].parent).map(|id| &self.nodes[id]).take_while(|n| n.element_data().is_some()).find(|n| {
++                tag(n, &["body"]) || style.get_box().position == Position::Static && tag(n, &["table", "td", "th"])
++                    || n.primary_styles().is_some_and(|s| if n.is_non_atomic_inline() { stylo_taffy::convert::inline_containing_block_claims(&s) } else { stylo_taffy::convert::containing_block_claims(&s) }.absolute)
++            })
++        };
++        let fixed = style.get_box().position == Position::Fixed && !std::iter::successors(node.parent, |id| self.nodes[*id].parent).any(|id| {
++            self.nodes[id].primary_styles().is_some_and(|s| stylo_taffy::convert::containing_block_claims(&s).fixed)
++        });
++        let (first, size) = match node.inline_fragment_boxes() {
++            Some(boxes) => {
++                let all = self.inline_fragment_rects(node_id)?.reduce(BoundingRect::union);
++                let Some((&(root, first), all)) = boxes.first().zip(all) else { return Some((parent.map(|p| p.id), [0.0; 10])) };
++                let at = self.physical_unrounded_geometry(root).0;
++                (crate::util::Point { x: at.x + first.left, y: at.y + first.top }, (all.width, all.height))
++            }
++            None => {
++                let (at, layout) = self.physical_unrounded_geometry(node_id);
++                (crate::util::Point { x: at.x + node.scroll_offset().x as f32, y: at.y + node.scroll_offset().y as f32 }, (layout.size.width as f64, layout.size.height as f64))
++            }
++        };
++        let (mut x, mut y) = (first.x as f64, first.y as f64);
++        if let Some(parent) = parent.filter(|p| !fixed && !p.is_static_body()) {
++            let (at, layout) = match parent.inline_fragment_boxes() {
++                Some(boxes) => { let &(root, first) = boxes.first()?; let at = self.physical_unrounded_geometry(root).0; (crate::util::Point { x: at.x + first.left, y: at.y + first.top }, None) }
++                None => { let (at, layout) = self.physical_unrounded_geometry(parent.id); (at, Some(layout)) }
++            };
++            x -= (at.x + layout.map_or(0.0, |l| l.border.left)) as f64;
++            y -= (at.y + layout.map_or(0.0, |l| l.border.top)) as f64;
++        }
++        let mut out = [x, y, size.0, size.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
++        if !node.is_non_atomic_inline() {
++            let l = node.unrounded_layout();
++            let (b, bar) = (l.border, l.scrollbar_size);
++            out[4..].copy_from_slice(&[b.left, b.top, l.size.width - b.left - b.right - bar.width, l.size.height - b.top - b.bottom - bar.height, node.scroll_width(), node.scroll_height()].map(f64::from));
++        }
++        Some((parent.filter(|_| !fixed).map(|p| p.id), out))
++    }
++
+     /// Computes per-line-box fragment rects for a non-atomic inline element by walking
+     /// the containing inline root's text layout. Returns `None` for nodes that have
+     /// their own layout box (which should use `get_client_bounding_rect` instead).
+@@ -3291,19 +3446,19 @@
          // Only non-atomic inline elements lack their own layout box: they are
          // flattened into the containing inline root's text layout as style spans.
          let fragments = node.inline_fragment_boxes()?;
@@ -410,7 +471,7 @@ diff -ruN a/vendor/blitz-dom/src/document.rs b/vendor/blitz-dom/src/document.rs
          }))
      }
  
-@@ -4595,3 +4696,44 @@
+@@ -4595,3 +4750,44 @@
          assert!(doc.has_changes());
      }
  }

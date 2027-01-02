@@ -211,7 +211,7 @@
       if (this.__svg && /^(rect|circle|ellipse|line|polyline|polygon|path|g|text|use|image)$/.test(this.__tag)) { const b = this.getBBox(), m = this.getScreenCTM(); const at = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map(([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]);
         const x = Math.min(...at.map((p) => p[0])), y = Math.min(...at.map((p) => p[1])), w = Math.max(...at.map((p) => p[0])) - x, h = Math.max(...at.map((p) => p[1])) - y; return { x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h }; }
       const [x, y, w, h] = (this.__id >= 0 ? H('rect', this.__id) : '0,0,0,0').split(',').map(Number); return { x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h }; }
-    getClientRects() { return [this.getBoundingClientRect()]; }
+    getClientRects() { if (this.__svg || this.__id < 0) return [this.getBoundingClientRect()]; const r = this.offsetParent || this.offsetWidth ? H('rects', this.__id) : ''; return r ? r.split(';').map((r) => { const [x, y, w, h] = r.split(',').map(Number); return { x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h }; }) : []; }
     // The box of an SVG shape in its own units, from its attributes: what GSAP asks before it moves a part of an SVG
     // (and what tells it the element is SVG, so that it writes the `transform` attribute, which is what is drawn).
     get getBBox() { return this.__svg ? this.__getBBox : undefined; }
@@ -285,9 +285,11 @@
     get getCTM() { return this.__svg ? this.__getCTM : undefined; }
     __getCTM() { if (!this.__svg) return null; let m = this.__viewMatrix(); const chain = []; for (let p = this; p && p.__svg && p.__tag !== 'svg'; p = p.parentNode) chain.unshift(p);
       for (const p of chain) { const q = p.__svgMatrix(); m = { a: m.a * q.a + m.c * q.b, b: m.b * q.a + m.d * q.b, c: m.a * q.c + m.c * q.d, d: m.b * q.c + m.d * q.d, e: m.a * q.e + m.c * q.f + m.e, f: m.b * q.e + m.d * q.f + m.f }; } return m; }
-    get offsetWidth() { return Math.round(this.__box()[2]); } get offsetHeight() { return Math.round(this.__box()[3]); } get clientWidth() { const b = this.__box(); return Math.round(b[2] - b[4]); } get clientHeight() { const b = this.__box(); return Math.round(b[3] - b[5]); }
-    get offsetLeft() { return Math.round(this.__box()[0]); } get offsetTop() { return Math.round(this.__box()[1]); } get offsetParent() { return this.parentElement; } get scrollWidth() { return this.clientWidth; } get scrollHeight() { return this.clientHeight; }
-    __box() { return (this.__id >= 0 ? H('box', this.__id) : '0,0,0,0,0,0').split(',').map(Number); }
+    get offsetLeft() { return this.__box(0); } get offsetTop() { return this.__box(1); } get offsetWidth() { return this.__box(2); } get offsetHeight() { return this.__box(3); }
+    get clientLeft() { return this.__box(4); } get clientTop() { return this.__box(5); } get clientWidth() { return this.__box(6); } get clientHeight() { return this.__box(7); }
+    get scrollWidth() { return this.__box(8); } get scrollHeight() { return this.__box(9); }
+    get offsetParent() { const p = this.__id >= 0 ? H('box', this.__id).split(',')[10] : ''; return p ? node(Number(p)) : null; }
+    __box(i) { return this.__id >= 0 ? Math.round(Number(H('box', this.__id).split(',')[i])) || 0 : 0; }
     appendChild(c) { return this.insertBefore(c, null); }
     insertBefore(c, ref) {
       // a fragment gives its children and stays behind, empty

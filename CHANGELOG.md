@@ -15,6 +15,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   text beside a float when the float is added, removed or animated.
 - **A script reads the sizes in mnext that it reads in Chromium.** `getComputedStyle().width` and `offsetWidth` come from
   the box before it is rounded to pixels, and `clientWidth` leaves out the borders.
+- **`getClientRects`, `offsetLeft`, `offsetParent`, `scrollWidth` and `scrollHeight` answer as in Chromium**, for an element
+  that goes over several lines too.
 - **mnext draws these as Chromium does, at any size:**
   - a table: the widths of its columns, and its collapsed lines over the fill of its cells
   - a grid row with a picture of `height: 100%` in it, which was far too high
