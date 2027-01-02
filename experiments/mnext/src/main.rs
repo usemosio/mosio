@@ -137,7 +137,9 @@ fn main() {
     for f in &font_files { font_ctx.collection.register_fonts(f.clone().into(), None); }
     let system = system_fonts(&mut font_ctx, &html);
     let cfg = DocumentConfig {
-        viewport: Some(Viewport::new(w, h, 1.0, ColorScheme::Light)),
+        // (drawn at another size, the page is laid out in the pixels it is drawn in, as in Chromium: line heights and
+        // borders are whole pixels of the video, and boxes begin at one)
+        viewport: Some(if as_drawn { Viewport::new((w as f64 * scale).round() as u32, (h as f64 * scale).round() as u32, scale as f32, ColorScheme::Light) } else { Viewport::new(w, h, 1.0, ColorScheme::Light) }),
         base_url: Some("http://mosio.local/scenes/s.html".into()),
         net_provider: Some(files.clone()),
         font_ctx: Some(font_ctx),

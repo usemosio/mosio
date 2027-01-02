@@ -1,0 +1,10 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/_lib/gsap@3.15.1/gsap.min.js"></script><style>
+@font-face{font-family:Inter;font-weight:400;src:url(/assets/fonts/Inter-Regular.otf)}@font-face{font-family:Inter;font-weight:600;src:url(/assets/fonts/Inter-SemiBold.otf)}@font-face{font-family:Inter;font-weight:900;src:url(/assets/fonts/Inter-Black.otf)}
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:640px;height:360px;overflow:hidden;background:#fff}
+#root{position:relative;width:640px;height:360px;overflow:hidden;font-family:Inter;font-size:16px;color:#123}
+.r{display:flex;gap:9px;padding:7px}.r div{flex:1;height:61px;border:1px solid #369;border-radius:11px;box-shadow:0 3px 9px rgba(0,0,0,.35)}table{border-collapse:collapse;margin:7px}td{border:1px solid #789;padding:5px 9px;font-size:15px}.s{position:absolute;left:331px;top:95px;width:283px;height:149px;overflow:hidden;border:3px solid #333}.s h4{position:sticky;top:0;background:#fc5;padding:5px;font-size:17px}.s p{height:73px;border-bottom:1px solid #ccc}.k{position:absolute;left:11px;top:251px;width:301px;height:91px;background:repeating-linear-gradient(#123 0 7px,#9cf 7px 15px);border:5px double #c33}</style></head><body><div id="root"><div class="r"><div style="background:#def"></div><div style="border-width:5px;background:linear-gradient(90deg,#f66,#66f)"></div><div style="border-style:dashed"></div><div style="border:0;outline:1px solid #c33"></div></div><table><tr><td>Kopi<td>12.000<td>3<tr><td>Teh<td>8.000<td>1<tr><td>Gula aren<td>21.500<td>7</table><div class="s" id="s"><h4>A</h4><p>1<p>2<h4>B</h4><p>1<p>2<p>3</div><div class="k"></div></div><script>
+const tl=gsap.timeline({paused:true});
+tl.fromTo("#s",{scrollTop:0},{scrollTop:120,duration:.2,ease:"none"},0);
+tl.to({},{duration:0.01},0.2567);
+__mosio.timeline(tl);
+</script></body></html>

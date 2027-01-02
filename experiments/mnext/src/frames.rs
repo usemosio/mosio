@@ -92,6 +92,8 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut(P
     let scale = st().scale;
     // the size drawn at: even, as the encoder wants
     let (rw, rh) = if scale == 1.0 { (w, h) } else { ((((w as f64 * scale) as u32 + 1) & !1).max(2), (((h as f64 * scale) as u32 + 1) & !1).max(2)) };
+    // (what the page is laid out at already is not drawn that much smaller once more)
+    let zoom = scale / st().doc.viewport().scale_f64();
     // --as-drawn: the video has that size too
     let (w, h) = if std::env::args().any(|a| a == "--as-drawn") { (rw, rh) } else { (w, h) };
     let mut target = Target::new(rw, rh);
@@ -215,11 +217,11 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut(P
             if !st.layers {
                 if let Some(p) = seams.as_ref() { p.needed(from, st.canvases_lacking(None)); }
                 stale = None;
-                target.frame(false, &mut buf, |scene| blitz_paint::paint_scene(scene, &mut st.doc, scale, rw, rh, 0, 0));
+                target.frame(false, &mut buf, |scene| blitz_paint::paint_scene(scene, &mut st.doc, zoom, rw, rh, 0, 0));
             } else {
                 use anyrender::recording::RenderCommand as C;
                 let mut rec = anyrender::Scene::new();
-                blitz_paint::paint_scene(&mut rec, &mut st.doc, scale, rw, rh, 0, 0);
+                blitz_paint::paint_scene(&mut rec, &mut st.doc, zoom, rw, rh, 0, 0);
                 let mut cmds = std::mem::take(&mut rec.commands);
                 if let Some(p) = seams.as_ref() { p.needed(from, st.canvases_lacking(Some(&cmds))); }
                 same_patterns(&mut cmds, &mut patterns);

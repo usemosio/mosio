@@ -382,6 +382,8 @@ w_pixi/s17_options	0.9949
 w_pixi/s18_htmltext	none
 w_pixi/s19_video	0.9973
 w_pixi/s19b_video_blackbg	0.9974
+w_scale/half_boxes	0.9832
+w_scale/half_text	0.9933
 w_svg/charts	0.9993
 w_svg/clipmask	0.9996
 w_svg/dynsvg	0.9992
