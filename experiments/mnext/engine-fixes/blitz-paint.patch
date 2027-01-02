@@ -1624,7 +1624,8 @@ diff -ruN a/vendor/blitz-paint/src/render/clip_path.rs b/vendor/blitz-paint/src/
 --- a/vendor/blitz-paint/src/render/clip_path.rs
 +++ b/vendor/blitz-paint/src/render/clip_path.rs
 @@ -1,4 +1,5 @@
- use super::ElementCx;
+-use super::ElementCx;
++use super::{ElementCx, background::BoxModelBox};
 +use blitz_dom::{BaseDocument, ElementData};
  use kurbo::{BezPath, Circle, Ellipse, Point, Rect, Shape, SvgArc, Vec2};
  use style::values::computed::basic_shape::{BasicShape, ClipPath};
@@ -1695,7 +1696,75 @@ diff -ruN a/vendor/blitz-paint/src/render/clip_path.rs b/vendor/blitz-paint/src/
              }
              ClipPath::Shape(basic_shape, geometry_box) => {
                  let reference_box = self.resolve_geometry_box(geometry_box);
-@@ -120,7 +167,11 @@
+@@ -61,49 +108,29 @@
+         }
+     }
+ 
+-    /// Resolve a ShapeGeometryBox to a concrete rectangle (x, y, width, height) in scaled pixels
++    /// Resolve a ShapeGeometryBox to a concrete rectangle (x, y, width, height) in CSS pixels
+     ///
+     /// For SVG elements without associated CSS layout box, the used value for content-box and padding-box is fill-box and for border-box and margin-box is stroke-box.
+     /// For elements with associated CSS layout box, the used value for fill-box is content-box and for stroke-box and view-box is border-box.
+     fn resolve_geometry_box(&self, geometry_box: &ShapeGeometryBox) -> ReferenceBox {
+-        match geometry_box {
+-            ShapeGeometryBox::ElementDependent
+-            | ShapeGeometryBox::StrokeBox
+-            | ShapeGeometryBox::ViewBox
+-            | ShapeGeometryBox::ShapeBox(ShapeBox::BorderBox) => ReferenceBox {
+-                x: 0.0,
+-                y: 0.0,
+-                width: self.frame.border_box.width() / self.scale,
+-                height: self.frame.border_box.height() / self.scale,
+-            },
+-            ShapeGeometryBox::ShapeBox(ShapeBox::PaddingBox) => {
+-                let padding_box = self.frame.padding_box();
+-                ReferenceBox {
+-                    x: self.frame.border_width.x0 / self.scale,
+-                    y: self.frame.border_width.y0 / self.scale,
+-                    width: padding_box.width() / self.scale,
+-                    height: padding_box.height() / self.scale,
+-                }
+-            }
+-            ShapeGeometryBox::FillBox | ShapeGeometryBox::ShapeBox(ShapeBox::ContentBox) => {
+-                let content_box = self.frame.content_box();
+-                ReferenceBox {
+-                    x: (self.frame.border_width.x0 + self.frame.padding_width.x0) / self.scale,
+-                    y: (self.frame.border_width.y0 + self.frame.padding_width.y0) / self.scale,
+-                    width: content_box.width() / self.scale,
+-                    height: content_box.height() / self.scale,
+-                }
+-            }
+-            ShapeGeometryBox::ShapeBox(ShapeBox::MarginBox) => {
+-                // Margin box is not tracked in CssBox, fall back to border box
+-                ReferenceBox {
+-                    x: 0.0,
+-                    y: 0.0,
+-                    width: self.frame.border_box.width() / self.scale,
+-                    height: self.frame.border_box.height() / self.scale,
+-                }
++        let css_box = match geometry_box {
++            ShapeGeometryBox::ShapeBox(ShapeBox::PaddingBox) => BoxModelBox::PaddingBox,
++            ShapeGeometryBox::FillBox | ShapeGeometryBox::ShapeBox(ShapeBox::ContentBox) => BoxModelBox::ContentBox,
++            // (the margin box is not known here)
++            _ => BoxModelBox::BorderBox,
++        };
++        // mnext: Chromium lays the shape on the box before it is rounded to whole pixels. (An inline element has the
++        // rectangle it was given here, not a layout of its own.)
++        let rect = if self.node.is_non_atomic_inline() {
++            match css_box {
++                BoxModelBox::PaddingBox => self.frame.padding_box(),
++                BoxModelBox::ContentBox => self.frame.content_box(),
++                BoxModelBox::BorderBox => self.frame.border_box,
+             }
+-        }
++        } else {
++            self.exact_box_rect(css_box)
++        };
++        ReferenceBox { x: rect.x0 / self.scale, y: rect.y0 / self.scale, width: rect.width() / self.scale, height: rect.height() / self.scale }
+     }
+ 
+     /// Convert a CSS basic-shape to a kurbo BezPath
+@@ -120,7 +147,11 @@
          match shape {
              GenericBasicShape::Circle(circle) => {
                  let (cx, cy) = resolve_position(&circle.position, w, h, ox, oy);
@@ -1708,7 +1777,7 @@ diff -ruN a/vendor/blitz-paint/src/render/clip_path.rs b/vendor/blitz-paint/src/
                  Some(Circle::new(Point::new(cx, cy), r).into_path(0.1))
              }
              GenericBasicShape::Ellipse(ellipse) => {
-@@ -165,8 +216,22 @@
+@@ -165,8 +196,22 @@
                  let x1 = (ox + w - right).max(x0);
                  let y1 = (oy + h - bottom).max(y0);
  

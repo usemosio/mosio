@@ -43,6 +43,7 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   - a box with `display: table` and no cells in it, which was empty. Text beside the cells of a table was left out as well;
     such a page is left to Chromium now
   - a box with `display: table-cell` that is in no table
+  - `clip-path` on a box that is not at a whole pixel, at half the size above all
 - **mnext renders pages it left to Chromium**, with:
   - `z-index`, `filter` and `mix-blend-mode` on an inline element, and a box placed against one (a marker behind a word, a
     tooltip)
