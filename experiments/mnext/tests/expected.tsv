@@ -472,6 +472,7 @@ w_svg/svgimg	0.9979
 w_svg/svgtext	0.9978
 w_svg/usesym	0.9999
 w_svg/viewbox	0.9976
+w_type/empty_items	0.9997
 w_type/inline_empty	0.9999
 w_type/inline_space	0.9993
 w_type/lh_unit	0.9998

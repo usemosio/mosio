@@ -3195,7 +3195,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
              // Render text selection highlight (if any) using cached selection ranges
              if let Some(&(sel_start, sel_end)) = self.context.selection_ranges.get(&self.node.id) {
-@@ -1165,11 +2018,99 @@
+@@ -1165,11 +2018,104 @@
          }
      }
  
@@ -3206,6 +3206,10 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 +        fn ascent_of<B: parley::Brush>(line: &parley::Line<'_, B>) -> f32 {
 +            line.items().filter_map(|i| match i { parley::PositionedLayoutItem::GlyphRun(r) => Some(r.run().font_metrics().ascent), _ => None }).fold(0.0, f32::max)
 +        }
++        let strut_ascent = |line: &parley::Line<'_, blitz_dom::node::TextBrush>| {
++            let size = item.style.as_deref().unwrap_or(&self.style).get_font().font_size.computed_size().px() * self.scale as f32;
++            line.items().find_map(|i| match i { parley::PositionedLayoutItem::GlyphRun(r) => Some(r.run().font_metrics().ascent / r.run().font_size() * size), _ => None })
++        };
 +        // (Blink reckons all this in the pixels it draws in) the ascent of the font and where the baseline of the marker's line is, from the top of the content box
 +        let (ascent, baseline, line_x) = match (&item.position, &first_line) {
 +            (ListItemLayoutPosition::Outside(layout), text) => {
@@ -3217,7 +3221,8 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 +            (ListItemLayoutPosition::Inside, Some((t, line))) => {
 +                let scale = t.layout.scale();
 +                let x = line.items().find_map(|i| match i { parley::PositionedLayoutItem::GlyphRun(r) => Some(r.offset() / scale), _ => None }).unwrap_or(0.0);
-+                (ascent_of(line), line.metrics().baseline / scale + t.block_offset, x)
++                // (nothing but the marker in it: then the line is as the item's own font makes it)
++                (Some(ascent_of(line)).filter(|a| *a > 0.5).or_else(|| strut_ascent(line)).unwrap_or(0.0), line.metrics().baseline / scale + t.block_offset, x)
 +            }
 +            _ => return,
 +        };
@@ -3249,7 +3254,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
 +        let color = style.clone_color().as_srgb_color();
 +        match symbol {
 +            '•' => scene.fill(Fill::NonZero, self.transform, color, None, &kurbo::Ellipse::from_rect(rect), AntiAliasing::Enabled),
-+            '◦' => scene.stroke(&kurbo::Stroke::new(1.0), self.transform, color, None, &kurbo::Ellipse::from_rect(rect.inset(-0.5)), AntiAliasing::Enabled),
++            '◦' => scene.stroke(&kurbo::Stroke::new(1.0), self.transform, color, None, &kurbo::Ellipse::from_rect(rect), AntiAliasing::Enabled),
 +            '▪' => scene.fill(Fill::NonZero, self.transform, color, None, &rect, AntiAliasing::Enabled),
 +            _ => {
 +                let points: [(f64, f64); 3] = if symbol == '▾' { [(0.0, 0.07), (0.5, 0.93), (1.0, 0.07)] } else { [(0.0, 0.0), (0.86, 0.5), (0.0, 1.0)] };
@@ -3295,7 +3300,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
          }) = self.list_item
          {
              let x_padding = match marker {
-@@ -1186,22 +2127,11 @@
+@@ -1186,22 +2132,11 @@
              };
  
              // Align the marker with the baseline of the first line of text in the list item
@@ -3321,7 +3326,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  y: pos.y + (content_box_subpixel_offset.y + y_offset) as f64,
              };
  
-@@ -1216,7 +2146,7 @@
+@@ -1216,7 +2151,7 @@
                  transform,
                  TextPaintOptions {
                      scale: self.scale,
@@ -3330,7 +3335,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                      hint: self.visual_zoom == 1.0,
                  },
                  self.node.id,
-@@ -1230,33 +2160,55 @@
+@@ -1230,33 +2165,55 @@
          scene: &mut impl PaintScene,
          parent_style_transform: Affine,
          clip_rect: Rect,
@@ -3396,7 +3401,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  let child_transform = if child.position() == Position::Fixed
                      && Some(self.node.id) == self.context.root_element_id
                  {
-@@ -1273,28 +2225,57 @@
+@@ -1273,28 +2230,57 @@
                  } else {
                      parent_style_transform
                  };
@@ -3463,7 +3468,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
      #[cfg(feature = "svg")]
      fn draw_svg(&self, scene: &mut impl PaintScene) {
          use style::properties::generated::longhands::object_fit::computed_value::T as ObjectFit;
-@@ -1304,9 +2285,16 @@
+@@ -1304,9 +2290,16 @@
          };
  
          let content_box = self.frame.content_box();
@@ -3483,7 +3488,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
  
          let x = content_box.origin().x;
          let y = content_box.origin().y;
-@@ -1328,8 +2316,8 @@
+@@ -1328,8 +2321,8 @@
          // Apply object-fit algorithm
          let container_size = taffy::Size { width, height };
          let object_size = taffy::Size {
@@ -3494,7 +3499,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
          };
          let paint_size = compute_object_fit(container_size, Some(object_size), object_fit);
  
-@@ -1356,7 +2344,19 @@
+@@ -1356,7 +2349,19 @@
                  x_offset.px(),
                  y_offset.px(),
                  |scene| {
@@ -3515,7 +3520,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  },
              );
              return;
-@@ -1382,7 +2382,7 @@
+@@ -1382,7 +2387,7 @@
              None,
              None,
              |scene| {
@@ -3524,7 +3529,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              },
          );
      }
-@@ -1421,22 +2421,30 @@
+@@ -1421,22 +2426,30 @@
              if content_box.width() <= 0.0 || content_box.height() <= 0.0 {
                  return;
              }
@@ -3558,7 +3563,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              };
              let paint_size = compute_object_fit(container_size, Some(object_size), object_fit);
  
-@@ -1450,8 +2458,24 @@
+@@ -1450,8 +2463,24 @@
              let x = x + x_offset.px() as f64;
              let y = y + y_offset.px() as f64;
  
@@ -3585,7 +3590,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
              let transform = self
                  .transform
                  .pre_translate(Vec2 { x, y })
-@@ -1464,7 +2488,10 @@
+@@ -1464,7 +2493,10 @@
                  x_offset.px(),
                  y_offset.px(),
                  |scene| {
@@ -3597,7 +3602,7 @@ diff -ruN a/vendor/blitz-paint/src/render.rs b/vendor/blitz-paint/src/render.rs
                  },
              );
          }
-@@ -1618,3 +2645,38 @@
+@@ -1618,3 +2650,38 @@
          _ => frame.padding_box_shape(),
      }
  }

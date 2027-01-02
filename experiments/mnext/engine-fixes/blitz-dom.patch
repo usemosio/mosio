@@ -771,7 +771,18 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
          };
          collect_list_item_children(doc, &mut index, reversed, container_node_id);
      }
-@@ -602,7 +738,12 @@
+@@ -514,7 +650,9 @@
+     // Skip further construction if the node has no children or psuedo-children
+     {
+         let node = &doc.nodes[container_node_id];
+-        if node.children.is_empty() && node.before().is_none() && node.after().is_none() {
++        // mnext: (the marker of a list item with nothing in it is on a line all the same)
++        let marker = node.element_data().is_some_and(|e| e.list_item_data.is_some());
++        if node.children.is_empty() && node.before().is_none() && node.after().is_none() && !marker {
+             return;
+         }
+     }
+@@ -602,7 +740,12 @@
          // as block/flex/grid items).
          _ => {
              let mut classification = FlowClassification::default();
@@ -785,7 +796,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
  
              // Inline box whose in-flow content is block-level only: it is laid out as block
              // boxes, so paint must not draw its own box over them.
-@@ -617,13 +758,25 @@
+@@ -617,13 +760,27 @@
                      .insert(NodeFlags::IS_INLINE_WITH_ONLY_BLOCK_CHILDREN);
              }
  
@@ -801,7 +812,9 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
 +                        && s.get_position().left.is_auto() && s.get_position().right.is_auto()))
 +            };
 +
-+            if classification.all_out_of_flow && !aligned_oof {
++            let marker_line = !classification.has_contents && doc.nodes[container_node_id].element_data().is_some_and(|e| e.list_item_data.is_some());
++
++            if classification.all_out_of_flow && !aligned_oof && !marker_line {
                  // Contents-transparent: a display:contents child may be
                  // holding the out-of-flow elements (otherwise the contents
                  // node itself would be pushed as a layout box).
@@ -812,7 +825,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
                  });
                  return push_hoisted_children_and_pseudos(doc, container_node_id, out, wrap);
              }
-@@ -671,20 +824,146 @@
+@@ -671,20 +828,146 @@
      }
  }
  
@@ -967,7 +980,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
                  }
              }
              has_string.then_some(text)
-@@ -693,6 +972,38 @@
+@@ -693,6 +976,38 @@
      }
  }
  
@@ -1006,7 +1019,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
  fn flush_pseudo_elements(doc: &mut BaseDocument, node_id: NodeId) {
      let (before_style, after_style, before_node_id, after_node_id) = {
          let node = &doc.nodes[node_id];
-@@ -711,6 +1022,16 @@
+@@ -711,6 +1026,16 @@
  
          (before_style, after_style, before_node_id, after_node_id)
      };
@@ -1023,7 +1036,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
  
      // Sync pseudo element
      // TODO: Make incremental
-@@ -739,7 +1060,7 @@
+@@ -739,7 +1064,7 @@
                      .insert(NodeFlags::IS_IN_DOCUMENT);
              }
  
@@ -1032,7 +1045,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
                  let text_node_id = doc.create_text_node(&text);
                  doc.nodes[text_node_id].parent = Some(new_node_id);
                  doc.nodes[new_node_id].children.push(text_node_id);
-@@ -770,7 +1091,7 @@
+@@ -770,7 +1095,7 @@
              // the style-pointer comparison below, as the pseudo-element's style may
              // already have been updated by `sync_pseudo_element_styles` during the
              // style traversal without the text having been updated.
@@ -1041,7 +1054,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
              let existing_text_node_id = doc.nodes[pe_node_id]
                  .children
                  .first()
-@@ -881,10 +1202,15 @@
+@@ -881,10 +1206,15 @@
                  let wrap = Some(WrapContext {
                      container_node_id,
                      needs_wrap,
@@ -1057,7 +1070,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
          // Push nodes that need wrapping into the current "anonymous block container".
          // If there is not an open one then we create one.
          else if needs_wrap(
-@@ -1009,19 +1335,24 @@
+@@ -1009,19 +1339,24 @@
  ) {
      flush_inline_pseudos_recursive(doc, inline_context_root_node_id);
  
@@ -1084,7 +1097,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
                  .display_style()
                  .unwrap_or(Display::inline());
              let do_recurse = match (display.outside(), display.inside()) {
-@@ -1032,7 +1363,7 @@
+@@ -1032,7 +1367,7 @@
              if do_recurse {
                  flush_inline_pseudos_recursive(doc, child_id);
              }
@@ -1093,7 +1106,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
      }
  
      fn find_inline_layout_embedded_boxes_recursive(
-@@ -1040,8 +1371,11 @@
+@@ -1040,8 +1375,11 @@
          parent_id: NodeId,
          node_id: NodeId,
          layout_children: &mut ThinVec<NodeId>,
@@ -1105,7 +1118,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
  
          // Set layout_parent for node.
          node.layout_parent.set(Some(parent_id));
-@@ -1069,6 +1403,7 @@
+@@ -1069,6 +1407,7 @@
                                  parent_id,
                                  child_id,
                                  layout_children,
@@ -1113,7 +1126,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/construct.rs b/vendor/blitz-dom/src/layo
                              );
                          });
                      }
-@@ -1087,6 +1422,7 @@
+@@ -1087,6 +1426,7 @@
                                      node_id,
                                      child_id,
                                      layout_children,
@@ -1855,7 +1868,15 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/
                  (node_size, style_min_size, style_max_size, aspect_ratio)
              }
          };
-@@ -595,9 +790,14 @@
+@@ -474,6 +669,7 @@
+             && aspect_ratio.is_none()
+             && inline_layout.text.is_empty()
+             && inline_layout.boxes.is_empty()
++            && self.nodes[node_id].element_data().is_none_or(|e| e.list_item_data.is_none())
+         {
+             // Put layout back
+             self.nodes[node_id]
+@@ -595,9 +791,14 @@
                  let contain_layout = box_style.slow_clone_contain().contains(Contain::LAYOUT);
                  let exports_baseline = !(contain_layout
                      || (baseline_source == BaselineSource::Auto && is_block_axis_scroll_container));
@@ -1871,7 +1892,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/
                  let output = self.compute_child_layout(taffy::NodeId::from(ibox.id), box_inputs);
                  ibox.width = (margin.left + margin.right + output.size.width) * scale;
                  ibox.baseline = if exports_baseline {
-@@ -657,7 +857,8 @@
+@@ -657,7 +858,8 @@
                  // This is a little tricky as the size of the inline boxes may depend on whether we are sizing under
                  // and a min-content or max-content constraint. So if we want to compute both widths in one pass then
                  // we need to store both a min-content and max-content size on each box.
@@ -1881,7 +1902,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/
                  let min_content_width = content_sizes.min / scale;
                  let max_content_width = content_sizes.max / scale;
  
-@@ -845,18 +1046,50 @@
+@@ -845,18 +1047,50 @@
                  )
              })
              .unwrap_or((parley::layout::Alignment::Start, None));
@@ -1934,7 +1955,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/
          }
  
          // Out-of-flow candidates bubbled up from this container and its in-flow subtree.
-@@ -877,13 +1110,14 @@
+@@ -877,13 +1111,14 @@
              let wraps = self.nodes[node_id].primary_styles().is_none_or(|s| {
                  s.clone_text_wrap_mode() == stylo_to_parley::stylo::TextWrapMode::Wrap
              });
@@ -1950,7 +1971,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/
  
              // The state at the start of the current line, which is reverted to when the line
              // needs to be retried lower down (or narrower) to avoid floats.
-@@ -891,9 +1125,32 @@
+@@ -891,9 +1126,32 @@
              // after content on it).
              let mut line_start_state = has_active_floats.then(|| breaker.state().clone());
  
@@ -1983,7 +2004,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/
                          if let Some(saved_state) = line_start_state.take()
                              && let Some(retry_slot) = retry_line_slot(
                                  &block_ctx,
-@@ -908,7 +1165,7 @@
+@@ -908,7 +1166,7 @@
                              line_slot = retry_slot;
                              has_active_floats = line_slot.segment_id.is_some();
                              breaker.revert_to(saved_state);
@@ -1992,7 +2013,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/
                              line_start_state = has_active_floats.then(|| breaker.state().clone());
                              continue;
                          }
-@@ -937,10 +1194,18 @@
+@@ -937,10 +1195,18 @@
                              line_slot =
                                  block_ctx.find_content_slot(min_y as f32, 0.0, Clear::None, None);
                              has_active_floats = line_slot.segment_id.is_some();
@@ -2014,7 +2035,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/
                          }
  
                          line_start_state = has_active_floats.then(|| breaker.state().clone());
-@@ -1008,7 +1273,7 @@
+@@ -1008,7 +1274,7 @@
                              line_slot =
                                  block_ctx.find_content_slot(min_y as f32, 0.0, Clear::None, None);
                              has_active_floats = line_slot.segment_id.is_some();
@@ -2023,7 +2044,18 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/
  
                              // The float can't be unplaced, so the line can only still be
                              // retried if it has no content before the float (the retry then
-@@ -1081,7 +1346,25 @@
+@@ -1035,7 +1301,9 @@
+         // but a line box containing no text, inline boxes or other in-flow content is a
+         // zero-height line box in CSS (CSS2 §9.4.2).
+         let has_inline_content =
+-            !inline_layout.text.is_empty() || inline_layout.layout.inline_boxes().len() > 0;
++            !inline_layout.text.is_empty() || inline_layout.layout.inline_boxes().len() > 0
++            // mnext: the marker outside a list item is on its first line
++            || self.nodes[node_id].element_data().is_some_and(|e| e.list_item_data.is_some());
+ 
+         let mut height = if has_inline_content {
+             inline_layout.layout.height()
+@@ -1081,7 +1349,25 @@
              }
          }
  
@@ -2050,7 +2082,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/
          #[cfg(feature = "floats")]
          let height = if is_bfc_root {
              height.max(float_height_contribution)
-@@ -1108,7 +1391,10 @@
+@@ -1108,7 +1394,10 @@
          let final_size = Size {
              width: clamped_size.width,
              height: f32_max(
@@ -2062,7 +2094,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/
                  aspect_ratio
                      .map(|ratio| clamped_size.width / ratio)
                      .unwrap_or(0.0),
-@@ -1129,6 +1415,7 @@
+@@ -1129,6 +1418,7 @@
                  final_size.height - content_box_inset.vertical_axis_sum() - measured_size.height;
              taffy::compute_block_align_content_offset(align_content, free_space)
          };
@@ -2070,7 +2102,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/
          if perform_layout {
              inline_layout.block_offset = block_offset;
          }
-@@ -1186,6 +1473,7 @@
+@@ -1186,6 +1476,7 @@
                          let mut output =
                              self.compute_child_layout(taffy::NodeId::from(ibox.id), box_inputs);
                          let size = output.size;
@@ -2078,7 +2110,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/
                          let node = &mut self.nodes[NodeId::from_u64(ibox.id)];
  
                          let is_relative = position == taffy::Position::Relative;
-@@ -1206,11 +1494,11 @@
+@@ -1206,11 +1497,11 @@
                          layout.size = size;
                          layout.scrollable_overflow_rect = output.scrollable_overflow_rect;
                          layout.location.x =
@@ -2092,7 +2124,7 @@ diff -ruN a/vendor/blitz-dom/src/layout/inline/layout.rs b/vendor/blitz-dom/src/
                          layout.padding = padding; //.map(|p| p / scale);
                          layout.border = border; //.map(|p| p / scale);
                          layout.margin = margin;
-@@ -1368,6 +1656,8 @@
+@@ -1368,6 +1659,8 @@
  
          if perform_layout {
              inline_layout.span_cb_flags = span_cb_flags;
