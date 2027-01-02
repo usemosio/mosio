@@ -37,7 +37,7 @@ const COPY: f64 = 50.0;
 const RECENT: usize = 15;
 
 pub(crate) struct Auto {
-    out: String, frames: u32, /* of a piece */ len: u32, max: u32, open_ms: f64, kind: Box<dyn Fn() -> Kind>,
+    out: String, frames: u32, fps: u32, /* of a piece */ len: u32, max: u32, open_ms: f64, kind: Box<dyn Fn() -> Kind>,
     began: (Instant, f64), cores: f64, recent: VecDeque<(f64, f64)>, drawn_ms: f64,
     children: Vec<Child>, /* where the others are copies: the first of them, and for that one what it does */ other: Option<Other>, ahead: Option<Ahead>, /* this process could not be copied */ alone: bool, parts: Vec<Part>, seen: Value,
 }
@@ -62,10 +62,11 @@ fn plan(at: u32, frames: u32, frame: f64, (from, skip): (u32, f64), open: f64, n
 }
 
 impl Auto {
-    pub(crate) fn new(out: &str, frames: u32, len: u32, max: u32, open_ms: f64, kind: Box<dyn Fn() -> Kind>) -> Auto {
-        Auto { out: out.into(), frames, len, max, open_ms, kind, began: (Instant::now(), cpu_ms()), cores: cores() as f64, recent: VecDeque::new(), drawn_ms: 0.0, children: vec![], other: None, ahead: None, alone: false, parts: vec![], seen: Value::Null }
+    pub(crate) fn new(out: &str, (frames, fps): (u32, u32), len: u32, max: u32, open_ms: f64, kind: Box<dyn Fn() -> Kind>) -> Auto {
+        Auto { out: out.into(), frames, fps, len, max, open_ms, kind, began: (Instant::now(), cpu_ms()), cores: cores() as f64, recent: VecDeque::new(), drawn_ms: 0.0, children: vec![], other: None, ahead: None, alone: false, parts: vec![], seen: Value::Null }
     }
     fn table(&self) -> String { format!("{}.pieces", self.out) }
+    fn threads(&self, n: u32) -> Option<usize> { crate::gl::threads::each(n, self.frames, self.fps) }
     fn seg(&self, k: u32) -> String { format!("{}.seg{k}.mp4", self.out) }
 
     /// After every frame: where this process is to stop, when now is the time to start others for the rest.
@@ -116,7 +117,7 @@ impl Auto {
             let shares: Vec<(u32, u32)> = cuts.iter().copied().zip(ends).filter(|s| s.0 < s.1).collect();
             for (k, &(lo, hi)) in shares.iter().enumerate() {
                 self.parts.push((lo, hi, self.seg(k as u32)));
-                self.children.push(join::worker((lo, hi), &self.seg(k as u32), None));
+                self.children.push(join::worker((lo, hi), &self.seg(k as u32), None, self.threads(n)));
             }
             return cuts.first().copied();
         }
@@ -155,7 +156,7 @@ impl Auto {
         let table = Table::create(self.frames, file.as_ref()).unwrap_or_else(|e| panic!("{file}: {e}")).begin(self.len, first, look.then_some((n, guess)));
         set_pieces(Some(Pieces::of(table)));
         self.cut_up(first);
-        for _ in 1..n { self.children.push(join::worker((0, self.frames), &self.out, Some(format!("{}:{file}", self.len)))); }
+        for _ in 1..n { self.children.push(join::worker((0, self.frames), &self.out, Some(format!("{}:{file}", self.len)), self.threads(n))); }
     }
 
     /// The frames this process takes when its own range is done.

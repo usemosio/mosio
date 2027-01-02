@@ -80,6 +80,12 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   video can be drawn in pieces: no CSS animation or transition, no `will-change` and no `<video>`. For others every
   worker opens the page itself, and so it does where a thread does not come to rest or the driver does not answer in the
   copy.
+- **Threads for WebGL**: SwiftShader starts a thread for each core, and each looks for work for a while before it
+  sleeps. In a video of two pieces or more for each worker, a worker gets its share of the cores instead (Linux,
+  `src/gl/threads.rs`): one thread with a worker for each core. SwiftShader takes that number only from a file
+  `SwiftShader.ini` in the folder ANGLE's libraries are loaded from, so a worker loads them from a folder of links with
+  such a file, which is there until the first context is. A file of that name in the libraries' own folder is left alone.
+  One worker keeps all the threads.
 - **A worker goes through the frames before its own**: their scripts run in order, so what a page keeps from one frame
   to the next is as with one worker. Of a WebGL page only the drawing into the canvas itself is left out there, which is
   most of the time such a page takes; what is drawn into framebuffers and buffers of its own is drawn. So that little is

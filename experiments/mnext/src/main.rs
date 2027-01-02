@@ -182,9 +182,17 @@ fn main() {
     let f = v8::Function::new(scope, c2d).unwrap();
     let key = v8::String::new(scope, "__c2d").unwrap();
     context.global(scope).set(scope, key.into(), f.into());
+    // How many threads draw WebGL here (src/gl/threads.rs): this is a worker that is told, or there are to be several. With
+    // `auto` that is known before the first frame of a video with two pieces or more for each worker, unless every worker of
+    // such a page would have to open it itself.
     let most = || opt("--max-workers").map(|v| v.parse().unwrap()).unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get() as u32).min(frames / 15));
-    // (two pieces or more for each worker: see `Runs::many`)
+    let auto = opt("--workers").as_deref() == Some("auto") && opt("--range").is_none();
     let many = most().min(frames.div_ceil(2 * fps) / 2);
+    if let Some(o) = out.as_deref().filter(|_| !flag("--check")) {
+        let n = if auto { many } else { opt("--workers").and_then(|v| v.parse().ok()).unwrap_or(1) };
+        let told = std::env::var(gl::threads::ENV).ok().and_then(|v| v.parse().ok());
+        if let Some(t) = told.or_else(|| gl::threads::each(n, frames, fps)) { gl::threads::want(t, format!("{o}.gl{}", std::process::id()).into(), auto); }
+    }
     // --seed N: the project's seed, for Math.random as Mosio seeds it. --no-webgpu: no navigator.gpu, which is what a
     // page gets from Mosio's Chromium unless the project asks for a renderer that has it.
     run(scope, &format!("globalThis.__seed={}", opt("--seed").and_then(|v| v.parse::<u32>().ok()).unwrap_or(1)), "seed");
@@ -302,7 +310,7 @@ fn main() {
         let all = set_pieces(Some(Pieces::of(table))).unwrap();
         stats = frames_range(scope, &mut |pace| all.next(&out, len, frames, pace), &mut |_| None, 0, &mut |_| Turn::Draw, w, h, fps, &enc_args);
     } else if let (2.., false, Some(out)) = (max, straight(), out.as_deref()) {
-        let auto = std::cell::RefCell::new(Auto::new(out, frames, piece(max), max, open_ms, Box::new(kind)));
+        let auto = std::cell::RefCell::new(Auto::new(out, (frames, fps), piece(max), max, open_ms, Box::new(kind)));
         let mut own = Some((0, frames, Out::File(out.to_string())));
         let mut next = |pace| own.take().or_else(|| auto.borrow().next(pace));
         let own = frames_range(scope, &mut next, &mut |s| auto.borrow_mut().cut(s), 0, &mut |_| Turn::Draw, w, h, fps, &enc_args);
@@ -311,7 +319,7 @@ fn main() {
         stats = auto.end(own);
     } else if let (2.., false, Kind { pieces: true, look: true }, Some(out)) = (workers, fork, kind(), out.as_deref()) {
         // the workers are copies of this process, or each opens the page itself; this one, which has it open, is one of them
-        let mut all = Auto::new(out, frames, piece(workers), workers, open_ms, Box::new(kind));
+        let mut all = Auto::new(out, (frames, fps), piece(workers), workers, open_ms, Box::new(kind));
         if !all.copies(0, 0, workers) { all.hand_out(0, workers, true, share::Guess::blind(open_ms, piece(workers))); }
         if let Some(a) = all.ahead() { a.go(scope, w, h, fps, &enc_args); }
         let all = std::cell::RefCell::new(all);
@@ -347,7 +355,7 @@ fn main() {
         for k in 0..workers {
             let (lo, hi) = (frames * k / workers, frames * (k + 1) / workers);
             if !fork {
-                children.push(join::worker((lo, hi), &if pieces { out.clone() } else { seg(k) }, pieces.then(|| format!("{len}:{table}"))));
+                children.push(join::worker((lo, hi), &if pieces { out.clone() } else { seg(k) }, pieces.then(|| format!("{len}:{table}")), gl::threads::each(workers, frames, fps)));
                 continue;
             }
             #[cfg(unix)]

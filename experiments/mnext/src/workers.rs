@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 /// so a worker that begins in the middle of the video first goes through the frames before its own.
 pub(crate) static TIMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// A page with `will-change`: how a frame looks depends on the frames before it (the raster scale of a layer).
+pub(crate) fn timed() -> bool { TIMED.load(SeqCst) || HISTORY.load(SeqCst) }
 pub(crate) static HISTORY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 pub(crate) fn note_history(text: &str) { if text.contains("will-change") || text.contains("willChange") { HISTORY.store(true, std::sync::atomic::Ordering::Relaxed); } }
 /// A page with a media query about the resolution.

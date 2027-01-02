@@ -16,6 +16,9 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   until the process that runs the scripts ahead came there. Now that one leaves a copy wherever it is as soon as a worker
   is free, and no longer one for each worker. `--workers auto` does not draw the first frames alone in such a video. This
   is for videos with four seconds or more for each worker.
+- **The workers of a long video share the cores for WebGL (Linux).** SwiftShader started a thread for each core in every
+  worker, 64 on eight cores, and much of their time went into looking for work. Now each worker gets its share, one thread
+  with a worker for each core. With one worker, and in shorter videos, all cores draw as before.
 
 ### Fixed
 
