@@ -36,7 +36,7 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   - a block inside an inline element (`<a><div>`), which cuts the element in two
   - white space at the ends of inline elements, and inline elements with nothing in them
   - the text of a block over the background of the next one, and floats over the blocks beside them
-  - the spacing of a table at half the size
+  - the spacing and the collapsed lines of a table at half the size
   - cards and letters that are turned in 3D, which are softer there
   - labels beside layers that move and are scaled
   - scan lines and other fine repeating gradients at half the size

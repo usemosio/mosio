@@ -1536,7 +1536,7 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
      }
  
      pub(crate) fn draw_table_borders(&self, scene: &mut impl PaintScene) {
-@@ -547,84 +819,107 @@
+@@ -547,84 +819,111 @@
              return;
          };
          // Borders are only handled at the table level when BorderCollapse::Collapse
@@ -1691,13 +1691,17 @@ diff -ruN a/vendor/blitz-paint/src/render/border.rs b/vendor/blitz-paint/src/ren
 -                fill(prev.end as f64, y0, next.start as f64, y1);
 +            let (mut rect, mut transform) = (rect.scale_from_origin(self.scale), self.transform);
 +            // mnext: Chromium puts the edges of a line on whole device pixels where nothing turns or scales the table
-+            if let [1.0, 0.0, 0.0, 1.0, tx, ty] = transform.as_coeffs() {
++            if let [1.0, 0.0, 0.0, 1.0, mut tx, mut ty] = transform.as_coeffs() {
++                // (counted from where the table is before it was rounded to pixels itself)
++                let exact = self.exact_box_rect(super::background::BoxModelBox::BorderBox).origin() - self.frame.border_box.origin();
++                if exact.x.abs() <= 0.5 && exact.y.abs() <= 0.5 { (tx, ty) = (tx + exact.x, ty + exact.y); }
 +                rect = Rect::new((rect.x0 + tx).round(), (rect.y0 + ty).round(), (rect.x1 + tx).round(), (rect.y1 + ty).round());
 +                transform = kurbo::Affine::IDENTITY;
 +            }
 +            // mnext: a line that is not solid starts anew for every cell, and the sunk and raised ones are carved
 +            let style = match edge.style { BorderStyle::Outset => BorderStyle::Groove, BorderStyle::Inset => BorderStyle::Ridge, style => style };
-+            if style == BorderStyle::Solid {
++            // (a line of one pixel has no two halves to be carved of)
++            if style == BorderStyle::Solid || rect.width().min(rect.height()) <= 1.0 && matches!(edge.style, BorderStyle::Groove | BorderStyle::Ridge) {
 +                scene.fill(Fill::NonZero, transform, color, None, &rect, AntiAliasing::Enabled);
 +                continue;
              }
