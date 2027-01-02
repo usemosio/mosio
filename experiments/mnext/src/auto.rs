@@ -73,7 +73,7 @@ impl Auto {
     pub(crate) fn cut(&mut self, s: Step) -> Option<u32> {
         if !self.children.is_empty() {
             // (a worker also stops where the pieces do not fit together, and then all is done again)
-            let lost = self.children.iter_mut().any(|c| matches!(c.try_wait(), Ok(Some(s)) if !s.success()));
+            let lost = self.children.iter_mut().any(|c| matches!(c.try_wait(), Ok(Some(s)) if !s.success() && s.code() != Some(join::AGAIN)));
             if lost && !pieces().is_some_and(|p| p.bad()) {
                 for c in &mut self.children { let _ = c.kill(); let _ = c.wait(); }
                 join::not_rendered(json!({ "failed_workers": 1, "auto": self.seen }))
@@ -171,11 +171,15 @@ impl Auto {
     /// Waits for the others and joins what all made; `own` is this process's report.
     pub(crate) fn end(mut self, own: Value) -> Value {
         let workers = self.children.len();
-        if workers == 0 && self.other.is_none() { let mut own = own; own["auto"] = self.seen; return own; }
+        if workers == 0 && self.other.is_none() {
+            // (a small canvas that a script wanted whole: src/gl/small.rs)
+            if own.is_null() { join::start_over(&[], &self.out); }
+            let mut own = own; own["auto"] = self.seen; return own;
+        }
         let copies = self.other.is_some();
         let (reports, failed) = match self.other.take() { Some(o) => o.reports(), None => join::reports(std::mem::take(&mut self.children)) };
         let shared = pieces();
-        let bad = shared.as_ref().is_some_and(|p| p.wrong());
+        let bad = shared.as_ref().is_some_and(|p| p.wrong()) || failed == join::AGAIN as u32 || own.is_null();
         let handed = shared.is_some();
         // (Windows does not take away a file that is still mapped)
         drop((shared, set_pieces(None)));

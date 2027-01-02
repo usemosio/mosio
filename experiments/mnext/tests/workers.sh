@@ -44,19 +44,19 @@ REPORT='
   const all = f => s.map(f).join("+"), n = s.map(x => x.workers || 1);
   const again = s.some(x => x.rendered_again) ? ", rendered again without jumps" : "";
   console.log(Math.round(r.total_ms), Math.max(...n), "workers " + n.join("+") + ", pieces " + all(x => x.pieces || 0) +
-    ", drawn " + all(x => (x.workers_drawn || [x.drawn]).join("/")) + again + ", left " + all(x => x.left_frames || 0) + ", webgl " + s[0].webgl +
+    ", drawn " + all(x => (x.workers_drawn || [x.drawn]).join("/")) + again + (s.some(x => x.small) ? ", small canvases " + all(x => x.small ? x.small.canvases || "none" : "none") : "") + ", left " + all(x => x.left_frames || 0) + ", webgl " + s[0].webgl +
     ", cpu " + Math.round(s.reduce((t, x) => t + (x.cpu_ms || 0), 0)) + " on " + s[0].cores + " cores" +
     s.map(x => x.auto ? ", auto " + JSON.stringify(x.auto, (k, v) => typeof v === "number" ? Math.round(v * 10) / 10 : v) : "").join("") +
     ["preroll", "script", "resolve", "paint", "encode"].map(k => ", " + k + " " + Math.round(s.reduce((t, x) => t + (x[k + "_ms"] || 0), 0))).join(""));
 '
 # renders into $WORK/out/<name>/o.mp4; sets `ms` and `how` from the report
-render() { # <project> <name> <workers> <output>
+render() { # <project> <name> <workers> <output> [<scale>]
   local out=$WORK/out/$2 left
   rm -rf "$out"; mkdir -p "$out"
   local asked="$3"
   [ "$3" != auto ] || asked="auto --max-workers 3"
   # (two words for auto)
-  "$MNEXT" project "$1" --out "$out/o.mp4" --output "$4" --workers $asked --lib "$LIB" > "$WORK/$2.txt" 2> "$WORK/$2.err"
+  "$MNEXT" project "$1" --out "$out/o.mp4" --output "$4" ${5:+--scale $5} --workers $asked --lib "$LIB" > "$WORK/$2.txt" 2> "$WORK/$2.err"
   local code=$?
   if [ $code != 0 ]; then fail "$2: mnext stopped with $code"; tail -30 "$WORK/$2.err"; tail -c 2000 "$WORK/$2.txt"; return 1; fi
   left=$(ls -A "$out" | grep -vx o.mp4)
@@ -130,7 +130,7 @@ for dir in "$@"; do same "$dir" "webgl-$(basename "$dir")"; done
 
 # WebGL pages that keep something from one frame to the next, which shows only between the places where workers meet
 # (scenes/jumps.html). Where there are WebGL projects to draw there is something to draw these with.
-for kind in ${1:+once on-change adds-up trails copies reads depths act act-again covers resizes discards late particles}; do
+for kind in ${1:+once on-change adds-up trails copies reads depths act act-again covers resizes discards late particles reads-late before}; do
   page jumps 240
   mv "$WORK/pages/jumps" "$WORK/pages/jumps-$kind"
   sed "s/\"KIND\"/\"$kind\"/" scenes/jumps.html > "$WORK/pages/jumps-$kind/scenes/s.html"
@@ -143,6 +143,18 @@ for kind in ${1:+once on-change adds-up trails copies reads depths act act-again
   for n in 3 4; do render "$WORK/pages/jumps-$kind" "jumps-$kind-$n-runs" $n ref && compare "$WORK/pages/jumps-$kind" "jumps-$kind" "jumps-$kind-$n-runs" "$n workers, long runs," && say "- jumps-$kind: $n workers, long runs: identical, $ms ms ($how)"; done
   unset MNEXT_PIECE
   [ $kind != late ] || [[ "$how" == *", left "[1-9]* ]] || fail "jumps-late: no worker drew a part of another's piece ($how)"
+done
+
+# The same at half the size, where a WebGL canvas is drawn at half its size too when that looks the same (src/gl/small.rs):
+# one that is, one the script reads in a frame no check looks at, so that all of it is rendered again with the canvas
+# whole, and two that are drawn on what they held before.
+for kind in ${1:+late reads-late before adds-up}; do
+  [ -d "$WORK/pages/jumps-$kind" ] || { page jumps 240; mv "$WORK/pages/jumps" "$WORK/pages/jumps-$kind"; sed "s/\"KIND\"/\"$kind\"/" scenes/jumps.html > "$WORK/pages/jumps-$kind/scenes/s.html"; }
+  render "$WORK/pages/jumps-$kind" "half-$kind-1" 1 ref 0.5 && hashes "half-$kind-1" || continue
+  [ "$(sort -u "$WORK/half-$kind-1.md5" | wc -l)" -ge 5 ] || fail "half-$kind: the page does not move"
+  [ $kind != late ] || [[ "$how" == *", small canvases 1,"* ]] || fail "half-late: the canvas was not drawn small ($how)"
+  [ $kind != reads-late ] || [[ "$how" == *"rendered again"* ]] || fail "half-reads-late: not rendered again with the canvas whole ($how)"
+  for n in 3 4; do render "$WORK/pages/jumps-$kind" "half-$kind-$n" $n ref 0.5 && compare "$WORK/pages/jumps-$kind" "half-$kind" "half-$kind-$n" "$n workers at half the size" && say "- jumps-$kind at half the size: $n workers: identical, $ms ms ($how)"; done
 done
 
 # for the time, pages of which every frame is drawn: the canvas page made four times as long, and forty cards that

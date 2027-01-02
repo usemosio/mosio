@@ -30,6 +30,7 @@ mod queries;
 mod report;
 mod scripts;
 mod share;
+mod small;
 mod sound;
 mod still;
 mod stop;
@@ -254,6 +255,8 @@ fn main() {
             ahead::Aside::Alone => looks = true,
         }
     }
+    // (a draft: the check tries which WebGL canvases can be drawn at its size, and the render makes those small, src/gl/small.rs)
+    gl::small::settle(&mut st().gls, looks);
     // (macOS and Windows: a worker does it too, so that its page has been through the same frames as with one worker)
     if opt("--range").is_none() || cfg!(any(target_os = "macos", windows)) {
         let at: Vec<u32> = if looks { let mut v: Vec<u32> = (0..=8).map(|i| (frames - 1) * i / 8).collect(); v.dedup(); v } else { vec![0] };
@@ -265,15 +268,18 @@ fn main() {
             st.animate(f, fps);
             st.show_canvases();
             st.inspect();
+            if looks { small::looked(f); }
         }
         // a video decoder started here would be shared by every worker (the videos stay: the page holds their ids)
         st().media.videos.values_mut().for_each(|v| v.close());
         // (the style engine takes the pixel ratio to be 1)
         if as_drawn && scale != 1.0 && RATIO.load(std::sync::atomic::Ordering::Relaxed) { st().unsup.push(format!("css: a media query about the resolution, at scale {scale}")); }
         let blocking = st().blocking();
-        if let Some(said) = copied { ahead::said(&said, &json!({ "renders": true, "unsupported": blocking })); }
+        // (the canvases are tried when the check has said what it found: only who draws into one waits for that)
+        let tries = |scope: &mut v8::HandleScope| if blocking.is_empty() { small::tried(scope, frames, fps); };
+        if let Some(said) = copied { ahead::said(&said, &json!({ "renders": true, "unsupported": blocking }), || tries(scope)); }
         if !blocking.is_empty() { refuse(&blocking, out.as_deref()); }
-        if looks { println!("{}", json!({ "rendered": false, "unsupported": st().blocking(), "checked_frames": 9.min(frames) })); return; }
+        if looks { println!("{}", json!({ "rendered": false, "unsupported": st().blocking(), "checked_frames": 9.min(frames) })); gl::small::told(); tries(scope); return; }
     }
     // --workers N, or auto: where a worker is a copy of this process, one per core with at least 15 frames each, or
     // --max-workers N of them; where it opens the page itself, and with WebGL, up to that many, when they are found to be worth it
@@ -345,6 +351,7 @@ fn main() {
         let (lo, hi) = opt("--range").map(|r| { let (a, b) = r.split_once(':').unwrap(); (a.parse().unwrap(), b.parse().unwrap()) }).unwrap_or((0, frames));
         let mut one = Some((lo, hi, out.clone().map_or(Out::Nowhere, Out::File)));
         stats = frames_range(scope, &mut |_| one.take(), &mut |_| None, 0, &mut |_| Turn::Draw, w, h, fps, &enc_args);
+        if let (true, Some(out)) = (stats.is_null(), &out) { join::start_over(&[], out); }
     } else {
         // One opened page, one copy of the process per core.
         copy::whole();
@@ -406,7 +413,7 @@ fn main() {
             reports.extend(std::fs::read(&file).ok().and_then(|r| serde_json::from_slice(&r).ok()));
             remove(&file);
         }
-        let bad = shared.as_ref().is_some_and(Table::wrong);
+        let bad = shared.as_ref().is_some_and(Table::wrong) || failed == join::AGAIN as u32;
         // (Windows does not take away a file that is still mapped)
         drop(shared);
         if !fork && pieces { remove(&table); }
@@ -419,7 +426,7 @@ fn main() {
     let blocking = st.blocking();
     stats["frames"] = json!(frames); stats["cores"] = json!(machine::cores()); stats["open_doc_ms"] = json!(doc_ms); stats["open_script_ms"] = json!(script_ms);
     stats["frames_wall_ms"] = json!(t_all.elapsed().as_secs_f64() * 1e3); stats["total_ms"] = json!(t_open.elapsed().as_secs_f64() * 1e3);
-    stats["encoder"] = json!(std::env::var("MNEXT_ENC").unwrap_or_default()); gl::report(&mut stats, st.driver.as_ref().map(gl::Driver::drew)); stats["skia"] = json!(if st.gr.is_some() { "gl" } else { "cpu" }); stats["host_calls"] = json!(st.calls); stats["unsupported"] = json!(st.unsup); stats["check_ms"] = json!(st.check.ms);
+    stats["encoder"] = json!(std::env::var("MNEXT_ENC").unwrap_or_default()); gl::report(&mut stats, st.driver.as_ref().map(gl::Driver::drew)); stats["skia"] = json!(if st.gr.is_some() { "gl" } else { "cpu" }); stats["rendered_again"] = json!(straight()); stats["host_calls"] = json!(st.calls); stats["unsupported"] = json!(st.unsup); stats["check_ms"] = json!(st.check.ms);
     // a worker of another mnext reports; the one the user started decides
     if !blocking.is_empty() && opt("--range").is_none() { refuse(&blocking, out.as_deref()); }
     if stats["failed_workers"].as_u64().unwrap_or(0) > 0 || stats["joined"].as_bool() == Some(false) {

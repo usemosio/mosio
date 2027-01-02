@@ -20,8 +20,11 @@ pub(crate) fn worker((lo, hi): (u32, u32), out: &str, table: Option<String>, thr
     command(std::env::current_exe().unwrap()).args(own).args(["--range", &format!("{lo}:{hi}"), "--out", out]).envs(table.map(|t| ("MNEXT_PIECES", t))).envs(threads.map(|t| (crate::gl::threads::ENV, t.to_string()))).stdout(Stdio::piped()).spawn().unwrap()
 }
 
-/// The reports of workers when all have ended, and whether one failed: then the others are stopped, since there is no
-/// video without its frames.
+/// What a worker ends with when what the workers make is no good and all of it is to be made again.
+pub(crate) const AGAIN: i32 = 7;
+
+/// The reports of workers when all have ended, and whether one failed (`AGAIN` where one ended with that): then the others
+/// are stopped, since there is no video without its frames.
 pub(crate) fn reports(mut workers: Vec<Child>) -> (Vec<Value>, u32) {
     let (tell, ended) = std::sync::mpsc::channel();
     for (k, c) in workers.iter_mut().enumerate() {
@@ -32,7 +35,8 @@ pub(crate) fn reports(mut workers: Vec<Child>) -> (Vec<Value>, u32) {
     let (mut all, mut failed) = (vec![None; workers.len()], 0);
     for _ in 0..workers.len() {
         let (k, said) = ended.recv().unwrap();
-        if !workers[k].wait().unwrap().success() && failed == 0 { failed = 1; for c in &mut workers { let _ = c.kill(); } }
+        let end = workers[k].wait().unwrap();
+        if !end.success() && failed == 0 { failed = if end.code() == Some(AGAIN) { AGAIN as u32 } else { 1 }; for c in &mut workers { let _ = c.kill(); } }
         all[k] = serde_json::from_slice(&said).ok();
     }
     (all.into_iter().flatten().collect(), failed)

@@ -3,6 +3,7 @@
 #![allow(non_snake_case)]
 pub mod adapter;
 pub mod info;
+pub mod small;
 pub(crate) mod threads;
 use libloading::Library;
 use std::ffi::{c_char, c_void, CStr, CString};
@@ -269,7 +270,7 @@ impl Driver {
     }
 }
 
-pub struct Gl { ctx: H, surf: H, cfg: H, pub w: i32, pub h: i32, alpha: bool, premul: bool, flip_y: bool, premul_upload: bool, pub dirty: bool, pub id: u32, two: bool, /* the buffers that drawings are missing from, as the bits of `clear` */ gone: u32 }
+pub struct Gl { ctx: H, surf: H, cfg: H, pub w: i32, pub h: i32, /* the size of the drawing buffer, smaller than the page's in some drafts */ pub bw: i32, pub bh: i32, /* see src/gl/small.rs */ small: Option<small::Small>, alpha: bool, premul: bool, flip_y: bool, premul_upload: bool, pub dirty: bool, pub id: u32, two: bool, /* the buffers that drawings are missing from, as the bits of `clear` */ gone: u32 }
 
 /// The buffers of a canvas, as `clear` names them.
 const COLORS: u32 = 0x4000;
@@ -289,6 +290,7 @@ impl Gl {
             if n > 0 { break; }
         }
         if n == 0 { return Err("ANGLE: no config".into()); }
+        let small = small::Small::of(w, h);
         // SAFETY: plain EGL calls with valid handles and EGL_NONE-terminated lists
         unsafe {
             (d.egl.BindAPI)(0x30A0);
@@ -296,7 +298,7 @@ impl Gl {
             // (a texture or renderbuffer made without data is all zeros, as WebGL says, not what the memory held)
             let ctx = (d.egl.CreateContext)(d.dpy, cfg, std::ptr::null_mut(), [0x3098, if version == 2 { 3 } else { 2 }, 0x30FB, 0, 0x33AC, 1, 0x3453, 1, 0x3038].as_ptr());
             if ctx.is_null() { return Err(format!("ANGLE: no context (EGL error {:#x})", (d.egl.GetError)())); }
-            let mut g = Gl { ctx, surf: std::ptr::null_mut(), cfg, w: 0, h: 0, alpha, premul, flip_y: false, premul_upload: false, dirty: true, id, two: version == 2, gone: 0 };
+            let mut g = Gl { ctx, surf: std::ptr::null_mut(), cfg, w: 0, h: 0, bw: 0, bh: 0, small, alpha, premul, flip_y: false, premul_upload: false, dirty: true, id, two: version == 2, gone: 0 };
             g.resize(d, w, h);
             if d.renderer.is_empty() {
                 (d.egl.MakeCurrent)(d.dpy, g.surf, g.surf, g.ctx); d.current = id;
@@ -318,11 +320,13 @@ impl Gl {
     pub fn resize(&mut self, d: &mut Driver, w: i32, h: i32) {
         let (w, h) = (w.max(1), h.max(1));
         if (w, h) == (self.w, self.h) && !self.surf.is_null() { return; }
+        let by = self.small.as_ref().map_or(1, |s| s.times(w, h));
+        let (bw, bh) = (w / by, h / by);
         // SAFETY: valid display, config and context
         unsafe {
             // a new drawing buffer is all zeros too (EGL_ROBUST_RESOURCE_INITIALIZATION_ANGLE)
-            let mut surf = (d.egl.CreatePbufferSurface)(d.dpy, self.cfg, [0x3057, w, 0x3056, h, 0x3453, 1, 0x3038].as_ptr());
-            if surf.is_null() { surf = (d.egl.CreatePbufferSurface)(d.dpy, self.cfg, [0x3057, w, 0x3056, h, 0x3038].as_ptr()); }
+            let mut surf = (d.egl.CreatePbufferSurface)(d.dpy, self.cfg, [0x3057, bw, 0x3056, bh, 0x3453, 1, 0x3038].as_ptr());
+            if surf.is_null() { surf = (d.egl.CreatePbufferSurface)(d.dpy, self.cfg, [0x3057, bw, 0x3056, bh, 0x3038].as_ptr()); }
             (d.egl.MakeCurrent)(d.dpy, surf, surf, self.ctx);
             // On Metal ANGLE makes the buffer's textures late, and crashes (SurfaceMtl::initializeContents) when the first
             // thing done with a buffer that starts as zeros is a clear. A swap, which does nothing else here, makes them.
@@ -330,9 +334,10 @@ impl Gl {
             if !self.surf.is_null() { (d.egl.DestroySurface)(d.dpy, self.surf); }
             self.surf = surf;
         }
-        (self.w, self.h) = (w, h);
+        (self.w, self.h, self.bw, self.bh) = (w, h, bw, bh);
         self.gone = 0;
         d.current = self.id;
+        self.small_boxes(d);
     }
     fn make_current(&self, d: &mut Driver) {
         if d.current != self.id {
@@ -384,7 +389,7 @@ impl Gl {
     /// The drawing buffer as RGBA8, top row first: unpremultiplied, or with `raw` as it is (see `premultiplied`).
     pub fn pixels(&mut self, d: &mut Driver, raw: bool) -> Vec<u8> {
         self.make_current(d);
-        let (w, h) = (self.w as usize, self.h as usize);
+        let (w, h) = (self.bw as usize, self.bh as usize);
         let mut buf = vec![0u8; w * h * 4];
         let f = &d.f;
         // SAFETY: reads w*h RGBA8 pixels into a buffer of that size, with the bindings and pack state it needs put back after
@@ -415,6 +420,7 @@ impl Gl {
         if (d.skim || self.gone != 0) && (draws || matches!(op, "readPixels" | "copyTexImage2D" | "copyTexSubImage2D")) && self.left_out(d, op, draws, num(a.first()) as u32) { return Ret::None; }
         self.dirty |= draws;
         d.passes |= op == "bindFramebuffer" && num(a.get(1)) != 0.0;
+        if self.small.is_some() { if let Some(r) = self.small_call(d, op, a, draws) { return r; } }
         let f = &d.f;
         let n = |i: usize| num(a.get(i));
         let s = |i: usize| match a.get(i) { Some(Arg::Str(s)) => CString::new(s.replace('\0', "")).unwrap(), _ => CString::default() };

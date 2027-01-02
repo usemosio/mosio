@@ -209,11 +209,12 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut(P
             if seams.is_none() || matches!(out, Out::Nowhere) || f >= frames || next.as_ref().is_some_and(|n| n.0 == hi) { break; }
             done = hi + 1;
         }
-        if seams.as_ref().is_some_and(|p| p.bad()) {
+        // (without a table: a script wants to see whole what was drawn small, src/gl/small.rs)
+        if seams.as_ref().map_or_else(|| st().driver.as_ref().is_some_and(|d| d.missed), |p| p.bad()) {
             // what the workers make is thrown away (see where they are started)
             for mut e in enc.take().into_iter().chain(encoders.drain(..)).chain(sheets.take().into_iter().flat_map(Sheets::stop)) { let _ = e.kill(); let _ = e.wait(); }
             if arg("--range").is_none() && !ahead::copied() { return Value::Null; }
-            unsafe { libc::_exit(7) }
+            unsafe { libc::_exit(crate::join::AGAIN) }
         }
         let (t0, resolved, canvas0) = (Instant::now(), st().resolve_ms, st().canvas_ms);
         let ops = run(scope, &format!("__frame({f},{fps})"), "frame");
@@ -314,7 +315,7 @@ pub(crate) fn frames_range(scope: &mut v8::HandleScope, ranges: &mut dyn FnMut(P
             drawn += 1;
         }
         if let Some(p) = seams.as_ref().filter(|p| f == hi || f == lo && jumped || p.probed(f)) { p.seam(f, f == lo && jumped, hash(&buf), &st.canvas_looks(), st.canvases_lacking(None), from); }
-        if let Some(p) = seams.as_ref().filter(|_| st.driver.as_ref().is_some_and(|d| d.missed)) { p.spoil(); }
+        if st.driver.as_ref().is_some_and(|d| d.missed) { match seams.as_ref() { Some(p) => p.spoil(), None => continue } }
         if f == hi { break; }
         if let Some(g) = guard.as_mut() { if let Err(e) = g.frame(f, &buf, w, h) { st.unsup.push(e); } }
         let t3 = Instant::now();

@@ -4,7 +4,7 @@
 <style>*{margin:0}body{width:1280px;height:720px;background:#fff}#box{position:absolute;left:900px;top:80px;width:120px;height:120px;background:#d22}canvas{position:absolute;left:40px;top:40px}</style>
 <script src="/_lib/gsap@3.15.1/gsap.min.js"></script></head><body><div id="all"><canvas id="c" width="320" height="180"></canvas><div id="box"></div></div><script>
 const kind = "KIND", box = document.getElementById("box"), canvas = document.getElementById("c");
-const gl = canvas.getContext("webgl2", { preserveDrawingBuffer: ["adds-up", "on-change", "act-again", "resizes", "discards"].includes(kind), depth: true });
+const gl = canvas.getContext("webgl2", { preserveDrawingBuffer: ["adds-up", "on-change", "act-again", "resizes", "discards", "before"].includes(kind), depth: true });
 const program = (vs, fs, varyings) => {
   const p = gl.createProgram();
   for (const [type, text] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(type); gl.shaderSource(s, "#version 300 es\nprecision highp float;" + text); gl.compileShader(s); gl.attachShader(p, s); }
@@ -35,6 +35,10 @@ const kinds = {
   "copies"() { const t = texture(); return (f) => { gl.bindTexture(gl.TEXTURE_2D, t); draw(0, 0, 0, 1, 0, 0, 0, 0); draw(x(f), 0, 0, .1, 1, .6, 0, 1); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, 320, 180); }; },
   // the script reads the canvas and counts
   "reads"() { let sum = 0; const px = new Uint8Array(4); return (f) => { clear(); draw(x(f), 0, 0, .3, 1, .6, 0, 1); gl.readPixels(160, 90, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (px[0] > 128) sum++; box.style.transform = `translateX(${sum}px)`; }; },
+  // the script reads the canvas in one frame only, which no check looks at
+  "reads-late"() { let sum = 0; const px = new Uint8Array(4); return (f) => { clear(); draw(x(f), 0, 0, .3, 1, .6, 0, 1); if (f === 100) { gl.readPixels(160, 90, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); sum = px[0]; } box.style.transform = `translateX(${sum}px)`; }; },
+  // drawn on what the page drew before the first frame
+  "before"() { clear(); draw(0, 0, 0, .6, .2, .5, .9, 1); return (f) => { draw(x(f), Math.cos(f / 11) * .7, 0, .05, f / 240, .6, .4, 1); }; },
   // colours are cleared in every frame, depths are not
   "depths"() { gl.enable(gl.DEPTH_TEST); return (f) => { clear(f ? gl.COLOR_BUFFER_BIT : 0); draw(x(f), 0, .5 - f / 500, .15, 0, .8, .4, 1); draw(0, 0, .2, .8, 1, .6, 0, 1); }; },
   // the canvas is drawn on only while it is to be seen, and after that nothing needs it

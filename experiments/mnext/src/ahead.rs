@@ -141,8 +141,14 @@ pub(crate) fn aside(file: &str) -> Aside {
     if st.gpu.is_some() || st.gr.is_some() || st.driver.as_ref().is_some_and(|d| d.gpu) || !st.media.videos.is_empty() { return Aside::Alone; }
     match copy(works) {
         Copy::Made(pid) => {
-            let ok = Copies(vec![pid]).wait();
-            let said = std::fs::read(file).ok().filter(|_| ok).and_then(|b| serde_json::from_slice(&b).ok());
+            // (it may go on when it has said it: src/small.rs)
+            let (mut copy, read) = (Copies(vec![pid]), || std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()));
+            let said = loop {
+                let ended = copy.failed() || copy.0.is_empty();
+                if let Some(v) = read() { break Some(v); }
+                if ended { break None; }
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            };
             remove(file);
             said.map_or(Aside::Alone, Aside::Said)
         }
@@ -150,8 +156,13 @@ pub(crate) fn aside(file: &str) -> Aside {
         Copy::None => Aside::Alone,
     }
 }
-/// Ends that copy.
-pub(crate) fn said(file: &str, what: &Value) -> ! { end(std::fs::write(file, what.to_string()).is_err() as i32) }
+/// From that copy, which does `then` and ends.
+pub(crate) fn said(file: &str, what: &Value, then: impl FnOnce()) -> ! {
+    let new = format!("{file}.new");
+    if std::fs::write(&new, what.to_string()).and_then(|()| std::fs::rename(&new, file)).is_err() { end(1) }
+    then();
+    end(0)
+}
 
 #[derive(PartialEq)]
 enum Role { /* goes past frames, and leaves copies */ Ahead, /* draws */ Worker, /* draws one frame, to be compared */ Probe }

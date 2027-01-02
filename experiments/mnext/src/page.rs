@@ -104,7 +104,7 @@ impl State {
             let (px, premultiplied) = (g.pixels(d, true), g.premultiplied());
             self.canvas_ms += t.elapsed().as_secs_f64() * 1e3;
             let Some(el) = self.doc.get_node_mut(NodeId::from_u64(node)).and_then(|n| n.element_data_mut()) else { continue };
-            el.special_data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData { premultiplied, ..RasterImageData::new(g.w as u32, g.h as u32, Arc::new(px)) })));
+            el.special_data = SpecialElementData::Image(Box::new(ImageData::Raster(RasterImageData { premultiplied, ..RasterImageData::new(g.bw as u32, g.bh as u32, Arc::new(px)) })));
             self.dirty = true;
         }
     }
@@ -129,6 +129,31 @@ impl State {
             cmds.iter().any(|c| matches!(c, C::Fill(anyrender::recording::FillCommand { brush: Paint::Image(i), .. }) if i.image.data.id() == picture))
         };
         all.iter().enumerate().filter(|(_, (cid, g))| g.lacks() && seen(cid)).fold(0, |bits, (k, _)| bits | canvas_bit(k))
+    }
+    /// The WebGL canvases drawn into since this was last asked, the picture of each with `by` by `by` pixels as one, and
+    /// with `sized` how large it is shown: pixels of the video to one of the canvas (0 where it is not to be seen).
+    pub(crate) fn canvases_drawn(&mut self, by: i32, sized: bool) -> Vec<(u32, gl::small::Look, f64)> {
+        let drawn: Vec<u32> = self.gls.iter_mut().filter_map(|(cid, g)| g.touched().then_some(*cid)).collect();
+        if drawn.is_empty() { return vec![]; }
+        let mut rec = anyrender::Scene::new();
+        if sized {
+            self.fresh();
+            let zoom = self.scale / self.doc.viewport().scale_f64();
+            blitz_paint::paint_scene(&mut rec, &mut self.doc, zoom, (self.w as f64 * self.scale) as u32, (self.h as f64 * self.scale) as u32, 0, 0);
+        }
+        let mut all = vec![];
+        for cid in drawn {
+            let Some(picture) = self.gl_nodes.get(&cid).and_then(|n| self.doc.get_node(NodeId::from_u64(*n))).and_then(|n| n.element_data()).and_then(|e| e.raster_image_data()).map(|i| i.data.id()) else { continue };
+            use anyrender::{Paint, recording::RenderCommand as C};
+            let shown = rec.commands.iter().filter_map(|c| match c {
+                C::Fill(f) => match &f.brush { Paint::Image(i) if i.image.data.id() == picture => Some(f.transform * f.brush_transform.unwrap_or_default()), _ => None },
+                _ => None,
+            }).map(|t| { let [a, b, c, d, ..] = t.as_coeffs(); a.hypot(b).max(c.hypot(d)) }).fold(0.0, f64::max);
+            let g = self.gls.get_mut(&cid).unwrap();
+            let px = g.pixels(self.driver.as_mut().unwrap(), true);
+            all.push((cid, gl::small::Look::of(&px, g.bw as usize, g.bh as usize, by as usize), shown));
+        }
+        all
     }
     /// With Skia on the graphics card, its context has to be the current one before Skia draws or reads.
     pub(crate) fn use_skia(&mut self) { if let (Some(d), Some(g)) = (self.driver.as_mut(), self.gr.as_ref()) { d.use_skia(g); } }

@@ -76,8 +76,9 @@ impl Open {
         Some(v)
     }
     fn stop(mut self) { let _ = self.child.kill(); let _ = self.child.wait(); }
-    fn go(mut self) -> Option<Open> {
-        if !self.renders { self.stop(); return None; }
+    /// `left`: for one that does not render, which may go on to try the canvases.
+    fn go(mut self, left: &mut Vec<Child>) -> Option<Open> {
+        if !self.renders { left.push(self.child); return None; }
         drop(self.child.stdin.take());
         Some(self)
     }
@@ -200,6 +201,11 @@ pub fn run(args: &[String]) -> ! {
         None => Value::Null,
     };
     let given = |kind: &str, s: &Scene| have[kind][&s.id].as_str();
+    // A video that is drawn smaller by a whole number has its WebGL canvases tried at that size: the check of a scene leaves
+    // in a file which of them can be drawn so, and the render of the scene reads that (src/gl/small.rs).
+    let drawn_at = scale.as_ref().and_then(|s| s.parse().ok()).unwrap_or(if flag("--draft") { 0.5 } else { 1.0 });
+    let times = crate::gl::small::times(drawn_at).filter(|_| !check_only);
+    let small = |c: &mut Command, parts: &str, i: usize| { if let Some(k) = times { c.args(["--gl-small", &format!("{k}:{parts}/{i}.small")]); } };
     // the process that renders scene `i`
     let asked: u64 = most.as_ref().unwrap_or(&workers).parse().unwrap_or(1).max(1);
     let render_in = |parts: &str, i: usize, s: &Scene| {
@@ -215,6 +221,7 @@ pub fn run(args: &[String]) -> ! {
         }
         if most.is_some() { c.args(["--workers", "auto", "--max-workers", &n.to_string()]); } else { c.args(["--workers", &n.to_string()]); }
         if flag("--draft") { c.arg("--draft"); }
+        small(&mut c, parts, i);
         c
     };
     // every scene that is to be rendered is checked before any is
@@ -223,14 +230,26 @@ pub fn run(args: &[String]) -> ! {
     // The process that is to render the first has a copy of itself check it, and goes on from the page it has open when all
     // have passed: a page of a long video takes seconds to open. (Linux: src/copy.rs)
     let begin = || stop::begin(out.as_deref().unwrap()).unwrap_or_else(|e| give_up(&[format!("output: {e}")]));
-    let made = (cfg!(target_os = "linux") && !check_only && !to_draw.is_empty()).then(begin);
-    let mut open = made.as_ref().map(|(parts, _)| {
+    // (and where canvases are tried the folder is there for what the checks leave)
+    let made = ((cfg!(target_os = "linux") || times.is_some()) && !check_only && !to_draw.is_empty()).then(begin);
+    let mut open = made.as_ref().filter(|_| cfg!(target_os = "linux")).map(|(parts, _)| {
         let i = scenes.iter().position(|s| std::ptr::eq(s, to_draw[0])).unwrap();
         Open::of(render_in(parts, i, to_draw[0]).arg("--check-too"))
     });
-    let checks: Vec<_> = to_draw.iter().skip(open.is_some() as usize).map(|s| scene_cmd(s).arg("--check").stderr(Stdio::null()).stdout(Stdio::piped()).spawn()).collect();
+    let checks: Vec<_> = to_draw.iter().skip(open.is_some() as usize).map(|s| {
+        let mut c = scene_cmd(s);
+        if let Some((parts, _)) = &made { small(&mut c, parts, scenes.iter().position(|x| std::ptr::eq(x, *s)).unwrap()); }
+        c.arg("--check").stderr(Stdio::null()).stdout(Stdio::piped()).spawn()
+    }).collect();
     let first = open.as_mut().map(Open::checked);
-    let others = checks.into_iter().map(|c| c.and_then(|c| c.wait_with_output()).ok().and_then(|o| last_json(&o.stdout)));
+    // (read to the end of what it says, which is not the end of the process where it tries canvases after: src/gl/small.rs)
+    let mut trying = vec![];
+    let others = checks.into_iter().map(|c| c.ok().and_then(|mut c| {
+        let mut said = vec![];
+        let read = c.stdout.take()?.read_to_end(&mut said);
+        trying.push(c);
+        read.ok().and_then(|_| last_json(&said))
+    }));
     for (s, j) in to_draw.iter().zip(first.into_iter().chain(others)) {
         match j {
             Some(j) => for u in j["unsupported"].as_array().into_iter().flatten() { why.push(format!("scene {}: {}", s.id, u.as_str().unwrap_or("?"))); },
@@ -243,7 +262,7 @@ pub fn run(args: &[String]) -> ! {
         give_up(&why);
     }
     // (one that could not be copied has only checked)
-    let mut open = open.and_then(Open::go);
+    let mut open = open.and_then(|o| o.go(&mut trying));
     if check_only {
         println!("{}", json!({ "engine": "mnext", "rendered": false, "unsupported": [], "scenes": scenes.len(), "check_ms": check_ms }));
         std::process::exit(0)
@@ -323,7 +342,9 @@ pub fn run(args: &[String]) -> ! {
                     None => render(i, s).stderr(Stdio::inherit()).output().unwrap(),
                 };
                 if !o.status.success() { scene_failed(s, &o); }
-                scene_stats.push(json!(last_json(&o.stdout)));
+                let mut said = json!(last_json(&o.stdout));
+                if let Some(t) = std::fs::read(format!("{parts}/{i}.small")).ok().and_then(|t| serde_json::from_slice::<Value>(&t).ok()).filter(Value::is_object) { said["small"] = t; }
+                scene_stats.push(said);
             }
             if let Some(a) = i.checked_sub(1).filter(|a| blended(*a) && given("transitions", &scenes[*a]).is_none()) {
                 blends.push((a, sc.spawn(move || one(a))));
@@ -385,6 +406,8 @@ pub fn run(args: &[String]) -> ! {
         }
         if !audio.is_empty() && given_sound.is_none() { let _ = std::fs::rename(&made_sound, format!("{d}/sound.m4a")); }
     }
+    // (a check that still tries canvases nobody drew into is not to write into the folder that is taken away now)
+    for mut c in trying { let _ = c.kill(); let _ = c.wait(); }
     if let Err(e) = stop::publish() { give_up(&[format!("output: {e}")]) }
     stats["rendered"] = json!(true);
     stats["unsupported"] = json!([]);

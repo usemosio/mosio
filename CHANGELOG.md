@@ -6,6 +6,19 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 
 ### Changed
 
+- **A draft draws WebGL at its own size where that looks the same (mnext).** In a video drawn at a half or a third of the
+  project's size (`mosio render --draft`, an output with a `scale`) a WebGL canvas was still drawn whole, and WebGL is
+  drawn on the processor. Now its drawing buffer is smaller by the same number. The page does not notice. Whether the
+  picture is the same is tried for each canvas of each scene: some frames are drawn both ways, and the canvas is made
+  small only where its worst frame has an SSIM of 0.98 or more against the whole one brought down. That is done beside
+  the render, which waits for it only when it comes to draw into such a canvas. A canvas stays whole where the two are
+  not alike, where the script reads it back, and where the page shows it larger than it is; a scene whose script reads
+  the canvas in a frame that was not tried is rendered again with it whole. The frames are the same with any number of
+  workers. Of the 57 WebGL pages of the suite that are rendered, 35 have a canvas drawn small in a draft: together they
+  took 400 s of processor time and 835 s in all, and 791 s and 1266 s with whole canvases (one after the other, on four
+  busy cores); the lowest SSIM of a frame against whole canvases is 0.992. The others took the same. Where the cost is
+  the number of things drawn, or detail as small as a pixel keeps the canvas whole, a draft gains little: a film of
+  60 s with two such canvases took 16.3 to 17.6 s on eight cores, and 16.9 to 19.0 s before.
 - **mnext opens a WebGL page once for all its workers (Linux).** Every worker opened the page itself and ran the scripts of
   the frames before its own, because the threads of the WebGL driver are not there after a `fork()`. Now the process is
   copied with its threads: one copy runs the scripts ahead of the others and leaves a copy of itself wherever a worker is

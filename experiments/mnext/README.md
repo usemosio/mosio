@@ -158,7 +158,17 @@ Chromium, and how fast, can a scene be rendered when the browser is replaced by 
   frame (of the 563 there were before the page was laid out so, 453 had, and 548 have now). The lowest are fine repeating
   gradients (0.90), where Chromium's picture changes at the edges of the tiles it draws in.
 - **Draft** (`--draft`): the frame is drawn at half size and scaled up by the encoder, with a quicker encode
-  (`ultrafast`, crf 23; `mnext project` takes the crf of the output). `--scale S` sets the size alone. A 2D canvas is drawn at the smaller size too; a WebGL one is not.
+  (`ultrafast`, crf 23; `mnext project` takes the crf of the output). `--scale S` sets the size alone. A 2D canvas is drawn at the smaller size too.
+- **WebGL in a smaller video** (`src/gl/small.rs`, `src/small.rs`): at a half, a third, ... of the size the drawing buffer
+  of a WebGL canvas is made smaller by the same number, where that looks the same. The page does not notice: its canvas
+  has the size it gave it, and the viewport, the scissor box, `gl_FragCoord` and `gl_PointSize` are translated. Whether
+  it looks the same is tried, not guessed: the check of a scene draws frames both ways and compares each canvas (SSIM of
+  0.98 or more on its worst frame). It does that after it has said what it found, beside the render, which waits for it
+  only when it comes to draw into a WebGL canvas. A canvas stays whole where the two are not alike (detail as small as a
+  pixel of the video: fine lines, a wall of small textured tiles), where the script reads it back, where the page shows
+  it larger than it is, and where its size does not divide. If a script reads the canvas only in a frame that was not
+  tried, all of the scene is rendered again with the canvas whole. Frames are the same with any number of workers
+  (`tests/workers.sh`, at half the size).
 
 Chromium stays the judge: a scene counts as rendered when every frame matches a Chromium render of it.
 
@@ -510,7 +520,7 @@ Not there yet:
 - Subgrid only where the subgrid spans one track of its parent.
 - Container sizes are read from the layout before the style pass, so an animated container is one pass behind.
 - `min-height` with `max-width` and `aspect-ratio` in block layout still differs from Chromium.
-- Draft does not make a WebGL canvas smaller (a shader reads the canvas size), so those scenes gain only the quicker encode.
+- A WebGL canvas with detail as small as a pixel of the draft is not made smaller in a draft, and what it gains is little where the cost is the number of things drawn and not their pixels.
 - WebGPU: only the three scenes above have been run, all on SwiftShader.
 - Only these scenes, thirteen short ones and one of two minutes, have been run.
 
