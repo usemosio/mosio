@@ -167,9 +167,38 @@ pub fn run(args: &[String]) -> ! {
         None => Value::Null,
     };
     let given = |kind: &str, s: &Scene| have[kind][&s.id].as_str();
+    // the process that renders scene `i`
+    let asked: u64 = most.as_ref().unwrap_or(&workers).parse().unwrap_or(1).max(1);
+    let render_in = |parts: &str, i: usize, s: &Scene| {
+        let mut c = scene_cmd(s);
+        c.args(["--out", &format!("{parts}/{i}.mp4"), "--crf", &crf, "--preset", &speed]);
+        let mut n = asked;
+        if scenes.len() > 1 {
+            let edge_dir = format!("{parts}/{i}");
+            let _ = std::fs::create_dir_all(&edge_dir);
+            // every worker needs a frame of its own to encode
+            n = asked.min(s.frames / (s.head.0.max(s.tail.0) + 1)).max(1);
+            c.env("MNEXT_EDGES", format!("{}:{}:{edge_dir}", s.head.0, s.frames - s.tail.0));
+        }
+        if most.is_some() { c.args(["--workers", "auto", "--max-workers", &n.to_string()]); } else { c.args(["--workers", &n.to_string()]); }
+        if flag("--draft") { c.arg("--draft"); }
+        c
+    };
     // every scene that is to be rendered is checked before any is
     let t_check = Instant::now();
     let to_draw: Vec<&Scene> = scenes.iter().filter(|s| given("scenes", s).is_none()).collect();
+    // but the first begins meanwhile, in the folder everything is made in (src/stop.rs): that takes one core for some
+    // seconds of a long video. What it has done is thrown away when a scene does not pass. (Linux, and
+    // where the checks leave a core)
+    let begin = || stop::begin(out.as_deref().unwrap()).unwrap_or_else(|e| give_up(&[format!("output: {e}")]));
+    let soon = cfg!(target_os = "linux") && !check_only && !to_draw.is_empty() && to_draw.len() < crate::machine::cores();
+    let made = soon.then(begin);
+    let mut early = made.as_ref().map(|(parts, _)| {
+        let i = scenes.iter().position(|s| std::ptr::eq(s, to_draw[0])).unwrap();
+        let c = render_in(parts, i, to_draw[0]).stderr(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        // (what it says is read while it runs; it ends with the thread that started it, and that is this one)
+        (c.id(), std::thread::spawn(move || c.wait_with_output().unwrap()))
+    });
     let checks: Vec<_> = to_draw.iter().map(|s| scene_cmd(s).arg("--check").stderr(Stdio::null()).stdout(Stdio::piped()).spawn()).collect();
     for (s, c) in to_draw.iter().zip(checks) {
         let o = c.and_then(|c| c.wait_with_output());
@@ -180,12 +209,19 @@ pub fn run(args: &[String]) -> ! {
         }
     }
     let check_ms = t_check.elapsed().as_secs_f64() * 1e3;
-    if !why.is_empty() { give_up(&why); }
+    if !why.is_empty() {
+        #[cfg(unix)]
+        if let Some((pid, o)) = early {
+            // SAFETY: a child of this process that the thread has not waited for yet, or has: then there is no such process
+            if !o.is_finished() { unsafe { libc::kill(pid as i32, libc::SIGKILL) }; }
+            let _ = o.join();
+        }
+        give_up(&why);
+    }
     if check_only {
         println!("{}", json!({ "engine": "mnext", "rendered": false, "unsupported": [], "scenes": scenes.len(), "check_ms": check_ms }));
         std::process::exit(0)
     }
-    let out = out.unwrap();
     let total: u64 = scenes.iter().map(|s| s.frames).sum::<u64>() - scenes.iter().map(|s| s.tail.0).sum::<u64>();
     let audio: Vec<String> = p["audio"].as_array().into_iter().flatten().map(|a| format!("{dir}/{},{},{}", a["src"].as_str().unwrap_or(""), a["start_frame"].as_u64().unwrap_or(0), a["gain_db"].as_f64().unwrap_or(0.0))).collect();
     let measure = opt("--loudness").as_deref() == Some("measure");
@@ -200,7 +236,8 @@ pub fn run(args: &[String]) -> ! {
     let ffmpeg = std::env::var("FFMPEG").unwrap_or("ffmpeg".into());
     let (w, h) = (vw, vh);
     // everything is made in a folder of its own, and the video goes from there to `out` when it is whole (src/stop.rs)
-    let (parts, video) = stop::begin(&out).unwrap_or_else(|e| give_up(&[format!("output: {e}")]));
+    let (parts, video) = made.unwrap_or_else(begin);
+    let render = |i: usize, s: &Scene| render_in(&parts, i, s);
     // The sound beside all of it: most of its time is one thread that measures the loudness, and the scenes leave that much
     // of the machine free (each has a part where only one process works). When a scene is given up it is waited for.
     let made_sound = format!("{parts}/sound.m4a");
@@ -213,7 +250,6 @@ pub fn run(args: &[String]) -> ! {
     // blends are encoded here, and the pieces are joined without encoding anything twice.
     let t = Instant::now();
     let mut scene_stats = vec![];
-    let asked: u64 = most.as_ref().unwrap_or(&workers).parse().unwrap_or(1).max(1);
     // the size the frames were drawn at (half with --draft, as in main.rs)
     let (rw, rh) = if flag("--draft") { ((((w as f64 * 0.5) as u64 + 1) & !1).max(2), (((h as f64 * 0.5) as u64 + 1) & !1).max(2)) } else { (w, h) };
     // the pieces of scene `i`, given or made here: its video, its transition to the next, and where its frames for one lie
@@ -256,19 +292,11 @@ pub fn run(args: &[String]) -> ! {
             if given("scenes", s).is_some() {
                 scene_stats.push(json!({ "reused": true }));
             } else {
-                let mut c = scene_cmd(s);
-                c.args(["--out", &format!("{parts}/{i}.mp4"), "--crf", &crf, "--preset", &speed]);
-                let mut n = asked;
-                if scenes.len() > 1 {
-                    let edge_dir = format!("{parts}/{i}");
-                    let _ = std::fs::create_dir_all(&edge_dir);
-                    // every worker needs a frame of its own to encode
-                    n = asked.min(s.frames / (s.head.0.max(s.tail.0) + 1)).max(1);
-                    c.env("MNEXT_EDGES", format!("{}:{}:{edge_dir}", s.head.0, s.frames - s.tail.0));
-                }
-                if most.is_some() { c.args(["--workers", "auto", "--max-workers", &n.to_string()]); } else { c.args(["--workers", &n.to_string()]); }
-                if flag("--draft") { c.arg("--draft"); }
-                let o = c.stderr(Stdio::inherit()).output().unwrap();
+                // (the first began during the checks)
+                let o = match early.take_if(|_| std::ptr::eq(s, to_draw[0])) {
+                    Some((_, o)) => { let o = o.join().unwrap(); let _ = std::io::stderr().write_all(&o.stderr); o }
+                    None => render(i, s).stderr(Stdio::inherit()).output().unwrap(),
+                };
                 if !o.status.success() { scene_failed(s, &o); }
                 scene_stats.push(json!(last_json(&o.stdout)));
             }

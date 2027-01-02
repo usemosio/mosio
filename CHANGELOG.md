@@ -19,6 +19,11 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
 - **The workers of a long video share the cores for WebGL (Linux).** SwiftShader started a thread for each core in every
   worker, 64 on eight cores, and much of their time went into looking for work. Now each worker gets its share, one thread
   with a worker for each core. With one worker, and in shorter videos, all cores draw as before.
+- **mnext begins to render while it still checks the scenes (Linux).** That takes about three seconds off a long video, where
+  the checks leave a core. When a scene is refused, what was rendered is thrown away.
+
+  Together these four, for a film of 60 s (1920x1080) on eight cores: 15.6 to 16.9 s, and 26.5 to 28.5 s with 0.2.4. The
+  processor works 100 s for it and not 180 s.
 
 ### Fixed
 
