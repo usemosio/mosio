@@ -267,7 +267,7 @@ w_layout/chat	0.9994
 w_layout/checkout	none
 w_layout/collapsed_dashed	0.9976
 w_layout/collapsed_styles	0.9941
-w_layout/comparetable	none
+w_layout/comparetable	0.9933
 w_layout/comparetable_b	0.9913
 w_layout/cqselectors	0.9960
 w_layout/cqselectors_b	0.9960
@@ -321,6 +321,7 @@ w_layout/stepper	0.9978
 w_layout/stepper_b	0.9978
 w_layout/sticky	0.9996
 w_layout/sticky_b	0.9996
+w_layout/table_caption	0.9986
 w_layout/table_columns	0.9990
 w_layout/table_head_fill	0.9980
 w_layout/testimonials	0.9990

@@ -526,7 +526,6 @@ impl Checker {
                                 style_found.push(format!("css: box-decoration-break: clone in justified, balanced or right-to-left text ({})", whose()));
                             }
                         }
-                        if display == "table-caption" { style_found.push("css: a table caption".into()); }
                         // Rows and row groups are not boxes here: their `opacity` and translation are put on the cells, and
                         // nothing else that would change how one looks
                         if matches!(display, "table-row" | "table-row-group" | "table-header-group" | "table-footer-group") {
