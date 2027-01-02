@@ -346,15 +346,19 @@ diff -ruN a/vendor/blitz-paint/src/gradient.rs b/vendor/blitz-paint/src/gradient
          }
      };
  
-@@ -154,6 +220,15 @@
-             end: end + (start - end) * (1.0 - last_offset) as f64,
+@@ -151,9 +217,18 @@
+     if repeating && gradient.stops.len() > 1 {
+         gradient.kind = peniko::GradientKind::Linear(LinearGradientPosition {
+             start: start + (end - start) * first_offset as f64,
+-            end: end + (start - end) * (1.0 - last_offset) as f64,
++            end: start + (end - start) * last_offset as f64,
          });
      }
 +    // mnext: where the middle of a pixel lies just on the edge between two colours it has the second of them, in
 +    // Chromium every time; here the rounding of the numbers decided
 +    if (repeating || gradient.stops.windows(2).any(|s| s[0].offset == s[1].offset)) && start != end {
 +        if let peniko::GradientKind::Linear(line) = &mut gradient.kind {
-+            let back = (end - start).normalize() * 1e-3;
++            let back = (end - start).normalize() * 1e-5;
 +            line.start -= back;
 +            line.end -= back;
 +        }
