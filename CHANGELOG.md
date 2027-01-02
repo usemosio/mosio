@@ -34,6 +34,8 @@ All notable changes to Mosio are listed here. The format follows [Keep a Changel
   cores and 14.7 to 18.3 s without this. The frames are the same.
 - **mnext opens a page with large pictures sooner.** The PNG, JPEG and WebP files a page names, or that are in the folders it
   names, are decoded on other cores while the page opens. Before, each was decoded when the page came to it.
+- **mnext compiles a page's scripts once and not twice.** V8 has two compilers for code that runs often, and mnext runs both
+  on the thread the page is on. Without the first a page with much script opens sooner.
 - **`mosio render` lets mnext use every core.** Without `--workers` mnext may start one worker for each CPU, up to eight, and
   counts with less memory for each than a browser needs. Before, it was one fewer than the CPUs, and on a machine with 8
   GB of memory five at most. It still starts fewer where more do not help. The count for Chromium is as before.

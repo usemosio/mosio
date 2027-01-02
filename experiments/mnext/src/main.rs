@@ -170,6 +170,9 @@ fn main() {
     // ICU's data: without it Intl formats nothing and Intl.Segmenter crashes
     v8::icu::set_common_data_73(deno_core_icudata::ICU_DATA).unwrap();
     v8::V8::set_flags_from_string("--single-threaded");
+    // Code that runs often is compiled once, by V8's last compiler, and not by the one in the middle before it: there is no
+    // other thread to do that on, and a page's scripts run for a few seconds only.
+    v8::V8::set_flags_from_string("--no-maglev");
     v8::V8::initialize_platform(v8::new_single_threaded_default_platform(false).make_shared());
     v8::V8::initialize();
     let isolate = &mut v8::Isolate::new(Default::default());
