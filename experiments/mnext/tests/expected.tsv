@@ -436,6 +436,7 @@ w_svg/svgimg	0.9979
 w_svg/svgtext	0.9978
 w_svg/usesym	0.9999
 w_svg/viewbox	0.9976
+w_type/list_numbers	0.9949
 w_type/r_balance	0.9996
 w_type/r_bgpos	0.9986
 w_type/r_bgpos_plain	1.0000
