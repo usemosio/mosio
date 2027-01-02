@@ -533,7 +533,7 @@ impl State {
             }
             "newtext" => { let mut m = self.doc.mutate(); let n = m.create_text_node(b); drop(m); self.place(n, a); n.as_u64().to_string() }
             "move" => { self.moved(id()); let mut m = self.doc.mutate(); m.remove_node(id()); drop(m); self.place(id(), b); String::new() }
-            "scroll" => { self.fresh(); let (x, y) = b.split_once(',').map(|(x, y)| (x.parse().unwrap_or(0.0), y.parse().unwrap_or(0.0))).unwrap_or((0.0, 0.0)); /* Chromium keeps a scroll offset in whole pixels at this scale */ self.doc.scroll_to(id(), f64::round(x), f64::round(y), blitz_dom::ScrollBehavior::Instant); self.dirty = true; String::new() }
+            "scroll" => { self.fresh(); let (x, y) = b.split_once(',').map(|(x, y)| (x.parse().unwrap_or(0.0), y.parse().unwrap_or(0.0))).unwrap_or((0.0, 0.0)); /* Chromium keeps a scroll offset in whole pixels of the picture */ let k = self.doc.viewport().scale_f64(); self.doc.scroll_to(id(), (x * k).round() / k, (y * k).round() / k, blitz_dom::ScrollBehavior::Instant); self.dirty = true; String::new() }
             "scrolled" => { self.doc.get_node(id()).map(|n| { let o = n.scroll_offset(); format!("{},{}", o.x, o.y) }).unwrap_or("0,0".into()) }
             "remove" => { self.moved(id()); let mut m = self.doc.mutate(); m.remove_node(id()); drop(m); self.dirty = true; String::new() }
             "imgsrc" => self.doc.image_source(id()).map(|(src, d)| format!("{d}\n{src}")).unwrap_or_default(),
